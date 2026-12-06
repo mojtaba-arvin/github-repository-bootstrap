@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 GATEWAY_SHA = "5341146785be34cdf140892a7c965c1099321fc3"
+BOOTSTRAP_SOURCE_SHA = "25ec1d693b8c925dcb2f510def1c7b6362da51be"
+CANONICAL_TASK_SHA256 = {
+    "inspect": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619",
+    "test": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",
+    "build": "75b21bd10b39d70c0f007be28003b62d3b3c9bf58b9601b0552ec0f3feb47843",
+}
 
 
 class GatewayInstallContractTests(unittest.TestCase):
@@ -28,13 +35,31 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertNotIn("contents: write", workflow)
         self.assertNotIn("secrets.", workflow)
 
-    def test_fixed_scripts_exist_and_are_fail_closed(self):
-        for task in ("inspect", "test", "build"):
+    def test_fixed_scripts_match_the_canonical_immutable_commands_source(self):
+        for task, expected in CANONICAL_TASK_SHA256.items():
             path = ROOT / ".github/agent-tasks" / f"{task}.sh"
             self.assertTrue(path.is_file(), path)
-            self.assertIn("set -euo pipefail", path.read_text(encoding="utf-8"))
-        self.assertIn("UNSUPPORTED", (ROOT / ".github/agent-tasks/test.sh").read_text(encoding="utf-8"))
-        self.assertIn("UNSUPPORTED", (ROOT / ".github/agent-tasks/build.sh").read_text(encoding="utf-8"))
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected, task)
+        self.assertEqual(BOOTSTRAP_SOURCE_SHA, "25ec1d693b8c925dcb2f510def1c7b6362da51be")
+
+    def test_manifest_records_provenance_ownership_and_evidence_without_secrets(self):
+        manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["schema_version"], 1)
+        self.assertEqual(manifest["profile"], "standard-agent")
+        self.assertFalse(manifest["template"]["used"])
+        self.assertIsNone(manifest["template"]["source_commit"])
+        self.assertEqual(manifest["gateway"]["commit"], GATEWAY_SHA)
+        self.assertEqual(manifest["bootstrap"]["source_commit"], BOOTSTRAP_SOURCE_SHA)
+        self.assertIn(".github/workflows/agent-task.yml", manifest["managed_paths"])
+        self.assertEqual(manifest["managed_paths"][".github/agent-tasks/test.sh"]["sha256"],
+                         CANONICAL_TASK_SHA256["test"])
+        serialized = json.dumps(manifest).lower()
+        for forbidden in ("private_key", "token_value", "ghp_", "github_pat_", "secret_value"):
+            self.assertNotIn(forbidden, serialized)
+
+    def test_fixed_scripts_are_fail_closed(self):
+        self.assertIn("UNSUPPORTED_TEST_LAYOUT", (ROOT / ".github/agent-tasks/test.sh").read_text(encoding="utf-8"))
+        self.assertIn("UNSUPPORTED_BUILD_LAYOUT", (ROOT / ".github/agent-tasks/build.sh").read_text(encoding="utf-8"))
 
     def test_root_guidance_routes_runner_work_to_gateway_once(self):
         guidance = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
