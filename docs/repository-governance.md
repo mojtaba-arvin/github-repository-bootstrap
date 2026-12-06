@@ -14,8 +14,8 @@
 ## Observed GitHub baseline (2026-12-06)
 
 - Repository: public, not archived; default branch `main`.
-- Current observed HEAD before this reconciliation PR: `6d5553ffe20ee05ffcaccdeab1bbd31739e71b35`.
-- Main branch is reported protected by GitHub.
+- Current observed HEAD: `e153b21a007a63a837a27ff2d07c10642cc0da8a`.
+- GitHub reports the `main` branch as protected.
 - Active ruleset `standard-main-governance` (ID `28880281`) targets exactly `refs/heads/main`, has no bypass actors, and enforces:
   - pull requests with zero required approving reviews;
   - resolved review threads;
@@ -24,9 +24,10 @@
   - strict required status check `PR gate`.
 - Repository merge settings: squash enabled; merge commits and rebase disabled; delete branch on merge enabled; auto-merge disabled.
 - Discussions are enabled.
-- Policy workflow run `47683964312` succeeded on the observed main HEAD. PR gate run `47683928438` succeeded on a PR head before merge.
-- Gateway inspect run `47683779938` succeeded at `d0618b21528c93166e3e0142d08a424a783e7e2c`; Gateway test run `47684168680` succeeded at `6d5553ffe20ee05ffcaccdeab1bbd31739e71b35`.
-- Classic branch-protection details and Actions permission endpoints are not readable through the connected GitHub integration. Their independent state remains `UNVERIFIED`; the active ruleset and successful Actions runs are verified separately.
+- Final push policy run `47686864139` succeeded on the current main HEAD `e153b21a007a63a837a27ff2d07c10642cc0da8a`.
+- The exact PR head for the evidence-recording PR had `PR gate` run `47686819588` succeed at `3755950e42b646c09d6aaf1cf7804c780469d5ce`.
+- Gateway test run `47686667308` succeeded at `bbf7d61c8c5a03c432f683eccf84252f58c5f35b` and passed all 22 unittest cases; inspect run `47686670657` succeeded at the same target SHA.
+- Classic branch-protection details and Actions permission endpoints are not readable through the connected GitHub integration. Their independent state remains `UNVERIFIED`; the active ruleset, task job read-only permissions, and successful Actions runs are verified separately.
 
 ## Owner settings bootstrap
 

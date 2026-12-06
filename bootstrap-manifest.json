@@ -75,7 +75,7 @@
     }
   },
   "verification": {
-    "last_verified_at": "2026-12-06T18:40:24Z",
+    "last_verified_at": "2026-12-06T18:42:19Z",
     "state": "AVAILABLE_VERIFIED",
     "evidence": {
       "ruleset": {
@@ -98,8 +98,8 @@
         "allow_auto_merge": false
       },
       "policy_run": {
-        "id": 47686632674,
-        "head_sha": "bbf7d61c8c5a03c432f683eccf84252f58c5f35b",
+        "id": 47686864139,
+        "head_sha": "e153b21a007a63a837a27ff2d07c10642cc0da8a",
         "conclusion": "success"
       },
       "gateway_inspect_run": {
@@ -129,6 +129,11 @@
         "source_repository": "mojtaba-arvin/commands",
         "source_commit": "25ec1d693b8c925dcb2f510def1c7b6362da51be",
         "all_three_sha256_verified": true
+      },
+      "pr_gate_run": {
+        "id": 47686819588,
+        "head_sha": "3755950e42b646c09d6aaf1cf7804c780469d5ce",
+        "conclusion": "success"
       }
     }
   },
