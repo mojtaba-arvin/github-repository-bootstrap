@@ -69,6 +69,9 @@
     },
     "scripts/github-repository-bootstrap/bootstrap.sh": {
       "owner": "owner-managed"
+    },
+    "Makefile": {
+      "owner": "repository-owned"
     }
   },
   "verification": {
@@ -112,7 +115,15 @@
         "conclusion": "success"
       },
       "actions_workflow_permissions": "UNVERIFIED",
-      "classic_branch_protection_details": "UNVERIFIED"
+      "classic_branch_protection_details": "UNVERIFIED",
+      "gateway_test_attempt": {
+        "run_id": 47686248050,
+        "request_id": "task-20261206-000003",
+        "target_sha": "aadcdd8e16278e6b8d461e927edde6ccbf5610d7",
+        "conclusion": "failure",
+        "reason": "UNSUPPORTED_TEST_LAYOUT",
+        "disposition": "fixed by adding the repository-owned Makefile test target; awaiting post-merge rerun"
+      }
     }
   },
   "template": {
