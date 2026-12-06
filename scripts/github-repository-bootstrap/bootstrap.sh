@@ -58,7 +58,7 @@ def main():
         raise RuntimeError(f"expected default branch main, observed {state.get('default_branch')!r}")
 
     branch = api("GET", f"repos/{repo}/branches/main")
-    rulesets = api("GET", f"repos/{repo}/rulesets?per_page=100")
+    rulesets = flatten(api("GET", f"repos/{repo}/rulesets?per_page=100", paginate=True))
     print("Repository:", state["full_name"])
     print("Default branch HEAD:", branch["commit"]["sha"])
     print("Main protected flag:", branch.get("protected"))
@@ -85,7 +85,12 @@ def main():
                and (p.get("state") == "open" or p.get("merged_at"))]
     if not matches:
         raise RuntimeError("verified SHA is not the head of an open or merged PR targeting main")
-    checks = api("GET", f"repos/{repo}/commits/{sha}/check-runs?per_page=100").get("check_runs", [])
+    check_pages = api("GET", f"repos/{repo}/commits/{sha}/check-runs?per_page=100", paginate=True)
+    checks = []
+    for page in (check_pages if isinstance(check_pages, list) else [check_pages]):
+        if not isinstance(page, dict) or not isinstance(page.get("check_runs"), list):
+            raise RuntimeError("check-run pagination returned malformed data; failing closed")
+        checks.extend(page["check_runs"])
     if not any(c.get("name") == context and c.get("head_sha") == sha
                and c.get("status") == "completed" and c.get("conclusion") == "success" for c in checks):
         raise RuntimeError(f"no completed successful {context!r} check exists on exact PR head {sha}")
@@ -111,7 +116,6 @@ def main():
         created = api("POST", f"repos/{repo}/rulesets", {
             "name": RULESET_NAME,
             "target": "branch",
-            "source": repo,
             "enforcement": "active",
             "conditions": {"ref_name": {"include": ["refs/heads/main"], "exclude": []}},
             "rules": [
@@ -146,9 +150,12 @@ def main():
     final_ruleset = api("GET", f"repos/{repo}/rulesets/{ruleset_id}")
     types = {rule.get("type") for rule in final_ruleset.get("rules", [])}
     required_contexts = []
+    pull_request_parameters = {}
     for rule in final_ruleset.get("rules", []):
         if rule.get("type") == "required_status_checks":
             required_contexts = [x.get("context") for x in rule.get("parameters", {}).get("required_status_checks", [])]
+        if rule.get("type") == "pull_request":
+            pull_request_parameters = rule.get("parameters", {})
     include = final_ruleset.get("conditions", {}).get("ref_name", {}).get("include", [])
     if final_ruleset.get("enforcement") != "active" or "refs/heads/main" not in include:
         raise RuntimeError("ruleset read-back is not active on main")
@@ -158,6 +165,10 @@ def main():
         raise RuntimeError("ruleset read-back is missing mandatory rules")
     if context not in required_contexts:
         raise RuntimeError("exact aggregate check is not required by the ruleset")
+    if pull_request_parameters.get("required_approving_review_count") != 0:
+        raise RuntimeError("ruleset unexpectedly requires human approvals")
+    if pull_request_parameters.get("required_review_thread_resolution") is not True:
+        raise RuntimeError("ruleset does not require review-thread resolution")
     if not (final_repo.get("allow_squash_merge") is True
             and final_repo.get("allow_merge_commit") is False
             and final_repo.get("allow_rebase_merge") is False
@@ -170,7 +181,12 @@ def main():
 
     print("APPLIED_VERIFIED: repository settings and active main ruleset were read back.")
     print("Required aggregate check:", context, "on exact PR head:", sha)
-    print("Actions availability must be checked separately; no attempt was made to enable Actions.")
+    try:
+        actions_state = api("GET", f"repos/{repo}/actions/permissions")
+        print("Actions enabled:", actions_state.get("enabled"))
+    except RuntimeError as exc:
+        print("Actions availability: UNVERIFIED (" + str(exc) + ")")
+    print("No attempt was made to enable Actions.")
     print("Gateway task execution remains UNVERIFIED until a harmless inspect task run succeeds.")
 
 if __name__ == "__main__":
