@@ -53,9 +53,15 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn(".github/workflows/agent-task.yml", manifest["managed_paths"])
         self.assertEqual(manifest["managed_paths"][".github/agent-tasks/test.sh"]["sha256"],
                          CANONICAL_TASK_SHA256["test"])
+        self.assertEqual(manifest["managed_paths"]["Makefile"]["owner"], "repository-owned")
         serialized = json.dumps(manifest).lower()
         for forbidden in ("private_key", "token_value", "ghp_", "github_pat_", "secret_value"):
             self.assertNotIn(forbidden, serialized)
+
+    def test_makefile_exposes_existing_unittest_suite_to_generic_gateway_test(self):
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertIn("test:", makefile)
+        self.assertIn("python3 -m unittest discover -s tests -v", makefile)
 
     def test_fixed_scripts_are_fail_closed(self):
         self.assertIn("UNSUPPORTED_TEST_LAYOUT", (ROOT / ".github/agent-tasks/test.sh").read_text(encoding="utf-8"))
