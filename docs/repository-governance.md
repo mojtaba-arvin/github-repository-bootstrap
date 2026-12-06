@@ -8,37 +8,35 @@
 - PR aggregate gate: `.github/workflows/policy.yml`
 - Agent task authorization: `.github/agent-policy.json`
 - Agent task execution: `.github/workflows/agent-task.yml`
+- Source pins and managed-path digests: [bootstrap-manifest.json](../bootstrap-manifest.json)
+- Trust boundaries: [ecosystem-architecture.md](ecosystem-architecture.md)
 
-## Desired GitHub settings
+## Observed GitHub baseline (2026-12-06)
 
-The authenticated owner bootstrap script is designed to apply and read back the standard baseline:
+- Repository: public, not archived; default branch `main`.
+- Current observed HEAD before this reconciliation PR: `6d5553ffe20ee05ffcaccdeab1bbd31739e71b35`.
+- Main branch is reported protected by GitHub.
+- Active ruleset `standard-main-governance` (ID `28880281`) targets exactly `refs/heads/main`, has no bypass actors, and enforces:
+  - pull requests with zero required approving reviews;
+  - resolved review threads;
+  - required linear history;
+  - deletion and non-fast-forward protection;
+  - strict required status check `PR gate`.
+- Repository merge settings: squash enabled; merge commits and rebase disabled; delete branch on merge enabled; auto-merge disabled.
+- Discussions are enabled.
+- Policy workflow run `47683964312` succeeded on the observed main HEAD. PR gate run `47683928438` succeeded on a PR head before merge.
+- Gateway inspect run `47683779938` succeeded at `d0618b21528c93166e3e0142d08a424a783e7e2c`; Gateway test run `47684168680` succeeded at `6d5553ffe20ee05ffcaccdeab1bbd31739e71b35`.
+- Classic branch-protection details and Actions permission endpoints are not readable through the connected GitHub integration. Their independent state remains `UNVERIFIED`; the active ruleset and successful Actions runs are verified separately.
 
-- protect `main` with an active ruleset;
-- require pull requests with zero mandatory approvals;
-- require the exact `PR gate` check observed successful on a real PR head;
-- block branch deletion and non-fast-forward updates;
-- require linear history and resolved review threads;
-- configure squash-only merging and automatic head-branch deletion;
-- set workflow token defaults to read-only and disallow workflow approval of PRs;
-- enable Discussions as the standard bootstrap default;
-- introduce no bypass actors.
+## Owner settings bootstrap
 
-No setting is considered applied based only on this document or a successful HTTP write. The script must read each affected setting back.
+The authenticated owner script is separate from task-v1. It uses the owner's existing `gh` authentication, verifies the numeric owner identity, requires an exact successful PR check on an eligible PR head, applies only the documented repository baseline, and reads settings back. It does not create PATs, App credentials, repository secrets, or cross-repository execution paths.
 
-## Current observed baseline (2026-12-06)
+The script is not executed by merging a PR. Its `--apply` mode requires an explicit local owner invocation. Do not use the read-only Gateway task runner to perform administrator writes.
 
-- Default branch: `main`; initial HEAD: `d5955e25d613f73e4071ce2c21cddbbb3c444a6e`.
-- Repository is public, not archived, and the connected GitHub identity has admin permission.
-- The only pre-existing branch is `main`; there were no pre-existing pull requests.
-- Ruleset inventory was empty and GitHub reported `main` as unprotected.
-- Merge methods allowed: squash, merge commit, and rebase; delete-head-branch is enabled; auto-merge is disabled.
-- Discussions were disabled.
-- The only historical commit is the signed `Initial commit`; it is preserved.
-- Classic branch-protection details and Actions permission endpoints were not readable through the current GitHub integration. Their state remains `UNVERIFIED` until the owner script reads them.
+## Honest states
 
-## Honest enforcement and execution states
-
-- `PR gate` is a CI validation context, not a merge control until a fresh active ruleset read confirms it is required on `main`.
-- The standard Gateway policy/workflow/scripts are installed by this PR. Actions availability and a successful harmless task run remain `UNVERIFIED`.
-- The bootstrap script is not executed merely by merging this PR. It requires the already-authenticated owner GitHub CLI session and an explicit `--apply`.
-- Privileged metadata changes and release publication are not part of task-v1 and are not installed here.
+- A ruleset is considered active only after reading its full definition and verifying target, enforcement, bypass actors, required PR/check rules, and effective merge settings.
+- Gateway execution is considered verified only after the target workflow validates the actor/request, checks ancestry, executes the target-owned script, and the exact run is read back.
+- Classic protection and Actions token settings remain separately `UNVERIFIED` where the connector does not expose authoritative read-back.
+- Metadata administration and release publication are not task-v1 capabilities.
