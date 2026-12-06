@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Audit by default. Repository mutations require the explicit --apply flag.
+python3 - "$@" <<'PY'
+from __future__ import annotations
+import argparse
+import json
+import subprocess
+import sys
+
+OWNER_ACTOR_ID = 6056661
+RULESET_NAME = "standard-main-governance"
+
+def gh(args, payload=None):
+    command = ["gh", "api", *args]
+    result = subprocess.run(command, input=None if payload is None else json.dumps(payload),
+                            text=True, capture_output=True, check=False)
+    if result.returncode:
+        raise RuntimeError(f"gh api {' '.join(args[:3])} failed: {result.stderr.strip()}")
+    return json.loads(result.stdout) if result.stdout.strip() else None
+
+def api(method, path, payload=None, paginate=False):
+    args = (["--paginate", "--slurp"] if paginate else []) + ["--method", method, path]
+    if payload is not None:
+        args += ["--input", "-"]
+    return gh(args, payload)
+
+def flatten(value):
+    if not isinstance(value, list):
+        return value
+    result = []
+    for page in value:
+        result.extend(page if isinstance(page, list) else [page])
+    return result
+
+def main():
+    parser = argparse.ArgumentParser(description="Audit or apply standard repository bootstrap settings.")
+    parser.add_argument("repository", help="owner/name")
+    parser.add_argument("--apply", action="store_true", help="apply settings; default is read-only audit")
+    parser.add_argument("--required-check-context")
+    parser.add_argument("--verified-check-sha")
+    args = parser.parse_args()
+    if args.repository.count("/") != 1:
+        parser.error("repository must be owner/name")
+    repo = args.repository
+
+    subprocess.run(["gh", "auth", "status"], check=True, stdout=subprocess.DEVNULL)
+    actor = gh(["user"])
+    if actor.get("id") != OWNER_ACTOR_ID:
+        raise RuntimeError(f"authenticated actor ID must be {OWNER_ACTOR_ID}, observed {actor.get('id')}")
+    state = api("GET", f"repos/{repo}")
+    if state.get("full_name", "").lower() != repo.lower():
+        raise RuntimeError("repository identity read-back mismatch")
+    if not state.get("permissions", {}).get("admin"):
+        raise RuntimeError("authenticated identity lacks repository admin permission")
+    if state.get("default_branch") != "main":
+        raise RuntimeError(f"expected default branch main, observed {state.get('default_branch')!r}")
+
+    branch = api("GET", f"repos/{repo}/branches/main")
+    rulesets = api("GET", f"repos/{repo}/rulesets?per_page=100")
+    print("Repository:", state["full_name"])
+    print("Default branch HEAD:", branch["commit"]["sha"])
+    print("Main protected flag:", branch.get("protected"))
+    print("Merge settings:", {k: state.get(k) for k in ("allow_squash_merge","allow_merge_commit","allow_rebase_merge","delete_branch_on_merge","allow_auto_merge")})
+    print("Discussions:", state.get("has_discussions"))
+    print("Rulesets:", json.dumps(rulesets, sort_keys=True))
+    for endpoint in ("actions/permissions", "actions/permissions/workflow", "branches/main/protection"):
+        try:
+            print(endpoint + ":", json.dumps(api("GET", f"repos/{repo}/{endpoint}"), sort_keys=True))
+        except RuntimeError as exc:
+            print(endpoint + ": UNVERIFIED (" + str(exc) + ")")
+
+    if not args.apply:
+        print("PREPARED_NOT_APPLIED: read-only audit completed.")
+        return 0
+
+    context, sha = args.required_check_context, args.verified_check_sha
+    if not context or not sha or len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha):
+        raise RuntimeError("--apply requires an exact check context and full lowercase PR-head SHA")
+
+    prs = flatten(api("GET", f"repos/{repo}/pulls?state=all&per_page=100", paginate=True))
+    matches = [p for p in prs if p.get("head", {}).get("sha") == sha
+               and p.get("base", {}).get("ref") == "main"
+               and (p.get("state") == "open" or p.get("merged_at"))]
+    if not matches:
+        raise RuntimeError("verified SHA is not the head of an open or merged PR targeting main")
+    checks = api("GET", f"repos/{repo}/commits/{sha}/check-runs?per_page=100").get("check_runs", [])
+    if not any(c.get("name") == context and c.get("head_sha") == sha
+               and c.get("status") == "completed" and c.get("conclusion") == "success" for c in checks):
+        raise RuntimeError(f"no completed successful {context!r} check exists on exact PR head {sha}")
+
+    # Preserve Description, Homepage, Topics, Actions enablement, secrets, variables,
+    # App installations, collaborators, and all unspecified repository features.
+    api("PATCH", f"repos/{repo}", {
+        "allow_squash_merge": True,
+        "allow_merge_commit": False,
+        "allow_rebase_merge": False,
+        "delete_branch_on_merge": True,
+        "allow_auto_merge": False,
+        "has_discussions": True
+    })
+    api("PUT", f"repos/{repo}/actions/permissions/workflow", {
+        "default_workflow_permissions": "read",
+        "can_approve_pull_request_reviews": False
+    })
+
+    rulesets = api("GET", f"repos/{repo}/rulesets?per_page=100")
+    existing = [r for r in rulesets if r.get("name") == RULESET_NAME]
+    if not existing:
+        created = api("POST", f"repos/{repo}/rulesets", {
+            "name": RULESET_NAME,
+            "target": "branch",
+            "source": repo,
+            "enforcement": "active",
+            "conditions": {"ref_name": {"include": ["refs/heads/main"], "exclude": []}},
+            "rules": [
+                {"type": "deletion"},
+                {"type": "non_fast_forward"},
+                {"type": "required_linear_history"},
+                {"type": "pull_request", "parameters": {
+                    "required_approving_review_count": 0,
+                    "dismiss_stale_reviews_on_push": False,
+                    "require_code_owner_review": False,
+                    "require_last_push_approval": False,
+                    "required_review_thread_resolution": True
+                }},
+                {"type": "required_status_checks", "parameters": {
+                    "strict_required_status_checks_policy": True,
+                    "do_not_enforce_on_create": False,
+                    "required_status_checks": [{"context": context}]
+                }}
+            ],
+            "bypass_actors": []
+        })
+        ruleset_id = created["id"]
+    else:
+        ruleset_id = existing[0]["id"]
+        detail = api("GET", f"repos/{repo}/rulesets/{ruleset_id}")
+        if detail.get("enforcement") != "active" or detail.get("target") != "branch":
+            raise RuntimeError("existing standard-main-governance ruleset conflicts; refusing to overwrite it")
+
+    # Read back every setting changed above.
+    final_repo = api("GET", f"repos/{repo}")
+    final_actions = api("GET", f"repos/{repo}/actions/permissions/workflow")
+    final_ruleset = api("GET", f"repos/{repo}/rulesets/{ruleset_id}")
+    types = {rule.get("type") for rule in final_ruleset.get("rules", [])}
+    required_contexts = []
+    for rule in final_ruleset.get("rules", []):
+        if rule.get("type") == "required_status_checks":
+            required_contexts = [x.get("context") for x in rule.get("parameters", {}).get("required_status_checks", [])]
+    include = final_ruleset.get("conditions", {}).get("ref_name", {}).get("include", [])
+    if final_ruleset.get("enforcement") != "active" or "refs/heads/main" not in include:
+        raise RuntimeError("ruleset read-back is not active on main")
+    if final_ruleset.get("bypass_actors", []):
+        raise RuntimeError("ruleset read-back contains unexpected bypass actors")
+    if not {"deletion","non_fast_forward","required_linear_history","pull_request","required_status_checks"}.issubset(types):
+        raise RuntimeError("ruleset read-back is missing mandatory rules")
+    if context not in required_contexts:
+        raise RuntimeError("exact aggregate check is not required by the ruleset")
+    if not (final_repo.get("allow_squash_merge") is True
+            and final_repo.get("allow_merge_commit") is False
+            and final_repo.get("allow_rebase_merge") is False
+            and final_repo.get("delete_branch_on_merge") is True
+            and final_repo.get("has_discussions") is True):
+        raise RuntimeError("repository settings read-back does not match desired baseline")
+    if not (final_actions.get("default_workflow_permissions") == "read"
+            and final_actions.get("can_approve_pull_request_reviews") is False):
+        raise RuntimeError("Actions workflow permission read-back does not match desired baseline")
+
+    print("APPLIED_VERIFIED: repository settings and active main ruleset were read back.")
+    print("Required aggregate check:", context, "on exact PR head:", sha)
+    print("Actions availability must be checked separately; no attempt was made to enable Actions.")
+    print("Gateway task execution remains UNVERIFIED until a harmless inspect task run succeeds.")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print("BLOCKED_OR_PARTIAL:", exc, file=sys.stderr)
+        raise SystemExit(2)
+PY
+# github-repository-bootstrap-version: 1
