@@ -47,6 +47,10 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertTrue(script.rstrip().endswith("# github-repository-bootstrap-version: 1"))
         self.assertIn("--required-check-context", script)
         self.assertIn("--verified-check-sha", script)
+        self.assertIn("latest_check = max", script)
+        self.assertIn("refusing stale success", script)
+        self.assertIn("strict_required_status_checks_policy", script)
+        self.assertIn('include != ["refs/heads/main"]', script)
         self.assertNotIn("gh secret set", script)
         self.assertNotIn("REPO_AUTOMATION_TOKEN", script)
 
