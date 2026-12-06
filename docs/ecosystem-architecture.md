@@ -24,7 +24,7 @@
 - The Gateway workflow is pinned to immutable commit `5341146785be34cdf140892a7c965c1099321fc3`.
 - Generic inspect/test/build scripts are sourced from `commands` commit `25ec1d693b8c925dcb2f510def1c7b6362da51be`; their SHA-256 digests are recorded in [bootstrap-manifest.json](../bootstrap-manifest.json).
 - `.github/agent-policy.json`, `.github/workflows/agent-task.yml`, and `.github/agent-tasks/{inspect,test,build}.sh` are bootstrap-managed.
-- `AGENTS.md`, project documentation, policy validators, tests, and the owner settings script are repository-owned unless explicitly listed otherwise in the manifest.
+- `AGENTS.md`, `Makefile`, project documentation, policy validators, tests, and the owner settings script are repository-owned unless explicitly listed otherwise in the manifest.
 - This repository was created directly and was not copied from `github-project-template`. Template provenance is explicitly `NOT_APPLICABLE`, not guessed.
 - Upgrades are reviewed against immutable source commits and applied through issue-linked PRs. Stronger existing controls are preserved; conflicting or unreadable state is reported, not weakened.
 
@@ -41,4 +41,4 @@
 
 - This repository does not yet publish a versioned bootstrap release or independent recovery archive.
 - Actions workflow token settings and classic branch-protection details are not independently readable through the current connected integration; they remain `UNVERIFIED`.
-- The generic build task is enabled but correctly fails closed when no supported build convention exists. This repository currently has no build manifest, so a build task is not expected to pass.
+- The generic build task remains enabled and fails closed because this repository does not produce a distributable build artifact. Do not report build success until a real build convention is introduced.
