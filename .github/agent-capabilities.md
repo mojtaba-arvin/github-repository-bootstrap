@@ -6,7 +6,7 @@ Use the connected GitHub integration directly for supported operations. It does 
 
 ## Repository-local execution
 
-- Status: `PENDING_POST_MERGE_CANONICAL_SCRIPT_VERIFICATION`
+- Status: `AVAILABLE_VERIFIED`
 - Gateway repository: `mojtaba-arvin/github-agent-gateway`
 - Pinned gateway commit: `5341146785be34cdf140892a7c965c1099321fc3`
 - Target policy: `.github/agent-policy.json`
@@ -14,15 +14,23 @@ Use the connected GitHub integration directly for supported operations. It does 
 - Enabled task types: `inspect`, `test`, `build`
 - Fixed scripts: `.github/agent-tasks/{inspect,test,build}.sh`
 - Canonical generic task-script source: `mojtaba-arvin/commands` commit `25ec1d693b8c925dcb2f510def1c7b6362da51be`
+- Canonical task-script SHA-256 checks: all three installed scripts match their immutable source digests.
 
-## Historical verified evidence
+## Verified evidence
 
-- Gateway inspect request `task-20261206-000001`: run `47683779938`, target SHA `d0618b21528c93166e3e0142d08a424a783e7e2c`, success.
-- Gateway test request `task-20261206-000002`: run `47684168680`, target SHA `6d5553ffe20ee05ffcaccdeab1bbd31739e71b35`, success.
-- Repository policy run `47683964312`: `PR gate` success on `6d5553ffe20ee05ffcaccdeab1bbd31739e71b35`.
-- Active ruleset: `standard-main-governance` (ID `28880281`), target exclusively `main`, no bypass actors, requires strict `PR gate`, PR-only changes, deletion/non-fast-forward protection, and linear history.
+- `GATEWAY_REPOSITORY_READABLE`: verified
+- `GATEWAY_REF_PINNED`: verified at `5341146785be34cdf140892a7c965c1099321fc3`
+- `TARGET_POLICY_PRESENT`: verified
+- `TARGET_WORKFLOW_PRESENT`: verified; byte-for-byte identical to the canonical target template at the pinned Gateway revision
+- `TARGET_TASK_SCRIPTS_PRESENT`: verified for all three task types
+- `TARGET_TASK_SCRIPTS_CANONICAL`: verified against `commands` commit `25ec1d693b8c925dcb2f510def1c7b6362da51be`
+- `TARGET_ACTIONS_ENABLED`: verified by successful target workflow runs
+- `TARGET_WORKFLOW_RUN_TEST`: run `47686667308`, request `task-20261206-000004`, target SHA `bbf7d61c8c5a03c432f683eccf84252f58c5f35b`, success; all 22 unittest cases passed
+- `TARGET_WORKFLOW_RUN_INSPECT`: run `47686670657`, request `task-20261206-000005`, target SHA `bbf7d61c8c5a03c432f683eccf84252f58c5f35b`, success
+- `POLICY_CI`: run `47686632674`, target SHA `bbf7d61c8c5a03c432f683eccf84252f58c5f35b`, success
+- `END_TO_END_VERIFIED`: verified
 
-The task runner itself is verified. The canonical generic task scripts are being reconciled in this PR; do not mark the updated script set `AVAILABLE_VERIFIED` until a harmless post-merge task run succeeds at the merged commit.
+The generic build task remains installed and enabled for ecosystem consistency, but this repository does not currently define a distributable build artifact. Its build script therefore fails closed with `UNSUPPORTED_BUILD_LAYOUT`; do not report a successful build until a real build convention is introduced.
 
 ## Security boundaries
 
