@@ -4,14 +4,7 @@
   "default_branch": "main",
   "profile": "standard-agent",
   "creation": {
-    "method": "owner-created",
-    "template": {
-      "used": false,
-      "repository": null,
-      "release": null,
-      "source_commit": null,
-      "status": "NOT_APPLICABLE"
-    }
+    "method": "owner-created"
   },
   "bootstrap": {
     "source_repository": "mojtaba-arvin/commands",
@@ -23,11 +16,17 @@
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
     "commit": "5341146785be34cdf140892a7c965c1099321fc3",
-    "enabled_task_types": ["inspect", "test", "build"],
+    "enabled_task_types": [
+      "inspect",
+      "test",
+      "build"
+    ],
     "workflow_source": "templates/target-agent-task.yml"
   },
   "identity": {
-    "trusted_actor_ids": [6056661]
+    "trusted_actor_ids": [
+      6056661
+    ]
   },
   "managed_paths": {
     ".github/agent-policy.json": {
@@ -56,11 +55,21 @@
       "source_commit": "25ec1d693b8c925dcb2f510def1c7b6362da51be",
       "sha256": "75b21bd10b39d70c0f007be28003b62d3b3c9bf58b9601b0552ec0f3feb47843"
     },
-    "AGENTS.md": {"owner": "repository-owned"},
-    "README.md": {"owner": "repository-owned"},
-    "docs/": {"owner": "repository-owned"},
-    "tests/": {"owner": "repository-owned"},
-    "scripts/github-repository-bootstrap/bootstrap.sh": {"owner": "owner-managed"}
+    "AGENTS.md": {
+      "owner": "repository-owned"
+    },
+    "README.md": {
+      "owner": "repository-owned"
+    },
+    "docs/": {
+      "owner": "repository-owned"
+    },
+    "tests/": {
+      "owner": "repository-owned"
+    },
+    "scripts/github-repository-bootstrap/bootstrap.sh": {
+      "owner": "owner-managed"
+    }
   },
   "verification": {
     "last_verified_at": "2026-12-06T18:16:22Z",
@@ -105,5 +114,12 @@
       "actions_workflow_permissions": "UNVERIFIED",
       "classic_branch_protection_details": "UNVERIFIED"
     }
+  },
+  "template": {
+    "used": false,
+    "repository": null,
+    "release": null,
+    "source_commit": null,
+    "status": "NOT_APPLICABLE"
   }
 }
