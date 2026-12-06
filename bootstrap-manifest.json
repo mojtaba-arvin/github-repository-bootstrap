@@ -75,8 +75,8 @@
     }
   },
   "verification": {
-    "last_verified_at": "2026-12-06T18:16:22Z",
-    "state": "PENDING_POST_MERGE_CANONICAL_SCRIPT_VERIFICATION",
+    "last_verified_at": "2026-12-06T18:40:24Z",
+    "state": "AVAILABLE_VERIFIED",
     "evidence": {
       "ruleset": {
         "id": 28880281,
@@ -98,21 +98,22 @@
         "allow_auto_merge": false
       },
       "policy_run": {
-        "id": 47683964312,
-        "head_sha": "6d5553ffe20ee05ffcaccdeab1bbd31739e71b35",
+        "id": 47686632674,
+        "head_sha": "bbf7d61c8c5a03c432f683eccf84252f58c5f35b",
         "conclusion": "success"
       },
       "gateway_inspect_run": {
-        "id": 47683779938,
-        "request_id": "task-20261206-000001",
-        "target_sha": "d0618b21528c93166e3e0142d08a424a783e7e2c",
+        "id": 47686670657,
+        "request_id": "task-20261206-000005",
+        "target_sha": "bbf7d61c8c5a03c432f683eccf84252f58c5f35b",
         "conclusion": "success"
       },
       "gateway_test_run": {
-        "id": 47684168680,
-        "request_id": "task-20261206-000002",
-        "target_sha": "6d5553ffe20ee05ffcaccdeab1bbd31739e71b35",
-        "conclusion": "success"
+        "id": 47686667308,
+        "request_id": "task-20261206-000004",
+        "target_sha": "bbf7d61c8c5a03c432f683eccf84252f58c5f35b",
+        "conclusion": "success",
+        "tests_passed": 22
       },
       "actions_workflow_permissions": "UNVERIFIED",
       "classic_branch_protection_details": "UNVERIFIED",
@@ -122,7 +123,12 @@
         "target_sha": "aadcdd8e16278e6b8d461e927edde6ccbf5610d7",
         "conclusion": "failure",
         "reason": "UNSUPPORTED_TEST_LAYOUT",
-        "disposition": "fixed by adding the repository-owned Makefile test target; awaiting post-merge rerun"
+        "disposition": "resolved by the repository-owned Makefile test target; subsequent canonical test task succeeded"
+      },
+      "canonical_task_scripts": {
+        "source_repository": "mojtaba-arvin/commands",
+        "source_commit": "25ec1d693b8c925dcb2f510def1c7b6362da51be",
+        "all_three_sha256_verified": true
       }
     }
   },
