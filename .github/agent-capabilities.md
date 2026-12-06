@@ -6,32 +6,29 @@ Use the connected GitHub integration directly for supported operations. It does 
 
 ## Repository-local execution
 
-- Status: `AVAILABLE_VERIFIED`
+- Status: `PENDING_POST_MERGE_CANONICAL_SCRIPT_VERIFICATION`
 - Gateway repository: `mojtaba-arvin/github-agent-gateway`
 - Pinned gateway commit: `5341146785be34cdf140892a7c965c1099321fc3`
 - Target policy: `.github/agent-policy.json`
 - Target workflow: `.github/workflows/agent-task.yml`
 - Enabled task types: `inspect`, `test`, `build`
 - Fixed scripts: `.github/agent-tasks/{inspect,test,build}.sh`
+- Canonical generic task-script source: `mojtaba-arvin/commands` commit `25ec1d693b8c925dcb2f510def1c7b6362da51be`
 
-## Verified evidence
+## Historical verified evidence
 
-- `GATEWAY_REPOSITORY_READABLE`: verified
-- `GATEWAY_REF_PINNED`: verified at `5341146785be34cdf140892a7c965c1099321fc3`
-- `TARGET_POLICY_PRESENT`: verified
-- `TARGET_WORKFLOW_PRESENT`: verified; byte-for-byte identical to the canonical target template at the pinned Gateway revision
-- `TARGET_TASK_SCRIPTS_PRESENT`: verified for all three task types
-- `TARGET_ACTIONS_ENABLED`: verified by successful target workflow runs
-- `TARGET_WORKFLOW_RUN`: run `47683779938`, conclusion `success`
-- `END_TO_END_VERIFIED`: verified
+- Gateway inspect request `task-20261206-000001`: run `47683779938`, target SHA `d0618b21528c93166e3e0142d08a424a783e7e2c`, success.
+- Gateway test request `task-20261206-000002`: run `47684168680`, target SHA `6d5553ffe20ee05ffcaccdeab1bbd31739e71b35`, success.
+- Repository policy run `47683964312`: `PR gate` success on `6d5553ffe20ee05ffcaccdeab1bbd31739e71b35`.
+- Active ruleset: `standard-main-governance` (ID `28880281`), target exclusively `main`, no bypass actors, requires strict `PR gate`, PR-only changes, deletion/non-fast-forward protection, and linear history.
 
-The harmless inspect request used request ID `task-20261206-000001`, task type `inspect`, and target commit `d0618b21528c93166e3e0142d08a424a783e7e2c`. Both authorization/ancestry validation and the repository-owned task script completed successfully.
+The task runner itself is verified. The canonical generic task scripts are being reconciled in this PR; do not mark the updated script set `AVAILABLE_VERIFIED` until a harmless post-merge task run succeeds at the merged commit.
 
 ## Security boundaries
 
 - This repository's own Actions workflow executes tasks; no private control repository or central credential is used.
 - Task jobs have `contents: read` and receive no secrets.
-- Task scripts execute repository code at the requested SHA. Protect policy, workflow, and scripts with PR governance.
+- Task scripts execute repository code at the requested immutable SHA. Protect policy, workflow, and scripts with PR governance.
 - Reruns may execute scripts again; scripts must be idempotent.
 - Metadata administration and release publication are not installed as task-v1 capabilities.
-- GitHub repository protection/settings remain separate from Gateway execution verification and are not marked applied until the owner bootstrap command completes a fresh read-back.
+- GitHub repository protection/settings remain separate from Gateway execution verification.
