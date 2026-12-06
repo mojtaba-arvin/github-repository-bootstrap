@@ -91,9 +91,15 @@ def main():
         if not isinstance(page, dict) or not isinstance(page.get("check_runs"), list):
             raise RuntimeError("check-run pagination returned malformed data; failing closed")
         checks.extend(page["check_runs"])
-    if not any(c.get("name") == context and c.get("head_sha") == sha
-               and c.get("status") == "completed" and c.get("conclusion") == "success" for c in checks):
-        raise RuntimeError(f"no completed successful {context!r} check exists on exact PR head {sha}")
+    matching_checks = [c for c in checks if c.get("name") == context and c.get("head_sha") == sha]
+    if not matching_checks:
+        raise RuntimeError(f"no {context!r} check exists on exact PR head {sha}")
+    latest_check = max(matching_checks, key=lambda c: int(c.get("id", 0)))
+    if latest_check.get("status") != "completed" or latest_check.get("conclusion") != "success":
+        raise RuntimeError(
+            f"latest {context!r} check on exact PR head is "
+            f"{latest_check.get('status')}/{latest_check.get('conclusion')}; refusing stale success"
+        )
 
     # Preserve Description, Homepage, Topics, Actions enablement, secrets, variables,
     # App installations, collaborators, and all unspecified repository features.
@@ -151,20 +157,27 @@ def main():
     types = {rule.get("type") for rule in final_ruleset.get("rules", [])}
     required_contexts = []
     pull_request_parameters = {}
+    strict_status_checks = False
     for rule in final_ruleset.get("rules", []):
         if rule.get("type") == "required_status_checks":
-            required_contexts = [x.get("context") for x in rule.get("parameters", {}).get("required_status_checks", [])]
+            status_parameters = rule.get("parameters", {})
+            required_contexts = [x.get("context") for x in status_parameters.get("required_status_checks", [])]
+            strict_status_checks = status_parameters.get("strict_required_status_checks_policy") is True
         if rule.get("type") == "pull_request":
             pull_request_parameters = rule.get("parameters", {})
-    include = final_ruleset.get("conditions", {}).get("ref_name", {}).get("include", [])
-    if final_ruleset.get("enforcement") != "active" or "refs/heads/main" not in include:
-        raise RuntimeError("ruleset read-back is not active on main")
+    ref_conditions = final_ruleset.get("conditions", {}).get("ref_name", {})
+    include = ref_conditions.get("include", [])
+    exclude = ref_conditions.get("exclude", [])
+    if final_ruleset.get("enforcement") != "active" or include != ["refs/heads/main"] or exclude:
+        raise RuntimeError("ruleset read-back is not active exclusively on main")
     if final_ruleset.get("bypass_actors", []):
         raise RuntimeError("ruleset read-back contains unexpected bypass actors")
     if not {"deletion","non_fast_forward","required_linear_history","pull_request","required_status_checks"}.issubset(types):
         raise RuntimeError("ruleset read-back is missing mandatory rules")
     if context not in required_contexts:
         raise RuntimeError("exact aggregate check is not required by the ruleset")
+    if not strict_status_checks:
+        raise RuntimeError("ruleset does not require strict up-to-date status checks")
     if pull_request_parameters.get("required_approving_review_count") != 0:
         raise RuntimeError("ruleset unexpectedly requires human approvals")
     if pull_request_parameters.get("required_review_thread_resolution") is not True:
@@ -173,6 +186,7 @@ def main():
             and final_repo.get("allow_merge_commit") is False
             and final_repo.get("allow_rebase_merge") is False
             and final_repo.get("delete_branch_on_merge") is True
+            and final_repo.get("allow_auto_merge") is False
             and final_repo.get("has_discussions") is True):
         raise RuntimeError("repository settings read-back does not match desired baseline")
     if not (final_actions.get("default_workflow_permissions") == "read"
