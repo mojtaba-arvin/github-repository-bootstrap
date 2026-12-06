@@ -2,6 +2,7 @@
   "schema_version": 1,
   "repository": "mojtaba-arvin/github-repository-bootstrap",
   "default_branch": "main",
+  "profile": "standard-agent",
   "creation": {
     "method": "owner-created",
     "template": {
@@ -17,8 +18,7 @@
     "source_path": "skills/github-repository-bootstrap",
     "source_commit": "25ec1d693b8c925dcb2f510def1c7b6362da51be",
     "owner_settings_script": "scripts/github-repository-bootstrap/bootstrap.sh",
-    "owner_settings_script_version": 1,
-    "profile": "standard-agent"
+    "owner_settings_script_version": 1
   },
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
