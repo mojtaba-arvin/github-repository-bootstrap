@@ -42,7 +42,7 @@ class ProjectsV2InstallationTests(unittest.TestCase):
         self.assertIn("name: github-admin", workflow)
         self.assertIn("secrets.GATEWAY_PROJECTS_TOKEN", workflow)
         self.assertIn("github.actor_id == '41898282'", workflow)
-        self.assertIn("agent-project-v2:v1", workflow)
+        self.assertIn("from gateway.projects_v2 import parse_project_v2_request", workflow)
 
 
 if __name__ == "__main__":
