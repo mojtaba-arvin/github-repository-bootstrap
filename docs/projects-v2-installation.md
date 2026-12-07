@@ -34,7 +34,7 @@ agent-project-v2:v1
   "operation": "project.create_and_populate",
   "title": "Repository Engineering Lifecycle Manager",
   "description": "Plan and deliver the repository engineering lifecycle roadmap.",
-  "issue_numbers": [19, 20, 21, 22, 23, 24, 25, 26, 27, 29]
+  "issue_numbers": [19, 20, 21, 22, 23, 24, 25, 26, 27]
 }
 ```
 
