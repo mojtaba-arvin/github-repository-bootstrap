@@ -163,11 +163,20 @@
     "operation": "project.create_and_populate",
     "project_owner": "mojtaba-arvin",
     "policy_enabled": false,
-    "state": "INSTALLED_DISABLED_PENDING_ENVIRONMENT_AND_TOKEN",
-    "required_environment": "github-admin",
-    "required_secret": "GATEWAY_PROJECTS_TOKEN",
-    "required_token_scopes": [
-      "project"
-    ]
+    "state": "APP_AUTH_PERMISSION_INHERITANCE_FIX_PENDING",
+    "required_environment": "github-agent-gateway/github-admin",
+    "required_secret": null,
+    "required_token_scopes": [],
+    "gateway_execution": {
+      "repository": "mojtaba-arvin/github-agent-gateway",
+      "workflow": ".github/workflows/projects-v2-app.yml",
+      "implementation_pr": 111,
+      "permission_fix_pr": 114,
+      "target_repository": "mojtaba-arvin/github-repository-bootstrap",
+      "token_scope": "single-repository-installation-token",
+      "real_run_id": 47785861630,
+      "real_run_conclusion": "failure",
+      "real_run_failure": "createProjectV2 permission denied after token was narrowed to Issues:read; no Project created"
+    }
   }
 }
