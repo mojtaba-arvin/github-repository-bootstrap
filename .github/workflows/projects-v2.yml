@@ -40,12 +40,15 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GATEWAY_SOURCE_SHA: 669302ed871bc5d2f067feb621de4bf98dc3831c
+  GATEWAY_SOURCE_SHA: 031b5c726ae111369a7f9fbd03f9dc7f37600fbf
 
 jobs:
   preview:
     if: >-
-      github.event_name == 'issues' || github.event_name == 'issue_comment'
+      (github.event_name == 'issues' && contains(github.event.issue.body, 'agent-project-v2:v1')) ||
+      (github.event_name == 'issue_comment' &&
+       github.event.issue.pull_request == null &&
+       contains(github.event.comment.body, 'agent-project-v2:v1'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -67,7 +70,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "${GATEWAY_SOURCE_SHA}" != "669302ed871bc5d2f067feb621de4bf98dc3831c"
+          test "${GATEWAY_SOURCE_SHA}" != "031b5c726ae111369a7f9fbd03f9dc7f37600fbf"
           git init gateway-src
           git -C gateway-src remote add origin https://github.com/mojtaba-arvin/github-agent-gateway.git
           git -C gateway-src fetch --quiet --depth=1 origin "$GATEWAY_SOURCE_SHA"
@@ -172,7 +175,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "${GATEWAY_SOURCE_SHA}" != "669302ed871bc5d2f067feb621de4bf98dc3831c"
+          test "${GATEWAY_SOURCE_SHA}" != "031b5c726ae111369a7f9fbd03f9dc7f37600fbf"
           git init gateway-src
           git -C gateway-src remote add origin https://github.com/mojtaba-arvin/github-agent-gateway.git
           git -C gateway-src fetch --quiet --depth=1 origin "$GATEWAY_SOURCE_SHA"
