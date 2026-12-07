@@ -184,11 +184,11 @@
     "request_marker": "gateway-project-v2-remote:v1",
     "legacy_target_workflow": "REMOVED",
     "credential_custody": {
-      "gateway_app_private_key": "github-agent-gateway/github-admin",
       "app_jwt": "gateway-workflow-only",
       "app_installation_token": "gateway-workflow-only",
       "project_pat": "GATEWAY_PROJECTS_TOKEN in github-agent-gateway/github-admin only",
-      "target_repository_receives_credentials": false
+      "target_repository_receives_credentials": false,
+      "app_key_custody": "github-agent-gateway/github-admin"
     }
   }
 }
