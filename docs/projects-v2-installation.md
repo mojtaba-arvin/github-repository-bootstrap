@@ -52,6 +52,6 @@ It does not guess priority or status values. Those remain project-management dec
 ## Operational state
 
 - Gateway source pin: `031b5c726ae111369a7f9fbd03f9dc7f37600fbf`
-- Workflow SHA-256: `8dbb76d9c57caf92e69d8be905b8bff2c41e0251ed2ac84c65972fd279177398`
+- Workflow SHA-256: `e536dd7b1701dc1573193cb004209465fc6722a08566888da8ff73a8c11aefb6`
 - Policy SHA-256: `685582f0fef21841220a289c9b2c4984215195128bfa94810e04f12b1e72909e`
 - Runtime state: `INSTALLED_DISABLED_PENDING_ENVIRONMENT_AND_TOKEN`
