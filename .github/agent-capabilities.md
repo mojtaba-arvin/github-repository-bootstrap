@@ -45,7 +45,7 @@ The generic build task remains installed and enabled for ecosystem consistency, 
 ## GitHub Projects v2 provisioning
 
 - Status: `INSTALLED_DISABLED_PENDING_ENVIRONMENT_AND_TOKEN`
-- Gateway source commit: `031b5c726ae111369a7f9fbd03f9dc7f37600fbf`
+- Gateway source commit: `bdea40d7996a4f5482228d0d40d0d572965ac161`
 - Workflow: `.github/workflows/projects-v2.yml`
 - Protected policy: `.github/project-v2-policy.json` (`enabled: false`)
 - Operation: `project.create_and_populate`

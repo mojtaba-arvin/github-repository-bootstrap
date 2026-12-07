@@ -2,13 +2,13 @@
 
 ## Installed capability
 
-This repository carries the Gateway Projects v2 workflow from immutable Gateway commit `031b5c726ae111369a7f9fbd03f9dc7f37600fbf`.
+This repository carries the Gateway Projects v2 workflow from immutable Gateway commit `bdea40d7996a4f5482228d0d40d0d572965ac161`.
 
 - Workflow: `.github/workflows/projects-v2.yml`
 - Protected policy: `.github/project-v2-policy.json`
 - Request marker: `agent-project-v2:v1`
 - Operation: `project.create_and_populate`
-- Source: [Gateway Projects v2 implementation](https://github.com/mojtaba-arvin/github-agent-gateway/tree/031b5c726ae111369a7f9fbd03f9dc7f37600fbf)
+- Source: [Gateway Projects v2 implementation](https://github.com/mojtaba-arvin/github-agent-gateway/tree/bdea40d7996a4f5482228d0d40d0d572965ac161)
 
 The workflow is installed **disabled**. The protected policy has `enabled: false`; therefore issue/comment events cannot provision a project until the owner deliberately enables the feature after completing the credential and Environment setup below.
 
@@ -51,7 +51,7 @@ It does not guess priority or status values. Those remain project-management dec
 
 ## Operational state
 
-- Gateway source pin: `031b5c726ae111369a7f9fbd03f9dc7f37600fbf`
+- Gateway source pin: `bdea40d7996a4f5482228d0d40d0d572965ac161`
 - Workflow SHA-256: `e536dd7b1701dc1573193cb004209465fc6722a08566888da8ff73a8c11aefb6`
 - Policy SHA-256: `685582f0fef21841220a289c9b2c4984215195128bfa94810e04f12b1e72909e`
 - Runtime state: `INSTALLED_DISABLED_PENDING_ENVIRONMENT_AND_TOKEN`

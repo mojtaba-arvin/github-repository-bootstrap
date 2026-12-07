@@ -16,6 +16,9 @@ class ProjectsV2InstallationTests(unittest.TestCase):
         self.assertRegex(source_sha, r"^[0-9a-f]{40}$")
         self.assertIn(f"GATEWAY_SOURCE_SHA: {source_sha}", workflow)
         self.assertNotIn("REPLACE_WITH_MERGED_GATEWAY_COMMIT_SHA", workflow)
+        self.assertEqual(workflow.count("GATEWAY_SOURCE_SHA must be a full lowercase 40-character commit SHA"), 2)
+        self.assertEqual(workflow.count('[[ ! "${GATEWAY_SOURCE_SHA}" =~ ^[0-9a-f]{40}$ ]]'), 2)
+        self.assertEqual(workflow.count('rev-parse HEAD)" = "$GATEWAY_SOURCE_SHA"'), 2)
 
     def test_managed_path_hashes_match_installed_bytes(self):
         manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
