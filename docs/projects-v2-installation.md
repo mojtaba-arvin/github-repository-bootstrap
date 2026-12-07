@@ -2,13 +2,13 @@
 
 ## Installed capability
 
-This repository carries the Gateway Projects v2 workflow from immutable Gateway commit `84920bb83e9c02893266dba8b65f66607291645d`.
+This repository carries the Gateway Projects v2 workflow from immutable Gateway commit `669302ed871bc5d2f067feb621de4bf98dc3831c`.
 
 - Workflow: `.github/workflows/projects-v2.yml`
 - Protected policy: `.github/project-v2-policy.json`
 - Request marker: `agent-project-v2:v1`
 - Operation: `project.create_and_populate`
-- Source: [Gateway Projects v2 implementation](https://github.com/mojtaba-arvin/github-agent-gateway/tree/84920bb83e9c02893266dba8b65f66607291645d)
+- Source: [Gateway Projects v2 implementation](https://github.com/mojtaba-arvin/github-agent-gateway/tree/669302ed871bc5d2f067feb621de4bf98dc3831c)
 
 The workflow is installed **disabled**. The protected policy has `enabled: false`; therefore issue/comment events cannot provision a project until the owner deliberately enables the feature after completing the credential and Environment setup below.
 
@@ -42,7 +42,7 @@ Only open, non-PR Issues in this repository are accepted, with a maximum of 50 I
 
 ## Provisioned board structure
 
-The workflow creates a private user-owned Project v2 linked to this repository, adds the requested Issues, and creates the following single-select fields when missing:
+The workflow creates a private user-owned Project v2, adds the requested Issues from this repository, and creates the following single-select fields when missing. The Project itself is not linked to the repository's Projects tab:
 
 - Priority: P0, P1, P2, P3.
 - Workstream: Program, E1, E2, E3, E4, E5, E6, E7, E8.
@@ -51,7 +51,7 @@ It does not guess priority or status values. Those remain project-management dec
 
 ## Operational state
 
-- Gateway source pin: `84920bb83e9c02893266dba8b65f66607291645d`
+- Gateway source pin: `669302ed871bc5d2f067feb621de4bf98dc3831c`
 - Workflow SHA-256: `ba41d98eccceed98bd86ade33055b3fe576eee35787707af2c7151a9e08644b2`
 - Policy SHA-256: `685582f0fef21841220a289c9b2c4984215195128bfa94810e04f12b1e72909e`
 - Runtime state: `INSTALLED_DISABLED_PENDING_ENVIRONMENT_AND_TOKEN`
