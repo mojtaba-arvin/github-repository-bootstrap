@@ -1,77 +1,91 @@
-# Projects v2 installation in github-repository-bootstrap
+# GitHub Projects v2 integration
 
-## Installed capability
+## Canonical execution path
 
-This repository carries the Gateway Projects v2 workflow from immutable Gateway commit `bdea40d7996a4f5482228d0d40d0d572965ac161`.
+Projects v2 provisioning is a separate, explicit opt-in capability. The canonical executor runs in the public Gateway repository:
 
-- Workflow: `.github/workflows/projects-v2.yml`
-- Protected policy: `.github/project-v2-policy.json`
-- Request marker: `agent-project-v2:v1`
-- Operation: `project.create_and_populate`
-- Source: [Gateway Projects v2 implementation](https://github.com/mojtaba-arvin/github-agent-gateway/tree/bdea40d7996a4f5482228d0d40d0d572965ac161)
+- Gateway: [mojtaba-arvin/github-agent-gateway](https://github.com/mojtaba-arvin/github-agent-gateway)
+- Workflow: [`.github/workflows/projects-v2-app.yml`](https://github.com/mojtaba-arvin/github-agent-gateway/blob/main/.github/workflows/projects-v2-app.yml)
+- Reviewed implementation pin: `6299a216883f67da89a8ff3dbbdaadf20c3b4415` (Gateway PR #120 merge)
+- Request marker: `gateway-project-v2-remote:v1`
+- Gateway request issue: [Issue #109](https://github.com/mojtaba-arvin/github-agent-gateway/issues/109)
+- Target: `mojtaba-arvin/github-repository-bootstrap`, Issues #19–#27
+- Operation: fixed `project.create_and_populate`
 
-The workflow is installed **disabled**. The protected policy has `enabled: false`; therefore issue/comment events cannot provision a project until the Gateway App-authenticated execution path is implemented and verified.
+The legacy target-local workflow `.github/workflows/projects-v2.yml` has been removed. The target policy `.github/project-v2-policy.json` remains disabled as a fail-closed record (`enabled: false`). Do not restore or use the old target-local workflow.
 
-## Authentication decision (supersedes the original PAT instructions)
+## Credential custody — mandatory
 
-The original PR #98 implementation used a PAT for personal-account Projects. The corrected architecture keeps the existing GitHub App as the repository identity and uses a narrowly-scoped project-only PAT solely for personal Project v2 GraphQL mutations. The PAT is stored in Gateway, never in this consuming repository.
+**The Gateway App private key (`GATEWAY_APP_PRIVATE_KEY`) is configured and consumed only in the `mojtaba-arvin/github-agent-gateway` repository's protected `github-admin` Environment.**
 
-The account already has the GitHub App (App ID `6081322`) installed across its repositories. The App installation token is used only for Bootstrap Issue reads. GitHub's installed permission grant contains repository permissions but no Projects permission, and the real user-owned `createProjectV2` operation was denied even when the token inherited all installed permissions. The PAT is used only for personal Project v2 GraphQL operations.
+- Bootstrap and every other target repository must never receive the private key, App JWT, or Gateway App installation token.
+- The key must not appear in target repository/Environment secrets, variables, files, workflow inputs, task scripts, Issue/comments, artifacts, or logs.
+- The Gateway creates its App JWT and mints a fresh one-repository installation token inside its own protected workflow after approval. It uses that token internally to read the requested Bootstrap Issues with `Issues: read`; it does not forward the token to Bootstrap.
+- The personal-project credential exception described below is also stored only in Gateway's protected Environment. It is never configured in Bootstrap.
+- Standard Gateway task-v1 remains read-only and receives only the target repository's own `GITHUB_TOKEN`.
 
-Gateway's App-only executor was merged in [PR #111](https://github.com/mojtaba-arvin/github-agent-gateway/pull/111), but real runs confirmed the App installation cannot create a personal user-owned Project. The installed permission map and repeated denial are recorded in [run #47786684605](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47786684605). The corrected hybrid executor was merged in [PR #120](https://github.com/mojtaba-arvin/github-agent-gateway/pull/120): App installation token for repository Issue reads; project-only PAT for personal Project GraphQL. No Project was created during the App-only tests.
+## Why the existing App is not sufficient for this personal Project
 
-Security requirements:
-- Keep the App private key only in the Gateway's existing protected secret store/runtime.
-- Never expose the private key, installation token, or project PAT to this consuming repository's workflow, Preview job, PR code, issue comments, artifacts, or logs.
-- Mint a fresh, one-repository Issues:read installation token for each protected Apply; do not persist it.
-- Expose the project-only PAT only to the protected GraphQL execution step; never use it for repository API calls.
-- Preserve read-only Preview, owner-approved Apply, source-event revalidation, digest binding, and replay protection.
-- Fail closed if the existing App installation cannot perform any required user-owned Projects v2 GraphQL operation.
+This Project is owned by a personal GitHub user account, not an Organization. The actual installed App permission grant contains repository permissions but no Projects permission. The real App-only `createProjectV2` attempts were denied even after the workflow inherited all installed permissions. Evidence: [Gateway run #47786684605](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47786684605).
 
-## Required owner setup
+Do not infer that the App can manage a personal Project because GitHub's GraphQL API supports installation tokens in general. Organization Projects permission applies to organization-owned Projects; it does not grant access to this personal user-owned Project.
 
-1. Keep the Gateway repository's `github-admin` Environment as the approval boundary for Apply.
-2. Restrict Gateway deployments to protected `main` and ensure the single-maintainer approval configuration does not deadlock.
-3. Create a classic PAT with only the `project` scope and a short expiration (30 days or less).
-4. Store it as `GATEWAY_PROJECTS_TOKEN` in the Gateway repository's protected `github-admin` Environment. Do not store it in Bootstrap.
-6. Gateway PR #120 implements the hybrid credential split. After the Gateway Environment secret is configured, rerun the real Bootstrap operation and require successful private Project creation, issue addition, field creation, and read-back before marking this capability operational.
-7. Keep `.github/project-v2-policy.json` at `enabled: false` until the hybrid flow passes end-to-end. The canonical execution path is Gateway-hosted; the legacy target-local workflow remains disabled and must not be used.
+The verified implementation in [Gateway PR #120](https://github.com/mojtaba-arvin/github-agent-gateway/pull/120) therefore uses a narrowly-scoped hybrid model:
+
+1. Existing GitHub App installation token, scoped to this repository with `Issues: read`, for validating and resolving Issues #19–#27.
+2. Classic PAT with **only** the `project` scope for personal Project v2 GraphQL mutations.
+3. The PAT is stored only as `GATEWAY_PROJECTS_TOKEN` in Gateway's protected `github-admin` Environment, and is exposed only to the single Apply step that executes fixed Projects GraphQL operations.
+4. Preview receives neither credential. Neither credential is copied into Bootstrap, `commands`, task-v1, request bodies, artifacts, or logs.
+
+For an Organization-owned Project, a future explicitly tested configuration may use the App with the appropriate Organization Projects permission. Do not silently change Project ownership or reuse this personal-project assumption.
+
+## Required Gateway Environment state
+
+In `mojtaba-arvin/github-agent-gateway`:
+
+- Existing `GATEWAY_APP_ID` and `GATEWAY_APP_PRIVATE_KEY` remain in the protected `github-admin` Environment only.
+- `GATEWAY_PROJECTS_TOKEN` must be a classic PAT with exactly the `project` scope and a short expiration (30 days or less).
+- Keep the Environment's owner approval and protected-`main` deployment restriction. Ensure the single-maintainer approval configuration does not deadlock.
+- Never put any of these values in Bootstrap.
+
+The real hybrid attempt confirmed that `GATEWAY_PROJECTS_TOKEN` was missing from Gateway's Environment: [run #47787388916](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47787388916). No Project was created.
 
 ## Request format
 
+The exact request is posted as a comment on Gateway Issue #109, not in this Bootstrap repository:
+
 ```text
-agent-project-v2:v1
+gateway-project-v2-remote:v1
 {
-  "schema_version": 1,
+  "target_repository": "mojtaba-arvin/github-repository-bootstrap",
   "request_id": "project-20261207-bootstrap-01",
-  "operation": "project.create_and_populate",
   "title": "Repository Engineering Lifecycle Manager",
   "description": "Plan and deliver the repository engineering lifecycle roadmap.",
   "issue_numbers": [19, 20, 21, 22, 23, 24, 25, 26, 27]
 }
 ```
 
-Only open, non-PR Issues in this repository are accepted, with a maximum of 50 Issue numbers. Preview binds the request to the current default-branch SHA, actor/event, policy SHA, and resolved Issue node IDs.
+The current Gateway executor is intentionally allowlisted to this repository and request. It rejects arbitrary repositories, unknown fields, invalid/duplicate Issues, closed Issues, and pull requests.
 
-## Provisioned board structure
+## Expected Project structure
 
-The workflow creates a private user-owned Project v2, adds the requested Issues from this repository, and creates the following single-select fields when missing. The Project itself is not linked to the repository's Projects tab:
+The executor creates a private user-owned Project v2 and adds all nine requested Issues. It creates these single-select fields if missing:
 
-- Priority: P0, P1, P2, P3.
-- Workstream: Program, E1, E2, E3, E4, E5, E6, E7, E8.
+- **Priority:** P0, P1, P2, P3.
+- **Workstream:** Program, E1, E2, E3, E4, E5, E6, E7, E8.
 
-It does not guess priority or status values. Those remain project-management decisions.
+The Project is not linked to the repository's Projects tab. The built-in Status field remains GitHub-managed; the provisioner does not guess Issue priority or status values.
 
 ## Operational state
 
-- Gateway source pin: `bdea40d7996a4f5482228d0d40d0d572965ac161`
-- Workflow SHA-256: `e536dd7b1701dc1573193cb004209465fc6722a08566888da8ff73a8c11aefb6`
-- Policy SHA-256: `685582f0fef21841220a289c9b2c4984215195128bfa94810e04f12b1e72909e`
-- Gateway App-auth implementation: [#109](https://github.com/mojtaba-arvin/github-agent-gateway/issues/109)
-- Gateway App workflow: [projects-v2-app.yml](https://github.com/mojtaba-arvin/github-agent-gateway/blob/main/.github/workflows/projects-v2-app.yml)
 - Gateway implementation: [PR #111](https://github.com/mojtaba-arvin/github-agent-gateway/pull/111)
-- Hybrid App + project-only credential implementation: [PR #120](https://github.com/mojtaba-arvin/github-agent-gateway/pull/120)
+- Hybrid App + project-only credential correction: [PR #120](https://github.com/mojtaba-arvin/github-agent-gateway/pull/120)
+- Gateway private-key custody documentation: [PR #122](https://github.com/mojtaba-arvin/github-agent-gateway/pull/122)
 - App-only permission diagnostic: [run #47786684605](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47786684605)
+- Missing Gateway project-only secret diagnostic: [run #47787388916](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47787388916)
 - Runtime state: `HYBRID_AUTH_PENDING_GATEWAY_PROJECTS_TOKEN_AND_E2E_VERIFICATION`
+- Project created: **No**
+- Target-local privileged workflow: **Removed**
+- Target policy: **Disabled**
 
-The Project has not been created. Do not enable the policy or claim provisioning until the hybrid App + project-only PAT path passes real end-to-end read-back.
+Do not enable the target policy or claim provisioning until the Gateway-hosted hybrid flow completes successfully and reads back the Project URL, all nine Issue items, Priority/Workstream fields, and their options.
