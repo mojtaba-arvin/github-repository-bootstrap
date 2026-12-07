@@ -77,7 +77,7 @@
       "owner": "bootstrap-managed",
       "source_repository": "mojtaba-arvin/github-agent-gateway",
       "source_commit": "031b5c726ae111369a7f9fbd03f9dc7f37600fbf",
-      "sha256": "8dbb76d9c57caf92e69d8be905b8bff2c41e0251ed2ac84c65972fd279177398"
+      "sha256": "e536dd7b1701dc1573193cb004209465fc6722a08566888da8ff73a8c11aefb6"
     },
     ".github/project-v2-policy.json": {
       "owner": "bootstrap-managed",
