@@ -21,4 +21,4 @@ The repository's bootstrap manifest records immutable source pins, managed-path 
 
 ## GitHub Projects v2
 
-The repository includes an opt-in, protected Gateway workflow for creating a user-owned GitHub Projects v2 board populated with repository Issues (not linked to the repository's Projects tab). It is installed but disabled until the owner configures the protected `github-admin` Environment and the dedicated `GATEWAY_PROJECTS_TOKEN` secret. See [Projects v2 installation](docs/projects-v2-installation.md). The installed workflow and policy are pinned to Gateway commit `669302ed871bc5d2f067feb621de4bf98dc3831c`.
+The repository includes an opt-in, protected Gateway workflow for creating a user-owned GitHub Projects v2 board populated with repository Issues (not linked to the repository's Projects tab). It is installed but disabled until the owner configures the protected `github-admin` Environment and the dedicated `GATEWAY_PROJECTS_TOKEN` secret. See [Projects v2 installation](docs/projects-v2-installation.md). The installed workflow and policy are pinned to Gateway commit `031b5c726ae111369a7f9fbd03f9dc7f37600fbf`.
