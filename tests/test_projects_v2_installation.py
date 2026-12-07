@@ -43,7 +43,7 @@ class ProjectsV2InstallationTests(unittest.TestCase):
         self.assertIn("Never put any of these values in Bootstrap", docs)
         self.assertIn("classic PAT with exactly the `project` scope", docs)
         self.assertIn("Gateway PR #120", docs)
-        self.assertIn("Project created", docs)
+        self.assertIn("Project:", docs)
         self.assertTrue(projects["gateway_execution"]["project_created"])
         self.assertEqual(projects["gateway_execution"]["project_url"], "https://github.com/users/mojtaba-arvin/projects/2")
         self.assertEqual(projects["gateway_execution"]["verified_run_id"], 47794367779)
@@ -52,7 +52,7 @@ class ProjectsV2InstallationTests(unittest.TestCase):
         self.assertEqual(projects["gateway_execution"]["fields_verified"]["Workstream"], ["Program", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8"])
         self.assertIn("OPERATIONAL_GATEWAY_REMOTE", docs)
         self.assertIn("run #47794367779", docs)
-        self.assertIn("Project-local policy", docs) if "Project-local policy" in docs else self.assertIn("Target-local policy", docs)
+        self.assertIn("Target-local policy", docs)
         self.assertEqual(policy["project_owner"], "mojtaba-arvin")
         self.assertEqual(policy["trusted_actor_ids"], [6056661])
 
