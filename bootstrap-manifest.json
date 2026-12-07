@@ -72,6 +72,18 @@
     },
     "Makefile": {
       "owner": "repository-owned"
+    },
+    ".github/workflows/projects-v2.yml": {
+      "owner": "bootstrap-managed",
+      "source_repository": "mojtaba-arvin/github-agent-gateway",
+      "source_commit": "84920bb83e9c02893266dba8b65f66607291645d",
+      "sha256": "ba41d98eccceed98bd86ade33055b3fe576eee35787707af2c7151a9e08644b2"
+    },
+    ".github/project-v2-policy.json": {
+      "owner": "bootstrap-managed",
+      "source_repository": "mojtaba-arvin/github-agent-gateway",
+      "source_commit": "84920bb83e9c02893266dba8b65f66607291645d",
+      "sha256": "685582f0fef21841220a289c9b2c4984215195128bfa94810e04f12b1e72909e"
     }
   },
   "verification": {
@@ -143,5 +155,20 @@
     "release": null,
     "source_commit": null,
     "status": "NOT_APPLICABLE"
+  },
+  "projects_v2": {
+    "source_repository": "mojtaba-arvin/github-agent-gateway",
+    "source_commit": "84920bb83e9c02893266dba8b65f66607291645d",
+    "workflow_source": "templates/projects-v2.yml",
+    "operation": "project.create_and_populate",
+    "project_owner": "mojtaba-arvin",
+    "policy_enabled": false,
+    "state": "INSTALLED_DISABLED_PENDING_ENVIRONMENT_AND_TOKEN",
+    "required_environment": "github-admin",
+    "required_secret": "GATEWAY_PROJECTS_TOKEN",
+    "required_token_scopes": [
+      "project",
+      "public_repo"
+    ]
   }
 }
