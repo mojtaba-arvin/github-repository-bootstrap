@@ -6,7 +6,7 @@ Projects v2 provisioning is a separate, explicit opt-in capability. The canonica
 
 - Gateway: [mojtaba-arvin/github-agent-gateway](https://github.com/mojtaba-arvin/github-agent-gateway)
 - Workflow: [`.github/workflows/projects-v2-app.yml`](https://github.com/mojtaba-arvin/github-agent-gateway/blob/main/.github/workflows/projects-v2-app.yml)
-- Reviewed implementation pin: `6299a216883f67da89a8ff3dbbdaadf20c3b4415` (Gateway PR #120 merge)
+- Reviewed implementation pin: `aa7e0211b966ab323d0593face246aa57691625c` (Gateway main SHA used by the successful end-to-end run)
 - Request marker: `gateway-project-v2-remote:v1`
 - Gateway request issue: [Issue #109](https://github.com/mojtaba-arvin/github-agent-gateway/issues/109)
 - Target: `mojtaba-arvin/github-repository-bootstrap`, Issues #19–#27
@@ -48,7 +48,7 @@ In `mojtaba-arvin/github-agent-gateway`:
 - Keep the Environment's owner approval and protected-`main` deployment restriction. Ensure the single-maintainer approval configuration does not deadlock.
 - Never put any of these values in Bootstrap.
 
-The real hybrid attempt confirmed that `GATEWAY_PROJECTS_TOKEN` was missing from Gateway's Environment: [run #47787388916](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47787388916). No Project was created.
+The project-only credential was configured in Gateway's protected Environment and used successfully in [end-to-end run #47794367779](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47794367779). The secret value is never exposed in logs or copied into Bootstrap.
 
 ## Request format
 
@@ -78,14 +78,26 @@ The Project is not linked to the repository's Projects tab. The built-in Status 
 
 ## Operational state
 
+<badge color="success">Operational — Gateway-hosted provisioning verified</badge>
+
 - Gateway implementation: [PR #111](https://github.com/mojtaba-arvin/github-agent-gateway/pull/111)
 - Hybrid App + project-only credential correction: [PR #120](https://github.com/mojtaba-arvin/github-agent-gateway/pull/120)
 - Gateway private-key custody documentation: [PR #122](https://github.com/mojtaba-arvin/github-agent-gateway/pull/122)
-- App-only permission diagnostic: [run #47786684605](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47786684605)
-- Missing Gateway project-only secret diagnostic: [run #47787388916](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47787388916)
-- Runtime state: `HYBRID_AUTH_PENDING_GATEWAY_PROJECTS_TOKEN_AND_E2E_VERIFICATION`
-- Project created: **No**
+- Defensive Project field-union handling: [PR #124](https://github.com/mojtaba-arvin/github-agent-gateway/pull/124)
+- Project field-union read-back query: [PR #126](https://github.com/mojtaba-arvin/github-agent-gateway/pull/126)
+- Project field-creation mutation response: [PR #128](https://github.com/mojtaba-arvin/github-agent-gateway/pull/128)
+- Successful end-to-end execution and read-back: [run #47794367779](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47794367779)
+- Gateway main SHA used by that run: `aa7e0211b966ab323d0593face246aa57691625c`
+- Project: [Repository Engineering Lifecycle Manager](https://github.com/users/mojtaba-arvin/projects/2)
+- Project number: `2`; owner: `mojtaba-arvin`; visibility: private
+- Issues verified by read-back: **#19, #20, #21, #22, #23, #24, #25, #26, #27** (9/9)
+- **Priority** field verified: `P0`, `P1`, `P2`, `P3`
+- **Workstream** field verified: `Program`, `E1`, `E2`, `E3`, `E4`, `E5`, `E6`, `E7`, `E8`
+- Runtime state: `OPERATIONAL_GATEWAY_REMOTE`
 - Target-local privileged workflow: **Removed**
-- Target policy: **Disabled**
+- Target-local policy: **Disabled intentionally**; the only supported execution path is the allowlisted Gateway-hosted workflow. Do not restore or enable a target-local privileged workflow.
 
-Do not enable the target policy or claim provisioning until the Gateway-hosted hybrid flow completes successfully and reads back the Project URL, all nine Issue items, Priority/Workstream fields, and their options.
+The successful run completed the Gateway Apply job. The executor re-read the Project and verified the requested nine Issues and both single-select fields/options before returning success. The built-in Status field remains GitHub-managed. The Project is private and is not linked to the repository's Projects tab.
+
+Credential custody remains unchanged: the Gateway App private key and the project-only PAT remain only in the Gateway repository's protected `github-admin` Environment. Bootstrap receives no Gateway credentials.
+
