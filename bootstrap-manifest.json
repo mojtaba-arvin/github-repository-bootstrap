@@ -76,13 +76,13 @@
     ".github/workflows/projects-v2.yml": {
       "owner": "bootstrap-managed",
       "source_repository": "mojtaba-arvin/github-agent-gateway",
-      "source_commit": "031b5c726ae111369a7f9fbd03f9dc7f37600fbf",
-      "sha256": "e536dd7b1701dc1573193cb004209465fc6722a08566888da8ff73a8c11aefb6"
+      "source_commit": "bdea40d7996a4f5482228d0d40d0d572965ac161",
+      "sha256": "651575ccbab8b85d0a515ea8bde350b90297d7e9c05f86603d34bb8cc2813556"
     },
     ".github/project-v2-policy.json": {
       "owner": "bootstrap-managed",
       "source_repository": "mojtaba-arvin/github-agent-gateway",
-      "source_commit": "031b5c726ae111369a7f9fbd03f9dc7f37600fbf",
+      "source_commit": "bdea40d7996a4f5482228d0d40d0d572965ac161",
       "sha256": "685582f0fef21841220a289c9b2c4984215195128bfa94810e04f12b1e72909e"
     }
   },
@@ -158,7 +158,7 @@
   },
   "projects_v2": {
     "source_repository": "mojtaba-arvin/github-agent-gateway",
-    "source_commit": "031b5c726ae111369a7f9fbd03f9dc7f37600fbf",
+    "source_commit": "bdea40d7996a4f5482228d0d40d0d572965ac161",
     "workflow_source": "templates/projects-v2.yml",
     "operation": "project.create_and_populate",
     "project_owner": "mojtaba-arvin",
