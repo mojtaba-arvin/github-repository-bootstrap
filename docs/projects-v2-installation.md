@@ -10,19 +10,33 @@ This repository carries the Gateway Projects v2 workflow from immutable Gateway 
 - Operation: `project.create_and_populate`
 - Source: [Gateway Projects v2 implementation](https://github.com/mojtaba-arvin/github-agent-gateway/tree/bdea40d7996a4f5482228d0d40d0d572965ac161)
 
-The workflow is installed **disabled**. The protected policy has `enabled: false`; therefore issue/comment events cannot provision a project until the owner deliberately enables the feature after completing the credential and Environment setup below.
+The workflow is installed **disabled**. The protected policy has `enabled: false`; therefore issue/comment events cannot provision a project until the Gateway App-authenticated execution path is implemented and verified.
 
-## Required owner setup before enabling
+## Authentication decision (supersedes the original PAT instructions)
 
-1. In GitHub Settings, create or inspect the `github-admin` Environment for this repository.
-2. Configure required reviewers to include the repository owner, enable Prevent self-review, and restrict deployments to the protected `main` branch only.
-3. Create a classic personal access token with only the `project` scope. GitHub currently does not support fine-grained PAT access to user-account-owned Projects. This board will contain Issues from this repository but will not be linked to the repository's Projects tab; therefore no repository Contents permission or `public_repo` scope is needed. Do not add `public_repo`, `repo`, `workflow`, `admin:org`, or unrelated scopes.
-4. Add it as the Environment secret `GATEWAY_PROJECTS_TOKEN`. Never put it in Issues, repository files, workflow inputs, or ChatGPT.
-5. Verify the Environment protection and secret configuration in GitHub Settings.
-6. In a separate PR, change only `enabled: false` to `enabled: true` in `.github/project-v2-policy.json`.
-7. Submit an `agent-project-v2:v1` request and inspect the preview. Approve only the corresponding protected apply run.
+The original PR #98 implementation required a classic PAT in the consuming repository's `github-admin` Environment. That is not the accepted long-term architecture and must not be provisioned.
 
-The capability must be treated as `INSTALLED_DISABLED` until these steps are complete. Installation does not prove that the Environment is protected, that the secret exists, or that a Project was created.
+The account already has the GitHub App (App ID `6081322`) installed across its repositories. Projects v2 GraphQL supports GitHub App installation access tokens as well as classic PATs. The Gateway must mint a short-lived installation access token at Apply runtime, using its existing App identity and protected private key. The installation token must never be stored as a long-lived Environment secret.
+
+Gateway implementation and real-permission verification are tracked in [github-agent-gateway #109](https://github.com/mojtaba-arvin/github-agent-gateway/issues/109).
+
+Security requirements:
+- Keep the App private key only in the Gateway's existing protected secret store/runtime.
+- Never expose the private key or installation token to this consuming repository's workflow, Preview job, PR code, issue comments, artifacts, or logs.
+- Do not create or use a classic PAT or fine-grained PAT as a fallback.
+- Mint a fresh, narrowly scoped installation token for each protected Apply; do not persist it.
+- Preserve read-only Preview, owner-approved Apply, source-event revalidation, digest binding, and replay protection.
+- Fail closed if the existing App installation cannot perform any required user-owned Projects v2 GraphQL operation.
+
+## Required owner setup
+
+1. Keep the `github-admin` Environment as the approval boundary for the Apply operation.
+2. Restrict deployments to the protected `main` branch.
+3. For this single-maintainer personal repository, `prevent_self_review=false` is required unless another authorized reviewer is configured; otherwise provisioning would deadlock.
+4. Do **not** create `GATEWAY_PROJECTS_TOKEN` and do not create a PAT for this capability.
+5. Wait for Gateway #109 to implement and verify App installation-token execution and the Gateway-to-Gateway invocation contract.
+6. Only after that implementation is merged and a real private user-owned Project v2 end-to-end test passes, update this workflow/template to remove the obsolete PAT dependency.
+7. Keep `.github/project-v2-policy.json` at `enabled: false` until the replacement path is installed and verified.
 
 ## Request format
 
@@ -54,4 +68,7 @@ It does not guess priority or status values. Those remain project-management dec
 - Gateway source pin: `bdea40d7996a4f5482228d0d40d0d572965ac161`
 - Workflow SHA-256: `e536dd7b1701dc1573193cb004209465fc6722a08566888da8ff73a8c11aefb6`
 - Policy SHA-256: `685582f0fef21841220a289c9b2c4984215195128bfa94810e04f12b1e72909e`
-- Runtime state: `INSTALLED_DISABLED_PENDING_ENVIRONMENT_AND_TOKEN`
+- Gateway App-auth implementation: [#109](https://github.com/mojtaba-arvin/github-agent-gateway/issues/109)
+- Runtime state: `INSTALLED_DISABLED_PENDING_GATEWAY_APP_AUTH_AND_E2E_VERIFICATION`
+
+The Project has not been created. Do not enable the policy or claim provisioning until the App-authenticated path passes real end-to-end read-back.
