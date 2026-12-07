@@ -73,12 +73,6 @@
     "Makefile": {
       "owner": "repository-owned"
     },
-    ".github/workflows/projects-v2.yml": {
-      "owner": "bootstrap-managed",
-      "source_repository": "mojtaba-arvin/github-agent-gateway",
-      "source_commit": "bdea40d7996a4f5482228d0d40d0d572965ac161",
-      "sha256": "651575ccbab8b85d0a515ea8bde350b90297d7e9c05f86603d34bb8cc2813556"
-    },
     ".github/project-v2-policy.json": {
       "owner": "bootstrap-managed",
       "source_repository": "mojtaba-arvin/github-agent-gateway",
@@ -158,8 +152,8 @@
   },
   "projects_v2": {
     "source_repository": "mojtaba-arvin/github-agent-gateway",
-    "source_commit": "bdea40d7996a4f5482228d0d40d0d572965ac161",
-    "workflow_source": "templates/projects-v2.yml",
+    "source_commit": "6299a216883f67da89a8ff3dbbdaadf20c3b4415",
+    "workflow_source": ".github/workflows/projects-v2-app.yml",
     "operation": "project.create_and_populate",
     "project_owner": "mojtaba-arvin",
     "policy_enabled": false,
@@ -184,7 +178,17 @@
       "implementation_pr": 111,
       "hybrid_auth_pr": 120,
       "app_only_permission_diagnostic_run": 47786684605,
-      "project_created": false
+      "project_created": false,
+      "source_commit": "6299a216883f67da89a8ff3dbbdaadf20c3b4415"
+    },
+    "request_marker": "gateway-project-v2-remote:v1",
+    "legacy_target_workflow": "REMOVED",
+    "credential_custody": {
+      "gateway_app_private_key": "github-agent-gateway/github-admin",
+      "app_jwt": "gateway-workflow-only",
+      "app_installation_token": "gateway-workflow-only",
+      "project_pat": "GATEWAY_PROJECTS_TOKEN in github-agent-gateway/github-admin only",
+      "target_repository_receives_credentials": false
     }
   }
 }
