@@ -16,7 +16,7 @@ The workflow is installed **disabled**. The protected policy has `enabled: false
 
 1. In GitHub Settings, create or inspect the `github-admin` Environment for this repository.
 2. Configure required reviewers to include the repository owner, enable Prevent self-review, and restrict deployments to the protected `main` branch only.
-3. Create a classic personal access token with only `project` and `public_repo` scopes. This is required for a user-owned Projects v2 board linked to this public repository. Do not add `repo`, `workflow`, `admin:org`, or unrelated scopes.
+3. Create a classic personal access token with only the `project` scope. GitHub currently does not support fine-grained PAT access to user-account-owned Projects. This board will contain Issues from this repository but will not be linked to the repository's Projects tab; therefore no repository Contents permission or `public_repo` scope is needed. Do not add `public_repo`, `repo`, `workflow`, `admin:org`, or unrelated scopes.
 4. Add it as the Environment secret `GATEWAY_PROJECTS_TOKEN`. Never put it in Issues, repository files, workflow inputs, or ChatGPT.
 5. Verify the Environment protection and secret configuration in GitHub Settings.
 6. In a separate PR, change only `enabled: false` to `enabled: true` in `.github/project-v2-policy.json`.
@@ -52,6 +52,6 @@ It does not guess priority or status values. Those remain project-management dec
 ## Operational state
 
 - Gateway source pin: `669302ed871bc5d2f067feb621de4bf98dc3831c`
-- Workflow SHA-256: `ba41d98eccceed98bd86ade33055b3fe576eee35787707af2c7151a9e08644b2`
+- Workflow SHA-256: `415023ae38cc9ed8c1817019aebdbf8c2146e76a9adfad4b65bd3c190652c41f`
 - Policy SHA-256: `685582f0fef21841220a289c9b2c4984215195128bfa94810e04f12b1e72909e`
 - Runtime state: `INSTALLED_DISABLED_PENDING_ENVIRONMENT_AND_TOKEN`
