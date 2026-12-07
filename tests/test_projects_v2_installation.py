@@ -49,6 +49,8 @@ class ProjectsV2InstallationTests(unittest.TestCase):
         self.assertIn("from gateway.projects_v2 import parse_project_v2_request", workflow)
         self.assertNotIn("repositoryId", workflow)
         self.assertNotIn("public_repo", workflow)
+        self.assertIn("agent-project-v2:v1", workflow)
+        self.assertIn("github.event.issue.pull_request == null", workflow)
 
 
 if __name__ == "__main__":
