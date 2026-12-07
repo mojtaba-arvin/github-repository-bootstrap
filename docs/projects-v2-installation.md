@@ -14,29 +14,28 @@ The workflow is installed **disabled**. The protected policy has `enabled: false
 
 ## Authentication decision (supersedes the original PAT instructions)
 
-The original PR #98 implementation required a classic PAT in the consuming repository's `github-admin` Environment. That is not the accepted long-term architecture and must not be provisioned.
+The original PR #98 implementation used a PAT for personal-account Projects. The corrected architecture keeps the existing GitHub App as the repository identity and uses a narrowly-scoped project-only PAT solely for personal Project v2 GraphQL mutations. The PAT is stored in Gateway, never in this consuming repository.
 
-The account already has the GitHub App (App ID `6081322`) installed across its repositories. Projects v2 GraphQL supports GitHub App installation access tokens as well as classic PATs. The Gateway must mint a short-lived installation access token at Apply runtime, using its existing App identity and protected private key. The installation token must never be stored as a long-lived Environment secret.
+The account already has the GitHub App (App ID `6081322`) installed across its repositories. The App installation token is used only for Bootstrap Issue reads. GitHub's installed permission grant contains repository permissions but no Projects permission, and the real user-owned `createProjectV2` operation was denied even when the token inherited all installed permissions. The PAT is used only for personal Project v2 GraphQL operations.
 
-Gateway implementation was merged in [github-agent-gateway PR #111](https://github.com/mojtaba-arvin/github-agent-gateway/pull/111). The first real run against this Bootstrap repository minted the installation token and resolved all nine Issues, but the Projects creation mutation was rejected because the workflow narrowed the token to Issues:read. The permission-inheritance correction is tracked in [Gateway PR #114](https://github.com/mojtaba-arvin/github-agent-gateway/pull/114) and [Issue #113](https://github.com/mojtaba-arvin/github-agent-gateway/issues/113). The failed run created no Project: https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47785861630.
+Gateway's App-only executor was merged in [PR #111](https://github.com/mojtaba-arvin/github-agent-gateway/pull/111), but real runs confirmed the App installation cannot create a personal user-owned Project. The installed permission map and repeated denial are recorded in [run #47786684605](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47786684605). The corrected hybrid executor was merged in [PR #120](https://github.com/mojtaba-arvin/github-agent-gateway/pull/120): App installation token for repository Issue reads; project-only PAT for personal Project GraphQL. No Project was created during the App-only tests.
 
 Security requirements:
 - Keep the App private key only in the Gateway's existing protected secret store/runtime.
-- Never expose the private key or installation token to this consuming repository's workflow, Preview job, PR code, issue comments, artifacts, or logs.
-- Do not create or use a classic PAT or fine-grained PAT as a fallback.
-- Mint a fresh, narrowly scoped installation token for each protected Apply; do not persist it.
+- Never expose the private key, installation token, or project PAT to this consuming repository's workflow, Preview job, PR code, issue comments, artifacts, or logs.
+- Mint a fresh, one-repository Issues:read installation token for each protected Apply; do not persist it.
+- Expose the project-only PAT only to the protected GraphQL execution step; never use it for repository API calls.
 - Preserve read-only Preview, owner-approved Apply, source-event revalidation, digest binding, and replay protection.
 - Fail closed if the existing App installation cannot perform any required user-owned Projects v2 GraphQL operation.
 
 ## Required owner setup
 
-1. Keep the `github-admin` Environment as the approval boundary for the Apply operation.
-2. Restrict deployments to the protected `main` branch.
-3. For this single-maintainer personal repository, `prevent_self_review=false` is required unless another authorized reviewer is configured; otherwise provisioning would deadlock.
-4. Do **not** create `GATEWAY_PROJECTS_TOKEN` and do not create a PAT for this capability.
-5. Wait for Gateway PR #114 to merge; it removes the explicit token permission override while preserving the one-repository restriction.
-6. After PR #114 merges, rerun the real Bootstrap operation. Require successful private Project creation, issue addition, field creation, and read-back before marking this capability operational.
-7. Keep `.github/project-v2-policy.json` at `enabled: false`; the canonical execution path is Gateway-hosted and uses Gateway's existing `github-admin` Environment. The legacy target-local workflow remains disabled and must not be used.
+1. Keep the Gateway repository's `github-admin` Environment as the approval boundary for Apply.
+2. Restrict Gateway deployments to protected `main` and ensure the single-maintainer approval configuration does not deadlock.
+3. Create a classic PAT with only the `project` scope and a short expiration (30 days or less).
+4. Store it as `GATEWAY_PROJECTS_TOKEN` in the Gateway repository's protected `github-admin` Environment. Do not store it in Bootstrap.
+6. Gateway PR #120 implements the hybrid credential split. After the Gateway Environment secret is configured, rerun the real Bootstrap operation and require successful private Project creation, issue addition, field creation, and read-back before marking this capability operational.
+7. Keep `.github/project-v2-policy.json` at `enabled: false` until the hybrid flow passes end-to-end. The canonical execution path is Gateway-hosted; the legacy target-local workflow remains disabled and must not be used.
 
 ## Request format
 
@@ -71,7 +70,8 @@ It does not guess priority or status values. Those remain project-management dec
 - Gateway App-auth implementation: [#109](https://github.com/mojtaba-arvin/github-agent-gateway/issues/109)
 - Gateway App workflow: [projects-v2-app.yml](https://github.com/mojtaba-arvin/github-agent-gateway/blob/main/.github/workflows/projects-v2-app.yml)
 - Gateway implementation: [PR #111](https://github.com/mojtaba-arvin/github-agent-gateway/pull/111)
-- Permission inheritance correction: [PR #114](https://github.com/mojtaba-arvin/github-agent-gateway/pull/114)
-- Runtime state: `APP_AUTH_PERMISSION_INHERITANCE_FIX_PENDING`
+- Hybrid App + project-only credential implementation: [PR #120](https://github.com/mojtaba-arvin/github-agent-gateway/pull/120)
+- App-only permission diagnostic: [run #47786684605](https://github.com/mojtaba-arvin/github-agent-gateway/actions/runs/47786684605)
+- Runtime state: `HYBRID_AUTH_PENDING_GATEWAY_PROJECTS_TOKEN_AND_E2E_VERIFICATION`
 
-The Project has not been created. Do not enable the policy or claim provisioning until the App-authenticated path passes real end-to-end read-back.
+The Project has not been created. Do not enable the policy or claim provisioning until the hybrid App + project-only PAT path passes real end-to-end read-back.
