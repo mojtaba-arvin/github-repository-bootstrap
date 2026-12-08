@@ -3,11 +3,24 @@
   "policy_id": "engineering-baseline",
   "policy_version": "1.0.0",
   "issue_quality": {
-    "required_for_nontrivial_changes": ["problem", "context", "expected_outcome", "acceptance_criteria", "constraints", "validation_method"],
+    "required_for_nontrivial_changes": [
+      "problem",
+      "context",
+      "expected_outcome",
+      "acceptance_criteria",
+      "constraints",
+      "validation_method"
+    ],
     "trivial_change_exemption": true
   },
   "pull_request_quality": {
-    "required_for_nontrivial_changes": ["problem_or_requirement", "approach", "changes", "validation_evidence", "risks_and_limitations"],
+    "required_for_nontrivial_changes": [
+      "problem_or_requirement",
+      "approach",
+      "changes",
+      "validation_evidence",
+      "risks_and_limitations"
+    ],
     "issue_linking": "when_required_by_target_policy_or_material_scope"
   },
   "evidence": {
@@ -17,7 +30,13 @@
   },
   "architecture": {
     "record_material_boundary_decisions": true,
-    "decision_record_fields": ["context", "decision", "alternatives", "consequences", "status"]
+    "decision_record_fields": [
+      "context",
+      "decision",
+      "alternatives",
+      "consequences",
+      "status"
+    ]
   },
   "provenance": {
     "preserve_contributor_and_source_attribution": true,
