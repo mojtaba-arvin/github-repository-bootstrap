@@ -184,7 +184,7 @@ class ManifestStateTests(unittest.TestCase):
                 )
             if f"/contents/{missing_path}?" in endpoint:
                 return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
-            return subprocess.CompletedProcess(args, 1, "", "HTTP 403: Forbidden")
+            return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
 
         with patch("manifest_state.subprocess.run", side_effect=fake_run) as mocked:
             snapshot = observe_repository(MANIFEST, repository)
