@@ -1,25 +1,28 @@
 # github-repository-bootstrap
 
-A repository for the implementation and documentation of GitHub repository bootstrap automation.
+A public repository for the implementation and documentation of GitHub repository bootstrap automation.
 
-## Governance
+## Governance and policy
 
 - [Branch naming policy](docs/branch-naming-policy.md)
 - [Commit message policy](docs/commit-message-policy.md)
 - [Repository governance and bootstrap state](docs/repository-governance.md)
 - [Ecosystem architecture and trust boundaries](docs/ecosystem-architecture.md)
 - [Portable Engineering Baseline v1](policies/engineering-baseline/v1/README.md)
+- [Public project-template payload](templates/github-project-template/README.md)
 - [Contributor guide](CONTRIBUTING.md)
 
-The repository uses issue-linked human branches, Conventional Commit messages, a PR-time policy gate, and the standard read-only GitHub Agent Gateway. Repository-level protection settings are applied separately by the authenticated owner bootstrap script and are not considered active until read-back verification succeeds.
+The portable engineering baseline defines the public policy contract for non-trivial Issues and PRs, exact-head evidence, architecture decisions, provenance, and security/licensing boundaries. Dataset readiness is advisory and never a product merge gate.
 
-The portable engineering baseline defines the public policy contract for non-trivial Issues and PRs, exact-head evidence, architecture decisions, provenance, and security/licensing boundaries. It is intentionally separate from GitHub branch/ruleset administration and from private agent-invoked skills. Dataset readiness is advisory and never a product merge gate.
+The project-template payload under `templates/github-project-template/` is the public-safe starter source for new repositories. It includes the policy package, target-local configuration, policy-aware Issue/PR templates, and self-contained agent instructions. It contains no private Skills or orchestration. The owner-side publisher must consume this payload from an immutable Bootstrap commit and verify every generated file before claiming template publication.
 
-## Agent execution
+## Repository operations
+
+This repository uses issue-linked branches, Conventional Commit messages, a PR-time policy gate, and the standard read-only GitHub Agent Gateway. Repository-level protection settings are applied separately by the authenticated owner bootstrap script and are not considered active until read-back verification succeeds.
 
 Read [AGENTS.md](AGENTS.md) and [.github/agent-capabilities.md](.github/agent-capabilities.md). Shell/build/test execution must use this repository's own Gateway workflow when Actions are enabled; supported GitHub API operations use the connected GitHub integration directly.
 
-The repository's bootstrap manifest records immutable source pins, managed-path ownership, and verified GitHub state. The repository is owner-created rather than copied from the public project template; the template source is therefore explicitly marked not applicable.
+The repository's bootstrap manifest records immutable source pins, managed-path ownership, and verified GitHub state. This repository is owner-created rather than copied from the public project template; its own template provenance is therefore explicitly not applicable.
 
 ## GitHub Projects v2
 
