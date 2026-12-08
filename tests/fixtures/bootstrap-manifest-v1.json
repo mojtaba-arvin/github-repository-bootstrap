@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "repository": "mojtaba-arvin/github-repository-bootstrap",
+  "default_branch": "main",
+  "profile": "standard-agent",
+  "creation": {
+    "method": "owner-created"
+  },
+  "bootstrap": {
+    "owner_settings_script": "scripts/github-repository-bootstrap/bootstrap.sh",
+    "owner_settings_script_version": 1
+  },
+  "gateway": {
+    "repository": "mojtaba-arvin/github-agent-gateway",
+    "commit": "5341146785be34cdf140892a7c965c1099321fc3",
+    "enabled_task_types": [
+      "inspect",
+      "test",
+      "build"
+    ],
+    "workflow_source": "templates/target-agent-task.yml"
+  },
+  "identity": {
+    "trusted_actor_ids": []
+  },
+  "managed_paths": {
+    ".github/agent-policy.json": {
+      "owner": "bootstrap-managed",
+      "sha256": "e83d463a06b0a1f14fb030b42173af91c8628ac35cd9161feacfab95a549470c"
+    },
+    ".github/workflows/agent-task.yml": {
+      "owner": "bootstrap-managed",
+      "sha256": "c6948ac484684c8432382709bad376621454b1c071578ac594342e0b1877ff2c"
+    },
+    ".github/agent-tasks/inspect.sh": {
+      "owner": "bootstrap-managed",
+      "sha256": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619"
+    },
+    ".github/agent-tasks/test.sh": {
+      "owner": "bootstrap-managed",
+      "sha256": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9"
+    },
+    ".github/agent-tasks/build.sh": {
+      "owner": "bootstrap-managed",
+      "sha256": "75b21bd10b39d70c0f007be28003b62d3b3c9bf58b9601b0552ec0f3feb47843"
+    },
+    "AGENTS.md": {
+      "owner": "repository-owned"
+    },
+    "README.md": {
+      "owner": "repository-owned"
+    },
+    "docs/": {
+      "owner": "repository-owned"
+    },
+    "tests/": {
+      "owner": "repository-owned"
+    },
+    "scripts/github-repository-bootstrap/bootstrap.sh": {
+      "owner": "owner-managed"
+    },
+    "Makefile": {
+      "owner": "repository-owned"
+    },
+    "scripts/github-repository-bootstrap/initialize-template.sh": {
+      "owner": "repository-owned"
+    },
+    ".github/PULL_REQUEST_TEMPLATE.md": {
+      "owner": "repository-owned",
+      "sha256": "92b8dc08dbcd4b92e228ba5ca4145af825ecc015724e4588ae754f2cbf484b78"
+    },
+    ".github/ISSUE_TEMPLATE/bug_report.yml": {
+      "owner": "repository-owned",
+      "sha256": "5bbc5a4d6d8c965516eba263c833b54d8aa5ac74c50771f82266340b404301bc"
+    },
+    ".github/ISSUE_TEMPLATE/feature_request.yml": {
+      "owner": "repository-owned",
+      "sha256": "7a09f50a74ce1335a4dc7c7c852c37141dd92179c3f139b9bb63573bb5e890e5"
+    },
+    "SECURITY.md": {
+      "owner": "repository-owned",
+      "sha256": "9ff1a3e1922a0496b183a329f232084c84ea59810f7d383d08c0c67e66277db4"
+    }
+  },
+  "verification": {
+    "last_verified_at": "2026-12-06T18:42:19Z",
+    "state": "AVAILABLE_VERIFIED",
+    "evidence": {
+      "ruleset": {
+        "id": 28880281,
+        "name": "standard-main-governance",
+        "enforcement": "active",
+        "target": "refs/heads/main",
+        "bypass_actors": [],
+        "required_check": "PR gate",
+        "strict_required_status_checks": true,
+        "required_approving_reviews": 0
+      },
+      "main_branch_protected": true,
+      "discussions_enabled": true,
+      "merge_settings": {
+        "allow_squash_merge": true,
+        "allow_merge_commit": false,
+        "allow_rebase_merge": false,
+        "delete_branch_on_merge": true,
+        "allow_auto_merge": false
+      },
+      "policy_run": {
+        "id": 47686864139,
+        "head_sha": "e153b21a007a63a837a27ff2d07c10642cc0da8a",
+        "conclusion": "success"
+      },
+      "gateway_inspect_run": {
+        "id": 47686670657,
+        "request_id": "task-20261206-000005",
+        "target_sha": "bbf7d61c8c5a03c432f683eccf84252f58c5f35b",
+        "conclusion": "success"
+      },
+      "gateway_test_run": {
+        "id": 47686667308,
+        "request_id": "task-20261206-000004",
+        "target_sha": "bbf7d61c8c5a03c432f683eccf84252f58c5f35b",
+        "conclusion": "success",
+        "tests_passed": 22
+      },
+      "actions_workflow_permissions": "UNVERIFIED",
+      "classic_branch_protection_details": "UNVERIFIED",
+      "gateway_test_attempt": {
+        "run_id": 47686248050,
+        "request_id": "task-20261206-000003",
+        "target_sha": "aadcdd8e16278e6b8d461e927edde6ccbf5610d7",
+        "conclusion": "failure",
+        "reason": "UNSUPPORTED_TEST_LAYOUT",
+        "disposition": "resolved by the repository-owned Makefile test target; subsequent canonical test task succeeded"
+      },
+      "pr_gate_run": {
+        "id": 47686819588,
+        "head_sha": "3755950e42b646c09d6aaf1cf7804c780469d5ce",
+        "conclusion": "success"
+      },
+      "task_scripts": {
+        "all_three_sha256_verified": true
+      }
+    }
+  },
+  "template_provenance": {
+    "used": false,
+    "status": "OWNER_CREATED"
+  },
+  "template_distribution": {
+    "source": "repository-root",
+    "repository_template_setting": "PENDING_ENABLEMENT",
+    "copy_model": "GitHub template repository; new repository receives a fresh Git history"
+  }
+}
