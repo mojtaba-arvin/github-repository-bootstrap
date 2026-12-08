@@ -1,0 +1,27 @@
+{
+  "repository": "mojtaba-arvin/github-repository-bootstrap",
+  "default_branch": "main",
+  "observed_at": null,
+  "managed_paths": {
+    ".github/agent-policy.json": {
+      "exists": true,
+      "readable": true,
+      "sha256": "e83d463a06b0a1f14fb030b42173af91c8628ac35cd9161feacfab95a549470c"
+    },
+    ".github/workflows/agent-task.yml": {
+      "exists": true,
+      "readable": true,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    ".github/agent-tasks/inspect.sh": {
+      "exists": false,
+      "readable": true,
+      "sha256": null
+    },
+    "untracked.txt": {
+      "exists": true,
+      "readable": true,
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
+  }
+}
