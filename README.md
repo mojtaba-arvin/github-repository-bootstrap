@@ -24,6 +24,3 @@ Read [AGENTS.md](AGENTS.md) and [.github/agent-capabilities.md](.github/agent-ca
 
 The repository's bootstrap manifest records immutable source pins, managed-path ownership, and verified GitHub state. This repository is owner-created rather than copied from the public project template; its own template provenance is therefore explicitly not applicable.
 
-## GitHub Projects v2
-
-The repository includes an opt-in, protected Gateway workflow for creating a user-owned GitHub Projects v2 board populated with repository Issues (not linked to the repository's Projects tab). It is installed but disabled until the owner configures the protected `github-admin` Environment and the dedicated `GATEWAY_PROJECTS_TOKEN` secret. See [Projects v2 installation](docs/projects-v2-installation.md). The installed workflow and policy are pinned to Gateway commit `bdea40d7996a4f5482228d0d40d0d572965ac161`.
