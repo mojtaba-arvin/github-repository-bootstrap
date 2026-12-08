@@ -74,7 +74,9 @@ class GatewayInstallContractTests(unittest.TestCase):
     def test_root_guidance_routes_runner_work_to_gateway_once(self):
         guidance = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertEqual(guidance.count("## GitHub operations and repository-local execution"), 1)
-        self.assertIn("connected GitHub integration directly", guidance)
+        self.assertIn("connected GitHub integration", guidance)
+        self.assertIn("Privileged repository administration", guidance)
+        self.assertIn("use the central Gateway Issue Inbox", guidance)
         self.assertIn("target-local task-v1 workflow", guidance)
 
     def test_policy_workflow_rechecks_title_edits_and_aggregates_all_jobs(self):
@@ -121,4 +123,5 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("Organization Projects (GH-018)", architecture)
         self.assertIn("same Organization", architecture)
         self.assertIn("does not send target identifiers or task payloads", capabilities)
-        self.assertIn("private targets require a private operator-owned Gateway fork", guidance)
+        self.assertIn("private, internal, or unknown target identifiers", guidance)
+        self.assertIn("private operator-owned Gateway fork", guidance)
