@@ -29,7 +29,7 @@
   "managed_paths": {
     ".github/agent-policy.json": {
       "owner": "bootstrap-managed",
-      "sha256": "8223034dc051834872470114dc6c5e9a3e8d19cd1e6daa9f059d41add59b6b6b"
+      "sha256": "e83d463a06b0a1f14fb030b42173af91c8628ac35cd9161feacfab95a549470c"
     },
     ".github/workflows/agent-task.yml": {
       "owner": "bootstrap-managed",
@@ -69,6 +69,9 @@
       "owner": "owner-managed"
     },
     "Makefile": {
+      "owner": "repository-owned"
+    },
+    "scripts/github-repository-bootstrap/initialize-template.sh": {
       "owner": "repository-owned"
     }
   },
