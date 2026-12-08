@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +47,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["schema_version"], 1)
         self.assertEqual(manifest["profile"], "standard-agent")
+        self.assertNotIn("template", manifest)
         self.assertFalse(manifest["template_provenance"]["used"])
         self.assertEqual(manifest["template_distribution"]["source"], "repository-root")
         self.assertEqual(manifest["template_distribution"]["repository_template_setting"], "PENDING_ENABLEMENT")
@@ -98,6 +100,17 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn('manifest["verification"]', initializer)
         self.assertIn('manifest["repository"] = repository', initializer)
         self.assertIn("--apply", initializer)
+
+    def test_template_initializer_has_valid_shell_and_safe_help_mode(self):
+        script = ROOT / "scripts/github-repository-bootstrap/initialize-template.sh"
+        syntax = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
+        self.assertEqual(syntax.returncode, 0, syntax.stderr)
+        help_result = subprocess.run(["bash", str(script), "--help"], capture_output=True, text=True)
+        self.assertEqual(help_result.returncode, 0, help_result.stderr)
+        self.assertIn("--apply", help_result.stdout)
+        source = script.read_text(encoding="utf-8")
+        self.assertIn("Refusing to initialize the source template repository itself", source)
+        self.assertIn("hashlib.sha256", source)
 
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
         architecture = (ROOT / "docs/ecosystem-architecture.md").read_text(encoding="utf-8")
