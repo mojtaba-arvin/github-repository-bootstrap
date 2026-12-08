@@ -4,7 +4,19 @@
   "title": "Portable Engineering Baseline Policy",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "policy_id", "policy_version", "issue_quality", "pull_request_quality", "evidence", "architecture", "provenance", "security_and_licensing", "dataset_readiness", "inheritance"],
+  "required": [
+    "schema_version",
+    "policy_id",
+    "policy_version",
+    "issue_quality",
+    "pull_request_quality",
+    "evidence",
+    "architecture",
+    "provenance",
+    "security_and_licensing",
+    "dataset_readiness",
+    "inheritance"
+  ],
   "properties": {
     "schema_version": { "const": 1 },
     "policy_id": { "const": "engineering-baseline" },
