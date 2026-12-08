@@ -221,9 +221,9 @@ def gh_api_json(endpoint: str, *, missing_ok: bool = False) -> Any:
     )
     if result.returncode != 0:
         diagnostic = f"{result.stdout} {result.stderr}"
-        if missing_ok and re.search(r"\\b404\\b", diagnostic):
+        if missing_ok and re.search(r"\b404\b", diagnostic):
             return None
-        if re.search(r"\\b(401|403|429)\\b", diagnostic):
+        if re.search(r"\b(401|403|429)\b", diagnostic):
             raise ValueError("GitHub API denied access or rate limit was reached; no snapshot was produced")
         raise ValueError("GitHub API request failed; no observation snapshot was produced")
     try:
@@ -244,6 +244,8 @@ def observe_repository(
         raise ValueError("GitHub CLI is not authenticated; no observation snapshot was produced")
 
     repository_data = gh_api_json(f"repos/{repository}")
+    if not isinstance(repository_data, dict):
+        raise ValueError("GitHub repository metadata is malformed")
     if str(repository_data.get("full_name", "")).lower() != repository.lower():
         raise ValueError("GitHub resolved a different repository identity")
     default_branch = repository_data.get("default_branch")
@@ -251,6 +253,8 @@ def observe_repository(
         raise ValueError("GitHub repository metadata has no default branch")
     selected_ref = ref or default_branch
     commit_data = gh_api_json(f"repos/{repository}/commits/{quote(selected_ref, safe='')}")
+    if not isinstance(commit_data, dict):
+        raise ValueError("GitHub commit response is malformed")
     head_sha = commit_data.get("sha")
     if not isinstance(head_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", head_sha):
         raise ValueError("GitHub did not resolve the requested ref to an immutable commit SHA")
@@ -266,6 +270,9 @@ def observe_repository(
         file_data = gh_api_json(endpoint, missing_ok=True)
         if file_data is None:
             observed_paths[path] = {"exists": False, "readable": True, "sha256": None}
+            continue
+        if not isinstance(file_data, dict):
+            observed_paths[path] = {"exists": True, "readable": False, "sha256": None}
             continue
         encoded = file_data.get("content")
         if file_data.get("type") != "file" or file_data.get("encoding") != "base64" or not isinstance(encoded, str):
@@ -428,6 +435,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         document = load_json(args.manifest)
+        if args.write and args.command != "migrate":
+            raise ValueError("--write is valid only with the migrate command")
         if args.command == "validate":
             validate_v2(document)
             print("MANIFEST_VALID: schema_version 2")
@@ -446,8 +455,6 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 emit(migrated)
             return 0
-        if args.write:
-            raise ValueError("--write is valid only with the migrate command")
         if args.observed is None:
             raise ValueError(f"{args.command} requires --observed <snapshot.json>")
         observed = load_json(args.observed)
