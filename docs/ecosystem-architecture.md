@@ -28,7 +28,7 @@
 1. **GitHub API operations** (supported Issues, comments, files, branches, commits, and PR operations) use the connected GitHub integration directly.
 2. **Repository-local execution** (inspect, test, build, and shell-based checks) uses task-v1 in this repository's own Actions workflow. The request is a strict typed envelope; the workflow validates the numeric actor, request, immutable target SHA, and ancestry before executing one fixed repository-owned script.
 3. **Repository settings administration** is separate. The owner runs the versioned bootstrap script using an already-authenticated local `gh` session. The task workflow never receives Administration permissions, PATs, App keys, or write credentials.
-4. **Privileged Gateway operations** remain limited to the fixed operations implemented in the Gateway control plane. Do not infer repository creation, general metadata writes, or releases from task-v1.
+4. **Privileged Gateway operations** remain limited to the fixed operations implemented in the Gateway control plane. Project v2 management is a central Gateway capability, not a Bootstrap-installed target workflow. Do not infer repository creation, general metadata writes, or releases from task-v1.
 
 ## Version and ownership rules
 
