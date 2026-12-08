@@ -1,17 +1,22 @@
 from __future__ import annotations
 
 import copy
+import base64
+import hashlib
 import json
 from pathlib import Path
 import sys
 import tempfile
+import subprocess
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 from manifest_state import (  # noqa: E402
     audit_document,
     migrate_document,
+    observe_repository,
     plan_document,
     validate_v2,
     write_json_atomic,
@@ -80,6 +85,8 @@ class ManifestStateTests(unittest.TestCase):
         observed = {
             "repository": MANIFEST["repository"],
             "default_branch": MANIFEST["default_branch"],
+            "ref": "main",
+            "head_sha": "a" * 40,
             "observed_at": None,
             "managed_paths": {
                 ".github/agent-policy.json": {
@@ -136,14 +143,90 @@ class ManifestStateTests(unittest.TestCase):
         self.assertEqual(plan["plan_id"], plan_document(MANIFEST, observed)["plan_id"])
 
     def test_audit_rejects_malformed_snapshot(self):
-        observed = {"repository": MANIFEST["repository"], "default_branch": "main", "observed_at": None, "managed_paths": {"bad": "not-an-object"}}
+        observed = {"repository": MANIFEST["repository"], "default_branch": "main", "ref": "main", "head_sha": "a" * 40, "observed_at": None, "managed_paths": {"bad": "not-an-object"}}
         with self.assertRaisesRegex(ValueError, "observed snapshot is invalid"):
             audit_document(MANIFEST, observed)
 
     def test_audit_rejects_snapshot_for_another_repository(self):
-        observed = {"repository": "someone/else", "default_branch": "main", "observed_at": None, "managed_paths": {}}
+        observed = {"repository": "someone/else", "default_branch": "main", "ref": "main", "head_sha": "a" * 40, "observed_at": None, "managed_paths": {}}
         with self.assertRaisesRegex(ValueError, "does not match"):
             audit_document(MANIFEST, observed)
+
+
+    def test_observe_pins_every_read_to_one_resolved_commit(self):
+        repository = MANIFEST["repository"]
+        head_sha = "b" * 40
+        desired_paths = [
+            path for path, entry in MANIFEST["desired_state"]["managed_paths"].items()
+            if entry["owner"] == "bootstrap-managed"
+        ]
+        first_path, missing_path = desired_paths[:2]
+        payload = b"fixture file contents"
+        encoded = base64.b64encode(payload).decode("ascii")
+
+        def fake_run(args, **_kwargs):
+            if args[:3] == ["gh", "auth", "status"]:
+                return subprocess.CompletedProcess(args, 0, "", "")
+            endpoint = args[2]
+            if endpoint == f"repos/{repository}":
+                return subprocess.CompletedProcess(
+                    args, 0, json.dumps({"full_name": repository, "default_branch": "main"}), ""
+                )
+            if endpoint == f"repos/{repository}/commits/main":
+                return subprocess.CompletedProcess(args, 0, json.dumps({"sha": head_sha}), "")
+            if f"/contents/{first_path}?" in endpoint:
+                return subprocess.CompletedProcess(
+                    args, 0,
+                    json.dumps({"type": "file", "encoding": "base64", "content": encoded}),
+                    "",
+                )
+            if f"/contents/{missing_path}?" in endpoint:
+                return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
+            return subprocess.CompletedProcess(args, 1, "", "HTTP 403: Forbidden")
+
+        with patch("manifest_state.subprocess.run", side_effect=fake_run) as mocked:
+            snapshot = observe_repository(MANIFEST, repository)
+
+        self.assertEqual(snapshot["head_sha"], head_sha)
+        self.assertEqual(snapshot["ref"], "main")
+        self.assertEqual(snapshot["managed_paths"][first_path]["sha256"], hashlib.sha256(payload).hexdigest())
+        self.assertEqual(snapshot["managed_paths"][missing_path]["exists"], False)
+        content_calls = [call.args[0][2] for call in mocked.call_args_list if len(call.args[0]) > 2 and "/contents/" in call.args[0][2]]
+        self.assertEqual(len(content_calls), len(desired_paths))
+        self.assertTrue(all(f"ref={head_sha}" in endpoint for endpoint in content_calls))
+
+    def test_observe_fails_closed_on_permission_or_rate_limit_errors(self):
+        repository = MANIFEST["repository"]
+
+        def fake_run(args, **_kwargs):
+            if args[:3] == ["gh", "auth", "status"]:
+                return subprocess.CompletedProcess(args, 0, "", "")
+            endpoint = args[2]
+            if endpoint == f"repos/{repository}":
+                return subprocess.CompletedProcess(
+                    args, 0, json.dumps({"full_name": repository, "default_branch": "main"}), ""
+                )
+            if endpoint == f"repos/{repository}/commits/main":
+                return subprocess.CompletedProcess(args, 0, json.dumps({"sha": "c" * 40}), "")
+            return subprocess.CompletedProcess(args, 1, "", "HTTP 403: Forbidden")
+
+        with patch("manifest_state.subprocess.run", side_effect=fake_run):
+            with self.assertRaisesRegex(ValueError, "denied access or rate limit"):
+                observe_repository(MANIFEST, repository)
+
+    def test_observe_rejects_a_different_repository_identity(self):
+        repository = MANIFEST["repository"]
+
+        def fake_run(args, **_kwargs):
+            if args[:3] == ["gh", "auth", "status"]:
+                return subprocess.CompletedProcess(args, 0, "", "")
+            return subprocess.CompletedProcess(
+                args, 0, json.dumps({"full_name": "other/repository", "default_branch": "main"}), ""
+            )
+
+        with patch("manifest_state.subprocess.run", side_effect=fake_run):
+            with self.assertRaisesRegex(ValueError, "different repository identity"):
+                observe_repository(MANIFEST, repository)
 
     def test_atomic_writer_replaces_only_the_requested_manifest_file(self):
         with tempfile.TemporaryDirectory() as directory:
