@@ -42,13 +42,3 @@ The generic build task remains installed and enabled for ecosystem consistency, 
 - GitHub repository protection/settings remain separate from Gateway execution verification.
 
 
-## GitHub Projects v2 provisioning
-
-- Status: `INSTALLED_DISABLED_PENDING_ENVIRONMENT_AND_TOKEN`
-- Gateway source commit: `bdea40d7996a4f5482228d0d40d0d572965ac161`
-- Workflow: `.github/workflows/projects-v2.yml`
-- Protected policy: `.github/project-v2-policy.json` (`enabled: false`)
-- Operation: `project.create_and_populate`
-- Required protected Environment: `github-admin`
-- Required Environment secret: `GATEWAY_PROJECTS_TOKEN` (classic token scope: `project`)
-- The workflow is intentionally disabled until the owner verifies required reviewers, Prevent self-review, main-only deployment policy, and secret configuration. No Project creation is claimed by this installation.
