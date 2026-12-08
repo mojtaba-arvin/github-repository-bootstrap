@@ -10,7 +10,8 @@ GitHub copies the files from this repository's default branch into a new reposit
 
 - Portable Engineering Baseline v1 and its validators.
 - Agent guidance and the optional, read-only target-local task-v1 workflow.
-- Issue/PR governance checks, branch and commit-message validators, and repository bootstrap scripts.
+- Root-level bug/feature Issue Forms, a PR template, a responsible security policy, and repository bootstrap scripts.
+- Issue/PR governance checks, branch and commit-message validators.
 - A manifest that records source pins, managed-path ownership, and verification state.
 - Operator and architecture documentation.
 
