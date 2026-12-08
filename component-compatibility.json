@@ -1,0 +1,55 @@
+{
+  "$schema": "./component-compatibility.schema.json",
+  "schema_version": 1,
+  "policy_version": "1.0.0",
+  "components": {
+    "commands": {
+      "repository": "mojtaba-arvin/commands",
+      "version": "0.1.0-dev.1",
+      "channel": "development",
+      "commit": "0abc4ac34939f8dfb9e61692f8ea12513bed8f43",
+      "contracts": {"skill_contract": "agent-skill-v1"}
+    },
+    "github-repository-bootstrap": {
+      "repository": "mojtaba-arvin/github-repository-bootstrap",
+      "version": "0.1.0-dev.1",
+      "channel": "development",
+      "commit": "60c0631cab594463c38a151fceb0e68dee4d1b19",
+      "contracts": {"manifest_schemas": [1]}
+    },
+    "github-agent-gateway": {
+      "repository": "mojtaba-arvin/github-agent-gateway",
+      "version": "0.1.0-dev.1",
+      "channel": "development",
+      "commit": "d3e1435dbd096cde3bb7a88e76486525947a4a02",
+      "contracts": {"request_protocol": "gateway-request:v1", "task_contract": "task-v1"}
+    }
+  },
+  "supported_combinations": [
+    {
+      "id": "development-baseline-20261208",
+      "components": {
+        "commands": "0.1.0-dev.1",
+        "github-repository-bootstrap": "0.1.0-dev.1",
+        "github-agent-gateway": "0.1.0-dev.1"
+      },
+      "manifest_schema": 1,
+      "gateway_protocol": "gateway-request:v1",
+      "task_contract": "task-v1"
+    }
+  ],
+  "unsupported_combinations": [
+    {
+      "id": "bootstrap-v1-with-gateway-protocol-v2",
+      "components": {
+        "commands": "0.1.0-dev.1",
+        "github-repository-bootstrap": "0.1.0-dev.1",
+        "github-agent-gateway": "0.2.0-dev.1"
+      },
+      "manifest_schema": 1,
+      "gateway_protocol": "gateway-request:v2",
+      "task_contract": "task-v1",
+      "reason": "The current Bootstrap adapter implements gateway-request:v1 only; protocol v2 requires a reviewed adapter and migration."
+    }
+  ]
+}
