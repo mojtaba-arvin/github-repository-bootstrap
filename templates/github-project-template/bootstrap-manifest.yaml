@@ -1,0 +1,74 @@
+schema_version: 1
+
+template:
+  repository: mojtaba-arvin/github-project-template
+  release: UNPINNED
+  source_repository: mojtaba-arvin/github-repository-bootstrap
+  source_commit: UNPINNED
+
+bootstrap:
+  repository: mojtaba-arvin/github-repository-bootstrap
+  release: UNRELEASED
+  source_commit: UNPINNED
+
+gateway:
+  repository: mojtaba-arvin/github-agent-gateway
+  release: UNRELEASED
+  source_commit: UNPINNED
+
+engineering_policy:
+  repository: mojtaba-arvin/github-repository-bootstrap
+  version: 1.0.0
+  source_commit: f98bd1ba56c83ae046c239d3019965420575b523
+  managed_paths:
+    - path: .github/policies/engineering/v1/README.md
+      owner: bootstrap-managed
+      sha256: UNCOMPUTED
+    - path: .github/policies/engineering/v1/engineering-policy.json
+      owner: bootstrap-managed
+      sha256: UNCOMPUTED
+    - path: .github/policies/engineering/v1/engineering-policy.schema.json
+      owner: bootstrap-managed
+      sha256: UNCOMPUTED
+    - path: .github/policies/engineering/v1/STANDARD.md
+      owner: bootstrap-managed
+      sha256: UNCOMPUTED
+  local_configuration:
+    path: .github/engineering-policy.json
+    owner: repository-owned
+
+profile: standard-agent
+
+managed_paths:
+  - path: README.md
+    owner: template-managed
+  - path: AGENTS.md
+    owner: template-managed
+  - path: CONTRIBUTING.md
+    owner: template-managed
+  - path: SECURITY.md
+    owner: template-managed
+  - path: .gitignore
+    owner: template-managed
+  - path: .github/PULL_REQUEST_TEMPLATE.md
+    owner: template-managed
+  - path: .github/ISSUE_TEMPLATE/bug_report.yml
+    owner: template-managed
+  - path: .github/ISSUE_TEMPLATE/feature_request.yml
+    owner: template-managed
+  - path: docs/architecture.md
+    owner: template-managed
+  - path: .github/policies/engineering/v1/README.md
+    owner: bootstrap-managed
+  - path: .github/policies/engineering/v1/engineering-policy.json
+    owner: bootstrap-managed
+  - path: .github/policies/engineering/v1/engineering-policy.schema.json
+    owner: bootstrap-managed
+  - path: .github/policies/engineering/v1/STANDARD.md
+    owner: bootstrap-managed
+  - path: .github/engineering-policy.json
+    owner: repository-owned
+
+verification:
+  state: PREPARED_NOT_APPLIED
+  verified_at: null

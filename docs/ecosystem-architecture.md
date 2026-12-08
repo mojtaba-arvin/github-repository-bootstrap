@@ -5,8 +5,8 @@
 | Component | Responsibility | Explicit boundary |
 |---|---|---|
 | Private `commands` | Agent-invoked Skills, private policy orchestration, migration playbooks, and portfolio execution | Not a target runtime, credential store, queue, or runner; target repositories need no access |
-| `github-project-template` | Clean, public-safe starter payload, including pinned public policy artifacts | Does not contain private Skills, prompts, or target-specific Gateway pins |
-| This repository | Public bootstrap implementation, portable policy source, validators, tests, manifest, and operator documentation | Not a private-skill distribution channel, general administrator API, or central execution service |
+| Public project-template payload | Generic starter files in `templates/github-project-template/`, including pinned public policy artifacts | No private Skills, prompts, portfolio lists, or target-specific Gateway pins |
+| This repository | Public bootstrap implementation, canonical portable policy source, public template payload, validators, tests, manifest, and operator documentation | Not a private-skill distribution channel, general administrator API, or central execution service |
 | `github-agent-gateway` | Public task-v1 parser, schema, and immutable workflow template | Not an arbitrary shell/API proxy, token broker, or cross-repository runner |
 | Each target repository | Owns its policy configuration, workflow, task scripts, Issues/comments, Actions runs, and logs | Task jobs receive read-only permissions and no secrets |
 | GitHub Rulesets | Enforce PR-only changes, required checks, and branch safety on the default branch | Not a substitute for Gateway task authorization |
@@ -15,8 +15,10 @@
 ## Policy distribution model
 
 - This repository is the canonical public source for versioned, target-agnostic engineering policy artifacts under `policies/engineering-baseline/<version>/`.
-- The public project template consumes a reviewed immutable policy revision. New repositories receive the portable policy payload without needing access to private `commands`.
-- Existing repositories are assessed and migrated through an additive, idempotent installer/upgrade path. Repository-owned files are not silently replaced; conflicts are surfaced for review.
+- The public project-template payload under `templates/github-project-template/` contains byte-identical copies of the policy files, a target-local configuration, and policy-aware Issue/PR/agent guidance.
+- The owner-side template publisher must fetch the payload from an immutable commit in this public repository, write the generated template repository, and verify exact file read-back. The publisher must not use a floating `main` ref for policy artifacts.
+- New repositories created from the published template are self-contained and do not need access to private `commands`.
+- Existing repositories are assessed and migrated by the private, explicitly invoked Engineering Standards Application Skill. It inspects target-local governance and creates additive issue-linked PRs; it never copies private Skills into targets.
 - A target's local policy configuration is distinct from the shared baseline. Stronger controls remain in force; unreadable or conflicting policy state fails closed.
 - The policy package is descriptive until a target-local validator/template/workflow consumes it. File presence alone is not enforcement.
 - Dataset readiness is optional and advisory. It must not be a required product merge check. Commercial export/training requires separate rights-holder authorization.
@@ -34,7 +36,7 @@
 - Generic inspect/test/build scripts are sourced from `commands` commit `25ec1d693b8c925dcb2f510def1c7b6362da51be`; their SHA-256 digests are recorded in [bootstrap-manifest.json](../bootstrap-manifest.json).
 - `.github/agent-policy.json`, `.github/workflows/agent-task.yml`, and `.github/agent-tasks/{inspect,test,build}.sh` are bootstrap-managed.
 - `AGENTS.md`, `Makefile`, project documentation, policy validators, tests, and the owner settings script are repository-owned unless explicitly listed otherwise in the manifest.
-- This repository was created directly and was not copied from `github-project-template`. Template provenance is explicitly `NOT_APPLICABLE`, not guessed.
+- This repository was created directly and was not copied from the generated project template. Template provenance is explicitly `NOT_APPLICABLE`, not guessed.
 - Upgrades are reviewed against immutable source commits and applied through issue-linked PRs. Stronger existing controls are preserved; conflicting or unreadable state is reported, not weakened.
 
 ## Runtime security
@@ -48,6 +50,7 @@
 
 ## Current implementation gaps
 
+- The private owner-side publisher has not yet been switched to consume this public template payload at an immutable Bootstrap commit.
 - This repository does not yet publish a versioned bootstrap release or independent recovery archive.
 - Actions workflow token settings and classic branch-protection details are not independently readable through the current connected integration; they remain `UNVERIFIED`.
 - The generic test task uses the repository-owned `Makefile` target to run the standard-library unittest suite without installing packages.
