@@ -57,6 +57,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["managed_paths"]["Makefile"]["owner"], "repository-owned")
         serialized = json.dumps(manifest).lower()
         self.assertNotIn("source_repository", serialized)
+        self.assertTrue(manifest["verification"]["evidence"]["task_scripts"]["all_three_sha256_verified"])
         for forbidden in ("private_key", "token_value", "ghp_", "github_pat_", "secret_value"):
             self.assertNotIn(forbidden, serialized)
 
