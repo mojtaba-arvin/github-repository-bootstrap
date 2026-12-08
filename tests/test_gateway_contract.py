@@ -91,6 +91,14 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("Use this template", readme)
         self.assertIn("numeric GitHub user IDs", readme)
 
+    def test_template_initializer_discovers_destination_and_resets_copied_evidence(self):
+        initializer = (ROOT / "scripts/github-repository-bootstrap/initialize-template.sh").read_text(encoding="utf-8")
+        self.assertIn("gh repo view", initializer)
+        self.assertIn("gh api user --jq .id", initializer)
+        self.assertIn('manifest["verification"]', initializer)
+        self.assertIn('manifest["repository"] = repository', initializer)
+        self.assertIn("--apply", initializer)
+
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
         architecture = (ROOT / "docs/ecosystem-architecture.md").read_text(encoding="utf-8")
         capabilities = (ROOT / ".github/agent-capabilities.md").read_text(encoding="utf-8")
