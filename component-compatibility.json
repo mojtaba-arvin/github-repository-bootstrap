@@ -30,7 +30,8 @@
       "commit": "8b5b5f6eb23ff5db7aa5f75d2f2a710732a5a722",
       "contracts": {
         "request_protocol": "gateway-request:v1",
-        "task_contract": "task-v1"
+        "task_contract": "task-v1",
+        "task_workflow_blob": "500ea9df89ca8248f182ad1dd03b13730d27c66e"
       }
     }
   },
