@@ -10,6 +10,8 @@ A public repository for the implementation and documentation of GitHub repositor
 - [Ecosystem architecture and trust boundaries](docs/ecosystem-architecture.md)
 - [Portable Engineering Baseline v1](policies/engineering-baseline/v1/README.md)
 - [Public project-template payload](templates/github-project-template/README.md)
+- [Component versioning policy](docs/versioning-policy.md)
+- [Machine-readable component compatibility matrix](component-compatibility.json)
 - [Contributor guide](CONTRIBUTING.md)
 
 The portable engineering baseline defines the public policy contract for non-trivial Issues and PRs, exact-head evidence, architecture decisions, provenance, and security/licensing boundaries. Dataset readiness is advisory and never a product merge gate.
