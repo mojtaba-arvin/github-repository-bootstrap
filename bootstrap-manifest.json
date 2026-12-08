@@ -138,13 +138,6 @@
       }
     }
   },
-  "template": {
-    "used": false,
-    "repository": null,
-    "release": null,
-    "source_commit": null,
-    "status": "NOT_APPLICABLE"
-  },
   "template_provenance": {
     "used": false,
     "status": "OWNER_CREATED"
