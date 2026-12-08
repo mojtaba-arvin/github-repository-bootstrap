@@ -22,9 +22,25 @@ SEMVER_RE = re.compile(
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
-def validate_schema(instance: Any, schema: dict[str, Any], path: str = "$") -> list[str]:
+def validate_schema(
+    instance: Any, schema: dict[str, Any], path: str = "$",
+    root_schema: dict[str, Any] | None = None,
+) -> list[str]:
     """Small deterministic JSON Schema subset used by this self-contained policy repo."""
+    root_schema = root_schema or schema
+    if "$ref" in schema:
+        reference = schema["$ref"]
+        if not isinstance(reference, str) or not reference.startswith("#/"):
+            return [f"{path}: external or malformed schema references are not supported"]
+        target: Any = root_schema
+        for part in reference[2:].split("/"):
+            target = target.get(part) if isinstance(target, dict) else None
+        if not isinstance(target, dict):
+            return [f"{path}: unresolved schema reference {reference}"]
+        return validate_schema(instance, target, path, root_schema)
     errors: list[str] = []
+    for subschema in schema.get("allOf", []):
+        errors.extend(validate_schema(instance, subschema, path, root_schema))
     expected = schema.get("type")
     matches = {
         "object": isinstance(instance, dict),
@@ -52,7 +68,7 @@ def validate_schema(instance: Any, schema: dict[str, Any], path: str = "$") -> l
         properties = schema.get("properties", {})
         for key, value in instance.items():
             if key in properties:
-                errors.extend(validate_schema(value, properties[key], f"{path}.{key}"))
+                errors.extend(validate_schema(value, properties[key], f"{path}.{key}", root_schema))
             elif schema.get("additionalProperties") is False:
                 errors.append(f"{path}: unexpected property {key}")
     if isinstance(instance, list):
@@ -61,7 +77,7 @@ def validate_schema(instance: Any, schema: dict[str, Any], path: str = "$") -> l
         item_schema = schema.get("items")
         if isinstance(item_schema, dict):
             for index, item in enumerate(instance):
-                errors.extend(validate_schema(item, item_schema, f"{path}[{index}]"))
+                errors.extend(validate_schema(item, item_schema, f"{path}[{index}]", root_schema))
     if isinstance(instance, int) and not isinstance(instance, bool):
         if instance < schema.get("minimum", instance):
             errors.append(f"{path}: integer is below minimum")
