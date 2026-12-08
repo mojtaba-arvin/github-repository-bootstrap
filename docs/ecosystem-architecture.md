@@ -50,7 +50,7 @@
 
 ## Current implementation gaps
 
-- The private owner-side publisher has not yet been switched to consume this public template payload at an immutable Bootstrap commit.
+- The owner-side publisher now consumes the public template payload from one immutable Bootstrap commit and renders SHA-256 digests for bootstrap-managed policy files. The generated `github-project-template` repository remains `NOT_CREATED` until the owner explicitly approves its visibility and license.
 - This repository does not yet publish a versioned bootstrap release or independent recovery archive.
 - Actions workflow token settings and classic branch-protection details are not independently readable through the current connected integration; they remain `UNVERIFIED`.
 - The generic test task uses the repository-owned `Makefile` target to run the standard-library unittest suite without installing packages.

@@ -236,5 +236,20 @@
     },
     "policy_reason": "Intentionally disabled in the target: the legacy target-local privileged workflow was removed. Provisioning is performed only by the allowlisted Gateway-hosted workflow.",
     "last_verified_at": "2026-12-07T09:52:37Z"
+  },
+  "public_template_payload": {
+    "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+    "source_path": "templates/github-project-template",
+    "source_commit": "26b5d45e311dec5bde73c5d6868288b099e29020",
+    "policy_source_commit": "f98bd1ba56c83ae046c239d3019965420575b523",
+    "file_count": 15,
+    "target_repository": "mojtaba-arvin/github-project-template",
+    "target_repository_state": "NOT_CREATED",
+    "publication_state": "NOT_PUBLISHED_OWNER_APPROVAL_REQUIRED",
+    "owner_approval_required": [
+      "visibility",
+      "license"
+    ],
+    "generated_repository_verified": false
   }
 }
