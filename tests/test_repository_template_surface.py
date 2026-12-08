@@ -38,6 +38,17 @@ class RepositoryTemplateSurfaceTests(unittest.TestCase):
         self.assertIn("contact method shown on their GitHub profile", content)
         self.assertNotIn("@example.com", content)
 
+    def test_agent_guidance_routes_privileged_administration_through_gateway(self):
+        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        capabilities = (ROOT / ".github/agent-capabilities.md").read_text(encoding="utf-8")
+        self.assertIn("Privileged repository administration", agents)
+        self.assertIn("use the central Gateway Issue Inbox", agents)
+        self.assertIn("Do not silently substitute a direct connector mutation", agents)
+        self.assertIn("The task allowlist is exactly", agents)
+        self.assertIn("positively verified public targets", agents)
+        self.assertIn("Privileged repository administration", capabilities)
+        self.assertIn("Do not route privileged mutations through task-v1", capabilities)
+
 
 if __name__ == "__main__":
     unittest.main()
