@@ -47,6 +47,10 @@ Those are configured independently for each new repository. Never copy credentia
 
 The public upstream Gateway accepts only verified public targets. Private targets require an independently operated private Gateway fork with its own App and installation. Never submit private repository identifiers or operational data to a public Gateway Issue.
 
+## Manifest lifecycle
+
+The manifest is versioned independently from the engineering policy. Validate the current manifest with `python3 scripts/github-repository-bootstrap/manifest_state.py validate` or `make manifest-validate`. Legacy schema-v1 manifests can be migrated with `python3 scripts/github-repository-bootstrap/manifest_state.py migrate --manifest bootstrap-manifest.json` to preview the v2 result; add `--write` only when the reviewed output should atomically replace the file. `audit` and `plan` consume a repository observation snapshot and are read-only; a plan never overwrites drifted or repository-owned paths.
+
 ## Development and validation
 
 Python 3.12+; the test suite uses the standard library only.
