@@ -22,6 +22,10 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_current_development_matrix_is_valid(self):
         self.assertEqual(validate_matrix(MATRIX, SCHEMA), [])
 
+    def test_bootstrap_version_marker_matches_matrix(self):
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertEqual(version, MATRIX["components"]["github-repository-bootstrap"]["version"])
+
     def test_supported_exact_version_combination_is_accepted(self):
         combo = MATRIX["supported_combinations"][0]
         self.assertTrue(is_compatible(combo, MATRIX["components"]))
