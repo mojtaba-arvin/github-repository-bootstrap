@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+POLICY_DIR = ROOT / "policies" / "engineering-baseline" / "v1"
+
+
+class EngineeringBaselinePackageTests(unittest.TestCase):
+    def setUp(self):
+        self.policy = json.loads((POLICY_DIR / "engineering-policy.json").read_text(encoding="utf-8"))
+        self.schema = json.loads((POLICY_DIR / "engineering-policy.schema.json").read_text(encoding="utf-8"))
+        self.standard = (POLICY_DIR / "STANDARD.md").read_text(encoding="utf-8")
+
+    def test_policy_matches_versioned_schema_contract(self):
+        self.assertEqual(self.policy["schema_version"], 1)
+        self.assertEqual(self.policy["policy_id"], "engineering-baseline")
+        self.assertRegex(self.policy["policy_version"], r"^\d+\.\d+\.\d+$")
+        self.assertEqual(self.schema["properties"]["schema_version"]["const"], 1)
+        self.assertEqual(self.schema["properties"]["dataset_readiness"]["properties"]["merge_gate"]["const"], False)
+        self.assertEqual(self.schema["properties"]["inheritance"]["properties"]["private_tooling_dependency"]["const"], False)
+        self.assertFalse(self.schema["additionalProperties"])
+
+    def test_dataset_readiness_is_advisory_and_disabled_by_default(self):
+        readiness = self.policy["dataset_readiness"]
+        self.assertFalse(readiness["enabled"])
+        self.assertFalse(readiness["merge_gate"])
+        self.assertTrue(readiness["commercial_export_requires_explicit_authorization"])
+        self.assertIn("must not be a required check", self.standard)
+
+    def test_provenance_privacy_and_commercial_rights_are_separate(self):
+        security = self.policy["security_and_licensing"]
+        self.assertTrue(security["exclude_secrets_by_default"])
+        self.assertTrue(security["exclude_personal_and_customer_data_by_default"])
+        self.assertTrue(security["require_rights_review_for_third_party_contributions"])
+        self.assertTrue(security["public_visibility_is_not_commercial_training_authorization"])
+        self.assertIn("explicit rights-holder authorization", self.standard)
+
+    def test_policy_preserves_stronger_controls_and_has_no_private_dependency(self):
+        inheritance = self.policy["inheritance"]
+        self.assertTrue(inheritance["preserve_stronger_target_controls"])
+        self.assertTrue(inheritance["conflicts_fail_closed"])
+        self.assertFalse(inheritance["private_tooling_dependency"])
+        self.assertIn("never overwrite repository-owned files", self.standard.lower())
+
+    def test_traceability_requires_exact_head_evidence(self):
+        evidence = self.policy["evidence"]
+        self.assertTrue(evidence["preserve_requirement_to_pr_to_commit_traceability"])
+        self.assertTrue(evidence["ci_evidence_must_match_exact_head_sha"])
+        self.assertTrue(evidence["never_infer_external_acceptance_from_merge"])
+
+
+if __name__ == "__main__":
+    unittest.main()

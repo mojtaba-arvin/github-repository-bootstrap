@@ -4,12 +4,21 @@
 
 - Branch names: [branch-naming-policy.md](branch-naming-policy.md)
 - Commit messages and PR titles: [commit-message-policy.md](commit-message-policy.md)
+- Portable engineering contract: [Engineering Baseline v1](../policies/engineering-baseline/v1/README.md)
 - Executable checks: `scripts/check_branch_name.py`, `scripts/check_commit_message.py`, and `scripts/check_pr_commits.py`
 - PR aggregate gate: `.github/workflows/policy.yml`
 - Agent task authorization: `.github/agent-policy.json`
 - Agent task execution: `.github/workflows/agent-task.yml`
 - Source pins and managed-path digests: [bootstrap-manifest.json](../bootstrap-manifest.json)
 - Trust boundaries: [ecosystem-architecture.md](ecosystem-architecture.md)
+
+## Portable engineering policy
+
+The public policy package in `policies/engineering-baseline/v1/` defines a target-agnostic baseline for issue quality, PR quality, evidence, architecture decisions, provenance, privacy, and licensing.
+
+The package is a policy source, not a GitHub enforcement primitive. Target repositories must consume it through a reviewed bootstrap/template integration and preserve stronger local controls. A target must not claim enforcement merely because the policy file exists. Dataset readiness remains opt-in and advisory; it must never be added to the ordinary product PR gate. Commercial export/training requires separate, explicit rights-holder authorization.
+
+The private `commands` repository may invoke Skills to assess or migrate existing repositories, but target repositories do not need access to it and must not reference it as a runtime dependency.
 
 ## Observed GitHub baseline (2026-12-06)
 
@@ -40,4 +49,4 @@ The script is not executed by merging a PR. Its `--apply` mode requires an expli
 - A ruleset is considered active only after reading its full definition and verifying target, enforcement, bypass actors, required PR/check rules, and effective merge settings.
 - Gateway execution is considered verified only after the target workflow validates the actor/request, checks ancestry, executes the target-owned script, and the exact run is read back.
 - Classic protection and Actions token settings remain separately `UNVERIFIED` where the connector does not expose authoritative read-back.
-- Metadata administration and release publication are not task-v1 capabilities.
+- The manifest is evidence, not an authorization source. GitHub permissions and active rulesets remain the enforcement boundary.

@@ -4,13 +4,22 @@
 
 | Component | Responsibility | Explicit boundary |
 |---|---|---|
-| `commands` | Canonical skills, policy, bootstrap procedures, and generic task-script source | Not a target runtime, credential store, queue, or runner |
-| `github-project-template` | Clean, public-safe starter payload | Does not contain private skills or target-specific Gateway pins |
-| This repository | Bootstrap implementation, owner bootstrap script, policy validators, tests, manifest, and operator documentation | Not a general administrator API or central execution service |
+| Private `commands` | Agent-invoked Skills, private policy orchestration, migration playbooks, and portfolio execution | Not a target runtime, credential store, queue, or runner; target repositories need no access |
+| `github-project-template` | Clean, public-safe starter payload, including pinned public policy artifacts | Does not contain private Skills, prompts, or target-specific Gateway pins |
+| This repository | Public bootstrap implementation, portable policy source, validators, tests, manifest, and operator documentation | Not a private-skill distribution channel, general administrator API, or central execution service |
 | `github-agent-gateway` | Public task-v1 parser, schema, and immutable workflow template | Not an arbitrary shell/API proxy, token broker, or cross-repository runner |
-| Each target repository | Owns its policy, workflow, task scripts, Issues/comments, Actions runs, and logs | Task jobs receive read-only permissions and no secrets |
+| Each target repository | Owns its policy configuration, workflow, task scripts, Issues/comments, Actions runs, and logs | Task jobs receive read-only permissions and no secrets |
 | GitHub Rulesets | Enforce PR-only changes, required checks, and branch safety on the default branch | Not a substitute for Gateway task authorization |
 | Repository manifest | Records immutable pins, ownership, digests, and observed state | Contains no secrets and grants no permissions |
+
+## Policy distribution model
+
+- This repository is the canonical public source for versioned, target-agnostic engineering policy artifacts under `policies/engineering-baseline/<version>/`.
+- The public project template consumes a reviewed immutable policy revision. New repositories receive the portable policy payload without needing access to private `commands`.
+- Existing repositories are assessed and migrated through an additive, idempotent installer/upgrade path. Repository-owned files are not silently replaced; conflicts are surfaced for review.
+- A target's local policy configuration is distinct from the shared baseline. Stronger controls remain in force; unreadable or conflicting policy state fails closed.
+- The policy package is descriptive until a target-local validator/template/workflow consumes it. File presence alone is not enforcement.
+- Dataset readiness is optional and advisory. It must not be a required product merge check. Commercial export/training requires separate rights-holder authorization.
 
 ## Operation routing
 
