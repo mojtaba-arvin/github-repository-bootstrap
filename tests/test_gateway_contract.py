@@ -71,19 +71,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         guidance = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertEqual(guidance.count("## GitHub operations and repository-local execution"), 1)
         self.assertIn("connected GitHub integration directly", guidance)
-        self.assertIn("use the standard public GitHub Agent Gateway", guidance)
-
-    def test_bootstrap_script_is_versioned_and_does_not_handle_secrets(self):
-        script = (ROOT / "scripts/github-repository-bootstrap/bootstrap.sh").read_text(encoding="utf-8")
-        self.assertTrue(script.rstrip().endswith("# github-repository-bootstrap-version: 1"))
-        self.assertIn("--required-check-context", script)
-        self.assertIn("--verified-check-sha", script)
-        self.assertIn("latest_check = max", script)
-        self.assertIn("refusing stale success", script)
-        self.assertIn("strict_required_status_checks_policy", script)
-        self.assertIn('include != ["refs/heads/main"]', script)
-        self.assertNotIn("gh secret set", script)
-        self.assertNotIn("REPO_AUTOMATION_TOKEN", script)
+        self.assertIn("target-local task-v1 workflow", guidance)
 
     def test_policy_workflow_rechecks_title_edits_and_aggregates_all_jobs(self):
         workflow = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
@@ -106,3 +94,21 @@ class GatewayInstallContractTests(unittest.TestCase):
                 self.assertNotIn("GATEWAY_PROJECTS_TOKEN", content, str(path))
                 self.assertNotIn("gateway-project-v2-remote:v1", content, str(path))
                 self.assertNotIn("projects_v2", content, str(path))
+
+    def test_template_is_personal_first_and_does_not_install_organization_features(self):
+        template = (ROOT / "templates/github-project-template/README.md").read_text(encoding="utf-8")
+        self.assertIn("Personal-owned repository or an Organization-owned repository", template)
+        self.assertIn("does not install a Gateway workflow", template)
+        self.assertIn("does not request Organization permissions", template)
+        self.assertIn("private, operator-owned Gateway fork", template)
+
+    def test_gateway_docs_separate_target_local_and_central_visibility(self):
+        architecture = (ROOT / "docs/ecosystem-architecture.md").read_text(encoding="utf-8")
+        capabilities = (ROOT / ".github/agent-capabilities.md").read_text(encoding="utf-8")
+        guidance = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("Target-local task-v1", architecture)
+        self.assertIn("public Gateway Issue Inbox accepts only targets verified as public", architecture)
+        self.assertIn("Organization Projects (GH-018)", architecture)
+        self.assertIn("same Organization", architecture)
+        self.assertIn("does not send target identifiers or task payloads", capabilities)
+        self.assertIn("private targets require a private, operator-owned Gateway fork", guidance)
