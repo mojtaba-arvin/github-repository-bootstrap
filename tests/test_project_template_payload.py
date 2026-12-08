@@ -82,5 +82,20 @@ class ProjectTemplatePayloadTests(unittest.TestCase):
         self.assertIn("owner: repository-owned", manifest)
 
 
+    def test_root_manifest_records_public_template_pin_and_unpublished_state(self):
+        manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
+        payload = manifest["public_template_payload"]
+        self.assertEqual(payload["source_repository"], "mojtaba-arvin/github-repository-bootstrap")
+        self.assertEqual(payload["source_path"], "templates/github-project-template")
+        self.assertEqual(payload["source_commit"], "26b5d45e311dec5bde73c5d6868288b099e29020")
+        self.assertEqual(payload["policy_source_commit"], "f98bd1ba56c83ae046c239d3019965420575b523")
+        self.assertEqual(payload["file_count"], 15)
+        self.assertEqual(payload["target_repository_state"], "NOT_CREATED")
+        self.assertEqual(payload["publication_state"], "NOT_PUBLISHED_OWNER_APPROVAL_REQUIRED")
+        self.assertEqual(payload["owner_approval_required"], ["visibility", "license"])
+        self.assertFalse(payload["generated_repository_verified"])
+        self.assertFalse(manifest["template"]["used"])
+
+
 if __name__ == "__main__":
     unittest.main()
