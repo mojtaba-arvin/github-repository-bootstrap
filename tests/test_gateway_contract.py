@@ -81,6 +81,16 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("needs: [policy-tests, branch-name, commit-messages]", workflow)
         self.assertIn("name: PR gate", workflow)
 
+    def test_template_defaults_to_fail_closed_identity_and_operator_agnostic_setup(self):
+        policy = json.loads((ROOT / ".github/agent-policy.json").read_text(encoding="utf-8"))
+        self.assertEqual(policy["trusted_actor_ids"], [])
+        setup_script = (ROOT / "scripts/github-repository-bootstrap/bootstrap.sh").read_text(encoding="utf-8")
+        self.assertNotIn("6056661", setup_script)
+        self.assertNotIn("OWNER_ACTOR_ID", setup_script)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Use this template", readme)
+        self.assertIn("numeric GitHub user IDs", readme)
+
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
         architecture = (ROOT / "docs/ecosystem-architecture.md").read_text(encoding="utf-8")
         capabilities = (ROOT / ".github/agent-capabilities.md").read_text(encoding="utf-8")
