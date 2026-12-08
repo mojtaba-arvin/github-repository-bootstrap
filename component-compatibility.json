@@ -8,21 +8,30 @@
       "version": "0.1.0-dev.1",
       "channel": "development",
       "commit": "0abc4ac34939f8dfb9e61692f8ea12513bed8f43",
-      "contracts": {"skill_contract": "agent-skill-v1"}
+      "contracts": {
+        "skill_contract": "agent-skill-v1"
+      }
     },
     "github-repository-bootstrap": {
       "repository": "mojtaba-arvin/github-repository-bootstrap",
       "version": "0.1.0-dev.1",
       "channel": "development",
       "commit": "60c0631cab594463c38a151fceb0e68dee4d1b19",
-      "contracts": {"manifest_schemas": [1]}
+      "contracts": {
+        "manifest_schemas": [
+          1
+        ]
+      }
     },
     "github-agent-gateway": {
       "repository": "mojtaba-arvin/github-agent-gateway",
       "version": "0.1.0-dev.1",
       "channel": "development",
-      "commit": "d3e1435dbd096cde3bb7a88e76486525947a4a02",
-      "contracts": {"request_protocol": "gateway-request:v1", "task_contract": "task-v1"}
+      "commit": "418e7ecd2a4a56467a872150658dbcaf44c07aa2",
+      "contracts": {
+        "request_protocol": "gateway-request:v1",
+        "task_contract": "task-v1"
+      }
     }
   },
   "supported_combinations": [
