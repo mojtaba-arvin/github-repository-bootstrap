@@ -109,6 +109,8 @@ class ManifestStateTests(unittest.TestCase):
         desired = MANIFEST["desired_state"]["managed_paths"]
         observed = {
             "repository": MANIFEST["repository"],
+            "default_branch": MANIFEST["default_branch"],
+            "observed_at": None,
             "managed_paths": {
                 ".github/agent-policy.json": {
                     "exists": True,
