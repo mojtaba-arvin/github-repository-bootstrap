@@ -13,8 +13,7 @@ Use the connected GitHub integration directly for supported operations when it a
 - Target workflow: `.github/workflows/agent-task.yml`
 - Enabled task types: `inspect`, `test`, `build`
 - Fixed scripts: `.github/agent-tasks/{inspect,test,build}.sh`
-- Canonical generic task-script source: `mojtaba-arvin/commands` commit `25ec1d693b8c925dcb2f510def1c7b6362da51be`
-- Canonical task-script SHA-256 checks: all three installed scripts match their immutable source digests.
+- Task-script integrity: all three installed scripts match their recorded SHA-256 digests.
 
 The task-v1 workflow runs in this target repository's own GitHub Actions context. It checks out the pinned public Gateway parser as source code, validates the request locally, and runs one fixed task script from the target commit. It is not the central Gateway Issue Inbox or the App-backed cross-repository control plane. It does not send target identifiers or task payloads to the public Gateway service and uses no Gateway App credential, PAT, or cross-repository installation. It can be used by Personal-owned and Organization-owned repositories when their own Actions are enabled and can fetch the public source.
 
@@ -33,7 +32,7 @@ Router and CircleCI are optional capacity integrations. GitHub Actions remains t
 - `TARGET_POLICY_PRESENT`: verified
 - `TARGET_WORKFLOW_PRESENT`: verified; byte-for-byte identical to the canonical target template at the pinned Gateway revision
 - `TARGET_TASK_SCRIPTS_PRESENT`: verified for all three task types
-- `TARGET_TASK_SCRIPTS_CANONICAL`: verified against `commands` commit `25ec1d693b8c925dcb2f510def1c7b6362da51be`
+- `TARGET_TASK_SCRIPTS_DIGEST_VERIFIED`: all three installed scripts match their recorded SHA-256 digests
 - `TARGET_ACTIONS_ENABLED`: verified by successful target workflow runs
 - `TARGET_WORKFLOW_RUN_TEST`: run `47686667308`, request `task-20261206-000004`, target SHA `bbf7d61c8c5a03c432f683eccf84252f58c5f35b`, success; all 22 unittest cases passed
 - `TARGET_WORKFLOW_RUN_INSPECT`: run `47686670657`, request `task-20261206-000005`, target SHA `bbf7d61c8c5a03c432f683eccf84252f58c5f35b`, success
@@ -44,7 +43,7 @@ The generic build task remains installed and enabled for ecosystem consistency, 
 
 ## Security boundaries
 
-- This repository's own Actions workflow executes tasks; no private control repository or central credential is used.
+- This repository's own Actions workflow executes tasks; no central credential is used.
 - Task jobs have `contents: read` and receive no secrets.
 - Task scripts execute repository code at the requested immutable SHA. Protect policy, workflow, and scripts with PR governance.
 - Reruns may execute scripts again; scripts must be idempotent.
