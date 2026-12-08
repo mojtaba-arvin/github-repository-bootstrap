@@ -4,65 +4,162 @@
   "title": "Repository lifecycle component compatibility matrix",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "policy_version", "components", "supported_combinations", "unsupported_combinations"],
+  "required": [
+    "$schema",
+    "schema_version",
+    "policy_version",
+    "components",
+    "supported_combinations",
+    "unsupported_combinations"
+  ],
   "properties": {
-    "schema_version": {"type": "integer", "const": 1},
-    "policy_version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"},
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "policy_version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+    },
     "components": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["commands", "github-repository-bootstrap", "github-agent-gateway"],
+      "required": [
+        "commands",
+        "github-repository-bootstrap",
+        "github-agent-gateway"
+      ],
       "properties": {
-        "commands": {"$ref": "#/$defs/component"},
-        "github-repository-bootstrap": {"$ref": "#/$defs/component"},
-        "github-agent-gateway": {"$ref": "#/$defs/component"}
+        "commands": {
+          "$ref": "#/$defs/component"
+        },
+        "github-repository-bootstrap": {
+          "$ref": "#/$defs/component"
+        },
+        "github-agent-gateway": {
+          "$ref": "#/$defs/component"
+        }
       }
     },
-    "supported_combinations": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/combination"}},
+    "supported_combinations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/combination"
+      }
+    },
     "unsupported_combinations": {
       "type": "array",
       "minItems": 1,
       "items": {
         "allOf": [
-          {"$ref": "#/$defs/combination"},
-          {"type": "object", "required": ["reason"], "properties": {"reason": {"type": "string", "minLength": 1}}}
+          {
+            "$ref": "#/$defs/combination"
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         ]
       }
+    },
+    "$schema": {
+      "type": "string",
+      "const": "./component-compatibility.schema.json"
     }
   },
   "$defs": {
     "component": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["repository", "version", "channel", "commit", "contracts"],
+      "required": [
+        "repository",
+        "version",
+        "channel",
+        "commit",
+        "contracts"
+      ],
       "properties": {
-        "repository": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
-        "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"},
-        "channel": {"type": "string", "enum": ["development", "stable"]},
-        "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-        "contracts": {"type": "object"}
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "development",
+            "stable"
+          ]
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "contracts": {
+          "type": "object"
+        }
       }
     },
     "combination": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "components", "manifest_schema", "gateway_protocol", "task_contract"],
+      "required": [
+        "id",
+        "components",
+        "manifest_schema",
+        "gateway_protocol",
+        "task_contract"
+      ],
       "properties": {
-        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,79}$"},
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{2,79}$"
+        },
         "components": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["commands", "github-repository-bootstrap", "github-agent-gateway"],
+          "required": [
+            "commands",
+            "github-repository-bootstrap",
+            "github-agent-gateway"
+          ],
           "properties": {
-            "commands": {"type": "string"},
-            "github-repository-bootstrap": {"type": "string"},
-            "github-agent-gateway": {"type": "string"}
+            "commands": {
+              "type": "string"
+            },
+            "github-repository-bootstrap": {
+              "type": "string"
+            },
+            "github-agent-gateway": {
+              "type": "string"
+            }
           }
         },
-        "manifest_schema": {"type": "integer", "minimum": 1},
-        "gateway_protocol": {"type": "string"},
-        "task_contract": {"type": "string"},
-        "reason": {"type": "string"}
+        "manifest_schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "gateway_protocol": {
+          "type": "string"
+        },
+        "task_contract": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
       }
     }
   }
