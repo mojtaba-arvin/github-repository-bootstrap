@@ -87,7 +87,7 @@ class ProjectTemplatePayloadTests(unittest.TestCase):
         payload = manifest["public_template_payload"]
         self.assertEqual(payload["source_repository"], "mojtaba-arvin/github-repository-bootstrap")
         self.assertEqual(payload["source_path"], "templates/github-project-template")
-        self.assertEqual(payload["source_commit"], "26b5d45e311dec5bde73c5d6868288b099e29020")
+        self.assertEqual(payload["source_commit"], "c27418a99cfcc63326bc0694b2d008300a5e89d9")
         self.assertEqual(payload["policy_source_commit"], "f98bd1ba56c83ae046c239d3019965420575b523")
         self.assertEqual(payload["file_count"], 15)
         self.assertEqual(payload["target_repository_state"], "NOT_CREATED")
