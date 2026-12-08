@@ -79,6 +79,8 @@ class ManifestStateTests(unittest.TestCase):
         desired = MANIFEST["desired_state"]["managed_paths"]
         observed = {
             "repository": MANIFEST["repository"],
+            "default_branch": MANIFEST["default_branch"],
+            "observed_at": None,
             "managed_paths": {
                 ".github/agent-policy.json": {
                     "exists": True,
@@ -131,8 +133,13 @@ class ManifestStateTests(unittest.TestCase):
         )
         self.assertEqual(plan["plan_id"], plan_document(MANIFEST, observed)["plan_id"])
 
+    def test_audit_rejects_malformed_snapshot(self):
+        observed = {"repository": MANIFEST["repository"], "default_branch": "main", "observed_at": None, "managed_paths": {"bad": "not-an-object"}}
+        with self.assertRaisesRegex(ValueError, "observed snapshot is invalid"):
+            audit_document(MANIFEST, observed)
+
     def test_audit_rejects_snapshot_for_another_repository(self):
-        observed = {"repository": "someone/else", "managed_paths": {}}
+        observed = {"repository": "someone/else", "default_branch": "main", "observed_at": None, "managed_paths": {}}
         with self.assertRaisesRegex(ValueError, "does not match"):
             audit_document(MANIFEST, observed)
 
