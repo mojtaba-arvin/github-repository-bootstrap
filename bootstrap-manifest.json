@@ -7,9 +7,6 @@
     "method": "owner-created"
   },
   "bootstrap": {
-    "source_repository": "mojtaba-arvin/commands",
-    "source_path": "skills/github-repository-bootstrap",
-    "source_commit": "25ec1d693b8c925dcb2f510def1c7b6362da51be",
     "owner_settings_script": "scripts/github-repository-bootstrap/bootstrap.sh",
     "owner_settings_script_version": 1
   },
@@ -37,20 +34,14 @@
     },
     ".github/agent-tasks/inspect.sh": {
       "owner": "bootstrap-managed",
-      "source_repository": "mojtaba-arvin/commands",
-      "source_commit": "25ec1d693b8c925dcb2f510def1c7b6362da51be",
       "sha256": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619"
     },
     ".github/agent-tasks/test.sh": {
       "owner": "bootstrap-managed",
-      "source_repository": "mojtaba-arvin/commands",
-      "source_commit": "25ec1d693b8c925dcb2f510def1c7b6362da51be",
       "sha256": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9"
     },
     ".github/agent-tasks/build.sh": {
       "owner": "bootstrap-managed",
-      "source_repository": "mojtaba-arvin/commands",
-      "source_commit": "25ec1d693b8c925dcb2f510def1c7b6362da51be",
       "sha256": "75b21bd10b39d70c0f007be28003b62d3b3c9bf58b9601b0552ec0f3feb47843"
     },
     "AGENTS.md": {
@@ -142,15 +133,13 @@
         "reason": "UNSUPPORTED_TEST_LAYOUT",
         "disposition": "resolved by the repository-owned Makefile test target; subsequent canonical test task succeeded"
       },
-      "canonical_task_scripts": {
-        "source_repository": "mojtaba-arvin/commands",
-        "source_commit": "25ec1d693b8c925dcb2f510def1c7b6362da51be",
-        "all_three_sha256_verified": true
-      },
       "pr_gate_run": {
         "id": 47686819588,
         "head_sha": "3755950e42b646c09d6aaf1cf7804c780469d5ce",
         "conclusion": "success"
+      },
+      "task_scripts": {
+        "all_three_sha256_verified": true
       }
     }
   },

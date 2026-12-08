@@ -4,8 +4,7 @@
 
 | Component | Responsibility | Explicit boundary |
 |---|---|---|
-| Private `commands` | Agent-invoked Skills, private policy orchestration, migration playbooks, and portfolio execution | Not a target runtime, credential store, queue, or runner; target repositories need no access |
-| This repository | Reusable repository baseline, bootstrap implementation, canonical portable policy source, validators, tests, manifest, and operator documentation | Not a private-skill distribution channel, general administrator API, or central execution service |
+| This repository | Reusable repository baseline, bootstrap implementation, canonical portable policy source, validators, tests, manifest, and operator documentation | Not a general administrator API or central execution service |
 | `github-agent-gateway` | Public task-v1 parser and immutable target-workflow template; optional central Issue Inbox and App-backed operations | Not an arbitrary shell/API proxy, token broker, or cross-repository runner; Organization capabilities are optional |
 | Each target repository | Owns its policy configuration, optional task workflow, task scripts, Issues/comments, Actions runs, and logs | Repository-local task jobs run in the target's own Actions with read-only permissions and no secrets |
 | GitHub Rulesets | Enforce PR-only changes, required checks, and branch safety on the default branch | Not a substitute for Gateway task authorization |
@@ -18,7 +17,7 @@
 - New repositories receive the root repository contents with a fresh Git history. GitHub does not copy Issues, PRs, Projects, releases, rulesets, Actions secrets/variables, App installations, collaborators, or external service connections.
 - The template defaults the task-v1 trusted actor list to empty. Each new repository owner must explicitly configure their own numeric actor IDs before task requests can execute.
 - Organization membership and Organization Projects are optional. An operator may configure Organization-specific capabilities later; the template neither installs them automatically nor forbids their later use.
-- Existing repositories are assessed and migrated by the private, explicitly invoked Engineering Standards Application Skill. It inspects target-local governance and creates additive issue-linked PRs; it never copies private Skills into targets.
+- Existing repositories are assessed and migrated by an owner-invoked migration workflow. It inspects target-local governance and creates additive issue-linked PRs; it never copies operator-only instructions into targets.
 - A target's local policy configuration is distinct from the shared baseline. Stronger controls remain in force; unreadable or conflicting policy state fails closed.
 - The policy package is descriptive until a target-local validator/template/workflow consumes it. File presence alone is not enforcement.
 - Dataset readiness is optional and advisory. It must not be a required product merge check. Commercial export/training requires separate rights-holder authorization.
@@ -43,7 +42,7 @@ The target-local task-v1 workflow and the central Gateway Issue Inbox are differ
 ## Version and ownership rules
 
 - The target-local Gateway workflow template is sourced from immutable Gateway commit `5341146785be34cdf140892a7c965c1099321fc3`; its parser pin is recorded in `.github/agent-policy.json`.
-- Generic inspect/test/build scripts are sourced from `commands` commit `25ec1d693b8c925dcb2f510def1c7b6362da51be`; their SHA-256 digests are recorded in [bootstrap-manifest.json](../bootstrap-manifest.json).
+- Generic inspect/test/build scripts are integrity-checked against the SHA-256 digests recorded in [bootstrap-manifest.json](../bootstrap-manifest.json).
 - `.github/agent-policy.json`, `.github/workflows/agent-task.yml`, and `.github/agent-tasks/{inspect,test,build}.sh` are bootstrap-managed.
 - `AGENTS.md`, `Makefile`, project documentation, policy validators, tests, and the owner settings script are repository-owned unless explicitly listed otherwise in the manifest.
 - This repository is itself the template source. New repositories record their own creation provenance and replace source-repository-specific manifest values during onboarding.

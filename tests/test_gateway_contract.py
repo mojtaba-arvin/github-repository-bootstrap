@@ -8,8 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 GATEWAY_SHA = "5341146785be34cdf140892a7c965c1099321fc3"
-BOOTSTRAP_SOURCE_SHA = "25ec1d693b8c925dcb2f510def1c7b6362da51be"
-CANONICAL_TASK_SHA256 = {
+TASK_SHA256 = {
     "inspect": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619",
     "test": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",
     "build": "75b21bd10b39d70c0f007be28003b62d3b3c9bf58b9601b0552ec0f3feb47843",
@@ -36,12 +35,11 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertNotIn("contents: write", workflow)
         self.assertNotIn("secrets.", workflow)
 
-    def test_fixed_scripts_match_the_canonical_immutable_commands_source(self):
-        for task, expected in CANONICAL_TASK_SHA256.items():
+    def test_fixed_scripts_match_recorded_sha256_digests(self):
+        for task, expected in TASK_SHA256.items():
             path = ROOT / ".github/agent-tasks" / f"{task}.sh"
             self.assertTrue(path.is_file(), path)
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected, task)
-        self.assertEqual(BOOTSTRAP_SOURCE_SHA, "25ec1d693b8c925dcb2f510def1c7b6362da51be")
 
     def test_manifest_records_provenance_ownership_and_evidence_without_secrets(self):
         manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
@@ -53,12 +51,13 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["template_distribution"]["repository_template_setting"], "PENDING_ENABLEMENT")
         self.assertEqual(manifest["identity"]["trusted_actor_ids"], [])
         self.assertEqual(manifest["gateway"]["commit"], GATEWAY_SHA)
-        self.assertEqual(manifest["bootstrap"]["source_commit"], BOOTSTRAP_SOURCE_SHA)
         self.assertIn(".github/workflows/agent-task.yml", manifest["managed_paths"])
         self.assertEqual(manifest["managed_paths"][".github/agent-tasks/test.sh"]["sha256"],
-                         CANONICAL_TASK_SHA256["test"])
+                         TASK_SHA256["test"])
         self.assertEqual(manifest["managed_paths"]["Makefile"]["owner"], "repository-owned")
         serialized = json.dumps(manifest).lower()
+        self.assertNotIn("source_repository", serialized)
+        self.assertTrue(manifest["verification"]["evidence"]["task_scripts"]["all_three_sha256_verified"])
         for forbidden in ("private_key", "token_value", "ghp_", "github_pat_", "secret_value"):
             self.assertNotIn(forbidden, serialized)
 
