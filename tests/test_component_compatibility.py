@@ -32,10 +32,10 @@ class ComponentCompatibilityTests(unittest.TestCase):
         self.assertTrue(is_compatible(combo, MATRIX["components"]))
 
     def test_installed_task_workflow_matches_pinned_gateway_template_blob(self):
-        workflow = (ROOT / ".github/workflows/agent-task.yml").read_bytes()
+        workflow = (ROOT / ".github/workflows/agent-task.yml").read_bytes().replace(b"\\r\\n", b"\\n")
         header = f"blob {len(workflow)}\\0".encode("ascii")
         digest = hashlib.sha1(header + workflow).hexdigest()
-        expected = MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_blob"]
+        expected = MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"]
         self.assertEqual(digest, expected)
 
     def test_unknown_manifest_schema_and_task_contract_are_rejected(self):
