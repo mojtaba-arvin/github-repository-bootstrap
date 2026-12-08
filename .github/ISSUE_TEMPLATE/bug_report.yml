@@ -1,0 +1,43 @@
+name: Bug report
+description: Report incorrect or unexpected repository behavior.
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Describe one reproducible problem. Do not include secrets or personal data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What happened, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Minimal steps, input, or conditions needed to reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Environment and context
+      description: Relevant versions, platform, configuration, and constraints. Redact sensitive values.
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Expected resolution
+      description: Observable behavior that would demonstrate the bug is fixed.
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation approach
+      description: Tests or evidence that should verify the fix.
+    validations:
+      required: true

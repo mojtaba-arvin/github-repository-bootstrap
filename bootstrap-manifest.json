@@ -73,6 +73,22 @@
     },
     "scripts/github-repository-bootstrap/initialize-template.sh": {
       "owner": "repository-owned"
+    },
+    ".github/PULL_REQUEST_TEMPLATE.md": {
+      "owner": "repository-owned",
+      "sha256": "92b8dc08dbcd4b92e228ba5ca4145af825ecc015724e4588ae754f2cbf484b78"
+    },
+    ".github/ISSUE_TEMPLATE/bug_report.yml": {
+      "owner": "repository-owned",
+      "sha256": "5bbc5a4d6d8c965516eba263c833b54d8aa5ac74c50771f82266340b404301bc"
+    },
+    ".github/ISSUE_TEMPLATE/feature_request.yml": {
+      "owner": "repository-owned",
+      "sha256": "7a09f50a74ce1335a4dc7c7c852c37141dd92179c3f139b9bb63573bb5e890e5"
+    },
+    "SECURITY.md": {
+      "owner": "repository-owned",
+      "sha256": "9ff1a3e1922a0496b183a329f232084c84ea59810f7d383d08c0c67e66277db4"
     }
   },
   "verification": {
