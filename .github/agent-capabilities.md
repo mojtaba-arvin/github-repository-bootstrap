@@ -2,7 +2,7 @@
 
 ## Direct GitHub API operations
 
-Use the connected GitHub integration directly for supported operations. It does not require Actions and does not depend on this gateway.
+Use the connected GitHub integration directly for supported operations when it already provides the required capability. This does not require Actions and does not depend on the Gateway.
 
 ## Repository-local execution
 
@@ -15,6 +15,16 @@ Use the connected GitHub integration directly for supported operations. It does 
 - Fixed scripts: `.github/agent-tasks/{inspect,test,build}.sh`
 - Canonical generic task-script source: `mojtaba-arvin/commands` commit `25ec1d693b8c925dcb2f510def1c7b6362da51be`
 - Canonical task-script SHA-256 checks: all three installed scripts match their immutable source digests.
+
+The task-v1 workflow runs in this target repository's own GitHub Actions context. It checks out the pinned public Gateway parser as source code, validates the request locally, and runs one fixed task script from the target commit. It is not the central Gateway Issue Inbox or the App-backed cross-repository control plane. It does not send target identifiers or task payloads to the public Gateway service and uses no Gateway App credential, PAT, or Organization installation. It can be used by Personal-owned and Organization-owned repositories when their own Actions are enabled and can fetch the public source.
+
+## Central Gateway control plane
+
+The central Gateway Issue Inbox is a separate optional integration. The public upstream Gateway accepts only targets verified as public. Private targets require a private, operator-owned Gateway fork with its own GitHub App and target installation. Never submit private repository identifiers or operational data to an Issue on the public upstream.
+
+Organization Projects v2 (GH-018) is optional and central-only. It requires an Organization-owned Project, a target repository owned by that same Organization, and an App installation grant for Organization Projects. This repository-local task-v1 integration does not need GH-018. Bootstrap does not install Organization Project workflows, create Organization Projects, or require Organization ownership.
+
+Router and CircleCI are optional capacity integrations. GitHub Actions remains the default execution path; no standalone runtime or external hosted control plane is required.
 
 ## Verified evidence
 
@@ -40,5 +50,3 @@ The generic build task remains installed and enabled for ecosystem consistency, 
 - Reruns may execute scripts again; scripts must be idempotent.
 - Metadata administration and release publication are not installed as task-v1 capabilities.
 - GitHub repository protection/settings remain separate from Gateway execution verification.
-
-
