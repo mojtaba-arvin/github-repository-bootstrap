@@ -2,7 +2,7 @@
 
 **Status:** Accepted product direction; implementation is tracked by [program issue #19](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/19).  
 **Decision date:** 2026-12-07  
-**Scope:** `commands`, `github-repository-bootstrap`, `github-agent-gateway`, and adopting GitHub repositories.
+**Scope:** `github-repository-bootstrap`, `github-agent-gateway`, and adopting GitHub repositories.
 
 ## 1. Context and problem
 
@@ -34,7 +34,6 @@ Use GitHub-native capabilities as the control plane:
 
 | Component | Owns | Must not own |
 |---|---|---|
-| `commands` | Canonical skills, policy definitions, reusable contracts, templates, and task implementations | Target repository state or bootstrap execution history |
 | `github-repository-bootstrap` | Installer/CLI, discovery, audit/apply planning, manifest, migrations, verification, upgrade and recovery orchestration | Arbitrary task execution or application-specific runtime behavior |
 | `github-agent-gateway` | Narrow, allowlisted execution of declared inspect/test/build-like tasks against validated repository revisions | Owner credentials, unrestricted shell, secrets, repository administration, arbitrary user-supplied commands |
 | Target repository | Repository-owned code/docs/configuration and owner-authorized settings | Hidden mutable dependency on an unpinned `main` branch |
@@ -60,7 +59,6 @@ Each component has an independent release lifecycle. Their contracts are connect
 
 Use Semantic Versioning for each component's public contracts:
 
-- `commands`: skill, policy, template, and task-contract versions.
 - `github-repository-bootstrap`: CLI/installer behavior, manifest schema contracts, and lifecycle operation semantics.
 - `github-agent-gateway`: workflow interface, task request schema, task allowlist, and execution/security contract.
 
@@ -70,7 +68,7 @@ Published version tags and release assets are immutable. Corrections require a n
 
 ### 4.2 Compatibility matrix
 
-Maintain a machine-readable compatibility matrix that declares supported combinations of the three components, manifest schema versions, and relevant GitHub API/workflow contracts. CI must validate the matrix and test supported combinations. Unsupported combinations must be rejected with actionable diagnostics rather than guessed or silently upgraded.
+Maintain a machine-readable compatibility matrix that declares supported combinations of Bootstrap and Gateway, manifest schema versions, and relevant GitHub API/workflow contracts. CI must validate the matrix and test supported combinations. Unsupported combinations must be rejected with actionable diagnostics rather than guessed or silently upgraded.
 
 ### 4.3 Immutable inputs
 
@@ -198,7 +196,7 @@ Keep technical decisions in ADRs and acceptance criteria/evidence in issues. Avo
 The lifecycle manager is considered complete only when:
 
 - E1–E8 are closed with merged changes and linked evidence.
-- All three components have independent immutable versions and a tested compatibility matrix.
+- Both public components have independent immutable versions and a tested compatibility matrix.
 - A clean install, audit-only run, repeat run, upgrade, drift detection, interrupted migration, recovery, rollback, and retirement path have been exercised in disposable test repositories.
 - At least three materially different repository profiles pass the agreed pilot scenarios, with owner authorization.
 - No user-owned files/settings are overwritten and no protection bypass is used.
