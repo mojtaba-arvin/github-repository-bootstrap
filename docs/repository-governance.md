@@ -22,8 +22,6 @@ The package is a policy source, not a GitHub enforcement primitive. Target repos
 
 Dataset readiness remains opt-in and advisory; it must never be added to the ordinary product PR gate. Commercial export/training requires separate, explicit rights-holder authorization.
 
-The private `commands` repository may invoke Skills to assess or migrate existing repositories, but target repositories do not need access to it and must not reference it as a runtime dependency.
-
 
 ## Using this repository as a template
 
