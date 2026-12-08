@@ -21,9 +21,9 @@ After creation, replace project-specific README content, review the manifest, co
 1. Open this repository on GitHub and select **Use this template → Create a new repository**.
 2. Choose the destination owner (your Personal account or an Organization) and repository visibility.
 3. Create the repository. No Organization is required.
-4. In the new repository, set trusted_actor_ids in .github/agent-policy.json to the numeric GitHub user IDs allowed to submit task-v1 requests. The default is empty and therefore denies all task requests until configured. Find your own numeric ID with gh api user --jq .id.
+4. In the new repository, run bash scripts/github-repository-bootstrap/initialize-template.sh --apply. It discovers the destination repository and your authenticated numeric GitHub user ID, initializes the trusted actor allowlist, and clears copied source verification evidence. Review and commit the two changed files.
 5. Enable GitHub Actions if it is not already enabled. Review the workflow permissions and required Actions allowlist.
-6. Review bootstrap-manifest.json, update the repository identity and verification state, and run the documented audit before applying settings.
+6. Review bootstrap-manifest.json and run the documented audit before applying settings.
 7. Apply the baseline ruleset only after the required PR gate has passed on the exact PR-head SHA. Use the owner-operated script in audit mode first; see [repository governance](docs/repository-governance.md).
 
 ## What GitHub template creation does not copy
