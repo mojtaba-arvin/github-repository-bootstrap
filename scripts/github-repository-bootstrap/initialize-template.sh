@@ -73,7 +73,14 @@ manifest["template_distribution"] = {
     "source": "mojtaba-arvin/github-repository-bootstrap",
     "repository_template_setting": "NOT_ENABLED",
 }
-manifest["managed_paths"][".github/agent-policy.json"]["sha256"] = policy_digest
+manifest["desired_state"]["managed_paths"][".github/agent-policy.json"]["sha256"] = policy_digest
+manifest["observed_state"] = {
+    "status": "NOT_OBSERVED",
+    "observed_at": None,
+    "repository": {},
+    "managed_paths": {},
+}
+manifest["applied_state"] = {"status": "NOT_RECORDED", "operations": []}
 manifest["verification"] = {
     "last_verified_at": None,
     "state": "NOT_VERIFIED",

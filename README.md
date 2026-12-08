@@ -12,7 +12,7 @@ GitHub copies the files from this repository's default branch into a new reposit
 - Agent guidance and the optional, read-only target-local task-v1 workflow.
 - Root-level bug/feature Issue Forms, a PR template, a responsible security policy, and repository bootstrap scripts.
 - Issue/PR governance checks, branch and commit-message validators.
-- A manifest that records source pins, managed-path ownership, and verification state.
+- A schema-v2 manifest that separates desired, observed, applied, and migration state.
 - Operator and architecture documentation.
 
 After creation, replace project-specific README content, review the manifest, configure the trusted actor allowlist, and apply repository settings deliberately. The template is a starting point, not a claim that the new repository is already configured or verified.
@@ -46,6 +46,10 @@ Those are configured independently for each new repository. Never copy credentia
 - **Gateway is optional:** use the connected GitHub integration directly for supported API operations. The target-local task-v1 workflow is a separate optional inspect/test/build execution path. The central Gateway Issue Inbox and App-backed operations are also optional and require their own operator configuration.
 
 The public upstream Gateway accepts only verified public targets. Private targets require an independently operated private Gateway fork with its own App and installation. Never submit private repository identifiers or operational data to a public Gateway Issue.
+
+## Manifest lifecycle
+
+The manifest is versioned independently from the engineering policy. See [the v2 schema](bootstrap-manifest.schema.json) and [the v1 migration schema](bootstrap-manifest-v1.schema.json). Validate the current manifest with `python3 scripts/github-repository-bootstrap/manifest_state.py validate` or `make manifest-validate`. Legacy schema-v1 manifests can be migrated with `python3 scripts/github-repository-bootstrap/manifest_state.py migrate --manifest bootstrap-manifest.json` to preview the v2 result; add `--write` only when the reviewed output should atomically replace the file. `audit` and `plan` consume a repository observation snapshot and are read-only; a plan never overwrites drifted or repository-owned paths.
 
 ## Development and validation
 
