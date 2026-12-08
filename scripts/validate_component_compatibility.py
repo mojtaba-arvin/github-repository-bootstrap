@@ -14,10 +14,10 @@ MATRIX_PATH = ROOT / "component-compatibility.json"
 SCHEMA_PATH = ROOT / "component-compatibility.schema.json"
 COMPONENTS = ("commands", "github-repository-bootstrap", "github-agent-gateway")
 SEMVER_RE = re.compile(
-    r"(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)"
+    r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
     r"(?:-((?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"
-    r"(?:\\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?"
-    r"(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?"
+    r"(?:\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?"
+    r"(?:\\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
 )
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
