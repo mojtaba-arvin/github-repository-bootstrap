@@ -14,6 +14,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 from manifest_state import (  # noqa: E402
+    apply_local,
     audit_document,
     migrate_document,
     observe_repository,
@@ -36,10 +37,11 @@ class ManifestStateTests(unittest.TestCase):
         migrated = migrate_document(LEGACY, MATRIX)
         self.assertEqual(migrated["schema_version"], 2)
         self.assertEqual(migrated["desired_state"]["profile"], LEGACY["profile"])
-        self.assertEqual(
-            migrated["desired_state"]["managed_paths"],
-            LEGACY["managed_paths"],
-        )
+        expected_paths = copy.deepcopy(LEGACY["managed_paths"])
+        for path, entry in expected_paths.items():
+            if entry["owner"] == "bootstrap-managed":
+                entry["source_path"] = path
+        self.assertEqual(migrated["desired_state"]["managed_paths"], expected_paths)
         self.assertEqual(
             set(migrated["desired_state"]["components"]),
             {"github-repository-bootstrap", "github-agent-gateway"},
@@ -229,6 +231,68 @@ class ManifestStateTests(unittest.TestCase):
         with patch("manifest_state.subprocess.run", side_effect=fake_run):
             with self.assertRaisesRegex(ValueError, "different repository identity"):
                 observe_repository(MANIFEST, repository)
+
+
+    def test_local_apply_is_dry_run_then_idempotent_and_readback_verified(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            dry_run = apply_local(MANIFEST, ROOT, target)
+            self.assertEqual(dry_run["status"], "READY")
+            self.assertTrue(dry_run["operations"])
+            self.assertFalse(any(target.rglob("*")))
+
+            applied = apply_local(MANIFEST, ROOT, target, write=True)
+            self.assertEqual(applied["status"], "APPLIED")
+            created = [op for op in applied["operations"] if op["action"] == "create"]
+            self.assertTrue(created)
+            for path, entry in MANIFEST["desired_state"]["managed_paths"].items():
+                if entry["owner"] != "bootstrap-managed":
+                    continue
+                actual = target / path
+                self.assertTrue(actual.is_file())
+                self.assertEqual(hashlib.sha256(actual.read_bytes()).hexdigest(), entry["sha256"])
+
+            repeated = apply_local(MANIFEST, ROOT, target, write=True)
+            self.assertEqual(repeated["status"], "NOOP")
+            self.assertTrue(all(op["status"] == "already_present" for op in repeated["operations"]))
+
+    def test_local_apply_blocks_every_write_when_any_managed_path_has_drift(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            drifted = target / ".github/agent-policy.json"
+            drifted.parent.mkdir(parents=True)
+            drifted.write_text("owner edit", encoding="utf-8")
+            report = apply_local(MANIFEST, ROOT, target, write=True)
+            self.assertEqual(report["status"], "BLOCKED")
+            self.assertIn(
+                {"path": ".github/agent-policy.json", "reason": "TARGET_DRIFT"},
+                report["conflicts"],
+            )
+            self.assertFalse((target / ".github/agent-tasks/inspect.sh").exists())
+            self.assertEqual(drifted.read_text(encoding="utf-8"), "owner edit")
+
+    def test_local_apply_rejects_source_traversal_and_digest_mismatch(self):
+        first_path = next(
+            path for path, entry in MANIFEST["desired_state"]["managed_paths"].items()
+            if entry["owner"] == "bootstrap-managed"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            unsafe = copy.deepcopy(MANIFEST)
+            unsafe["desired_state"]["managed_paths"][first_path]["source_path"] = "../outside"
+            report = apply_local(unsafe, ROOT, target, write=True)
+            self.assertEqual(report["status"], "BLOCKED")
+            self.assertFalse(any(target.rglob("*")))
+
+            mismatch = copy.deepcopy(MANIFEST)
+            mismatch["desired_state"]["managed_paths"][first_path]["sha256"] = "0" * 64
+            report = apply_local(mismatch, ROOT, target, write=True)
+            self.assertEqual(report["status"], "BLOCKED")
+            self.assertIn(
+                {"path": first_path, "reason": "SOURCE_DIGEST_MISMATCH"},
+                report["conflicts"],
+            )
+            self.assertFalse(any(target.rglob("*")))
 
     def test_atomic_writer_replaces_only_the_requested_manifest_file(self):
         with tempfile.TemporaryDirectory() as directory:
