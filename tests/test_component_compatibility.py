@@ -44,7 +44,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         matrix = json.loads(json.dumps(MATRIX))
         matrix["components"]["commands"]["commit"] = "main"
         errors = validate_matrix(matrix, SCHEMA)
-        self.assertTrue(any("full lowercase 40-character SHA" in error for error in errors))
+        self.assertTrue(any("components.commands.commit" in error and "does not match pattern" in error for error in errors))
 
     def test_unsupported_combination_cannot_be_mislabeled_as_supported(self):
         matrix = json.loads(json.dumps(MATRIX))
