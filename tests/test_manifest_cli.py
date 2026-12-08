@@ -90,6 +90,24 @@ class ManifestCliIntegrationTests(unittest.TestCase):
         self.assertTrue(plan_data["conflicts"])
         self.assertEqual(OBSERVED_FIXTURE.read_bytes(), before)
 
+
+    def test_apply_cli_dry_run_write_and_idempotent_rerun(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            base = ("apply", "--manifest", str(MANIFEST), "--source-root", str(ROOT),
+                    "--target-root", str(target))
+            dry_run = self.run_cli(*base)
+            self.assertEqual(dry_run.returncode, 0, dry_run.stderr)
+            self.assertEqual(json.loads(dry_run.stdout)["status"], "READY")
+            self.assertFalse(any(target.rglob("*")))
+
+            applied = self.run_cli(*base, "--write")
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertEqual(json.loads(applied.stdout)["status"], "APPLIED")
+            repeated = self.run_cli(*base, "--write")
+            self.assertEqual(repeated.returncode, 0, repeated.stderr)
+            self.assertEqual(json.loads(repeated.stdout)["status"], "NOOP")
+
     def test_future_schema_and_invalid_observation_fail_closed_without_writes(self):
         with tempfile.TemporaryDirectory() as directory:
             future_path = Path(directory) / "future.json"
