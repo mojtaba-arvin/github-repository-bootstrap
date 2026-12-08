@@ -139,8 +139,6 @@
         "conclusion": "success"
       },
       "task_scripts": {
-        "source_repository": "mojtaba-arvin/commands",
-        "source_commit": "25ec1d693b8c925dcb2f510def1c7b6362da51be",
         "all_three_sha256_verified": true
       }
     }
