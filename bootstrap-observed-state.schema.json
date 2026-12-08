@@ -7,6 +7,8 @@
   "required": [
     "repository",
     "default_branch",
+    "ref",
+    "head_sha",
     "observed_at",
     "managed_paths"
   ],
@@ -30,6 +32,14 @@
       "additionalProperties": {
         "$ref": "#/$defs/observed_path"
       }
+    },
+    "ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "head_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
     }
   },
   "$defs": {
