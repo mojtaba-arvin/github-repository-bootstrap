@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Validate the versioned component compatibility contract without third-party packages."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+MATRIX_PATH = ROOT / "component-compatibility.json"
+SCHEMA_PATH = ROOT / "component-compatibility.schema.json"
+COMPONENTS = ("github-repository-bootstrap", "github-agent-gateway")
+SEMVER_RE = re.compile(
+    r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"(?:-((?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"
+    r"(?:\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?"
+    r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+)
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def validate_schema(
+    instance: Any, schema: dict[str, Any], path: str = "$",
+    root_schema: dict[str, Any] | None = None,
+) -> list[str]:
+    """Small deterministic JSON Schema subset used by this self-contained policy repo."""
+    root_schema = root_schema or schema
+    if "$ref" in schema:
+        reference = schema["$ref"]
+        if not isinstance(reference, str) or not reference.startswith("#/"):
+            return [f"{path}: external or malformed schema references are not supported"]
+        target: Any = root_schema
+        for part in reference[2:].split("/"):
+            target = target.get(part) if isinstance(target, dict) else None
+        if not isinstance(target, dict):
+            return [f"{path}: unresolved schema reference {reference}"]
+        return validate_schema(instance, target, path, root_schema)
+    errors: list[str] = []
+    for subschema in schema.get("allOf", []):
+        errors.extend(validate_schema(instance, subschema, path, root_schema))
+    expected = schema.get("type")
+    matches = {
+        "object": isinstance(instance, dict),
+        "array": isinstance(instance, list),
+        "string": isinstance(instance, str),
+        "integer": type(instance) is int,
+        "boolean": type(instance) is bool,
+    }
+    if expected in matches and not matches[expected]:
+        return [f"{path}: expected {expected}"]
+    if "const" in schema and instance != schema["const"]:
+        errors.append(f"{path}: expected constant {schema['const']!r}")
+    if "enum" in schema and instance not in schema["enum"]:
+        errors.append(f"{path}: value is not in the allowed enum")
+    if isinstance(instance, str):
+        if len(instance) < schema.get("minLength", 0):
+            errors.append(f"{path}: string is shorter than minLength")
+        pattern = schema.get("pattern")
+        if pattern and not re.fullmatch(pattern, instance):
+            errors.append(f"{path}: string does not match pattern")
+    if isinstance(instance, dict):
+        for key in schema.get("required", []):
+            if key not in instance:
+                errors.append(f"{path}: missing required property {key}")
+        properties = schema.get("properties", {})
+        for key, value in instance.items():
+            if key in properties:
+                errors.extend(validate_schema(value, properties[key], f"{path}.{key}", root_schema))
+            elif schema.get("additionalProperties") is False:
+                errors.append(f"{path}: unexpected property {key}")
+    if isinstance(instance, list):
+        if len(instance) < schema.get("minItems", 0):
+            errors.append(f"{path}: array is shorter than minItems")
+        item_schema = schema.get("items")
+        if isinstance(item_schema, dict):
+            for index, item in enumerate(instance):
+                errors.extend(validate_schema(item, item_schema, f"{path}[{index}]", root_schema))
+    if isinstance(instance, int) and not isinstance(instance, bool):
+        if instance < schema.get("minimum", instance):
+            errors.append(f"{path}: integer is below minimum")
+    return errors
+
+
+def validate_commit_ref(value: Any) -> bool:
+    return isinstance(value, str) and bool(SHA_RE.fullmatch(value))
+
+
+def is_compatible(combination: dict[str, Any], components: dict[str, Any]) -> bool:
+    versions = combination.get("components")
+    if not isinstance(versions, dict):
+        return False
+    if any(versions.get(name) != components[name].get("version") for name in COMPONENTS):
+        return False
+    bootstrap_contracts = components["github-repository-bootstrap"].get("contracts", {})
+    gateway_contracts = components["github-agent-gateway"].get("contracts", {})
+    return (
+        combination.get("manifest_schema") in bootstrap_contracts.get("manifest_schemas", [])
+        and combination.get("gateway_protocol") == gateway_contracts.get("request_protocol")
+        and combination.get("task_contract") == gateway_contracts.get("task_contract")
+    )
+
+
+def validate_matrix(matrix: dict[str, Any], schema: dict[str, Any]) -> list[str]:
+    errors = validate_schema(matrix, schema)
+    if errors:
+        return errors
+    components = matrix["components"]
+    for name in COMPONENTS:
+        item = components[name]
+        if not SEMVER_RE.fullmatch(item["version"]):
+            errors.append(f"components.{name}.version is not valid SemVer")
+        if not validate_commit_ref(item["commit"]):
+            errors.append(f"components.{name}.commit must be a full lowercase 40-character SHA")
+        if item["channel"] == "development" and "-" not in item["version"]:
+            errors.append(f"components.{name}: development channel requires a pre-release SemVer")
+        if item["channel"] == "stable" and "-" in item["version"]:
+            errors.append(f"components.{name}: stable channel cannot use a pre-release version")
+    supported = matrix["supported_combinations"]
+    unsupported = matrix["unsupported_combinations"]
+    if not any(is_compatible(item, components) for item in supported):
+        errors.append("matrix must contain at least one supported combination")
+    if any(not is_compatible(item, components) for item in supported):
+        errors.append("supported_combinations contains an incompatible combination")
+    if not any(not is_compatible(item, components) for item in unsupported):
+        errors.append("matrix must contain at least one intentionally incompatible combination")
+    if any(is_compatible(item, components) for item in unsupported):
+        errors.append("unsupported_combinations contains a compatible combination")
+    return errors
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--matrix", type=Path, default=MATRIX_PATH)
+    parser.add_argument("--schema", type=Path, default=SCHEMA_PATH)
+    args = parser.parse_args()
+    try:
+        matrix = json.loads(args.matrix.read_text(encoding="utf-8"))
+        schema = json.loads(args.schema.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"COMPATIBILITY_INVALID: {type(exc).__name__}", file=sys.stderr)
+        return 2
+    if schema.get("$schema") != "https://json-schema.org/draft/2020-12/schema":
+        print("COMPATIBILITY_INVALID: unsupported or missing JSON Schema draft", file=sys.stderr)
+        return 2
+    errors = validate_matrix(matrix, schema)
+    if errors:
+        for error in errors:
+            print(f"COMPATIBILITY_INVALID: {error}", file=sys.stderr)
+        return 1
+    print("COMPATIBILITY_VALID: supported and incompatible combinations verified")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
