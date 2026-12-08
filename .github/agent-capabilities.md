@@ -28,6 +28,10 @@ The task-v1 workflow runs in this target repository's own GitHub Actions context
 
 ## Central Gateway control plane
 
+- GitHub Template status: `is_template=true`, enabled through GH-012 Issue #574 and independently read back through GH-012 Issue #575 on 2026-12-08.
+- Mutation Apply run: `48116556959`; independent metadata read Apply run: `48116720907`.
+- The root repository is the single GitHub Template source; no separate generated template repository is required.
+
 The central Gateway Issue Inbox is a separate optional integration. The public upstream Gateway accepts only targets verified as public. Private targets require a private, operator-owned Gateway fork with its own GitHub App and target installation. Never submit private repository identifiers or operational data to an Issue on the public upstream.
 
 Organization Projects v2 (GH-018) is optional and central-only. It requires an Organization-owned Project, a target repository owned by that same Organization, and an App installation grant for Organization Projects. This repository-local task-v1 integration does not depend on GH-018. Organization Projects may be configured separately by an operator when needed; no Organization is required for the baseline.
