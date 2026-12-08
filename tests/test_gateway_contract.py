@@ -90,3 +90,19 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("edited", workflow)
         self.assertIn("needs: [policy-tests, branch-name, commit-messages]", workflow)
         self.assertIn("name: PR gate", workflow)
+
+    def test_bootstrap_has_no_target_specific_projects_v2_integration(self):
+        manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
+        self.assertNotIn("projects_v2", manifest)
+        self.assertNotIn(".github/project-v2-policy.json", manifest["managed_paths"])
+        self.assertFalse((ROOT / ".github/project-v2-policy.json").exists())
+        self.assertFalse((ROOT / ".github/workflows/projects-v2.yml").exists())
+        self.assertFalse((ROOT / "docs/projects-v2-installation.md").exists())
+        self.assertFalse((ROOT / "tests/test_projects_v2_installation.py").exists())
+        for base in (ROOT / ".github", ROOT / "docs", ROOT / "README.md", ROOT / "bootstrap-manifest.json"):
+            files = [base] if base.is_file() else [p for p in base.rglob("*") if p.is_file()]
+            for path in files:
+                content = path.read_text(encoding="utf-8")
+                self.assertNotIn("GATEWAY_PROJECTS_TOKEN", content, str(path))
+                self.assertNotIn("gateway-project-v2-remote:v1", content, str(path))
+                self.assertNotIn("projects_v2", content, str(path))
