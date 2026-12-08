@@ -27,8 +27,8 @@ The private `commands` repository may invoke Skills to assess or migrate existin
 
 1. Select **Use this template → Create a new repository** on this repository.
 2. Choose a Personal or Organization destination; both are supported.
-3. Set the destination repository's numeric trusted actor IDs in `.github/agent-policy.json`. The shipped default is empty and rejects task requests until the owner explicitly configures it.
-4. Review `bootstrap-manifest.json`: replace the source repository identity with the new destination identity, preserve immutable source pins, and reset verification evidence until the new repository is independently checked.
+3. Run `bash scripts/github-repository-bootstrap/initialize-template.sh --apply`. It sets the authenticated operator as the initial task-v1 actor, updates the destination repository identity, and clears source verification evidence.
+4. Review and commit `.github/agent-policy.json` and `bootstrap-manifest.json`.
 5. Enable Actions and review allowed actions/workflow permissions.
 6. Run `scripts/github-repository-bootstrap/bootstrap.sh owner/name` in audit mode. Apply settings only after the exact required check is successful on the PR head.
 
