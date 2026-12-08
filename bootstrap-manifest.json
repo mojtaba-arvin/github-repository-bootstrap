@@ -149,7 +149,18 @@
   },
   "template_distribution": {
     "source": "repository-root",
-    "repository_template_setting": "PENDING_ENABLEMENT",
-    "copy_model": "GitHub template repository; new repository receives a fresh Git history"
+    "repository_template_setting": "ENABLED_VERIFIED",
+    "copy_model": "GitHub template repository; new repository receives a fresh Git history",
+    "setting_evidence": {
+      "capability": "GH-012",
+      "source_issue": 574,
+      "workflow_run": 48116556959,
+      "request_id": "gateway-20261208-bootstrap-template-enable-01",
+      "verified_field": "is_template",
+      "verified_value": true,
+      "verification_issue": 575,
+      "verification_workflow_run": 48116720907,
+      "verification_request_id": "gateway-20261208-bootstrap-template-verify-02"
+    }
   }
 }
