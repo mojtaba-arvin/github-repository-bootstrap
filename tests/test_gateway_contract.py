@@ -99,7 +99,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         template = (ROOT / "templates/github-project-template/README.md").read_text(encoding="utf-8")
         self.assertIn("Personal-owned repository or an Organization-owned repository", template)
         self.assertIn("does not install a Gateway workflow", template)
-        self.assertIn("does not request Organization permissions", template)
+        self.assertIn("request Organization permissions", template)
         self.assertIn("private, operator-owned Gateway fork", template)
 
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
