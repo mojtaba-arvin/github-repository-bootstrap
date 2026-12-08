@@ -18,7 +18,7 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 from typing import Any, Callable
 
@@ -144,6 +144,9 @@ def migrate_v1_to_v2(document: dict[str, Any], matrix: dict[str, Any]) -> dict[s
 
     migrated = copy.deepcopy(document)
     managed_paths = migrated.pop("managed_paths")
+    for path, entry in managed_paths.items():
+        if entry.get("owner") == "bootstrap-managed":
+            entry.setdefault("source_path", path)
     migrated["schema_version"] = 2
     migrated["desired_state"] = {
         "profile": migrated["profile"],
@@ -398,6 +401,147 @@ def plan_document(manifest: dict[str, Any], observed: dict[str, Any]) -> dict[st
     return payload
 
 
+def resolve_under(root: Path, relative_path: str) -> Path:
+    """Resolve a repository-relative path without allowing traversal or symlinks."""
+    if not isinstance(relative_path, str) or not relative_path or "\\" in relative_path:
+        raise ValueError("managed path must be a non-empty POSIX relative path")
+    relative = PurePosixPath(relative_path)
+    if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
+        raise ValueError("managed path must not be absolute or contain traversal segments")
+    if not root.exists() or not root.is_dir() or root.is_symlink():
+        raise ValueError("source/target root must be an existing non-symlink directory")
+    root_real = root.resolve(strict=True)
+    candidate = root_real.joinpath(*relative.parts)
+    cursor = root_real
+    for part in relative.parts:
+        cursor = cursor / part
+        if cursor.is_symlink():
+            raise ValueError("managed paths may not traverse symlinks")
+    resolved = candidate.resolve(strict=False)
+    if not resolved.is_relative_to(root_real):
+        raise ValueError("managed path resolves outside the selected root")
+    return candidate
+
+
+def apply_local(
+    manifest: dict[str, Any],
+    source_root: Path,
+    target_root: Path,
+    *,
+    write: bool = False,
+) -> dict[str, Any]:
+    """Materialize missing bootstrap-owned files locally; never overwrite drift."""
+    validate_v2(manifest)
+    if not source_root.exists() or not source_root.is_dir() or source_root.is_symlink():
+        raise ValueError("source root must be an existing non-symlink directory")
+    if not target_root.exists() or not target_root.is_dir() or target_root.is_symlink():
+        raise ValueError("target root must be an existing non-symlink directory")
+
+    operations: list[dict[str, Any]] = []
+    conflicts: list[dict[str, Any]] = []
+    payloads: dict[str, tuple[Path, bytes, int]] = {}
+
+    for path, desired in sorted(manifest["desired_state"]["managed_paths"].items()):
+        if desired["owner"] != "bootstrap-managed":
+            continue
+        source_relative = desired.get("source_path")
+        if not source_relative:
+            conflicts.append({"path": path, "reason": "SOURCE_PATH_NOT_DECLARED"})
+            continue
+        try:
+            source_file = resolve_under(source_root, source_relative)
+            target_file = resolve_under(target_root, path)
+        except ValueError as exc:
+            conflicts.append({"path": path, "reason": "UNSAFE_PATH", "detail": str(exc)})
+            continue
+        if not source_file.is_file():
+            conflicts.append({"path": path, "reason": "SOURCE_FILE_MISSING"})
+            continue
+
+        source_bytes = source_file.read_bytes()
+        expected = desired.get("sha256")
+        source_digest = hashlib.sha256(source_bytes).hexdigest()
+        if not expected or source_digest != expected:
+            conflicts.append({"path": path, "reason": "SOURCE_DIGEST_MISMATCH"})
+            continue
+        mode = source_file.stat().st_mode & 0o777
+
+        if target_file.exists():
+            if not target_file.is_file():
+                conflicts.append({"path": path, "reason": "TARGET_NOT_FILE"})
+                continue
+            target_digest = hashlib.sha256(target_file.read_bytes()).hexdigest()
+            if target_digest != expected:
+                conflicts.append({"path": path, "reason": "TARGET_DRIFT"})
+                continue
+            operations.append({
+                "path": path,
+                "action": "noop",
+                "status": "already_present",
+                "expected_sha256": expected,
+            })
+            continue
+
+        operations.append({
+            "path": path,
+            "action": "create",
+            "status": "proposed" if not write else "pending",
+            "expected_sha256": expected,
+        })
+        payloads[path] = (target_file, source_bytes, mode)
+
+    if conflicts:
+        status = "BLOCKED"
+    elif not payloads:
+        status = "NOOP"
+    elif not write:
+        status = "READY"
+    else:
+        status = "APPLIED"
+        for operation in operations:
+            if operation["action"] != "create":
+                continue
+            target_file, source_bytes, mode = payloads[operation["path"]]
+            try:
+                target_file.parent.mkdir(parents=True, exist_ok=True)
+                # Re-resolve after directory creation to catch symlink races.
+                target_file = resolve_under(target_root, operation["path"])
+                descriptor = os.open(
+                    target_file,
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                    mode or 0o644,
+                )
+                with os.fdopen(descriptor, "wb") as stream:
+                    stream.write(source_bytes)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                readback = hashlib.sha256(target_file.read_bytes()).hexdigest()
+                if readback != operation["expected_sha256"]:
+                    operation["status"] = "failed"
+                    conflicts.append({"path": operation["path"], "reason": "READBACK_MISMATCH"})
+                    status = "PARTIAL"
+                else:
+                    operation["status"] = "verified"
+            except FileExistsError:
+                operation["status"] = "failed"
+                conflicts.append({"path": operation["path"], "reason": "TARGET_APPEARED_DURING_APPLY"})
+                status = "PARTIAL" if any(op["status"] == "verified" for op in operations) else "BLOCKED"
+            except (OSError, ValueError) as exc:
+                operation["status"] = "failed"
+                conflicts.append({"path": operation["path"], "reason": "APPLY_FAILED", "detail": type(exc).__name__})
+                status = "PARTIAL" if any(op["status"] == "verified" for op in operations) else "BLOCKED"
+
+    payload = {
+        "target_root": str(target_root.resolve()),
+        "status": status,
+        "operations": operations,
+        "conflicts": conflicts,
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    payload["plan_id"] = hashlib.sha256(canonical).hexdigest()
+    return payload
+
+
 def write_json_atomic(path: Path, document: dict[str, Any]) -> None:
     """Replace one manifest atomically after validation; preserve file permissions."""
     content = json.dumps(document, indent=2, sort_keys=True) + "\n"
@@ -424,23 +568,31 @@ def emit(document: dict[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("validate", "migrate", "observe", "audit", "plan"))
+    parser.add_argument("command", choices=("validate", "migrate", "observe", "audit", "plan", "apply"))
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--matrix", type=Path, default=DEFAULT_MATRIX)
     parser.add_argument("--observed", type=Path)
     parser.add_argument("--repository", help="owner/name for the read-only observe command")
     parser.add_argument("--ref", help="branch, tag, or commit to observe; resolved to an immutable SHA")
+    parser.add_argument("--source-root", type=Path, default=ROOT)
+    parser.add_argument("--target-root", type=Path)
     parser.add_argument("--write", action="store_true", help="atomically replace the manifest after migration")
     args = parser.parse_args(argv)
 
     try:
         document = load_json(args.manifest)
-        if args.write and args.command != "migrate":
-            raise ValueError("--write is valid only with the migrate command")
+        if args.write and args.command not in ("migrate", "apply"):
+            raise ValueError("--write is valid only with migrate or apply")
         if args.command == "validate":
             validate_v2(document)
             print("MANIFEST_VALID: schema_version 2")
             return 0
+        if args.command == "apply":
+            if args.target_root is None:
+                raise ValueError("apply requires --target-root <directory>")
+            report = apply_local(document, args.source_root, args.target_root, write=args.write)
+            emit(report)
+            return 3 if report["status"] in ("BLOCKED", "PARTIAL") else 0
         if args.command == "observe":
             if not args.repository:
                 raise ValueError("observe requires --repository owner/name")
