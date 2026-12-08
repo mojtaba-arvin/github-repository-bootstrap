@@ -89,7 +89,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertNotIn("OWNER_ACTOR_ID", setup_script)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("Use this template", readme)
-        self.assertIn("numeric GitHub user IDs", readme)
+        self.assertIn("numeric GitHub user ID", readme)
 
     def test_template_initializer_discovers_destination_and_resets_copied_evidence(self):
         initializer = (ROOT / "scripts/github-repository-bootstrap/initialize-template.sh").read_text(encoding="utf-8")
