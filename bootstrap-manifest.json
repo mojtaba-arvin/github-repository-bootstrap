@@ -122,23 +122,28 @@
     "managed_paths": {
       ".github/agent-policy.json": {
         "owner": "bootstrap-managed",
-        "sha256": "e83d463a06b0a1f14fb030b42173af91c8628ac35cd9161feacfab95a549470c"
+        "sha256": "e83d463a06b0a1f14fb030b42173af91c8628ac35cd9161feacfab95a549470c",
+        "source_path": ".github/agent-policy.json"
       },
       ".github/workflows/agent-task.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "c6948ac484684c8432382709bad376621454b1c071578ac594342e0b1877ff2c"
+        "sha256": "c6948ac484684c8432382709bad376621454b1c071578ac594342e0b1877ff2c",
+        "source_path": ".github/workflows/agent-task.yml"
       },
       ".github/agent-tasks/inspect.sh": {
         "owner": "bootstrap-managed",
-        "sha256": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619"
+        "sha256": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619",
+        "source_path": ".github/agent-tasks/inspect.sh"
       },
       ".github/agent-tasks/test.sh": {
         "owner": "bootstrap-managed",
-        "sha256": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9"
+        "sha256": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",
+        "source_path": ".github/agent-tasks/test.sh"
       },
       ".github/agent-tasks/build.sh": {
         "owner": "bootstrap-managed",
-        "sha256": "75b21bd10b39d70c0f007be28003b62d3b3c9bf58b9601b0552ec0f3feb47843"
+        "sha256": "75b21bd10b39d70c0f007be28003b62d3b3c9bf58b9601b0552ec0f3feb47843",
+        "source_path": ".github/agent-tasks/build.sh"
       },
       "AGENTS.md": {
         "owner": "repository-owned"
