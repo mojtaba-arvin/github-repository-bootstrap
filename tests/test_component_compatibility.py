@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -29,6 +30,21 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_supported_exact_version_combination_is_accepted(self):
         combo = MATRIX["supported_combinations"][0]
         self.assertTrue(is_compatible(combo, MATRIX["components"]))
+
+    def test_installed_task_workflow_matches_pinned_gateway_template_blob(self):
+        workflow = (ROOT / ".github/workflows/agent-task.yml").read_bytes()
+        header = f"blob {len(workflow)}\\0".encode("ascii")
+        digest = hashlib.sha1(header + workflow).hexdigest()
+        expected = MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_blob"]
+        self.assertEqual(digest, expected)
+
+    def test_unknown_manifest_schema_and_task_contract_are_rejected(self):
+        combo = dict(MATRIX["supported_combinations"][0])
+        combo["manifest_schema"] = 2
+        self.assertFalse(is_compatible(combo, MATRIX["components"]))
+        combo = dict(MATRIX["supported_combinations"][0])
+        combo["task_contract"] = "task-v2"
+        self.assertFalse(is_compatible(combo, MATRIX["components"]))
 
     def test_intentionally_incompatible_protocol_is_rejected(self):
         combo = MATRIX["unsupported_combinations"][0]
