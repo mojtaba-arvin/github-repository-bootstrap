@@ -11,7 +11,7 @@
 - PR aggregate gate: `.github/workflows/policy.yml`
 - Agent task authorization: `.github/agent-policy.json`
 - Agent task execution: `.github/workflows/agent-task.yml`
-- Manifest state and source pins: [bootstrap-manifest.json](../bootstrap-manifest.json), [v2 schema](../bootstrap-manifest.schema.json), and [legacy v1 schema](../bootstrap-manifest-v1.schema.json)
+- Manifest state and source pins: [bootstrap-manifest.json](../bootstrap-manifest.json), [v2 schema](../bootstrap-manifest.schema.json), and [legacy v1 schema](../bootstrap-manifest-v1.schema.json), and [observed snapshot schema](../bootstrap-observed-state.schema.json)
 - Trust boundaries: [ecosystem-architecture.md](ecosystem-architecture.md)
 
 ## Portable engineering policy

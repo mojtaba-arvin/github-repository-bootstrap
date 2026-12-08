@@ -22,6 +22,7 @@ DEFAULT_MANIFEST = ROOT / "bootstrap-manifest.json"
 DEFAULT_SCHEMA = ROOT / "bootstrap-manifest.schema.json"
 LEGACY_SCHEMA = ROOT / "bootstrap-manifest-v1.schema.json"
 DEFAULT_MATRIX = ROOT / "component-compatibility.json"
+OBSERVED_SCHEMA = ROOT / "bootstrap-observed-state.schema.json"
 CURRENT_SCHEMA_VERSION = 2
 PUBLIC_COMPONENTS = ("github-repository-bootstrap", "github-agent-gateway")
 
@@ -209,14 +210,19 @@ def migrate_document(
     return migrated
 
 
+def validate_observed_snapshot(observed: dict[str, Any], expected_repository: str) -> None:
+    errors = validate_with_schema(observed, OBSERVED_SCHEMA)
+    if errors:
+        raise ValueError("observed snapshot is invalid: " + "; ".join(errors))
+    if observed["repository"] != expected_repository:
+        raise ValueError("observed snapshot repository does not match the manifest repository")
+
+
 def audit_document(manifest: dict[str, Any], observed: dict[str, Any]) -> dict[str, Any]:
     """Return a deterministic read-only desired-vs-observed diff."""
     validate_v2(manifest)
-    if observed.get("repository") != manifest.get("repository"):
-        raise ValueError("observed snapshot repository does not match the manifest repository")
-    observed_paths = observed.get("managed_paths")
-    if not isinstance(observed_paths, dict):
-        raise ValueError("observed snapshot managed_paths must be an object")
+    validate_observed_snapshot(observed, manifest["repository"])
+    observed_paths = observed["managed_paths"]
 
     diff: list[dict[str, Any]] = []
     desired_paths = manifest["desired_state"]["managed_paths"]
@@ -256,6 +262,7 @@ def audit_document(manifest: dict[str, Any], observed: dict[str, Any]) -> dict[s
         counts[item["status"]] = counts.get(item["status"], 0) + 1
     return {
         "repository": manifest["repository"],
+        "default_branch": observed["default_branch"],
         "schema_version": manifest["schema_version"],
         "diff": diff,
         "summary": dict(sorted(counts.items())),
