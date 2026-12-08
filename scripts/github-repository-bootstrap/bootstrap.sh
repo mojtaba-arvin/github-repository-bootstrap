@@ -9,7 +9,6 @@ import json
 import subprocess
 import sys
 
-OWNER_ACTOR_ID = 6056661
 RULESET_NAME = "standard-main-governance"
 
 def gh(args, payload=None):
@@ -47,8 +46,6 @@ def main():
 
     subprocess.run(["gh", "auth", "status"], check=True, stdout=subprocess.DEVNULL)
     actor = gh(["user"])
-    if actor.get("id") != OWNER_ACTOR_ID:
-        raise RuntimeError(f"authenticated actor ID must be {OWNER_ACTOR_ID}, observed {actor.get('id')}")
     state = api("GET", f"repos/{repo}")
     if state.get("full_name", "").lower() != repo.lower():
         raise RuntimeError("repository identity read-back mismatch")
@@ -59,6 +56,7 @@ def main():
 
     branch = api("GET", f"repos/{repo}/branches/main")
     rulesets = flatten(api("GET", f"repos/{repo}/rulesets?per_page=100", paginate=True))
+    print("Authenticated operator:", actor.get("login"), "(user ID:", actor.get("id"), ")")
     print("Repository:", state["full_name"])
     print("Default branch HEAD:", branch["commit"]["sha"])
     print("Main protected flag:", branch.get("protected"))

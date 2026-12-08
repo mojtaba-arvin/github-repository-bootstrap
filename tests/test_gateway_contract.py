@@ -21,7 +21,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(policy, {
             "schema_version": 1,
             "gateway_ref": GATEWAY_SHA,
-            "trusted_actor_ids": [6056661],
+            "trusted_actor_ids": [],
             "enabled_task_types": ["inspect", "test", "build"],
         })
 
@@ -46,8 +46,10 @@ class GatewayInstallContractTests(unittest.TestCase):
         manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["schema_version"], 1)
         self.assertEqual(manifest["profile"], "standard-agent")
-        self.assertFalse(manifest["template"]["used"])
-        self.assertIsNone(manifest["template"]["source_commit"])
+        self.assertFalse(manifest["template_provenance"]["used"])
+        self.assertEqual(manifest["template_distribution"]["source"], "repository-root")
+        self.assertEqual(manifest["template_distribution"]["repository_template_setting"], "PENDING_ENABLEMENT")
+        self.assertEqual(manifest["identity"]["trusted_actor_ids"], [])
         self.assertEqual(manifest["gateway"]["commit"], GATEWAY_SHA)
         self.assertEqual(manifest["bootstrap"]["source_commit"], BOOTSTRAP_SOURCE_SHA)
         self.assertIn(".github/workflows/agent-task.yml", manifest["managed_paths"])
@@ -79,28 +81,23 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("needs: [policy-tests, branch-name, commit-messages]", workflow)
         self.assertIn("name: PR gate", workflow)
 
-    def test_bootstrap_has_no_target_specific_projects_v2_integration(self):
-        manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
-        self.assertNotIn("projects_v2", manifest)
-        self.assertNotIn(".github/project-v2-policy.json", manifest["managed_paths"])
-        self.assertFalse((ROOT / ".github/project-v2-policy.json").exists())
-        self.assertFalse((ROOT / ".github/workflows/projects-v2.yml").exists())
-        self.assertFalse((ROOT / "docs/projects-v2-installation.md").exists())
-        self.assertFalse((ROOT / "tests/test_projects_v2_installation.py").exists())
-        for base in (ROOT / ".github", ROOT / "docs", ROOT / "README.md", ROOT / "bootstrap-manifest.json"):
-            files = [base] if base.is_file() else [p for p in base.rglob("*") if p.is_file()]
-            for path in files:
-                content = path.read_text(encoding="utf-8")
-                self.assertNotIn("GATEWAY_PROJECTS_TOKEN", content, str(path))
-                self.assertNotIn("gateway-project-v2-remote:v1", content, str(path))
-                self.assertNotIn("projects_v2", content, str(path))
+    def test_template_defaults_to_fail_closed_identity_and_operator_agnostic_setup(self):
+        policy = json.loads((ROOT / ".github/agent-policy.json").read_text(encoding="utf-8"))
+        self.assertEqual(policy["trusted_actor_ids"], [])
+        setup_script = (ROOT / "scripts/github-repository-bootstrap/bootstrap.sh").read_text(encoding="utf-8")
+        self.assertNotIn("6056661", setup_script)
+        self.assertNotIn("OWNER_ACTOR_ID", setup_script)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Use this template", readme)
+        self.assertIn("numeric GitHub user ID", readme)
 
-    def test_template_is_personal_first_and_does_not_install_organization_features(self):
-        template = (ROOT / "templates/github-project-template/README.md").read_text(encoding="utf-8")
-        self.assertIn("Personal-owned repository or an Organization-owned repository", template)
-        self.assertIn("does not install a Gateway workflow", template)
-        self.assertIn("request Organization permissions", template)
-        self.assertIn("private, operator-owned Gateway fork", template)
+    def test_template_initializer_discovers_destination_and_resets_copied_evidence(self):
+        initializer = (ROOT / "scripts/github-repository-bootstrap/initialize-template.sh").read_text(encoding="utf-8")
+        self.assertIn("gh repo view", initializer)
+        self.assertIn("gh api user --jq .id", initializer)
+        self.assertIn('manifest["verification"]', initializer)
+        self.assertIn('manifest["repository"] = repository', initializer)
+        self.assertIn("--apply", initializer)
 
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
         architecture = (ROOT / "docs/ecosystem-architecture.md").read_text(encoding="utf-8")

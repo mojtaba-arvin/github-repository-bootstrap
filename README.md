@@ -1,29 +1,59 @@
-# github-repository-bootstrap
+# GitHub Repository Bootstrap
 
-A public repository for the implementation and documentation of GitHub repository bootstrap automation.
+A reusable, Personal-first GitHub repository baseline and the canonical template for creating new repositories in this portfolio.
 
-## Governance and policy
+This repository is both the maintained bootstrap implementation and the GitHub template source. **Do not create or publish a second project-template repository.** Use GitHub's **Use this template** action on this repository when creating a new project.
 
-- [Branch naming policy](docs/branch-naming-policy.md)
-- [Commit message policy](docs/commit-message-policy.md)
-- [Repository governance and bootstrap state](docs/repository-governance.md)
-- [Ecosystem architecture and trust boundaries](docs/ecosystem-architecture.md)
-- [Portable Engineering Baseline v1](policies/engineering-baseline/v1/README.md)
-- [Public project-template payload](templates/github-project-template/README.md)
-- [Contributor guide](CONTRIBUTING.md)
+## What a new repository receives
 
-The portable engineering baseline defines the public policy contract for non-trivial Issues and PRs, exact-head evidence, architecture decisions, provenance, and security/licensing boundaries. Dataset readiness is advisory and never a product merge gate.
+GitHub copies the files from this repository's default branch into a new repository with independent Git history. The copied baseline includes:
 
-The project-template payload under `templates/github-project-template/` is the public-safe starter source for new repositories. It includes the policy package, target-local configuration, policy-aware Issue/PR templates, and self-contained agent instructions. It contains no private Skills, orchestration, Organization credentials, or mandatory Gateway integration. The owner-side publisher consumes this payload from one immutable Bootstrap commit and verifies every generated file. The generated `github-project-template` repository has not yet been created; its visibility and license require explicit owner approval.
+- Portable Engineering Baseline v1 and its validators.
+- Agent guidance and the optional, read-only target-local task-v1 workflow.
+- Issue/PR governance checks, branch and commit-message validators, and repository bootstrap scripts.
+- A manifest that records source pins, managed-path ownership, and verification state.
+- Operator and architecture documentation.
 
-This implementation repository is not itself the generic project template. Use the reviewed payload (or its separately published template repository) for new projects; do not copy maintainer-only implementation state into every target repository.
+After creation, replace project-specific README content, review the manifest, configure the trusted actor allowlist, and apply repository settings deliberately. The template is a starting point, not a claim that the new repository is already configured or verified.
 
-## Repository operations
+## Create a repository from this template
 
-Use the connected GitHub integration directly for supported GitHub API operations when it already provides the required capability. The repository-local task-v1 workflow is a separate, optional execution path: fixed inspect/test/build scripts run inside the target repository's own GitHub Actions with `contents: read` and no secrets. It checks out an immutable public Gateway parser revision but does not submit target identifiers or task payloads to the public Gateway Issue Inbox. It works for Personal-owned and Organization-owned repositories when their own Actions are enabled and can read the public source.
+1. Open this repository on GitHub and select **Use this template → Create a new repository**.
+2. Choose the destination owner (your Personal account or an Organization) and repository visibility.
+3. Create the repository. No Organization is required.
+4. In the new repository, run bash scripts/github-repository-bootstrap/initialize-template.sh --apply. It discovers the destination repository and your authenticated numeric GitHub user ID, initializes the trusted actor allowlist, and clears copied source verification evidence. Review and commit the two changed files.
+5. Enable GitHub Actions if it is not already enabled. Review the workflow permissions and required Actions allowlist.
+6. Review bootstrap-manifest.json and run the documented audit before applying settings.
+7. Apply the baseline ruleset only after the required PR gate has passed on the exact PR-head SHA. Use the owner-operated script in audit mode first; see [repository governance](docs/repository-governance.md).
 
-The central Gateway Issue Inbox / App-backed control plane is a distinct, optional service. The public upstream Gateway accepts only verified public targets; private targets require an independently operated private Gateway fork with its own GitHub App and credentials. Never place private repository identifiers or operational data in an Issue on the public upstream. Organization Projects (GH-018) is another optional, central capability: it requires an Organization App grant and a target repository owned by the same Organization as the Project. Bootstrap does not install or provision Organization Projects and does not require an Organization.
+## What GitHub template creation does not copy
 
-Router and CircleCI are optional capacity paths, not prerequisites. GitHub Actions remains the default execution path; no standalone runtime or external hosted control plane is required.
+GitHub template creation copies repository contents, not the source repository's operational state. A new repository does not inherit:
 
-Read [AGENTS.md](AGENTS.md) and [.github/agent-capabilities.md](.github/agent-capabilities.md). The repository's bootstrap manifest records immutable source pins, managed-path ownership, and verified GitHub state. This repository is owner-created rather than copied from the public project template; its own template provenance is therefore explicitly not applicable.
+- Issues, pull requests, discussions, comments, milestones, Projects, releases, tags, or Git history.
+- Branch protection, rulesets, repository Actions settings, environments, secrets, variables, webhooks, deploy keys, or installed GitHub Apps.
+- Collaborators, teams, Organization membership, or other access grants.
+- External service accounts, CI-provider connections, Gateway App registrations, or credentials.
+
+Those are configured independently for each new repository. Never copy credentials or owner-specific identity values into a reusable template.
+
+## Personal-first and optional integrations
+
+- **Personal-first:** a Personal GitHub account and Personal-owned target repositories are fully supported. No Organization is required for the baseline or target-local task-v1 workflow.
+- **Organization-optional:** the same repository baseline works in an Organization. Organization-only capabilities, such as GH-018 Organization Projects through a separately operated Gateway, are configured only when needed and when their ownership/permission requirements are met.
+- **No ownership coupling:** the owner of this template, the owner of a Gateway instance, and the owner of a target repository are independent. Moving Gateway into an Organization does not require moving Personal-owned targets.
+- **Gateway is optional:** use the connected GitHub integration directly for supported API operations. The target-local task-v1 workflow is a separate optional inspect/test/build execution path. The central Gateway Issue Inbox and App-backed operations are also optional and require their own operator configuration.
+
+The public upstream Gateway accepts only verified public targets. Private targets require an independently operated private Gateway fork with its own App and installation. Never submit private repository identifiers or operational data to a public Gateway Issue.
+
+## Development and validation
+
+Python 3.12+; the test suite uses the standard library only.
+
+    python3 -m unittest discover -s tests -v
+
+See AGENTS.md, CONTRIBUTING.md, docs/repository-governance.md, and docs/ecosystem-architecture.md.
+
+## Current source repository status
+
+This source repository's own ruleset and CI evidence are recorded in bootstrap-manifest.json. GitHub's repository-template metadata is a separate repository setting; the source content is prepared for template use, but the metadata flag must be enabled once in the repository's GitHub settings. That setting does not affect the contents or use of the template.
