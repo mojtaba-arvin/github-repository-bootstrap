@@ -27,6 +27,11 @@ repository="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 default_branch="$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)"
 actor_id="$(gh api user --jq .id)"
 
+if [[ "$repository" == "mojtaba-arvin/github-repository-bootstrap" ]]; then
+  echo "Refusing to initialize the source template repository itself." >&2
+  exit 1
+fi
+
 if [[ -z "$repository" || -z "$default_branch" || ! "$actor_id" =~ ^[0-9]+$ ]]; then
   echo "Could not resolve destination repository, default branch, or numeric actor ID." >&2
   exit 1
@@ -40,6 +45,7 @@ fi
 
 python3 - "$repository" "$default_branch" "$actor_id" <<'PY'
 from __future__ import annotations
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -51,6 +57,7 @@ policy_path = Path(".github/agent-policy.json")
 policy = json.loads(policy_path.read_text(encoding="utf-8"))
 policy["trusted_actor_ids"] = [actor]
 policy_path.write_text(json.dumps(policy, indent=2) + "\n", encoding="utf-8")
+policy_digest = hashlib.sha256(policy_path.read_bytes()).hexdigest()
 
 manifest_path = Path("bootstrap-manifest.json")
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -62,6 +69,11 @@ manifest["template_provenance"] = {
     "used": True,
     "source_repository": "mojtaba-arvin/github-repository-bootstrap",
 }
+manifest["template_distribution"] = {
+    "source": "mojtaba-arvin/github-repository-bootstrap",
+    "repository_template_setting": "NOT_ENABLED",
+}
+manifest["managed_paths"][".github/agent-policy.json"]["sha256"] = policy_digest
 manifest["verification"] = {
     "last_verified_at": None,
     "state": "NOT_VERIFIED",
