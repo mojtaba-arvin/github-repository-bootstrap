@@ -14,7 +14,7 @@ A public repository for the implementation and documentation of GitHub repositor
 
 The portable engineering baseline defines the public policy contract for non-trivial Issues and PRs, exact-head evidence, architecture decisions, provenance, and security/licensing boundaries. Dataset readiness is advisory and never a product merge gate.
 
-The project-template payload under `templates/github-project-template/` is the public-safe starter source for new repositories. It includes the policy package, target-local configuration, policy-aware Issue/PR templates, and self-contained agent instructions. It contains no private Skills or orchestration. The owner-side publisher must consume this payload from an immutable Bootstrap commit and verify every generated file before claiming template publication.
+The project-template payload under `templates/github-project-template/` is the public-safe starter source for new repositories. It includes the policy package, target-local configuration, policy-aware Issue/PR templates, and self-contained agent instructions. It contains no private Skills or orchestration. The owner-side publisher is configured to consume this payload from one immutable Bootstrap commit and verify every generated file. The generated `github-project-template` repository has not yet been created; its visibility and license require explicit owner approval.
 
 ## Repository operations
 
