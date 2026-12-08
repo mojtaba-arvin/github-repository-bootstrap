@@ -48,7 +48,16 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertNotIn("template", manifest)
         self.assertFalse(manifest["template_provenance"]["used"])
         self.assertEqual(manifest["template_distribution"]["source"], "repository-root")
-        self.assertEqual(manifest["template_distribution"]["repository_template_setting"], "PENDING_ENABLEMENT")
+        self.assertEqual(manifest["template_distribution"]["repository_template_setting"], "ENABLED_VERIFIED")
+        evidence = manifest["template_distribution"]["setting_evidence"]
+        self.assertEqual(evidence["capability"], "GH-012")
+        self.assertEqual(evidence["source_issue"], 574)
+        self.assertEqual(evidence["workflow_run"], 48116556959)
+        self.assertEqual(evidence["verified_field"], "is_template")
+        self.assertIs(evidence["verified_value"], True)
+        self.assertEqual(evidence["verification_issue"], 575)
+        self.assertEqual(evidence["verification_workflow_run"], 48116720907)
+        self.assertEqual(evidence["verification_request_id"], "gateway-20261208-bootstrap-template-verify-02")
         self.assertEqual(manifest["identity"]["trusted_actor_ids"], [])
         self.assertEqual(manifest["gateway"]["commit"], GATEWAY_SHA)
         self.assertIn(".github/workflows/agent-task.yml", manifest["managed_paths"])
@@ -73,7 +82,9 @@ class GatewayInstallContractTests(unittest.TestCase):
     def test_root_guidance_routes_runner_work_to_gateway_once(self):
         guidance = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertEqual(guidance.count("## GitHub operations and repository-local execution"), 1)
-        self.assertIn("connected GitHub integration directly", guidance)
+        self.assertIn("connected GitHub integration", guidance)
+        self.assertIn("Privileged repository administration", guidance)
+        self.assertIn("use the central Gateway Issue Inbox", guidance)
         self.assertIn("target-local task-v1 workflow", guidance)
 
     def test_policy_workflow_rechecks_title_edits_and_aggregates_all_jobs(self):
@@ -120,4 +131,5 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("Organization Projects (GH-018)", architecture)
         self.assertIn("same Organization", architecture)
         self.assertIn("does not send target identifiers or task payloads", capabilities)
-        self.assertIn("private targets require a private operator-owned Gateway fork", guidance)
+        self.assertIn("private, internal, or unknown target identifiers", guidance)
+        self.assertIn("private operator-owned Gateway fork", guidance)
