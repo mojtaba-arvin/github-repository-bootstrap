@@ -54,7 +54,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["template_distribution"]["repository_template_setting"], "PENDING_ENABLEMENT")
         self.assertEqual(manifest["identity"]["trusted_actor_ids"], [])
         self.assertEqual(manifest["gateway"]["commit"], GATEWAY_SHA)
-        self.assertIn(".github/workflows/agent-task.yml", manifest["managed_paths"])
+        self.assertIn(".github/workflows/agent-task.yml", manifest["desired_state"]["managed_paths"])
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-tasks/test.sh"]["sha256"],
                          TASK_SHA256["test"])
         self.assertEqual(manifest["desired_state"]["managed_paths"]["Makefile"]["owner"], "repository-owned")
