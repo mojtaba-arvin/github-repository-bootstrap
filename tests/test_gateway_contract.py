@@ -43,8 +43,11 @@ class GatewayInstallContractTests(unittest.TestCase):
 
     def test_manifest_records_provenance_ownership_and_evidence_without_secrets(self):
         manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["schema_version"], 1)
+        self.assertEqual(manifest["schema_version"], 2)
         self.assertEqual(manifest["profile"], "standard-agent")
+        self.assertEqual(manifest["desired_state"]["profile"], "standard-agent")
+        self.assertEqual(manifest["observed_state"]["status"], "NOT_OBSERVED")
+        self.assertEqual(manifest["applied_state"]["status"], "NOT_RECORDED")
         self.assertNotIn("template", manifest)
         self.assertFalse(manifest["template_provenance"]["used"])
         self.assertEqual(manifest["template_distribution"]["source"], "repository-root")
@@ -52,9 +55,9 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["identity"]["trusted_actor_ids"], [])
         self.assertEqual(manifest["gateway"]["commit"], GATEWAY_SHA)
         self.assertIn(".github/workflows/agent-task.yml", manifest["managed_paths"])
-        self.assertEqual(manifest["managed_paths"][".github/agent-tasks/test.sh"]["sha256"],
+        self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-tasks/test.sh"]["sha256"],
                          TASK_SHA256["test"])
-        self.assertEqual(manifest["managed_paths"]["Makefile"]["owner"], "repository-owned")
+        self.assertEqual(manifest["desired_state"]["managed_paths"]["Makefile"]["owner"], "repository-owned")
         serialized = json.dumps(manifest).lower()
         self.assertNotIn("source_repository", serialized)
         self.assertTrue(manifest["verification"]["evidence"]["task_scripts"]["all_three_sha256_verified"])
