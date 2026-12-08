@@ -147,7 +147,7 @@
   "public_template_payload": {
     "source_repository": "mojtaba-arvin/github-repository-bootstrap",
     "source_path": "templates/github-project-template",
-    "source_commit": "26b5d45e311dec5bde73c5d6868288b099e29020",
+    "source_commit": "c27418a99cfcc63326bc0694b2d008300a5e89d9",
     "policy_source_commit": "f98bd1ba56c83ae046c239d3019965420575b523",
     "file_count": 15,
     "target_repository": "mojtaba-arvin/github-project-template",
