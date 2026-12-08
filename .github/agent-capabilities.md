@@ -1,8 +1,16 @@
 # Target Repository GitHub Agent Capabilities
 
-## Direct GitHub API operations
+## Routine direct GitHub API operations
 
-Use the connected GitHub integration directly for supported operations when it already provides the required capability. This does not require Actions and does not depend on the Gateway.
+Use the connected GitHub integration for routine Issue/PR collaboration and other non-privileged operations it supports. This does not require Actions and does not depend on the Gateway.
+
+## Privileged repository administration
+
+Check the live central Gateway capability catalog and exact operation registry before any privileged repository-administration mutation. When the user explicitly requests Gateway, or the exact operation is registered and the target is eligible, route the operation through the central Gateway Issue Inbox rather than using a direct connector/API/CLI mutation. This applies to guarded ref deletion, repository metadata/template flags, rulesets, milestones, Environment lifecycle, and workflow dispatch.
+
+The Gateway request must use the exact registered operation and target scope, the user's authenticated actor must be trusted by that Gateway, the target must be installed in its App, and the required permission must be granted. A public Gateway Inbox may receive only positively verified public targets; never submit private, internal, or unknown target identifiers or metadata to a public Gateway. Use an authorized direct integration or a private operator-owned Gateway for private targets.
+
+If an operation is not in the live catalog, report the exact gap and implement a bounded Gateway capability when authorized. Do not route privileged mutations through task-v1 or add target-local privileged workflows, PATs, App credentials, or write-capable task permissions.
 
 ## Repository-local execution
 
