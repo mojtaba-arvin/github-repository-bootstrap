@@ -33,3 +33,9 @@ Dataset readiness remains opt-in and advisory; it must never be added to the ord
 6. Run `scripts/github-repository-bootstrap/bootstrap.sh owner/name` in audit mode. Apply settings only after the exact required check is successful on the PR head.
 
 GitHub copies files, not repository administration state. The destination must separately configure rulesets, branch protections, Actions settings, secrets, variables, environments, App installations, collaborators, Projects, and any external CI services. No Organization is required; Organization-specific capabilities remain optional.
+
+## Manifest state and migrations
+
+`bootstrap-manifest.json` uses schema v2. `bootstrap-manifest.schema.json` is the current contract; `bootstrap-manifest-v1.schema.json` is retained to validate legacy input before migration. Run `python3 scripts/github-repository-bootstrap/manifest_state.py validate` to validate the current manifest, or `migrate` to preview a v1-to-v2 migration. Migration writes are opt-in (`--write`) and atomic. The migration registry is ordered by source schema version and rejects unknown future versions rather than downgrading them.
+
+The manifest separates desired state, observed state, applied state, and migration history. `audit --observed <snapshot.json>` produces a deterministic read-only diff. `plan --observed <snapshot.json>` proposes creates only for missing bootstrap-managed paths and reports drift/unreadable conflicts; it never proposes overwriting repository-owned or owner-managed paths. Applying plans and live GitHub observation remain separate implementation work; the current CLI does not claim to mutate target repositories.
