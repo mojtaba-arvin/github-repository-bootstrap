@@ -111,6 +111,8 @@ class ManifestCliIntegrationTests(unittest.TestCase):
             malformed.write_text(json.dumps({
                 "repository": json.loads(MANIFEST.read_text(encoding="utf-8"))["repository"],
                 "default_branch": "main",
+                "ref": "main",
+                "head_sha": "a" * 40,
                 "observed_at": None,
                 "managed_paths": {"bad": "not-an-object"},
             }), encoding="utf-8")

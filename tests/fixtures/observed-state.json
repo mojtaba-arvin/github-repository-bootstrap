@@ -23,5 +23,7 @@
       "readable": true,
       "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
     }
-  }
+  },
+  "ref": "main",
+  "head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 }

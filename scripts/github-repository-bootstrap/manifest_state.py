@@ -7,14 +7,19 @@ manifest, using an atomic same-directory write after both schemas validate.
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import copy
 import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -210,6 +215,94 @@ def migrate_document(
     return migrated
 
 
+def gh_api_json(endpoint: str, *, missing_ok: bool = False) -> Any:
+    result = subprocess.run(
+        ["gh", "api", endpoint], capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        diagnostic = f"{result.stdout} {result.stderr}"
+        if missing_ok and re.search(r"\b404\b", diagnostic):
+            return None
+        if re.search(r"\b(401|403|429)\b", diagnostic):
+            raise ValueError("GitHub API denied access or rate limit was reached; no snapshot was produced")
+        raise ValueError("GitHub API request failed; no observation snapshot was produced")
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise ValueError("GitHub API returned invalid JSON; no snapshot was produced") from exc
+
+
+def observe_repository(
+    manifest: dict[str, Any], repository: str, ref: str | None = None
+) -> dict[str, Any]:
+    """Read managed file contents at one immutable commit through the gh CLI."""
+    validate_v2(manifest)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ValueError("repository must use owner/name form")
+    auth = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, check=False)
+    if auth.returncode != 0:
+        raise ValueError("GitHub CLI is not authenticated; no observation snapshot was produced")
+
+    repository_data = gh_api_json(f"repos/{repository}")
+    if not isinstance(repository_data, dict):
+        raise ValueError("GitHub repository metadata is malformed")
+    if str(repository_data.get("full_name", "")).lower() != repository.lower():
+        raise ValueError("GitHub resolved a different repository identity")
+    default_branch = repository_data.get("default_branch")
+    if not isinstance(default_branch, str) or not default_branch:
+        raise ValueError("GitHub repository metadata has no default branch")
+    selected_ref = ref or default_branch
+    commit_data = gh_api_json(f"repos/{repository}/commits/{quote(selected_ref, safe='')}")
+    if not isinstance(commit_data, dict):
+        raise ValueError("GitHub commit response is malformed")
+    head_sha = commit_data.get("sha")
+    if not isinstance(head_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", head_sha):
+        raise ValueError("GitHub did not resolve the requested ref to an immutable commit SHA")
+
+    observed_paths: dict[str, Any] = {}
+    desired_paths = manifest["desired_state"]["managed_paths"]
+    for path, desired in sorted(desired_paths.items()):
+        if desired["owner"] != "bootstrap-managed":
+            continue
+        endpoint = (
+            f"repos/{repository}/contents/{quote(path, safe='/')}?ref={head_sha}"
+        )
+        file_data = gh_api_json(endpoint, missing_ok=True)
+        if file_data is None:
+            observed_paths[path] = {"exists": False, "readable": True, "sha256": None}
+            continue
+        if not isinstance(file_data, dict):
+            observed_paths[path] = {"exists": True, "readable": False, "sha256": None}
+            continue
+        encoded = file_data.get("content")
+        if file_data.get("type") != "file" or file_data.get("encoding") != "base64" or not isinstance(encoded, str):
+            observed_paths[path] = {"exists": True, "readable": False, "sha256": None}
+            continue
+        try:
+            raw = base64.b64decode(encoded, validate=False)
+        except (binascii.Error, ValueError):
+            observed_paths[path] = {"exists": True, "readable": False, "sha256": None}
+            continue
+        observed_paths[path] = {
+            "exists": True,
+            "readable": True,
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        }
+
+    snapshot = {
+        "repository": repository_data["full_name"],
+        "default_branch": default_branch,
+        "ref": selected_ref,
+        "head_sha": head_sha,
+        "observed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "managed_paths": observed_paths,
+    }
+    errors = validate_with_schema(snapshot, OBSERVED_SCHEMA)
+    if errors:
+        raise ValueError("generated observation snapshot is invalid: " + "; ".join(errors))
+    return snapshot
+
+
 def validate_observed_snapshot(observed: dict[str, Any], expected_repository: str) -> None:
     errors = validate_with_schema(observed, OBSERVED_SCHEMA)
     if errors:
@@ -263,6 +356,8 @@ def audit_document(manifest: dict[str, Any], observed: dict[str, Any]) -> dict[s
     return {
         "repository": manifest["repository"],
         "default_branch": observed["default_branch"],
+        "ref": observed["ref"],
+        "head_sha": observed["head_sha"],
         "schema_version": manifest["schema_version"],
         "diff": diff,
         "summary": dict(sorted(counts.items())),
@@ -292,6 +387,8 @@ def plan_document(manifest: dict[str, Any], observed: dict[str, Any]) -> dict[st
 
     payload = {
         "repository": audit["repository"],
+        "ref": audit["ref"],
+        "head_sha": audit["head_sha"],
         "status": "BLOCKED" if conflicts else "READY",
         "operations": operations,
         "conflicts": conflicts,
@@ -327,18 +424,27 @@ def emit(document: dict[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("validate", "migrate", "audit", "plan"))
+    parser.add_argument("command", choices=("validate", "migrate", "observe", "audit", "plan"))
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--matrix", type=Path, default=DEFAULT_MATRIX)
     parser.add_argument("--observed", type=Path)
+    parser.add_argument("--repository", help="owner/name for the read-only observe command")
+    parser.add_argument("--ref", help="branch, tag, or commit to observe; resolved to an immutable SHA")
     parser.add_argument("--write", action="store_true", help="atomically replace the manifest after migration")
     args = parser.parse_args(argv)
 
     try:
         document = load_json(args.manifest)
+        if args.write and args.command != "migrate":
+            raise ValueError("--write is valid only with the migrate command")
         if args.command == "validate":
             validate_v2(document)
             print("MANIFEST_VALID: schema_version 2")
+            return 0
+        if args.command == "observe":
+            if not args.repository:
+                raise ValueError("observe requires --repository owner/name")
+            emit(observe_repository(document, args.repository, args.ref))
             return 0
         if args.command == "migrate":
             matrix = load_json(args.matrix)
@@ -349,8 +455,6 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 emit(migrated)
             return 0
-        if args.write:
-            raise ValueError("--write is valid only with the migrate command")
         if args.observed is None:
             raise ValueError(f"{args.command} requires --observed <snapshot.json>")
         observed = load_json(args.observed)
