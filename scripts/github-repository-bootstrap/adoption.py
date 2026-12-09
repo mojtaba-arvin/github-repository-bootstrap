@@ -289,11 +289,14 @@ def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple
         or gateway_source["visibility"] not in ("public", "private")
         or not app_id_valid
         or not isinstance(gateway_source["version"], str)
+        or locator.get("schema_version") != 1
         or locator.get("gateway_skill_version") != gateway_source["version"]
         or not isinstance(lock_source, dict)
         or lock_source.get("ref") != gateway_source["commit"]
         or lock_source.get("path") != "skills/github-agent-gateway/SKILL.md"
         or lock_source.get("repository_config") != ".github/agent-gateway.json"
+        or lock_source.get("repository_field") != "gateway_repository"
+        or lock_source.get("ref_field") != "gateway_ref"
         or lock_source.get("version_file") != "VERSION"
         or lock.get("schema_version") != 1
         or lock.get("document_type") != "gateway_agent_skill_lock"
