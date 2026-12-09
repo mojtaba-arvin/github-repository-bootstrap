@@ -151,7 +151,7 @@ class PreviewAuditTests(unittest.TestCase):
     def test_apply_rechecks_second_recomputed_plan_before_any_write(self):
         selected = {"desired_state": {"managed_paths": {}}}
         with patch("adoption.inspect_adoption", return_value={
-            "status": "READY", "plan_id": "a" * 64, "destination_base_sha": "b" * 40,
+            "status": "READY", "plan_id": "a" * 64, "default_branch": "main", "destination_base_sha": "b" * 40,
         }), patch.object(adoption_apply, "source_bundle", return_value=({}, selected, {}, {}, {}, {}, {})), \
              patch.object(adoption_apply, "repository_snapshot", return_value={
                  "defaultBranchRef": {"name": "main", "target": {"oid": "b" * 40}}
