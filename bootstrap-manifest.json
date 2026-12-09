@@ -136,7 +136,7 @@
     "managed_paths": {
       ".github/agent-policy.json": {
         "owner": "bootstrap-managed",
-        "sha256": "e83d463a06b0a1f14fb030b42173af91c8628ac35cd9161feacfab95a549470c",
+        "sha256": "3d69b216de4471775ecb00a542654b53bd670db2e194776f39d79fc99b6f6e32",
         "source_path": ".github/agent-policy.json"
       },
       ".github/workflows/agent-task.yml": {
@@ -398,6 +398,12 @@
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/repository-engineering-governance/references/governance-repair.md",
         "sha256": "982fb285cb0255af5aca439ba7f024359af643d071e413a58c9601a88a287ec2"
+      },
+      ".github/agent-gateway.json": {
+        "owner": "externally-managed"
+      },
+      ".github/agent-gateway-skill.json": {
+        "owner": "externally-managed"
       }
     }
   },

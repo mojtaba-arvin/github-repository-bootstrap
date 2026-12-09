@@ -6,7 +6,7 @@
     ".github/agent-policy.json": {
       "exists": true,
       "readable": true,
-      "sha256": "e83d463a06b0a1f14fb030b42173af91c8628ac35cd9161feacfab95a549470c"
+      "sha256": "3d69b216de4471775ecb00a542654b53bd670db2e194776f39d79fc99b6f6e32"
     },
     ".github/workflows/agent-task.yml": {
       "exists": true,
