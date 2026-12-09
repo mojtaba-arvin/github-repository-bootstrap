@@ -104,6 +104,25 @@ def plan_agents_guidance(existing: bytes | None) -> dict[str, Any]:
     return {"status": "READY", "action": "append", "content": updated.encode("utf-8")}
 
 
+
+def path_ancestor_conflicts(paths: set[str], destination_tree: dict[str, dict]) -> list[dict[str, str]]:
+    """Reject candidate paths whose existing parent is a file, symlink, or gitlink."""
+    conflicts: list[dict[str, str]] = []
+    for path in sorted(paths):
+        parts = path.split("/")
+        for index in range(1, len(parts)):
+            ancestor = "/".join(parts[:index])
+            entry = destination_tree.get(ancestor)
+            if entry is not None and entry.get("type") != "tree":
+                conflicts.append({
+                    "path": path,
+                    "reason": "DESTINATION_PARENT_NOT_DIRECTORY",
+                    "ancestor": ancestor,
+                })
+                break
+    return conflicts
+
+
 def plan_adoption(
     *,
     repository: str,
@@ -376,6 +395,7 @@ def inspect_adoption(
         destination_files=destination_files,
         destination_modes=destination_modes,
     )
+    plan["conflicts"].extend(path_ancestor_conflicts(source_paths, target_tree))
     if agents_plan["status"] != "READY":
         plan["conflicts"].append({"path": "AGENTS.md", "reason": agents_plan["reason"]})
         plan["status"] = "BLOCKED"
