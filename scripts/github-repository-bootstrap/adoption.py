@@ -151,6 +151,8 @@ def plan_adoption(
     create: list[dict[str, str]] = []
     adopt: list[dict[str, str]] = []
     conflicts: list[dict[str, str | None]] = []
+    source_verification: list[dict[str, str | None]] = []
+    destination_verification: list[dict[str, str | None]] = []
     preserved: list[str] = []
 
     for path, entry in sorted(managed.items()):
@@ -165,23 +167,71 @@ def plan_adoption(
             continue
         content = source_files.get(source_path)
         mode = source_modes.get(source_path)
-        if not isinstance(content, bytes) or mode not in ("100644", "100755"):
-            conflicts.append({"path": path, "reason": "SOURCE_FILE_MISSING_OR_UNSAFE", "source_sha256": None, "destination_sha256": None})
+        expected_digest = entry.get("sha256")
+        if not isinstance(content, bytes):
+            source_verification.append({
+                "path": path, "source_path": source_path, "status": "BLOCKED",
+                "code": "SOURCE_FILE_MISSING", "mode": mode,
+                "expected_sha256": expected_digest, "actual_sha256": None,
+            })
+            conflicts.append({
+                "path": path, "reason": "SOURCE_FILE_MISSING",
+                "source_sha256": None, "destination_sha256": None,
+            })
+            continue
+        if mode not in ("100644", "100755"):
+            source_verification.append({
+                "path": path, "source_path": source_path, "status": "BLOCKED",
+                "code": "SOURCE_MODE_UNSAFE", "mode": mode,
+                "expected_sha256": expected_digest, "actual_sha256": sha256(content),
+            })
+            conflicts.append({
+                "path": path, "reason": "SOURCE_MODE_UNSAFE",
+                "source_sha256": sha256(content), "destination_sha256": None,
+            })
             continue
         source_digest = sha256(content)
-        if source_digest != entry.get("sha256"):
+        if source_digest != expected_digest:
+            source_verification.append({
+                "path": path, "source_path": source_path, "status": "BLOCKED",
+                "code": "SOURCE_DIGEST_MISMATCH", "mode": mode,
+                "expected_sha256": expected_digest, "actual_sha256": source_digest,
+            })
             conflicts.append({"path": path, "reason": "SOURCE_DIGEST_MISMATCH", "source_sha256": source_digest, "destination_sha256": None})
             continue
+        source_verification.append({
+            "path": path, "source_path": source_path, "status": "VERIFIED",
+            "code": None, "mode": mode,
+            "expected_sha256": expected_digest, "actual_sha256": source_digest,
+        })
 
         existing = destination_files.get(path)
         existing_mode = destination_modes.get(path)
         if existing is None:
+            destination_verification.append({
+                "path": path, "status": "ABSENT", "code": None,
+                "expected_sha256": source_digest, "actual_sha256": None, "mode": None,
+            })
             create.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest})
         elif not isinstance(existing, bytes) or existing_mode not in ("100644", "100755"):
+            destination_verification.append({
+                "path": path, "status": "BLOCKED", "code": "DESTINATION_NOT_REGULAR_FILE",
+                "expected_sha256": source_digest,
+                "actual_sha256": sha256(existing) if isinstance(existing, bytes) else None,
+                "mode": existing_mode,
+            })
             conflicts.append({"path": path, "reason": "DESTINATION_NOT_REGULAR_FILE", "source_sha256": source_digest, "destination_sha256": None})
         elif sha256(existing) == source_digest and existing_mode == mode:
+            destination_verification.append({
+                "path": path, "status": "VERIFIED_IDENTICAL", "code": None,
+                "expected_sha256": source_digest, "actual_sha256": sha256(existing), "mode": existing_mode,
+            })
             adopt.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest})
         else:
+            destination_verification.append({
+                "path": path, "status": "BLOCKED", "code": "DESTINATION_PATH_COLLISION",
+                "expected_sha256": source_digest, "actual_sha256": sha256(existing), "mode": existing_mode,
+            })
             conflicts.append({
                 "path": path,
                 "reason": "DESTINATION_PATH_COLLISION",
@@ -212,6 +262,8 @@ def plan_adoption(
         "destination_base_sha": destination_base_sha,
         "manifest_schema_version": 2,
         "operations": operations,
+        "source_verification": source_verification,
+        "destination_verification": destination_verification,
         "adopt_identical": adopt,
         "preserved_destination_paths": preserved,
         "conflicts": conflicts,

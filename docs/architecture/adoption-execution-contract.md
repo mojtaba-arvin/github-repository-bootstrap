@@ -3,6 +3,7 @@
 - **Status:** Connector/CLI contract implemented in Bootstrap; Gateway adapter remains pending implementation and live acceptance in [Gateway #660](https://github.com/mojtaba-arvin/github-agent-gateway/issues/660). Historical design work: [Bootstrap #172](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/172) and [Bootstrap #173](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/173).
 - **Canonical semantics:** `github-repository-bootstrap`.
 - **Transport protocol:** GitHub Agent Gateway Protocol v1 when Gateway is selected.
+- **Implementation note:** the agent-side Connector adapter remains responsible for combining the Bootstrap planner and Gateway child planner. The local CLI is Bootstrap-only until it implements the same composite plan; it must not claim Gateway-complete adoption.
 - **Schema:** `schemas/adoption-execution-v1.schema.json`.
 
 ## Purpose
@@ -42,6 +43,7 @@ Required inputs:
 - `source.repository = mojtaba-arvin/github-repository-bootstrap`
 - full lowercase 40-character `source.commit`
 - supported `profile` (initially `standard-agent`)
+- `requested_outcome`: `pr_only` by default, or `merge_if_authorized` only for an explicit user merge request
 
 The adapter resolves the destination default branch and its exact head SHA once. The composite plan is bound to the target repository identity, default branch, destination base SHA, Bootstrap source SHA, Gateway source SHA/version, profile, sorted operations from both plans, ownership decisions, and conflicts.
 
@@ -51,14 +53,18 @@ Preview is strictly read-only. It creates no Issue, branch, ref, commit, PR, wor
 
 Apply accepts only a prior `READY` Preview and requires:
 
-- the same target repository, source commit, and profile;
+- the same target repository, source commit, profile, and requested outcome;
 - the exact `destination_base_sha` returned by Preview;
 - the exact `plan_digest` returned by Preview;
 - a unique `idempotency_key` for the apply attempt.
 
 The adapter must re-read the destination default branch immediately before the first write. Any changed default branch, manifest appearance, source reachability failure, or plan digest mismatch returns a stale/blocked result and performs no write.
 
-The plan digest is SHA-256 over canonical UTF-8 JSON (sorted object keys, compact separators, no NaN/Infinity) containing only the versioned plan identity and deterministic plan fields. It excludes timestamps, transport metadata, actor display names, and volatile GitHub response fields.
+The plan digest is SHA-256 over canonical UTF-8 JSON (sorted object keys, compact separators, no NaN/Infinity) containing only the versioned plan identity and deterministic plan fields. It binds `requested_outcome`, per-path source and destination verification (expected/actual SHA-256 and Git mode), all Bootstrap and Gateway operations, ownership, conflicts, the pinned Gateway repository/commit/version, and immutable Bootstrap source identity. The normalized Gateway child plan must use the same canonical fields as the Bootstrap plan; `combine_composite_plan()` rejects any path overlap between the two ownership sets and merges their sorted operations/diagnostics before digesting. It excludes timestamps, transport metadata, actor display names, and volatile GitHub response fields.
+
+### Branch admission
+
+Branch capacity is evaluated from the destination's own governance, never from raw remote branch count. The adapter inventories branch refs, open PR head refs, active workflow refs, and documented pre-PR checkpoints. A branch is active only with current evidence; it is historical only after the relevant lookups complete; otherwise it is unresolved. The destination's active-branch limit applies. If unresolved refs could bring the active count to the limit, Apply is blocked with `BRANCH_CAPACITY_UNKNOWN`; Preview remains read-only and reports the capacity result separately. Bootstrap never deletes target branches as part of adoption.
 
 ## Result contract
 
@@ -86,6 +92,7 @@ The agent-side Connector adapter follows this order:
 7. Create the proposed Git tree and one commit with the preview base as its parent; create the branch ref without force and open the PR against the observed default branch.
 8. Read back the PR, base/head SHAs, parent, changed paths, modes, manifest, Gateway config/lock, Gateway bundle parity against the pinned Gateway commit, and every changed-file digest.
 9. Return `APPLIED` only after all read-back checks pass.
+10. Follow the destination's draft policy when creating the PR. If `requested_outcome=merge_if_authorized`, use only the destination's documented merge procedure after its exact-head CI, evidence, dependency, CLA, and governance gates pass. An event-driven authorized merge workflow may be invoked by the documented ready-for-review transition: verify its event triggers and eligibility predicates, mark the verified PR ready only after preconditions pass, then observe the run correlated to the exact PR/head/base and verify merged state, merge SHA, and default-branch reachability. Otherwise invoke only the explicitly callable script/workflow interface. Never substitute a generic merge API call for a required repository-local procedure. If the Connector cannot invoke or observe the authorized path, retain the verified PR and report `MERGE_EXECUTION_UNAVAILABLE`; never claim a merge. Default `pr_only` leaves the PR in the destination-required review state.
 
 The adapter must reconcile retries by exact composite plan digest, both source SHAs, base SHA, issue correlation, branch, commit tree, and PR. A divergent partial branch is never overwritten. The destination default branch is never updated.
 

@@ -69,6 +69,8 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["summary"]["create"], 1)
         self.assertEqual(result["operations"][0]["path"], self.path)
+        self.assertEqual(result["destination_verification"][0]["status"], "ABSENT")
+        self.assertEqual(result["destination_verification"][0]["expected_sha256"], digest(self.content))
         self.assertEqual(result["operations"][0]["sha256"], digest(self.content))
 
     def test_byte_identical_existing_file_is_adopted_without_rewrite(self):
@@ -79,6 +81,8 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["operations"], [])
         self.assertEqual(result["adopt_identical"][0]["path"], self.path)
+        self.assertEqual(result["destination_verification"][0]["status"], "VERIFIED_IDENTICAL")
+        self.assertEqual(result["destination_verification"][0]["actual_sha256"], digest(self.content))
 
     def test_different_existing_file_blocks_all_operations(self):
         result = self.plan(
@@ -116,6 +120,33 @@ class AdoptionPlanTests(unittest.TestCase):
         result = self.plan(source_files={self.path: b"unexpected source bytes"})
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["conflicts"][0]["reason"], "SOURCE_DIGEST_MISMATCH")
+
+    def test_missing_source_blob_has_path_specific_diagnostic(self):
+        result = self.plan(source_files={})
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["conflicts"][0]["reason"], "SOURCE_FILE_MISSING")
+        self.assertEqual(result["source_verification"][0]["code"], "SOURCE_FILE_MISSING")
+        self.assertEqual(result["source_verification"][0]["path"], self.path)
+        self.assertEqual(result["source_verification"][0]["expected_sha256"], digest(self.content))
+
+    def test_unsafe_source_mode_has_path_specific_diagnostic(self):
+        result = self.plan(source_modes={self.path: "120000"})
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["conflicts"][0]["reason"], "SOURCE_MODE_UNSAFE")
+        self.assertEqual(result["source_verification"][0]["code"], "SOURCE_MODE_UNSAFE")
+        self.assertEqual(result["source_verification"][0]["mode"], "120000")
+
+    def test_verified_source_digest_and_mode_are_reported(self):
+        result = self.plan()
+        self.assertEqual(result["source_verification"], [{
+            "path": self.path,
+            "source_path": self.path,
+            "status": "VERIFIED",
+            "code": None,
+            "mode": "100644",
+            "expected_sha256": digest(self.content),
+            "actual_sha256": digest(self.content),
+        }])
 
     def test_unsafe_paths_are_rejected(self):
         for value in ("../escape", "/absolute", "a//b", "a/./b", "folder/", "a\\b"):
@@ -234,7 +265,7 @@ class AdoptionProfileTests(unittest.TestCase):
         self.assertEqual(result["repository"], "example/legacy-project")
         self.assertEqual(result["default_branch"], "trunk")
         self.assertEqual(result["creation"]["method"], "adopted-existing-repository")
-        self.assertEqual(result["gateway"], {})
+        self.assertEqual(result["gateway"], source_manifest["gateway"])
         self.assertEqual(result["identity"]["trusted_actor_ids"], [])
         self.assertEqual(result["verification"]["state"], "NOT_VERIFIED")
         self.assertEqual(result["verification"]["evidence"], {})

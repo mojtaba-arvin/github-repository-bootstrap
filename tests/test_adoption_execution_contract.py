@@ -12,6 +12,8 @@ from adoption_contract import (  # noqa: E402
     build_apply_request,
     build_preview_request,
     canonical_plan_document,
+    classify_branch_inventory,
+    combine_composite_plan,
     plan_digest,
 )
 
@@ -24,6 +26,14 @@ class AdoptionExecutionContractTests(unittest.TestCase):
                 {"path": ".agents/skills/a/SKILL.md", "action": "create", "sha256": "a" * 64},
                 {"path": ".agents/skills/b/SKILL.md", "action": "create", "sha256": "b" * 64},
             ],
+            "source_verification": [
+                {"path": ".agents/skills/a/SKILL.md", "status": "VERIFIED", "actual_sha256": "a" * 64},
+                {"path": ".agents/skills/b/SKILL.md", "status": "VERIFIED", "actual_sha256": "b" * 64},
+            ],
+            "destination_verification": [
+                {"path": ".agents/skills/a/SKILL.md", "status": "ABSENT", "actual_sha256": None},
+                {"path": ".agents/skills/b/SKILL.md", "status": "ABSENT", "actual_sha256": None},
+            ],
             "adopt_identical": [],
             "preserved_destination_paths": ["README.md"],
             "conflicts": [],
@@ -35,6 +45,11 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "destination_base_sha": "1" * 40,
             "source_repository": "mojtaba-arvin/github-repository-bootstrap",
             "source_commit": "2" * 40,
+            "gateway_source": {
+                "repository": "mojtaba-arvin/github-agent-gateway",
+                "commit": "3" * 40,
+                "version": "0.1.0-dev.7",
+            },
             "profile": "standard-agent",
             "plan": self.plan,
         }
@@ -47,6 +62,15 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         }
         second = canonical_plan_document(**changed)
         self.assertEqual(plan_digest(first), plan_digest(second))
+
+    def test_digest_binds_gateway_source_commit_and_version(self):
+        first = canonical_plan_document(**self.identity)
+        changed = copy.deepcopy(self.identity)
+        changed["gateway_source"]["commit"] = "4" * 40
+        self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
+        changed = copy.deepcopy(self.identity)
+        changed["gateway_source"]["version"] = "0.1.0-dev.8"
+        self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
 
     def test_digest_binds_target_source_base_and_plan(self):
         first = canonical_plan_document(**self.identity)
@@ -68,6 +92,24 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertNotIn("plan_digest", request)
         self.assertNotIn("idempotency_key", request)
 
+    def test_requested_merge_outcome_is_bound_to_preview_and_plan_digest(self):
+        preview = build_preview_request("example/legacy", "2" * 40, "merge_if_authorized")
+        self.assertEqual(preview["requested_outcome"], "merge_if_authorized")
+        first = canonical_plan_document(**self.identity)
+        second = canonical_plan_document(**self.identity, requested_outcome="merge_if_authorized")
+        self.assertNotEqual(plan_digest(first), plan_digest(second))
+
+    def test_apply_defaults_to_pr_only_and_can_bind_explicit_merge_intent(self):
+        request = build_apply_request(
+            target_repository="example/legacy",
+            destination_base_sha="1" * 40,
+            source_commit="2" * 40,
+            digest="a" * 64,
+            idempotency_key="adoption-apply-0001",
+            requested_outcome="merge_if_authorized",
+        )
+        self.assertEqual(request["requested_outcome"], "merge_if_authorized")
+
     def test_apply_request_binds_exact_preview_and_idempotency_key(self):
         request = build_apply_request(
             target_repository="example/legacy",
@@ -80,6 +122,97 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(request["target"]["destination_base_sha"], "1" * 40)
         self.assertEqual(request["plan_digest"], "a" * 64)
         self.assertEqual(request["idempotency_key"], "adoption-apply-0001")
+
+    def test_composite_plan_merges_disjoint_bootstrap_and_gateway_paths(self):
+        bootstrap = copy.deepcopy(self.plan)
+        gateway = copy.deepcopy(self.plan)
+        gateway["operations"] = [{
+            "path": ".github/agent-gateway.json",
+            "action": "create",
+            "sha256": "c" * 64,
+        }]
+        gateway["source_verification"] = [{
+            "path": ".github/agent-gateway.json",
+            "status": "VERIFIED",
+            "actual_sha256": "c" * 64,
+        }]
+        gateway["destination_verification"] = [{
+            "path": ".github/agent-gateway.json",
+            "status": "ABSENT",
+            "actual_sha256": None,
+        }]
+        gateway["summary"] = {"create": 1, "adopt_identical": 0, "preserved": 0, "conflicts": 0}
+        result = combine_composite_plan(bootstrap, gateway)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(
+            [item["path"] for item in result["operations"]],
+            [".agents/skills/a/SKILL.md", ".agents/skills/b/SKILL.md", ".github/agent-gateway.json"],
+        )
+        self.assertEqual(result["summary"]["create"], 3)
+        self.assertEqual(result["ownership"]["overlaps"], [])
+
+    def test_composite_plan_blocks_bootstrap_gateway_path_overlap(self):
+        bootstrap = copy.deepcopy(self.plan)
+        gateway = copy.deepcopy(self.plan)
+        gateway["operations"] = [{
+            "path": ".agents/skills/a/SKILL.md",
+            "action": "create",
+            "sha256": "c" * 64,
+        }]
+        gateway["source_verification"] = []
+        gateway["destination_verification"] = []
+        result = combine_composite_plan(bootstrap, gateway)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["operations"], [])
+        self.assertEqual(result["ownership"]["overlaps"], [".agents/skills/a/SKILL.md"])
+        self.assertIn("BOOTSTRAP_GATEWAY_OWNERSHIP_OVERLAP", [item["reason"] for item in result["conflicts"]])
+
+    def test_raw_branch_count_does_not_consume_active_capacity(self):
+        result = classify_branch_inventory(
+            branches=["main", "old/a", "old/b", "old/c", "active/d", "active/e"],
+            open_pr_heads=["active/d"],
+            active_workflow_heads=["active/e"],
+            documented_checkpoints=[],
+            active_limit=5,
+            inventory_complete=True,
+        )
+        self.assertEqual(result["raw_branch_count"], 5)
+        self.assertEqual(result["active_count"], 2)
+        self.assertEqual(result["historical"], ["old/a", "old/b", "old/c"])
+        self.assertEqual(result["capacity"], "AVAILABLE")
+
+    def test_incomplete_branch_inventory_is_unknown_only_when_capacity_could_be_exceeded(self):
+        safe = classify_branch_inventory(
+            branches=["main", "active/a", "unknown/b"],
+            open_pr_heads=["active/a"],
+            active_workflow_heads=[],
+            documented_checkpoints=[],
+            active_limit=5,
+            inventory_complete=False,
+        )
+        self.assertEqual(safe["capacity"], "AVAILABLE")
+        self.assertEqual(safe["unresolved"], ["unknown/b"])
+
+        uncertain = classify_branch_inventory(
+            branches=["main", "active/a", "u1", "u2", "u3", "u4"],
+            open_pr_heads=["active/a"],
+            active_workflow_heads=[],
+            documented_checkpoints=[],
+            active_limit=5,
+            inventory_complete=False,
+        )
+        self.assertEqual(uncertain["capacity"], "UNKNOWN")
+
+    def test_active_branch_limit_is_enforced_from_activity_evidence(self):
+        result = classify_branch_inventory(
+            branches=["main", "a", "b"],
+            open_pr_heads=["a"],
+            active_workflow_heads=["b"],
+            documented_checkpoints=[],
+            active_limit=2,
+            inventory_complete=True,
+        )
+        self.assertEqual(result["capacity"], "AT_CAPACITY")
 
     def test_invalid_or_mutable_pins_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "source commit"):
