@@ -333,9 +333,10 @@ def create_adoption_pr(
         if item.get("owner") == "bootstrap-managed"
     }
     package_contract, package_paths = load_package_contract(source_root)
-    _target_tree_sha, target_tree = tree_map(
-        repository, target_base_sha, managed_paths | package_paths | set(GATEWAY_CHILD_PATHS) | {"bootstrap-manifest.json", "AGENTS.md"}
-    )
+    target_paths = managed_paths | package_paths | {"bootstrap-manifest.json", "AGENTS.md"}
+    if gateway_required:
+        target_paths |= set(GATEWAY_CHILD_PATHS)
+    _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_paths)
     if target_tree.get("bootstrap-manifest.json") is not None:
         return {
             "status": "STALE_DESTINATION",
