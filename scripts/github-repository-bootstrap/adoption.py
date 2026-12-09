@@ -389,6 +389,7 @@ def plan_adoption(
         "destination_verification": destination_verification,
         "adopt_identical": adopt,
         "reconciliation_evidence": sorted(reconciliation_evidence, key=lambda item: item["path"]),
+        "gateway_child_validation": {"status": "NOT_RUN"},
         "preserved_destination_paths": preserved,
         "conflicts": conflicts,
         "summary": {
