@@ -167,3 +167,6 @@ Apply must receive the same child result and expected Preview ID. It rereads the
 
 
 For the legacy consumer AGENTS layout, the exact known Gateway operations pointer can be compacted without touching surrounding project instructions. The replacement explicitly directs agents to read the Gateway lock/config through the canonical capability document and preserves the existing capability-status pointer and read-only task restriction. Any edited/unknown line is left untouched; no general-purpose text shortening is allowed. The 6500-character ceiling is checked after the exact replacement.
+
+
+Gateway locator and Skill-lock files are identity-bearing pin data: the parent creates them only when absent or adopts them only when bytes and modes exactly match the qualified child result. Any destination customization to either file blocks Apply; only the capability document receives the registered append-only reconciliation.
