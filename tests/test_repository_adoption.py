@@ -84,6 +84,42 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["destination_verification"][0]["status"], "VERIFIED_IDENTICAL")
         self.assertEqual(result["destination_verification"][0]["actual_sha256"], digest(self.content))
 
+    def test_identical_content_with_mode_only_drift_plans_a_mode_reconciliation(self):
+        result = self.plan(
+            destination_files={self.path: self.content},
+            destination_modes={self.path: "100755"},
+        )
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["operations"][0]["path"], self.path)
+        self.assertEqual(result["operations"][0]["mode"], "100644")
+        self.assertEqual(result["reconciliation_evidence"][0]["kind"], "MODE_ONLY_DRIFT")
+        self.assertEqual(result["summary"]["reconciled"], 1)
+
+    def test_verified_three_way_rule_merges_non_overlapping_destination_customization(self):
+        base = b"---\nname: example\n---\n"
+        source = b"---\nname: updated\n---\n"
+        destination = b"---\nname: example\n---\n# local note\n"
+        manifest = copy.deepcopy(self.manifest)
+        manifest["desired_state"]["managed_paths"][self.path]["sha256"] = digest(source)
+        result = self.plan(
+            source_manifest=manifest,
+            source_files={self.path: source},
+            destination_files={self.path: destination},
+            destination_modes={self.path: "100644"},
+            reconciliation_bases={self.path: base},
+            reconciliation_rules={self.path: {
+                "version": 1,
+                "migration_id": "legacy-agent-policy-v1",
+                "base_sha256": digest(base),
+            }},
+        )
+        self.assertEqual(result["status"], "READY")
+        operation = result["operations"][0]
+        merged = __import__("base64").b64decode(operation["content_base64"])
+        self.assertIn(b"name: updated", merged)
+        self.assertIn(b"# local note", merged)
+        self.assertEqual(result["reconciliation_evidence"][0]["kind"], "THREE_WAY_MERGE")
+
     def test_different_existing_file_blocks_all_operations(self):
         result = self.plan(
             destination_files={self.path: b"local custom skill"},

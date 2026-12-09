@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import base64
 from hash_validation import HashValidationError, verified_sha256
 import json
 from pathlib import Path
@@ -93,6 +94,18 @@ def source_bundle(source_repository: str, source_commit: str, source_root: Path,
             )
         files[source_path] = content
         modes[source_path] = mode
+        reconciliation = item.get("reconciliation")
+        if reconciliation is not None:
+            base_source_path = reconciliation.get("base_source_path") if isinstance(reconciliation, dict) else None
+            if not isinstance(base_source_path, str) or not base_source_path or ".." in base_source_path.split("/"):
+                raise ValueError(f"invalid reconciliation base path for {path}")
+            base_entry = entries.get(base_source_path)
+            if base_entry is None or base_entry.get("mode") not in ("100644", "100755"):
+                raise ValueError(f"reconciliation base is missing or unsafe for {path}")
+            base_content = decode_local_source_blob(source_root, base_entry, cache)
+            if sha256(base_content, path) != reconciliation.get("base_sha256"):
+                raise ValueError(f"reconciliation base digest mismatch for {path}")
+            files[base_source_path] = base_content
     return manifest, selected, schema, matrix, matrix_schema, files, modes
 
 
@@ -322,6 +335,21 @@ def create_adoption_pr(
         source_modes=source_modes,
         destination_files=destination_files,
         destination_modes=destination_modes,
+        reconciliation_bases={
+            path: source_files[item["reconciliation"]["base_source_path"]]
+            for path, item in selected_manifest["desired_state"]["managed_paths"].items()
+            if isinstance(item, dict) and isinstance(item.get("reconciliation"), dict)
+            and item["reconciliation"].get("base_source_path") in source_files
+        },
+        reconciliation_rules={
+            path: {
+                "version": item["reconciliation"].get("version"),
+                "migration_id": item["reconciliation"].get("migration_id"),
+                "base_sha256": item["reconciliation"].get("base_sha256"),
+            }
+            for path, item in selected_manifest["desired_state"]["managed_paths"].items()
+            if isinstance(item, dict) and isinstance(item.get("reconciliation"), dict)
+        },
     )
     package_report = validate_adoption_package(
         package_contract,
@@ -384,11 +412,20 @@ def create_adoption_pr(
     applied_files: list[dict[str, Any]] = []
     for operation in plan["operations"]:
         source_path = operation["source_path"]
+        if "content_base64" in operation:
+            try:
+                operation_content = base64.b64decode(operation["content_base64"], validate=True)
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f"invalid planned reconciliation payload for {operation['path']}") from exc
+        else:
+            operation_content = source_files[source_path]
+        if sha256(operation_content, operation["path"]) != operation.get("sha256"):
+            raise ValueError(f"planned content digest mismatch for {operation['path']}")
         applied_files.append({
             "path": operation["path"],
-            "content": source_files[source_path],
+            "content": operation_content,
             "mode": operation["mode"],
-            "action": "create",
+            "action": operation.get("action", "create"),
         })
     if agents_plan["action"] != "noop":
         applied_files.append({
