@@ -304,7 +304,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
                 "message": "required dependency missing",
             }],
         })
-        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13], patches[14] as graphql_mock, patches[15] as api_mock, patches[16], patches[17], patches[18]:
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT,
                 expected_plan_id="a" * 64,
