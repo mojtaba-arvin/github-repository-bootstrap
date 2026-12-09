@@ -194,5 +194,13 @@ class PublicAgentSkillTests(unittest.TestCase):
                 with self.subTest(skill=skill, reference=reference):
                     self.assertRegex(content, rf"\]\([^)]*{re.escape(reference)}[^)]*\)")
 
+
+    def test_commit_ci_enforcement_detail_is_loaded_on_demand(self):
+        skill = (SKILLS_DIR / "commit-message-audit" / "SKILL.md").read_text(encoding="utf-8")
+        reference = (SKILLS_DIR / "commit-message-audit" / "references" / "ci-enforcement-contract.md").read_text(encoding="utf-8")
+        self.assertIn("CI enforcement contract reference", skill)
+        self.assertNotIn("Validate both merge inputs", skill)
+        self.assertIn("Validate both merge inputs", reference)
+
 if __name__ == "__main__":
     unittest.main()

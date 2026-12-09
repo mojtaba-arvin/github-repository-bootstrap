@@ -140,7 +140,7 @@ Record why the selected level is enough and which measured/product trigger would
 
 ## Architecture contract
 
-Use the canonical [Data Enablement Architecture RFC](../../../docs/architecture/data-enablement.md) for source adapters, package metadata, domain profiles, storage/evaluation boundaries, qualification, privacy, provenance, versioning, and evaluation design. Load only the RFC sections needed for the target product; do not duplicate its domain-neutral architecture in this Skill.
+Follow the [Architecture reference](#architecture-reference) below for the domain-neutral design. It points to the canonical Data Enablement Architecture RFC and identifies the sections to load for the target product; do not duplicate that architecture in this Skill.
 
 ## Phase 10 — Issue decomposition and execution plan
 

@@ -287,7 +287,7 @@
       ".agents/skills/commit-message-audit/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/commit-message-audit/SKILL.md",
-        "sha256": "b0d6a723caafda62666b48a15e6cfa54cc776baa21113f006be6389c95359595"
+        "sha256": "3c1d80dbc63daa5d3760b29b18915341a26af14cb41c29f3254cbc32da243299"
       },
       ".agents/skills/commit-message-audit/references/ci-enforcement-contract.md": {
         "owner": "bootstrap-managed",
@@ -307,7 +307,7 @@
       ".agents/skills/data-enablement/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/data-enablement/SKILL.md",
-        "sha256": "fa909b531eb8aee1d2a382aed11748a1aa1fad482b45d323ff7963ea254712ed"
+        "sha256": "5262a909a063bc12c394090f22492a17dc7aa00429581251c1f9f4d60ef1c84f"
       },
       ".agents/skills/data-enablement/references/domain-adaptation.md": {
         "owner": "bootstrap-managed",
