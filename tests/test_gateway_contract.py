@@ -126,7 +126,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("viewerPermission", script)
         self.assertIn('[[ "$is_fork" != "false"', script)
         self.assertIn('"$actor_type" != "User"', script)
-        self.assertIn('[[ "$permission" != "ADMIN"', script)
+        self.assertIn('"$permission" != "ADMIN"', script)
         identity = (ROOT / "scripts/github-repository-bootstrap/bootstrap_identity.py").read_text(encoding="utf-8")
         for contract in ('sender.get("type") != "User"', 'sender["id"] != numeric_id', 'target.get("fork") is not False', 'owner["id"] != numeric_id'):
             self.assertIn(contract, identity)
