@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import importlib.util
 import unittest
 from pathlib import Path
@@ -19,6 +18,7 @@ def valid_event():
             "full_name": "example/project",
             "fork": False,
             "default_branch": "main",
+            "owner": {"id": 6056661, "login": "maintainer", "type": "User"},
         },
     }
 
@@ -36,7 +36,7 @@ class BootstrapIdentityTests(unittest.TestCase):
         args.update(overrides)
         return identity.validate_initiator(valid_event() if event is None else event, **args)
 
-    def test_accepts_verified_human_repository_admin_on_default_branch(self):
+    def test_accepts_verified_personal_repository_owner_on_default_branch(self):
         self.assertEqual(self.validate(), 6056661)
 
     def test_rejects_bot_sender_even_when_workflow_actor_id_matches(self):
@@ -63,6 +63,16 @@ class BootstrapIdentityTests(unittest.TestCase):
         event = valid_event()
         with self.assertRaisesRegex(ValueError, "does not match"):
             self.validate(event, repository="other/project")
+
+    def test_rejects_non_owner_and_organization_dispatch(self):
+        event = valid_event()
+        event["repository"]["owner"]["id"] = 777
+        with self.assertRaisesRegex(ValueError, "Personal repository owner"):
+            self.validate(event)
+        event = valid_event()
+        event["repository"]["owner"]["type"] = "Organization"
+        with self.assertRaisesRegex(ValueError, "Personal-owned"):
+            self.validate(event)
 
     def test_rejects_wrong_ref_or_default_branch_disagreement(self):
         with self.assertRaisesRegex(ValueError, "default branch"):
