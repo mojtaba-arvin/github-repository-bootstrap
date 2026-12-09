@@ -317,22 +317,31 @@ def select_gateway_capability_base(
         raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination Gateway locator is invalid") from exc
     if (
         not isinstance(locator, dict)
+        or locator.get("schema_version") != 1
         or locator.get("gateway_repository") != gateway_source.get("repository")
         or locator.get("gateway_ref") != base_commit
         or locator.get("gateway_repository_id") != gateway_source.get("repository_id")
         or locator.get("gateway_app_id") != gateway_source.get("app_id")
         or locator.get("gateway_visibility") != gateway_source.get("visibility")
+        or not isinstance(lock, dict)
+        or lock.get("schema_version") != 1
+        or lock.get("document_type") != "gateway_agent_skill_lock"
+        or lock.get("skill") != "github-agent-gateway"
         or lock_source.get("repository_config") != ".github/agent-gateway.json"
         or lock_source.get("repository_field") != "gateway_repository"
         or lock_source.get("ref_field") != "gateway_ref"
+        or lock_source.get("version_file") != "VERSION"
         or lock_source.get("path") != "skills/github-agent-gateway/SKILL.md"
     ):
         raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination locator and Skill lock disagree")
 
-    if base_commit == gateway_source.get("commit"):
-        return capability_bases.get(base_commit), base_commit
-    if base_commit not in capability_bases:
+    metadata = GATEWAY_CAPABILITY_BASES.get(base_commit)
+    if metadata is None:
+        if base_commit == gateway_source.get("commit") and lock.get("version") == gateway_source.get("version") and locator.get("gateway_skill_version") == gateway_source.get("version"):
+            return None, base_commit
         raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination Gateway ref has no verified immutable migration base")
+    if lock.get("version") != metadata["version"] or locator.get("gateway_skill_version") != metadata["version"]:
+        raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination lock version does not match its immutable source")
     return capability_bases[base_commit], base_commit
 
 
@@ -547,6 +556,56 @@ def build_gateway_child_plan(
                     destination_verification.append({"path": path, "status": "THREE_WAY_MERGED" if after_content != existing else "PRESERVED_CUSTOMIZATION",
                         "code": None, "expected_sha256": source_sha, "actual_sha256": verified_sha256(existing),
                         "planned_sha256": verified_sha256(after_content), "mode": existing_mode, "planned_mode": mode})
+        elif path in (".github/agent-gateway.json", ".github/agent-gateway-skill.json"):
+            try:
+                existing_doc = json.loads(existing.decode("utf-8"))
+                candidate_doc = json.loads(content.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                existing_doc = None
+                candidate_doc = None
+            old_metadata = GATEWAY_CAPABILITY_BASES.get(capability_base_commit) if capability_base_commit else None
+            safe_pin_update = False
+            if old_metadata and isinstance(existing_doc, dict) and isinstance(candidate_doc, dict):
+                if path == ".github/agent-gateway.json":
+                    normalized = dict(existing_doc)
+                    normalized["gateway_ref"] = candidate_doc.get("gateway_ref")
+                    normalized["gateway_skill_version"] = candidate_doc.get("gateway_skill_version")
+                    safe_pin_update = (
+                        existing_doc.get("gateway_ref") == capability_base_commit
+                        and existing_doc.get("gateway_skill_version") == old_metadata["version"]
+                        and normalized == candidate_doc
+                    )
+                else:
+                    normalized = copy.deepcopy(existing_doc)
+                    old_source = normalized.get("source")
+                    new_source = candidate_doc.get("source")
+                    if isinstance(old_source, dict) and isinstance(new_source, dict):
+                        old_source["ref"] = new_source.get("ref")
+                        normalized["version"] = candidate_doc.get("version")
+                        safe_pin_update = (
+                            existing_doc.get("version") == old_metadata["version"]
+                            and old_source.get("ref") == gateway_source["commit"]
+                            and normalized == candidate_doc
+                        )
+            if safe_pin_update:
+                operations.append({"path": path, "source_path": source_path, "mode": mode,
+                    "sha256": source_sha, "action": "replace",
+                    "content_base64": base64.b64encode(content).decode("ascii"), "owner": "externally-managed"})
+                reconciliation_evidence.append({
+                    "path": path, "version": 1, "migration_id": "gateway-generated-pin-update-v1",
+                    "owner": "externally-managed", "before_sha256": verified_sha256(existing),
+                    "after_sha256": source_sha, "base_source_commit": capability_base_commit,
+                    "reason": "only the immutable Gateway ref and matching Skill version changed; all operator identity fields are preserved",
+                })
+                destination_verification.append({"path": path, "status": "GENERATED_FIELDS_UPDATED",
+                    "code": None, "expected_sha256": source_sha, "actual_sha256": verified_sha256(existing),
+                    "planned_sha256": source_sha, "mode": existing_mode, "planned_mode": mode})
+            else:
+                conflicts.append({"path": path, "reason": "GATEWAY_OWNED_DESTINATION_CUSTOMIZED",
+                    "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
+                destination_verification.append({"path": path, "status": "BLOCKED",
+                    "code": "GATEWAY_OWNED_DESTINATION_CUSTOMIZED", "expected_sha256": source_sha,
+                    "actual_sha256": verified_sha256(existing), "mode": existing_mode})
         else:
             conflicts.append({"path": path, "reason": "GATEWAY_OWNED_DESTINATION_CUSTOMIZED",
                 "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
