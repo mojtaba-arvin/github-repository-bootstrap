@@ -95,7 +95,7 @@ No default-branch writes, force pushes, ruleset bypass, automatic merge, permiss
 
 The adoption PR installs the consumer-side template-update workflow and the managed artifact set needed by the existing updater. After the destination merges that PR, its owner or authorized agent can invoke the existing update workflow with a new pinned Bootstrap SHA. The adoption engine is not used for later updates and does not become a second source of truth.
 
-Because a legacy destination does not yet contain the consumer update workflow, it cannot dispatch that workflow before adoption. The initial adoption operation therefore uses an authenticated local maintainer path from a Bootstrap checkout and the existing GitHub CLI/API authorization model. It does not require a clone of the destination. After adoption is merged, the existing optional Gateway dispatch route can be used if the destination has configured the Gateway and its required permissions. Gateway remains optional and no new Gateway protocol is required.
+Because a legacy destination does not yet contain the consumer update workflow, it cannot dispatch that workflow before adoption. The initial adoption operation is therefore executed by an agent-side direct GitHub Connector adapter, the optional local CLI adapter, or a dedicated central Gateway capability. These are execution adapters over one versioned contract; none is a separate adoption planner. The direct Connector path does not require a destination clone. The Gateway capability must be registered and live-verified before it is advertised as available. See [the shared adoption execution contract](adoption-execution-contract.md).
 
 ### Migration
 
@@ -125,6 +125,12 @@ Fixtures and mocked GitHub responses do not prove live adoption. A live adoption
 ## Consequences
 
 Existing repositories can gain shared Bootstrap capabilities without being recreated. The cost is an explicit one-time adoption PR and manual resolution of genuine collisions. This is intentional: preserving destination ownership and governance is more important than forcing uniformity.
+
+## Execution adapter contract
+
+The canonical request/result contract is versioned independently from any transport. [Adoption execution contract v1](adoption-execution-contract.md) defines Preview, Apply, plan digest, idempotency, result statuses, Connector sequencing, Gateway security requirements, and conformance. The JSON Schema is [schemas/adoption-execution-v1.schema.json](../../schemas/adoption-execution-v1.schema.json).
+
+The direct GitHub Connector is an agent-side adapter: the agent performs supported reads and Git data/Issue/PR operations under its connected identity. Gateway is a dedicated registered capability using the existing Gateway Protocol v1 Issue Inbox; it is not implemented by chaining arbitrary generic REST/GraphQL requests. Both adapters must consume the same canonical plan and preserve the same issue-linked branch/one-commit/PR and read-back invariants. CLI remains an optional local adapter. Gateway remains optional and must not be used for a public Inbox unless both Gateway and target visibility are independently verified and the target is public.
 
 ## Explicit non-goals
 
