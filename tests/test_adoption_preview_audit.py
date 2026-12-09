@@ -66,6 +66,39 @@ class PreviewAuditTests(unittest.TestCase):
         second = finalize_preview(changed)
         self.assertNotEqual(first["plan_id"], second["plan_id"])
 
+    def test_file_decisions_cover_noop_conflict_and_preserve(self):
+        noop = self.make_plan()
+        sha = digest(b"bootstrap content")
+        noop["operations"] = []
+        noop["adopt_identical"] = [{"path": ".agents/skills/x/SKILL.md"}]
+        noop["destination_verification"][0].update({
+            "status": "VERIFIED_IDENTICAL", "actual_sha256": sha,
+        })
+        self.assertEqual(finalize_preview(noop)["file_decisions"][0]["decision"], "NOOP")
+
+        conflict = self.make_plan()
+        conflict["destination_verification"][0].update({
+            "status": "BLOCKED", "actual_sha256": digest(b"local edit"), "code": "DESTINATION_PATH_COLLISION",
+        })
+        conflict["conflicts"] = [{"path": ".agents/skills/x/SKILL.md", "reason": "DESTINATION_PATH_COLLISION"}]
+        decision = finalize_preview(conflict)["file_decisions"][0]
+        self.assertEqual(decision["status"], "CONFLICT")
+        self.assertEqual(decision["decision"], "CONFLICT")
+        self.assertEqual(decision["before_sha256"], digest(b"local edit"))
+
+        preserved = self.make_plan()
+        preserved["source_verification"] = []
+        preserved["destination_verification"] = [{
+            "path": "README.md", "status": "PRESERVED", "actual_sha256": digest(b"owner file"),
+        }]
+        preserved["operations"] = []
+        preserved["preserved_destination_paths"] = ["README.md"]
+        decision = finalize_preview(preserved)["file_decisions"][0]
+        self.assertEqual(decision["status"], "MATCH")
+        self.assertEqual(decision["decision"], "PRESERVE")
+        self.assertEqual(decision["before_sha256"], digest(b"owner file"))
+        self.assertEqual(decision["after_sha256"], digest(b"owner file"))
+
     def test_broken_hasher_aborts_preview_as_validation_error(self):
         path = ".agents/skills/x/SKILL.md"
         data = b"valid source bytes"
