@@ -370,7 +370,12 @@ def tree_map(repository: str, commit_sha: str, paths: set[str] | None = None) ->
                 name = item.get("name")
                 if not isinstance(name, str) or "/" in name or name in ("", ".", ".."):
                     raise ValueError("GitHub GraphQL tree returned an unsafe path entry")
-                mapped[name] = {"name": name, "mode": item.get("mode"), "type": str(item.get("type", "")).lower(), "oid": item.get("oid")}
+                raw_mode = item.get("mode")
+                # GraphQL exposes TreeEntry.mode as an integer (the decimal
+                # representation of the Git octal mode), unlike REST Git Trees.
+                # Normalize it once so every consumer sees canonical octal text.
+                mode = format(raw_mode, "o") if type(raw_mode) is int else raw_mode
+                mapped[name] = {"name": name, "mode": mode, "type": str(item.get("type", "")).lower(), "oid": item.get("oid")}
             directory_cache[directory_oid] = mapped
         return directory_cache[directory_oid]
 
