@@ -64,6 +64,8 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
         updater = (ROOT / "scripts/github-repository-bootstrap/template_update.py").read_text(encoding="utf-8")
         self.assertIn('GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH"', workflow)
         self.assertIn('merge-base --is-ancestor "$SOURCE_SHA" refs/remotes/origin/HEAD', workflow)
+        self.assertIn('default_ref="$(git -C "$source_dir" ls-remote --symref origin HEAD | awk', workflow)
+        self.assertNotIn('default_ref="$(git ls-remote --symref origin HEAD', workflow)
         self.assertIn("--source-root \"$source_dir\"", workflow)
         self.assertIn('parser.add_argument(\n        "--source-root"', updater)
         self.assertIn("verify_source_checkout", updater)
