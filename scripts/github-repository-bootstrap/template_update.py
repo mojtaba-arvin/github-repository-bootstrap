@@ -32,9 +32,9 @@ def api(method: str, endpoint: str, payload: dict | None = None, *, missing_ok: 
     result = subprocess.run(command, input=body, capture_output=True, text=True, check=False)
     if result.returncode:
         diagnostic = f"{result.stdout} {result.stderr}"
-        if missing_ok and re.search(r"\b404\b, diagnostic):
+        if missing_ok and re.search(r"\b404\b", diagnostic):
             return None
-        if re.search(r"\b(401|403|404|409|422|429)\b, diagnostic):
+        if re.search(r"\b(401|403|404|409|422|429)\b", diagnostic):
             raise GitHubAPIError(f"GitHub API {method} {endpoint} was rejected; no success is assumed")
         raise GitHubAPIError(f"GitHub API {method} {endpoint} failed; no success is assumed")
     try:
