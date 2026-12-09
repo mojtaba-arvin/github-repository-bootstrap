@@ -163,8 +163,11 @@ def valid_relative_path(value: str) -> bool:
     return not path.is_absolute() and all(part not in ("", ".", "..") for part in path.parts)
 
 
-def sha256(data: bytes) -> str:
-    return verified_sha256(data)
+def sha256(data: bytes, path: str | None = None) -> str:
+    try:
+        return verified_sha256(data)
+    except HashValidationError as exc:
+        raise HashValidationError(str(exc), path=path) from exc
 
 
 def destination_head_is_current(expected_sha: str, actual_sha: str | None) -> bool:
@@ -180,7 +183,7 @@ def branch_content_matches_plan(
     if parent_sha != expected_parent_sha:
         return False
     return all(
-        path in actual_files and sha256(actual_files[path]) == sha256(content)
+        path in actual_files and sha256(actual_files[path], path) == sha256(content, path)
         for path, content in expected_files.items()
     )
 
@@ -250,7 +253,7 @@ def plan_update(
         if source_content is None or source_mode not in ("100644", "100755"):
             conflicts.append({"path": path, "reason": "SOURCE_FILE_MISSING_OR_UNSAFE"})
             continue
-        source_digest = sha256(source_content)
+        source_digest = sha256(source_content, path)
         if source_digest != source_entry.get("sha256"):
             conflicts.append({"path": path, "reason": "SOURCE_DIGEST_MISMATCH"})
             continue
@@ -261,7 +264,7 @@ def plan_update(
         if destination_entry is None:
             if current_content is None:
                 action = "create"
-            elif sha256(current_content) == source_digest and current_mode in ("100644", "100755"):
+            elif sha256(current_content, path) == source_digest and current_mode in ("100644", "100755"):
                 action = None
             else:
                 conflicts.append({"path": path, "reason": "UNTRACKED_DESTINATION_PATH"})
@@ -272,7 +275,7 @@ def plan_update(
             if current_mode not in ("100644", "100755"):
                 conflicts.append({"path": path, "reason": "DESTINATION_NOT_REGULAR_FILE"})
                 continue
-            current_digest = sha256(current_content)
+            current_digest = sha256(current_content, path)
             if current_digest == source_digest:
                 action = None
             elif current_digest == destination_entry.get("sha256"):
@@ -770,13 +773,27 @@ def create_update_pr(
     if verified_pr.get("headRefOid") != new_commit_sha:
         raise ValueError("pull request head changed before verification")
     verified_tree_sha, verified_tree = tree_map(repository, new_commit_sha)
-    for item in blobs_to_write:
-        entry = verified_tree.get(item["path"])
-        if entry is None:
-            raise ValueError(f"PR read-back is missing {item['path']}")
-        readback = decode_blob(repository, entry, {})
-        if sha256(readback) != sha256(item["content"]):
-            raise ValueError(f"PR read-back digest mismatch for {item['path']}")
+    try:
+        for item in blobs_to_write:
+            entry = verified_tree.get(item["path"])
+            if entry is None:
+                raise ValueError(f"PR read-back is missing {item['path']}")
+            readback = decode_blob(repository, entry, {})
+            if sha256(readback, item["path"]) != sha256(item["content"], item["path"]):
+                raise ValueError(f"PR read-back digest mismatch for {item['path']}")
+    except HashValidationError as exc:
+        return {
+            "status": "PARTIAL",
+            "repository": repository,
+            "issue_number": issue_number,
+            "pull_request_number": pr_number,
+            "pull_request_url": verified_pr.get("url"),
+            "head_sha": new_commit_sha,
+            "target_base_sha": target_base_sha,
+            "reason": "POST_WRITE_HASH_VALIDATION_ERROR",
+            "message": f"PR was created but read-back hash validation could not complete: {exc}",
+            "no_writes": False,
+        }
 
     return {
         "status": "PULL_REQUEST_CREATED",
@@ -813,7 +830,7 @@ def main() -> int:
         print(json.dumps(result, indent=2, sort_keys=True))
         return 3 if result.get("status") in ("BLOCKED", "STALE_DESTINATION") else 0
     except HashValidationError as exc:
-        print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc)}, sort_keys=True))
+        print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc), "validation_error": {"path": exc.path, "message": str(exc)}, "file_decisions": ([{"path": exc.path, "status": "VALIDATION_ERROR"}] if exc.path else []), "no_writes": True, "operations": [], "conflicts": []}, sort_keys=True))
         return 4
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"TEMPLATE_UPDATE_ERROR: {exc}", file=sys.stderr)

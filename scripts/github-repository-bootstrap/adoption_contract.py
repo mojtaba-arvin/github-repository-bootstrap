@@ -2,7 +2,7 @@
 """Transport-neutral request and plan-digest helpers for Bootstrap adoption."""
 from __future__ import annotations
 
-import hashlib
+from hash_validation import verified_sha256
 import json
 import re
 from typing import Any
@@ -245,7 +245,7 @@ def combine_composite_plan(
 def plan_digest(document: dict[str, Any]) -> str:
     """Return SHA-256 for a canonical execution-plan document."""
     _require(document, isinstance(document, dict) and document.get("contract_version") == CONTRACT_VERSION, "unsupported adoption contract version")
-    return hashlib.sha256(canonical_json_bytes(document)).hexdigest()
+    return verified_sha256(canonical_json_bytes(document))
 
 
 def build_preview_request(

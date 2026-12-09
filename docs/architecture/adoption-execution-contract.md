@@ -62,9 +62,9 @@ The adapter must re-read the destination default branch immediately before the f
 
 The plan digest is SHA-256 over canonical UTF-8 JSON (sorted object keys, compact separators, no NaN/Infinity) containing only the versioned plan identity and deterministic plan fields. It binds `requested_outcome`, per-path source and destination verification (expected/actual SHA-256 and Git mode), all Bootstrap and Gateway operations, ownership, conflicts, the pinned Gateway repository/commit/version, and immutable Bootstrap source identity. The normalized Gateway child plan must use the same canonical fields as the Bootstrap plan; `combine_composite_plan()` rejects any path overlap between the two ownership sets and merges their sorted operations/diagnostics before digesting. It excludes timestamps, transport metadata, actor display names, and volatile GitHub response fields.
 
-### Branch lifecycle
+### Branch admission
 
-Branch inventory is evidence reconciliation, not admission control. The adapter inventories branch refs, open PR head refs, active workflow refs, and documented pre-PR checkpoints. It follows pagination to completion and directly resolves every known open-PR head ref in the head repository. A branch is active only with current evidence; it is historical only after relevant lookups complete; otherwise it is unresolved. Incomplete inventory is reported as incomplete and must never be converted into a numeric-capacity blocker. Bootstrap imposes no active-branch, total-branch, or concurrent-branch limit. Branch naming, protection, and merge rules remain target-owned. Bootstrap never deletes target branches as part of adoption.
+Branch capacity is evaluated from the destination's own governance, never from raw remote branch count. The adapter inventories branch refs, open PR head refs, active workflow refs, and documented pre-PR checkpoints. A branch is active only with current evidence; it is historical only after the relevant lookups complete; otherwise it is unresolved. The destination's active-branch limit applies. If unresolved refs could bring the active count to the limit, Apply is blocked with `BRANCH_CAPACITY_UNKNOWN`; Preview remains read-only and reports the capacity result separately. Bootstrap never deletes target branches as part of adoption.
 
 ## Result contract
 
@@ -135,3 +135,17 @@ Conformance fixtures must prove byte-for-byte plan parity between the CLI and ad
 Gateway tests additionally prove actor derivation, privacy preflight, exact target installation/permissions, replay behavior, sanitized results, and ambiguous post-write recovery.
 
 Unit tests and mocked API responses prove implementation behavior only. Live Gateway acceptance requires a configured Gateway fork, positively verified target eligibility, App installation/permissions, an actual Preview with no side effects, an actual Apply PR, exact head/base verification, and destination read-back. Until that is completed, Gateway adoption remains **not live-verified**.
+
+
+## Auditable Preview and exact-plan Apply
+
+The CLI Preview emits a stable `plan_id` and a `preview_report` conforming to `schemas/adoption-preview-report-v1.schema.json`. The report binds the immutable source commit and destination base SHA, the verifier version and SHA-256 of its implementation, the independent hash method, known-answer-test result, per-file before/after SHA-256 values, and deterministic decision counts. The plan ID is calculated from canonical JSON of the complete deterministic Preview plan and verifier identity; timestamps and transport-only metadata are excluded.
+
+Each file decision has:
+- a verification status: `MATCH`, `CONFLICT`, or `VALIDATION_ERROR`;
+- an operation decision: `ADD`, `NOOP`, `CONFLICT`, or `PRESERVE`;
+- source, destination, before, and after SHA-256 values where available.
+
+An unavailable, malformed, or disagreeing hash implementation aborts Preview as `VALIDATION_ERROR`; it is never converted into a file conflict. The result explicitly reports `no_writes: true`, an empty operations list, and an empty conflict list.
+
+CLI Apply requires the exact `plan_id` returned by a prior READY Preview through `--expected-plan-id`. It recomputes Preview, compares the plan ID, re-reads the source and destination, recomputes the plan again, and compares the plan ID before the first Issue, branch, blob, tree, commit, ref, or PR write. Any plan or destination-base change returns `STALE_PREVIEW` / `STALE_DESTINATION` without proceeding. Existing `AGENTS.md` content remains additive: catalog guidance may be appended, but local instructions are not replaced.
