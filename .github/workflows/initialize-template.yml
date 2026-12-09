@@ -99,7 +99,7 @@ jobs:
             echo "- Exact dispatch SHA: `$GITHUB_SHA`"
             echo "- Human actor: `$GATEWAY_REQUESTER_LOGIN` (`$actor_id`)"
             echo "- Gateway App dispatcher: `$GITHUB_ACTOR`"
-            echo "- Effective destination permission: `admin`"
+            echo "- Effective destination permission: admin"
             echo "- Permission Issue, dispatch Issue, and both Apply runs: verified"
           } >> "$GITHUB_STEP_SUMMARY"
 
