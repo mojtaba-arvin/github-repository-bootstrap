@@ -167,7 +167,19 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             "default_branch": "main",
             "destination_base_sha": self.base_sha,
         }
-        self.source_manifest = {"schema_version": 2, "repository": self.source_repository}
+        self.source_manifest = {
+            "schema_version": 2,
+            "repository": self.source_repository,
+            "desired_state": {
+                "managed_paths": {
+                    self.skill_path: {
+                        "owner": "bootstrap-managed",
+                        "source_path": self.skill_path,
+                        "sha256": digest(self.skill),
+                    }
+                }
+            },
+        }
         self.plan = {
             "status": "READY",
             "operations": [{
