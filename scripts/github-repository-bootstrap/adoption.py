@@ -727,7 +727,7 @@ def inspect_adoption(
                     "message": f"Existing schema-v2 manifest failed validation: {exc}",
                 }
             return {
-                "status": "ALREADY_CURRENT",
+                "status": "ALREADY_ADOPTED",
                 "next_action": "Use the existing pinned template-update workflow; do not run adoption.",
                 "repository": repository,
                 "default_branch": target_default,
