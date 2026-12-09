@@ -82,7 +82,7 @@ class GatewayInstallContractTests(unittest.TestCase):
     def test_policy_workflow_rechecks_title_edits_and_aggregates_all_jobs(self):
         workflow = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
         self.assertIn("edited", workflow)
-        self.assertIn("needs: [policy-tests, branch-name, commit-messages]", workflow)
+        self.assertIn("needs: [policy-tests, branch-name, commit-messages, trusted-actor-policy]", workflow)
         self.assertIn("name: PR gate", workflow)
 
     def test_template_defaults_to_fail_closed_identity_and_operator_agnostic_setup(self):
@@ -119,6 +119,28 @@ class GatewayInstallContractTests(unittest.TestCase):
         source = (ROOT / "scripts/github-repository-bootstrap/initialize_template.py").read_text(encoding="utf-8")
         self.assertIn("Refusing to initialize the source template repository itself", source)
         self.assertIn("initialize_template.py", script.read_text(encoding="utf-8"))
+
+    def test_local_initializer_requires_human_admin_and_rejects_forks(self):
+        script = (ROOT / "scripts/github-repository-bootstrap/initialize-template.sh").read_text(encoding="utf-8")
+        self.assertIn('gh api "users/$actor_login"', script)
+        self.assertIn("viewerPermission", script)
+        self.assertIn('[[ "$is_fork" != "false"', script)
+        self.assertIn('[[ "$actor_type" != "User"', script)
+        self.assertIn('[[ "$permission" != "ADMIN"', script)
+        identity = (ROOT / "scripts/github-repository-bootstrap/bootstrap_identity.py").read_text(encoding="utf-8")
+        for contract in ('sender.get("type") != "User"', 'sender["id"] != numeric_id', 'target.get("fork") is not False', 'owner["id"] != numeric_id'):
+            self.assertIn(contract, identity)
+
+    def test_policy_gate_requires_admin_for_trusted_actor_allowlist_changes(self):
+        workflow = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
+        self.assertIn("name: Trusted actor policy", workflow)
+        self.assertIn("pull-requests: read", workflow)
+        self.assertNotIn("administration: read", workflow)
+        self.assertIn("ref: ${{ github.event.pull_request.base.sha }}", workflow)
+        self.assertIn("needs: [policy-tests, branch-name, commit-messages, trusted-actor-policy]", workflow)
+        checker = (ROOT / "scripts/check_trusted_actor_policy.py").read_text(encoding="utf-8")
+        self.assertIn('author_association != "OWNER"', checker)
+        self.assertIn("trusted actor changes must update agent-policy.json and bootstrap-manifest.json together", checker)
 
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
         architecture = (ROOT / "docs/ecosystem-architecture.md").read_text(encoding="utf-8")
