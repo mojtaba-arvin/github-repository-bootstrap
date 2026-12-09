@@ -381,6 +381,10 @@ def create_adoption_pr(
                 actual_files[path] = decode_blob(repository, entry, {})
         if not branch_content_matches_plan(parent_sha, target_base_sha, expected_files, actual_files):
             raise ValueError("existing adoption branch content differs from the deterministic adoption plan")
+        for item in files_to_write:
+            entry = existing_tree.get(item["path"])
+            if entry is None or entry.get("type") != "blob" or entry.get("mode") != item["mode"]:
+                raise ValueError(f"existing adoption branch mode differs from the plan for {item['path']}")
         pulls = graphql_open_pulls(repository, branch_name, target_default)
         for pull in pulls:
             if pull.get("headRefName") != branch_name:
@@ -502,6 +506,9 @@ def create_adoption_pr(
         if entry is None:
             raise ValueError(f"adoption PR read-back is missing {path}")
         readback = decode_blob(repository, entry, {})
+        expected_mode = next(item["mode"] for item in files_to_write if item["path"] == path)
+        if entry.get("type") != "blob" or entry.get("mode") != expected_mode:
+            raise ValueError(f"adoption PR read-back mode mismatch for {path}")
         if sha256(readback) != sha256(expected):
             raise ValueError(f"adoption PR read-back digest mismatch for {path}")
 
