@@ -9,7 +9,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from adoption import (\n    ADOPTION_EXCLUDED_PATHS,\n    AGENTS_GUIDANCE,\n    plan_adoption,\n    plan_agents_guidance,\n    route_existing_manifest,\n    select_adoption_manifest,\n    valid_relative_path,\n)  # noqa: E402\nfrom adoption_apply import build_adopted_manifest  # noqa: E402
+from adoption import (
+    ADOPTION_EXCLUDED_PATHS,
+    AGENTS_GUIDANCE,
+    plan_adoption,
+    plan_agents_guidance,
+    route_existing_manifest,
+    select_adoption_manifest,
+    valid_relative_path,
+)  # noqa: E402
+from adoption_apply import build_adopted_manifest  # noqa: E402
 
 
 def digest(value: bytes) -> str:
