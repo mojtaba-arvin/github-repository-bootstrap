@@ -9,7 +9,7 @@ The Bootstrap template is Personal-first and does not require, install, or call 
 | Component | Responsibility | Explicit boundary |
 |---|---|---|
 | This repository | Reusable repository baseline, bootstrap implementation, canonical portable policy source, validators, tests, manifest, and operator documentation | Not a general administrator API or central execution service |
-| `github-agent-gateway` | Public task-v1 parser and immutable target-workflow template; optional central Issue Inbox and App-backed operations | Not an arbitrary shell/API proxy, token broker, or cross-repository runner; Organization capabilities are optional |
+| `github-agent-gateway` | Public task-v1 parser and immutable target-workflow template; central Issue Inbox and App-backed operations orchestrate automatic destination initialization | Not an arbitrary shell/API proxy, token broker, or cross-repository runner; Organization Projects remain optional |
 | Each target repository | Owns its policy configuration, optional task workflow, initialization workflow, task scripts, Issues/comments, Actions runs, and logs | Repository-local workflows run in the target's own Actions context |
 | GitHub Rulesets | Enforce PR-only changes, required checks, and branch safety on the default branch | Not a substitute for Gateway task authorization |
 | Repository manifest | Records immutable pins, ownership, digests, and observed state | Contains no secrets and grants no permissions |
@@ -64,7 +64,7 @@ The target-local task-v1 workflow and the central Gateway Issue Inbox are differ
 
 ## Runtime security
 
-- The initialization workflow runs only on explicit `workflow_dispatch`, requires the verified Personal repository owner, and receives only the write permissions needed to create one Issue, one branch, and one PR.
+- The initialization workflow is dispatched only by the configured Gateway App after a fresh effective-admin permission check. The destination verifies the paired Gateway Issues, authenticated human identity, exact App dispatcher, and exact run SHA; its separate read-only and write-enabled jobs receive only the permissions needed to validate and create one Issue, one branch, and one PR.
 - The initialization workflow never pushes to the default branch, never runs arbitrary user-supplied commands, and never needs a PAT, App key, Gateway installation, or local workstation authentication.
 - The initialization workflow serializes runs, previews before writes, reuses an existing open initialization Issue/PR on retry, and refuses unexpected branch file changes.
 - Gateway task jobs use `contents: read` and no secrets.
