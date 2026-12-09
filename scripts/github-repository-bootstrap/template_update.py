@@ -58,6 +58,24 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def destination_head_is_current(expected_sha: str, actual_sha: str | None) -> bool:
+    return bool(SHA_RE.fullmatch(expected_sha)) and actual_sha == expected_sha
+
+
+def branch_content_matches_plan(
+    parent_sha: str | None,
+    expected_parent_sha: str,
+    expected_files: dict[str, bytes],
+    actual_files: dict[str, bytes],
+) -> bool:
+    if parent_sha != expected_parent_sha:
+        return False
+    return all(
+        path in actual_files and sha256(actual_files[path]) == sha256(content)
+        for path, content in expected_files.items()
+    )
+
+
 def validate_contract(manifest: dict, schema: dict, matrix: dict, matrix_schema: dict, expected_repository: str) -> None:
     from manifest_state import validate_schema
     from validate_component_compatibility import validate_matrix, validate_manifest_compatibility
@@ -402,7 +420,7 @@ def create_update_pr(repository: str, source_repository: str, source_commit: str
         })
 
     latest_target = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
-    if latest_target.get("sha") != target_base_sha:
+    if not destination_head_is_current(target_base_sha, latest_target.get("sha")):
         return {
             "status": "STALE_DESTINATION",
             "repository": repository,
@@ -423,17 +441,22 @@ def create_update_pr(repository: str, source_repository: str, source_commit: str
             raise ValueError("existing update branch has no valid commit SHA")
         existing_commit = api("GET", f"repos/{repository}/git/commits/{new_commit_sha}")
         parents = existing_commit.get("parents", [])
-        if not parents or parents[0].get("sha") != target_base_sha:
+        parent_sha = parents[0].get("sha") if parents else None
+        if not destination_head_is_current(target_base_sha, parent_sha):
             return {
                 "status": "STALE_DESTINATION",
                 "repository": repository,
                 "message": "Existing update branch was created from a different destination base SHA; it was not changed.",
             }
         _existing_tree_sha, existing_tree = tree_map(repository, new_commit_sha)
+        existing_files = {}
         for item in blobs_to_write:
             entry = existing_tree.get(item["path"])
-            if entry is None or sha256(decode_blob(repository, entry, {})) != sha256(item["content"]):
-                raise ValueError("existing update branch content differs from the deterministic update plan")
+            if entry is not None:
+                existing_files[item["path"]] = decode_blob(repository, entry, {})
+        expected_files = {item["path"]: item["content"] for item in blobs_to_write}
+        if not branch_content_matches_plan(parent_sha, target_base_sha, expected_files, existing_files):
+            raise ValueError("existing update branch content differs from the deterministic update plan")
 
         pulls = api("GET", f"repos/{repository}/pulls?state=open&head={quote(repository.split('/')[0] + ':' + branch_name, safe='')}")
         for pull in pulls if isinstance(pulls, list) else []:
