@@ -155,11 +155,11 @@ CLI Apply requires the exact `plan_id` returned by a prior READY Preview through
 
 The Gateway Skill runs in `BOOTSTRAP_CHILD` mode and is strictly read-only. Its response is accepted only when the parent verifies all of the following against the same Preview:
 
-- exact source repository, immutable commit and version from Bootstrap's pinned locator and Skill lock;
+- exact source repository, numeric repository ID, public/private visibility, optional App ID (null only when explicitly pinned as null), immutable commit and Skill version from Bootstrap's pinned locator and Skill lock;
 - `source_qualification.status=VERIFIED` and `target_scope.status=VERIFIED`;
 - exact target repository, default branch and destination base SHA;
 - exactly three allowed Gateway-owned artifacts, with source paths, `externally-managed` ownership, regular-file modes, base64 content and SHA-256 digests;
-- locator/lock parity with the pinned Gateway source and the registered immutable capability-document base.
+- locator/lock parity with the pinned Gateway source and the registered immutable `gateway-capabilities-v2` base from Gateway commit `1ec808f9ff1a3d5ab6ba7c7aa848b502148bdef6` (`0.1.0-dev.9`);
 
 `build_gateway_child_plan` validates the child response and plans only the three Gateway-owned paths. `combine_composite_plan` rejects path ownership overlap and binds both plans, reconciliation evidence, file owners, before/after hashes and modes, routing-section digest, and compact AGENTS evidence. `canonical_plan_document` refuses to produce a digest unless the child result and AGENTS integration are both READY. The digest is computed over canonical UTF-8 JSON with sorted keys and compact separators.
 
