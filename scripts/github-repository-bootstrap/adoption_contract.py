@@ -367,7 +367,7 @@ def build_gateway_child_plan(
         and isinstance(gateway_source.get("commit"), str) and SHA_RE.fullmatch(gateway_source["commit"])
         and type(gateway_source.get("repository_id")) is int and gateway_source["repository_id"] > 0
         and gateway_source.get("visibility") in ("public", "private")
-        and (gateway_source.get("app_id") is None or (type(gateway_source.get("app_id")) is int and gateway_source["app_id"] > 0))
+        and type(gateway_source.get("app_id")) is int and gateway_source["app_id"] > 0
         and isinstance(gateway_source.get("version"), str) and bool(gateway_source["version"]),
         "pinned Gateway source identity is invalid")
     _require(child_result, isinstance(child_result, dict)
@@ -394,6 +394,7 @@ def build_gateway_child_plan(
         and isinstance(qualified_target, dict)
         and qualified_target.get("repository") == target_repository
         and qualified_target.get("visibility") in ("public", "private", "internal")
+        and (gateway_source["visibility"] != "public" or qualified_target.get("visibility") == "public")
         and type(qualified_target.get("repository_id")) is int and qualified_target["repository_id"] > 0
         and isinstance(installation, dict) and installation.get("verified") is True
         and installation.get("app_id") == gateway_source["app_id"]
