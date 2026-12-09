@@ -141,7 +141,7 @@
       },
       ".github/workflows/agent-task.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "c6948ac484684c8432382709bad376621454b1c071578ac594342e0b1877ff2c",
+        "sha256": "9e5e0d9371cf7ea91662839766f96d41daccf0db13ce2b81b6e0b1250129d091",
         "source_path": ".github/workflows/agent-task.yml"
       },
       ".github/agent-tasks/inspect.sh": {
