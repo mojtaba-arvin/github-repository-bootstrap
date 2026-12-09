@@ -25,41 +25,41 @@ def documents(base_ids=None, head_ids=None):
 class TrustedActorPolicyChangeTests(unittest.TestCase):
     paths = {".github/agent-policy.json", "bootstrap-manifest.json"}
 
-    def test_unrelated_policy_and_manifest_changes_do_not_require_admin(self):
+    def test_unrelated_changes_do_not_require_owner(self):
         docs = documents()
         self.assertFalse(checker.validate_actor_transition(*docs, {"README.md"}, None))
 
-    def test_admin_can_add_or_remove_ids_when_both_files_match(self):
+    def test_owner_can_add_or_remove_ids_when_both_files_match(self):
         docs = documents([], [101, 202])
-        self.assertTrue(checker.validate_actor_transition(*docs, self.paths, "admin"))
+        self.assertTrue(checker.validate_actor_transition(*docs, self.paths, "OWNER"))
         removal = documents([101, 202], [101])
-        self.assertTrue(checker.validate_actor_transition(*removal, self.paths, "admin"))
+        self.assertTrue(checker.validate_actor_transition(*removal, self.paths, "OWNER"))
 
-    def test_rejects_non_admin_or_failed_permission_lookup(self):
+    def test_rejects_non_owner_associations(self):
         docs = documents([], [101])
-        for permission in (None, "read", "write", "maintain"):
-            with self.subTest(permission=permission):
-                with self.assertRaisesRegex(ValueError, "repository admin"):
-                    checker.validate_actor_transition(*docs, self.paths, permission)
+        for association in (None, "MEMBER", "COLLABORATOR", "CONTRIBUTOR"):
+            with self.subTest(association=association):
+                with self.assertRaisesRegex(ValueError, "repository OWNER"):
+                    checker.validate_actor_transition(*docs, self.paths, association)
 
     def test_requires_both_policy_and_manifest_to_change_together(self):
         docs = documents([], [101])
         with self.assertRaisesRegex(ValueError, "together"):
-            checker.validate_actor_transition(*docs, {".github/agent-policy.json"}, "admin")
+            checker.validate_actor_transition(*docs, {".github/agent-policy.json"}, "OWNER")
 
     def test_rejects_inconsistent_or_invalid_actor_id_lists(self):
         base_policy, head_policy, base_manifest, head_manifest = documents([], [101])
         head_manifest["identity"]["trusted_actor_ids"] = [202]
         with self.assertRaisesRegex(ValueError, "must match"):
             checker.validate_actor_transition(
-                base_policy, head_policy, base_manifest, head_manifest, self.paths, "admin"
+                base_policy, head_policy, base_manifest, head_manifest, self.paths, "OWNER"
             )
         docs = documents([], [True])
         with self.assertRaisesRegex(ValueError, "positive numeric"):
-            checker.validate_actor_transition(*docs, self.paths, "admin")
+            checker.validate_actor_transition(*docs, self.paths, "OWNER")
         docs = documents([], [101, 101])
         with self.assertRaisesRegex(ValueError, "unique"):
-            checker.validate_actor_transition(*docs, self.paths, "admin")
+            checker.validate_actor_transition(*docs, self.paths, "OWNER")
 
 
 if __name__ == "__main__":
