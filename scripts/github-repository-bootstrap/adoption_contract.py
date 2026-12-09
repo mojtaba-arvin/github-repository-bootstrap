@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from hash_validation import verified_sha256
-from adoption_reconciliation import GATEWAY_CAPABILITIES_BASE_COMMIT, GATEWAY_CAPABILITIES_BASE_SHA256, reconcile_file
+from adoption_reconciliation import GATEWAY_CAPABILITIES_BASE_COMMIT, GATEWAY_CAPABILITIES_BASE_SHA256, GATEWAY_CAPABILITIES_MIGRATION_ID, reconcile_file
 import base64
 import json
 import re
@@ -415,7 +415,7 @@ def build_gateway_child_plan(
             "expected_sha256": source_sha, "actual_sha256": source_sha})
         existing = destination_files.get(path)
         existing_mode = destination_modes.get(path)
-        migration_id = "gateway-capabilities-v2" if path == ".github/agent-capabilities.md" else None
+        migration_id = GATEWAY_CAPABILITIES_MIGRATION_ID if path == ".github/agent-capabilities.md" else None
         after_content = content
         action = "create"
         if existing is None:
