@@ -20,6 +20,22 @@ See [the accepted template maintenance architecture](docs/architecture/template-
 
 Repositories that were not created from this template can adopt Bootstrap without being recreated. Adoption inventories the destination at an exact commit, produces a read-only plan, and proposes compatible Bootstrap capabilities plus a destination-specific manifest through one reviewable PR. Existing project-owned files and stronger governance are preserved; conflicts are reported rather than overwritten. After the adoption PR is merged, future Skills and baseline updates use the same pinned, PR-oriented template updater described below. See the [adoption architecture](docs/architecture/bootstrap-adoption-architecture.md) and [tracking epic #149](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/149).
 
+## Migrate an existing Bootstrap manifest
+
+If adoption preview reports `MIGRATION_REQUIRED`, use the registered remote manifest migration. Preview is read-only:
+
+```bash
+make template-migrate TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA
+```
+
+After reviewing a ready plan, create a PR that changes only the destination manifest:
+
+```bash
+make template-migrate TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA APPLY=true
+```
+
+The migration supports only the registered v1-to-v2 transition. It validates the legacy schema, current component compatibility, repository identity, and any existing trusted-actor allowlist against the target agent policy. It clears old verification evidence because a schema migration is not fresh proof about the destination. Unknown/future schemas and inconsistent policy state fail closed. After the migration PR is merged, use the existing template-update workflow for future shared updates.
+
 ## Create a new repository
 
 1. Open this repository and choose **Use this template → Create a new repository**.
