@@ -22,7 +22,6 @@ The package is a policy source, not a GitHub enforcement primitive. Target repos
 
 Dataset readiness remains opt-in and advisory; it must never be added to the ordinary product PR gate. Commercial export/training requires separate, explicit rights-holder authorization.
 
-
 ## Using this repository as a template
 
 This repository's GitHub template flag is enabled. Create destinations through **Use this template → Create a new repository**. Choose either a Personal account or an Organization; Personal-owned repositories are fully supported and no Organization is required.
@@ -36,7 +35,9 @@ bash scripts/github-repository-bootstrap/initialize-template.sh
 bash scripts/github-repository-bootstrap/initialize-template.sh --apply
 ```
 
-The first invocation previews the changes. The apply invocation discovers the destination repository, default branch, and authenticated numeric user ID; sets that ID as the initial task-v1 trusted actor; updates repository identity and template provenance; and clears copied source verification evidence. Review and commit the resulting changes to `.github/agent-policy.json` and `bootstrap-manifest.json`. This requires GitHub CLI authentication, Git, and Python 3; no third-party Python packages are installed.
+The first invocation previews the changes. The apply invocation discovers the destination repository, default branch, and authenticated numeric user ID; sets that ID as the initial task-v1 trusted actor; updates repository identity and template provenance; and clears copied source verification evidence. It requires a human GitHub `User` with verified `admin` permission on a non-fork destination. Identity and permission lookups fail closed; an Actions bot, write-only collaborator, fork, or ambiguous/missing identity cannot be enrolled. The script uses GitHub CLI authentication, Git, and Python 3; no third-party Python packages are installed.
+
+Trusted actor IDs gate Task-v1 execution only. They do not restrict ordinary GitHub collaboration, agent-assisted development through normal PRs, or PR merging; those remain controlled by GitHub permissions and rulesets. Add/remove actors through a reviewed PR that updates `.github/agent-policy.json` and `bootstrap-manifest.json` together. An admin must approve and merge authorization changes. Use unique numeric IDs, never usernames or bot identities.
 
 Then replace project-specific README content and review the copied instructions, tests, and workflows. Enable/review Actions, allowed actions, and workflow token permissions. Run `bash scripts/github-repository-bootstrap/bootstrap.sh OWNER/NEW-REPOSITORY` in audit mode; apply settings only after the required PR gate has succeeded on the exact current PR-head SHA.
 
