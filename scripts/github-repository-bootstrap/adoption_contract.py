@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from hash_validation import verified_sha256
+from adoption_reconciliation import GATEWAY_CAPABILITIES_BASE_COMMIT, GATEWAY_CAPABILITIES_BASE_SHA256, GATEWAY_CAPABILITIES_MIGRATION_ID, reconcile_file
+import base64
 import json
 import re
 from typing import Any
@@ -24,6 +26,8 @@ PLAN_FIELDS = (
     "adopt_identical",
     "reconciliation_evidence",
     "gateway_child_validation",
+    "agents_integration",
+    "ownership",
     "preserved_destination_paths",
     "conflicts",
     "summary",
@@ -57,7 +61,7 @@ def canonical_plan_document(
     destination_base_sha: str,
     source_repository: str,
     source_commit: str,
-    gateway_source: dict[str, str],
+    gateway_source: dict[str, Any],
     profile: str,
     plan: dict[str, Any],
     requested_outcome: str = "pr_only",
@@ -82,6 +86,11 @@ def canonical_plan_document(
     _require(profile, profile == PROFILE, "unsupported adoption profile")
     _require(requested_outcome, requested_outcome in ("pr_only", "merge_if_authorized"), "unsupported requested outcome")
     _require(plan, isinstance(plan, dict) and all(field in plan for field in PLAN_FIELDS), "plan is missing canonical fields")
+    child_validation = plan.get("gateway_child_validation")
+    _require(child_validation, isinstance(child_validation, dict) and child_validation.get("status") == "READY" and child_validation.get("mode") == "BOOTSTRAP_CHILD", "a verified Gateway BOOTSTRAP_CHILD result is required before digesting the plan")
+    agents_integration = plan.get("agents_integration")
+    _require(agents_integration, isinstance(agents_integration, dict) and agents_integration.get("status") == "READY", "verified AGENTS.md integration evidence is required before digesting the plan")
+    _require(plan.get("ownership"), isinstance(plan.get("ownership"), dict), "composite ownership evidence is required before digesting the plan")
 
     operations = plan["operations"]
     _require(operations, isinstance(operations, list), "plan operations must be a list")
@@ -165,7 +174,7 @@ def combine_composite_plan(
     gateway_plan: dict[str, Any],
 ) -> dict[str, Any]:
     """Combine normalized Bootstrap and Gateway child plans with strict path ownership."""
-    required = set(PLAN_FIELDS) - {"reconciliation_evidence", "gateway_child_validation"}
+    required = set(PLAN_FIELDS) - {"reconciliation_evidence", "gateway_child_validation", "agents_integration", "ownership"}
     for label, candidate in (("Bootstrap", bootstrap_plan), ("Gateway", gateway_plan)):
         _require(candidate, isinstance(candidate, dict) and required.issubset(candidate), f"{label} child plan is missing canonical fields")
 
@@ -177,15 +186,17 @@ def combine_composite_plan(
                 values.add(item["path"])
         for path in candidate["preserved_destination_paths"]:
             _require(path, isinstance(path, str) and bool(path), "preserved paths must be non-empty strings")
+            values.add(path)
         return values
 
     bootstrap_paths = path_set(bootstrap_plan)
     gateway_paths = path_set(gateway_plan)
+    gateway_child_validation = gateway_plan.get("gateway_child_validation")
+    _require(gateway_child_validation, isinstance(gateway_child_validation, dict) and gateway_child_validation.get("mode") == "BOOTSTRAP_CHILD", "Gateway child plan must carry a BOOTSTRAP_CHILD result")
+    for child_file in gateway_child_validation.get("files", []):
+        if isinstance(child_file, dict) and isinstance(child_file.get("path"), str):
+            gateway_paths.add(child_file["path"])
     overlaps = sorted(bootstrap_paths & gateway_paths)
-    gateway_child_validation = gateway_plan.get("gateway_child_validation", {
-        "status": gateway_plan.get("status"),
-        "source_commit": gateway_plan.get("source_commit"),
-    })
     reconciliation_evidence = sorted(
         bootstrap_plan.get("reconciliation_evidence", []) + gateway_plan.get("reconciliation_evidence", []),
         key=lambda item: (item.get("path", ""), item.get("kind", "")),
@@ -195,6 +206,8 @@ def combine_composite_plan(
         conflicts.append({"path": "", "reason": "BOOTSTRAP_CHILD_PLAN_BLOCKED"})
     if gateway_plan.get("status") != "READY" and not gateway_plan["conflicts"]:
         conflicts.append({"path": "", "reason": "GATEWAY_CHILD_PLAN_BLOCKED"})
+    if gateway_child_validation.get("status") != "READY":
+        conflicts.append({"path": "", "reason": "GATEWAY_CHILD_RESULT_NOT_VERIFIED"})
     conflicts.extend({
         "path": path,
         "reason": "BOOTSTRAP_GATEWAY_OWNERSHIP_OVERLAP",
@@ -238,6 +251,26 @@ def combine_composite_plan(
         "adopt_identical": adopt_identical,
         "reconciliation_evidence": reconciliation_evidence,
         "gateway_child_validation": gateway_child_validation,
+        "agents_integration": bootstrap_plan.get("agents_integration", {"status": "NOT_RUN"}),
+        "ownership": {
+            "bootstrap_paths": sorted(bootstrap_paths),
+            "gateway_paths": sorted(gateway_paths),
+            "bootstrap_owners": {
+                item["path"]: item.get("owner", "bootstrap-managed")
+                for item in bootstrap_plan.get("operations", []) + bootstrap_plan.get("adopt_identical", [])
+                if isinstance(item, dict) and isinstance(item.get("path"), str)
+            } | {
+                item["path"]: item.get("owner", "bootstrap-managed")
+                for item in bootstrap_plan.get("reconciliation_evidence", [])
+                if isinstance(item, dict) and isinstance(item.get("path"), str)
+            },
+            "gateway_owners": {
+                item["path"]: item.get("owner", "externally-managed")
+                for item in gateway_child_validation.get("files", [])
+                if isinstance(item, dict) and isinstance(item.get("path"), str)
+            },
+            "overlaps": overlaps,
+        },
         "preserved_destination_paths": preserved,
         "conflicts": conflicts,
         "summary": {
@@ -246,12 +279,236 @@ def combine_composite_plan(
             "preserved": len(preserved),
             "conflicts": len(conflicts),
         },
-        "ownership": {
-            "bootstrap_paths": sorted(bootstrap_paths),
-            "gateway_paths": sorted(gateway_paths),
-            "overlaps": overlaps,
-        },
     }
+
+
+def build_gateway_child_plan(
+    *,
+    child_result: dict[str, Any],
+    target_repository: str,
+    default_branch: str,
+    destination_base_sha: str,
+    gateway_source: dict[str, str],
+    destination_files: dict[str, bytes],
+    destination_modes: dict[str, str],
+    capability_base: bytes,
+) -> dict[str, Any]:
+    """Validate Gateway's read-only BOOTSTRAP_CHILD response and normalize it for composition."""
+    _require(target_repository, isinstance(target_repository, str) and REPOSITORY_RE.fullmatch(target_repository), "target repository must be owner/name")
+    _require(destination_base_sha, isinstance(destination_base_sha, str) and SHA_RE.fullmatch(destination_base_sha), "destination base SHA must be immutable")
+    _require(gateway_source, isinstance(gateway_source, dict)
+        and gateway_source.get("repository") == "mojtaba-arvin/github-agent-gateway"
+        and isinstance(gateway_source.get("commit"), str) and SHA_RE.fullmatch(gateway_source["commit"])
+        and type(gateway_source.get("repository_id")) is int and gateway_source["repository_id"] > 0
+        and gateway_source.get("visibility") in ("public", "private")
+        and (gateway_source.get("app_id") is None or (type(gateway_source.get("app_id")) is int and gateway_source["app_id"] > 0))
+        and isinstance(gateway_source.get("version"), str) and bool(gateway_source["version"]),
+        "pinned Gateway source identity is invalid")
+    _require(child_result, isinstance(child_result, dict)
+        and child_result.get("schema_version") == 1
+        and child_result.get("mode") == "BOOTSTRAP_CHILD"
+        and child_result.get("status") == "READY",
+        "Gateway child result is missing or not READY")
+    qualification = child_result.get("source_qualification")
+    _require(qualification, isinstance(qualification, dict)
+        and qualification.get("status") == "VERIFIED"
+        and qualification.get("repository") == gateway_source["repository"]
+        and qualification.get("commit") == gateway_source["commit"]
+        and qualification.get("repository_id") == gateway_source["repository_id"]
+        and qualification.get("visibility") == gateway_source["visibility"]
+        and qualification.get("app_id") == gateway_source["app_id"]
+        and qualification.get("version") == gateway_source["version"],
+        "Gateway child source qualification is not verified for the pinned source")
+    scope = child_result.get("target_scope")
+    _require(scope, isinstance(scope, dict)
+        and scope.get("status") == "VERIFIED"
+        and scope.get("repository") == target_repository
+        and scope.get("destination_base_sha") == destination_base_sha,
+        "Gateway child target scope does not match the parent Preview")
+    target = child_result.get("target")
+    _require(target, isinstance(target, dict)
+        and target.get("repository") == target_repository
+        and target.get("default_branch") == default_branch
+        and target.get("destination_base_sha") == destination_base_sha,
+        "Gateway child target identity differs from the parent Preview")
+    source = child_result.get("source")
+    _require(source, isinstance(source, dict)
+        and source.get("repository") == gateway_source["repository"]
+        and source.get("commit") == gateway_source["commit"]
+        and source.get("repository_id") == gateway_source["repository_id"]
+        and source.get("visibility") == gateway_source["visibility"]
+        and source.get("app_id") == gateway_source["app_id"]
+        and source.get("version") == gateway_source["version"],
+        "Gateway child source does not match the pinned parent config and lock")
+    expected = {
+        ".github/agent-gateway.json": "templates/target-agent-gateway.json",
+        ".github/agent-gateway-skill.json": "templates/target-agent-skill.json",
+        ".github/agent-capabilities.md": "templates/agent-capabilities.md",
+    }
+    raw_files = child_result.get("files")
+    _require(raw_files, isinstance(raw_files, list) and len(raw_files) == len(expected), "Gateway child must return exactly the three Gateway-owned artifacts")
+    decoded: dict[str, tuple[bytes, str, str]] = {}
+    for item in raw_files:
+        _require(item, isinstance(item, dict), "Gateway child file entry must be an object")
+        path = item.get("path")
+        _require(path, path in expected and path not in decoded, "Gateway child returned an unexpected or duplicate destination")
+        _require(item.get("source_path"), item.get("source_path") == expected[path], "Gateway child source path differs from the pinned installation manifest")
+        _require(item.get("owner"), item.get("owner") == "externally-managed", "Gateway child file ownership must be externally-managed")
+        mode = item.get("mode")
+        _require(mode, mode in ("100644", "100755"), "Gateway child file mode is unsafe")
+        encoded = item.get("content_base64")
+        _require(encoded, isinstance(encoded, str) and bool(encoded), "Gateway child file content is missing")
+        try:
+            content = base64.b64decode(encoded, validate=True)
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Gateway child file content is not valid base64") from exc
+        actual = verified_sha256(content)
+        _require(item.get("sha256"), item.get("sha256") == actual, "Gateway child file SHA-256 does not match its content")
+        decoded[path] = (content, mode, expected[path])
+    _require(decoded, set(decoded) == set(expected), "Gateway child artifact set is incomplete")
+
+    locator = json.loads(decoded[".github/agent-gateway.json"][0].decode("utf-8"))
+    lock = json.loads(decoded[".github/agent-gateway-skill.json"][0].decode("utf-8"))
+    _require(locator, isinstance(locator, dict) and locator.get("schema_version") == 1
+        and locator.get("gateway_repository") == gateway_source["repository"]
+        and locator.get("gateway_ref") == gateway_source["commit"]
+        and locator.get("gateway_repository_id") == gateway_source["repository_id"]
+        and "gateway_app_id" in locator
+        and locator.get("gateway_app_id") == gateway_source["app_id"]
+        and locator.get("gateway_visibility") == gateway_source["visibility"]
+        and locator.get("gateway_skill_version") == gateway_source["version"],
+        "Gateway locator does not match the pinned source identity")
+    lock_source = lock.get("source") if isinstance(lock, dict) else None
+    _require(lock, isinstance(lock, dict) and isinstance(lock_source, dict)
+        and lock.get("schema_version") == 1
+        and lock.get("document_type") == "gateway_agent_skill_lock"
+        and lock.get("skill") == "github-agent-gateway"
+        and lock_source.get("repository_config") == ".github/agent-gateway.json"
+        and lock_source.get("repository_field") == "gateway_repository"
+        and lock_source.get("ref_field") == "gateway_ref"
+        and lock_source.get("version_file") == "VERSION"
+        and lock_source.get("ref") == gateway_source["commit"]
+        and lock.get("version") == gateway_source["version"]
+        and lock_source.get("path") == "skills/github-agent-gateway/SKILL.md",
+        "Gateway Skill lock does not match the pinned source identity")
+    _require(capability_base, isinstance(capability_base, bytes)
+        and verified_sha256(capability_base) == GATEWAY_CAPABILITIES_BASE_SHA256
+        and gateway_source["commit"] == GATEWAY_CAPABILITIES_BASE_COMMIT,
+        "Gateway capability migration base is not the registered immutable revision")
+    capability_text = decoded[".github/agent-capabilities.md"][0].decode("utf-8")
+    heading = "## Required operation routing — do not stop at Connector capability gaps"
+    heading_index = capability_text.find(heading)
+    _require(heading_index, heading_index >= 0, "pinned Gateway routing section is missing")
+    routing_block_sha = verified_sha256(capability_text[heading_index:].rstrip().encode("utf-8"))
+
+    operations: list[dict[str, Any]] = []
+    source_verification: list[dict[str, Any]] = []
+    destination_verification: list[dict[str, Any]] = []
+    adopt_identical: list[dict[str, Any]] = []
+    reconciliation_evidence: list[dict[str, Any]] = []
+    conflicts: list[dict[str, Any]] = []
+    validation_files: list[dict[str, Any]] = []
+    for path in sorted(expected):
+        content, mode, source_path = decoded[path]
+        source_sha = verified_sha256(content)
+        source_verification.append({"path": path, "source_path": source_path, "status": "VERIFIED",
+            "code": None, "mode": mode, "owner": "externally-managed",
+            "expected_sha256": source_sha, "actual_sha256": source_sha})
+        existing = destination_files.get(path)
+        existing_mode = destination_modes.get(path)
+        migration_id = GATEWAY_CAPABILITIES_MIGRATION_ID if path == ".github/agent-capabilities.md" else None
+        after_content = content
+        action = "create"
+        if existing is None:
+            destination_verification.append({"path": path, "status": "ABSENT", "code": None,
+                "expected_sha256": source_sha, "actual_sha256": None, "mode": None, "planned_mode": mode})
+        elif not isinstance(existing, bytes) or existing_mode not in ("100644", "100755"):
+            conflicts.append({"path": path, "reason": "DESTINATION_NOT_REGULAR_FILE",
+                "source_sha256": source_sha, "destination_sha256": None})
+            destination_verification.append({"path": path, "status": "BLOCKED",
+                "code": "DESTINATION_NOT_REGULAR_FILE", "expected_sha256": source_sha,
+                "actual_sha256": None, "mode": existing_mode})
+        elif verified_sha256(existing) == source_sha:
+            if existing_mode == mode:
+                adopt_identical.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_sha, "owner": "externally-managed"})
+                destination_verification.append({"path": path, "status": "VERIFIED_IDENTICAL",
+                    "code": None, "expected_sha256": source_sha, "actual_sha256": source_sha, "mode": existing_mode})
+            else:
+                operations.append({"path": path, "source_path": source_path, "mode": mode,
+                    "sha256": source_sha, "action": "reconcile_mode",
+                    "content_base64": base64.b64encode(content).decode("ascii"), "owner": "externally-managed"})
+                reconciliation_evidence.append({"path": path, "version": 1, "migration_id": "mode-only-drift-v1",
+                    "owner": "externally-managed", "before_sha256": source_sha, "after_sha256": source_sha,
+                    "before_mode": existing_mode, "after_mode": mode,
+                    "reason": "identical Gateway-owned bytes with a verified regular-file mode drift"})
+                destination_verification.append({"path": path, "status": "MODE_ONLY_DRIFT",
+                    "code": None, "expected_sha256": source_sha, "actual_sha256": source_sha,
+                    "mode": existing_mode, "planned_sha256": source_sha, "planned_mode": mode})
+        elif path == ".github/agent-capabilities.md":
+            merged = reconcile_file(path=path, source=content, source_mode=mode,
+                destination=existing, destination_mode=existing_mode, base=capability_base,
+                rule={"version": 1, "migration_id": migration_id,
+                    "base_sha256": GATEWAY_CAPABILITIES_BASE_SHA256})
+            if merged.get("status") != "READY" or "content" not in merged:
+                conflicts.append({"path": path, "reason": merged.get("reason", merged.get("kind", "THREE_WAY_CONFLICT")),
+                    "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
+                destination_verification.append({"path": path, "status": "BLOCKED",
+                    "code": merged.get("reason", merged.get("kind")), "expected_sha256": source_sha,
+                    "actual_sha256": verified_sha256(existing), "mode": existing_mode})
+            else:
+                after_content = merged["content"]
+                reconciliation_evidence.append({key: value for key, value in merged.items() if key != "content"}
+                    | {"owner": "externally-managed",
+                       "reason": "append only the pinned Gateway routing section; preserve all existing capability content"})
+                if after_content != existing:
+                    operations.append({"path": path, "source_path": source_path, "mode": mode,
+                        "sha256": verified_sha256(after_content), "action": "replace",
+                        "content_base64": base64.b64encode(after_content).decode("ascii"), "owner": "externally-managed"})
+                destination_verification.append({"path": path, "status": "THREE_WAY_MERGED" if after_content != existing else "PRESERVED_CUSTOMIZATION",
+                    "code": None, "expected_sha256": source_sha, "actual_sha256": verified_sha256(existing),
+                    "planned_sha256": verified_sha256(after_content), "mode": existing_mode, "planned_mode": mode})
+        else:
+            conflicts.append({"path": path, "reason": "GATEWAY_OWNED_DESTINATION_CUSTOMIZED",
+                "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
+            destination_verification.append({"path": path, "status": "BLOCKED",
+                "code": "GATEWAY_OWNED_DESTINATION_CUSTOMIZED", "expected_sha256": source_sha,
+                "actual_sha256": verified_sha256(existing), "mode": existing_mode})
+        if existing is None:
+            operations.append({"path": path, "source_path": source_path, "mode": mode,
+                "sha256": verified_sha256(after_content), "action": action,
+                "content_base64": base64.b64encode(after_content).decode("ascii"), "owner": "externally-managed"})
+        validation_files.append({"path": path, "source_path": source_path, "owner": "externally-managed",
+            "source_sha256": source_sha, "source_mode": mode,
+            "before_sha256": verified_sha256(existing) if isinstance(existing, bytes) else None,
+            "before_mode": existing_mode, "after_sha256": verified_sha256(after_content),
+            "after_mode": mode, "migration_id": migration_id,
+            "rationale": "Gateway child ownership is isolated from Bootstrap-managed policy and workflow paths"})
+    operations.sort(key=lambda item: item["path"])
+    blocked = bool(conflicts)
+    validation = {
+        "status": "BLOCKED" if blocked else "READY",
+        "mode": "BOOTSTRAP_CHILD",
+        "target": {"repository": target_repository, "default_branch": default_branch,
+            "destination_base_sha": destination_base_sha},
+        "source": dict(gateway_source),
+        "files": validation_files,
+        "routing_block_sha256": routing_block_sha,
+    }
+    return {
+        "status": "BLOCKED" if blocked else "READY",
+        "operations": operations if not blocked else [],
+        "source_verification": source_verification,
+        "destination_verification": destination_verification,
+        "adopt_identical": adopt_identical,
+        "reconciliation_evidence": reconciliation_evidence,
+        "gateway_child_validation": validation,
+        "preserved_destination_paths": [],
+        "conflicts": conflicts,
+        "summary": {"create": len(operations) if not blocked else 0,
+            "adopt_identical": len(adopt_identical) if not blocked else 0,
+            "preserved": 0, "conflicts": len(conflicts)},
+    }
+
 
 
 def plan_digest(document: dict[str, Any]) -> str:
