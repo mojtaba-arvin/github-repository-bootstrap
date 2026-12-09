@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
-from hash_validation import verified_sha256
+from hash_validation import HashValidationError, verified_sha256
 import json
 from pathlib import Path
 from typing import Any
