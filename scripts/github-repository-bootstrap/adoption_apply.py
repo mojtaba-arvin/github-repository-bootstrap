@@ -13,6 +13,7 @@ from adoption import (
     ADOPTION_EXCLUDED_PATHS,
     plan_adoption,
     plan_agents_guidance,
+    path_ancestor_conflicts,
     select_adoption_manifest,
 )
 from template_update import (
@@ -277,6 +278,13 @@ def create_adoption_pr(
         destination_files=destination_files,
         destination_modes=destination_modes,
     )
+    plan["conflicts"].extend(path_ancestor_conflicts(managed_paths, target_tree))
+    if plan["conflicts"]:
+        plan["status"] = "BLOCKED"
+        plan["operations"] = []
+        plan["summary"]["conflicts"] = len(plan["conflicts"])
+        plan["summary"]["create"] = 0
+        plan["summary"]["adopt_identical"] = 0
     if plan["status"] != "READY":
         return plan
 
