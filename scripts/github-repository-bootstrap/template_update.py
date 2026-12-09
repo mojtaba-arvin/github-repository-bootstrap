@@ -813,7 +813,7 @@ def main() -> int:
         print(json.dumps(result, indent=2, sort_keys=True))
         return 3 if result.get("status") in ("BLOCKED", "STALE_DESTINATION") else 0
     except HashValidationError as exc:
-        print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc)}, sort_keys=True))
+        print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc), "no_writes": True, "operations": [], "conflicts": []}, sort_keys=True))
         return 4
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"TEMPLATE_UPDATE_ERROR: {exc}", file=sys.stderr)
