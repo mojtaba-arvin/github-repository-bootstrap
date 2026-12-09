@@ -7,6 +7,7 @@ import copy
 import base64
 from hash_validation import HashValidationError, verified_sha256
 import json
+import re
 from pathlib import Path
 from typing import Any
 
