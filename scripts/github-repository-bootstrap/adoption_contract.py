@@ -191,9 +191,12 @@ def combine_composite_plan(
 
     bootstrap_paths = path_set(bootstrap_plan)
     gateway_paths = path_set(gateway_plan)
-    overlaps = sorted(bootstrap_paths & gateway_paths)
     gateway_child_validation = gateway_plan.get("gateway_child_validation")
     _require(gateway_child_validation, isinstance(gateway_child_validation, dict) and gateway_child_validation.get("mode") == "BOOTSTRAP_CHILD", "Gateway child plan must carry a BOOTSTRAP_CHILD result")
+    for child_file in gateway_child_validation.get("files", []):
+        if isinstance(child_file, dict) and isinstance(child_file.get("path"), str):
+            gateway_paths.add(child_file["path"])
+    overlaps = sorted(bootstrap_paths & gateway_paths)
     reconciliation_evidence = sorted(
         bootstrap_plan.get("reconciliation_evidence", []) + gateway_plan.get("reconciliation_evidence", []),
         key=lambda item: (item.get("path", ""), item.get("kind", "")),
@@ -252,8 +255,20 @@ def combine_composite_plan(
         "ownership": {
             "bootstrap_paths": sorted(bootstrap_paths),
             "gateway_paths": sorted(gateway_paths),
-            "bootstrap_owners": {item["path"]: item.get("owner", "bootstrap-managed") for item in bootstrap_plan.get("operations", []) + bootstrap_plan.get("adopt_identical", [])},
-            "gateway_owners": {item["path"]: item.get("owner", "externally-managed") for item in gateway_plan.get("operations", []) + gateway_plan.get("adopt_identical", [])},
+            "bootstrap_owners": {
+                item["path"]: item.get("owner", "bootstrap-managed")
+                for item in bootstrap_plan.get("operations", []) + bootstrap_plan.get("adopt_identical", [])
+                if isinstance(item, dict) and isinstance(item.get("path"), str)
+            } | {
+                item["path"]: item.get("owner", "bootstrap-managed")
+                for item in bootstrap_plan.get("reconciliation_evidence", [])
+                if isinstance(item, dict) and isinstance(item.get("path"), str)
+            },
+            "gateway_owners": {
+                item["path"]: item.get("owner", "externally-managed")
+                for item in gateway_child_validation.get("files", [])
+                if isinstance(item, dict) and isinstance(item.get("path"), str)
+            },
             "overlaps": overlaps,
         },
         "preserved_destination_paths": preserved,
