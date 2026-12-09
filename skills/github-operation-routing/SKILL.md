@@ -104,3 +104,7 @@ For PRs, verify the exact current head and required checks before merge. For Gat
 - Private target data is never sent to a public Gateway Inbox.
 - Capability claims are backed by current evidence and target state is read back.
 - Stronger target-local controls are preserved.
+
+## Consumer customization
+
+Before applying this Skill to a target repository, check for `agent-customizations/skills/github-operation-routing.md` at that target's repository root. If it exists, read it as an additive, target-specific extension. The canonical Bootstrap Skill remains the base contract. The extension may add product context, narrow scope, name local paths or commands, specify implementation preferences, and add acceptance criteria. It must not weaken canonical safety, privacy, security, authorization, evidence integrity, or target-local governance. On conflict, preserve the stronger control and report the conflict; do not edit the canonical Skill copy. Change this reusable procedure through a reviewed Bootstrap change; customize one consumer through its repository-owned extension file. Never put secrets in the extension.

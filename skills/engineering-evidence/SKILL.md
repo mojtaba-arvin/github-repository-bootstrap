@@ -38,3 +38,7 @@ Provide a compact evidence map:
 | Issue or acceptance criterion | PR/commit/file | Exact test/check/run and SHA | Verified / partial / blocked |
 
 Use links to canonical GitHub resources. Avoid duplicating this map in a frequently updated repository status file unless the user explicitly requests one.
+
+## Consumer customization
+
+Before applying this Skill to a target repository, check for `agent-customizations/skills/engineering-evidence.md` at that target's repository root. If it exists, read it as an additive, target-specific extension. The canonical Bootstrap Skill remains the base contract. The extension may add product context, narrow scope, name local paths or commands, specify implementation preferences, and add acceptance criteria. It must not weaken canonical safety, privacy, security, authorization, evidence integrity, or target-local governance. On conflict, preserve the stronger control and report the conflict; do not edit the canonical Skill copy. Change this reusable procedure through a reviewed Bootstrap change; customize one consumer through its repository-owned extension file. Never put secrets in the extension.

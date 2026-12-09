@@ -3,8 +3,8 @@
 ## Public Agent Skill ownership
 
 - The canonical public, reusable Skills are indexed in `skills/README.md` and maintained in this repository.
-- Keep shared Skill source files and their manifest digests synchronized in the same reviewed change.
-- Do not add private prompts, private orchestration, or consumer-specific implementation details to these public Skills.
+- Keep shared Skill source files, companion assets, and their manifest digests synchronized in the same reviewed change.
+- Do not add private prompts, private orchestration, or consumer-specific implementation details to these public Skills. Keep consumer customization in the documented repository-owned extension layer.
 - Preserve target-local governance and stronger controls when documenting portable guidance.
 
 
@@ -18,6 +18,7 @@ The repository template includes the canonical public Skills under `skills/`. Do
 4. Load [`engineering-evidence`](skills/engineering-evidence/SKILL.md) when planning acceptance, making completion/test/release claims, or assembling traceability from requirement through implementation and verification. Do not require a separate evidence artifact for every trivial change.
 5. Load only the Skills relevant to the current task. A specialist may reference a shared Skill by its repository-relative path; it must not copy its content or create a competing local implementation.
 6. Treat the Skill files present at the checked-out Bootstrap commit as one immutable snapshot. Use the full 40-character Bootstrap source SHA and the manifest's per-file SHA-256 digests when recording or updating that snapshot. Never silently follow a floating `main` URL for a controlled update.
+7. Select specialist Skills from `skills/README.md` only when their explicit trigger matches. Before applying one to a consumer repository, read its optional `agent-customizations/skills/<skill-id>.md` extension if present; never edit the Bootstrap-managed Skill copy.
 
 The catalog is the discovery index; it does not mean all Skills execute on every task. Their invocation is conditional on the operation being performed.
 

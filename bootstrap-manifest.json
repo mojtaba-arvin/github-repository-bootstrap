@@ -253,17 +253,17 @@
       },
       "skills/github-operation-routing/SKILL.md": {
         "owner": "bootstrap-managed",
-        "sha256": "4f30c2c5d94edfa5071685af76a18d316b953bc779ee8e06e268cb5517a54dd8",
+        "sha256": "405b6d96b5cb48aeb7d4d2f40372c3d8a259c2cf80a64870f31d5bf38efe4c28",
         "source_path": "skills/github-operation-routing/SKILL.md"
       },
       "skills/engineering-standards/SKILL.md": {
         "owner": "bootstrap-managed",
-        "sha256": "ad1ce59d0e4ff5911f02849264bc8c5452ed3ddfb8a818727301e6ea8b279f77",
+        "sha256": "c76b66db7c36c50adc6d63b55783475afc2854095692515803f19626b81efc27",
         "source_path": "skills/engineering-standards/SKILL.md"
       },
       "skills/engineering-evidence/SKILL.md": {
         "owner": "bootstrap-managed",
-        "sha256": "065ac3255daaac9ed4d5d32e1235c3c2f77f45e96ca63336ec658ce99349209e",
+        "sha256": "d48bf364280cce42ef0e1da40fe76b8225e0d7c18af1a305bd13e473e1e852a4",
         "source_path": "skills/engineering-evidence/SKILL.md"
       },
       ".github/workflows/template-update.yml": {

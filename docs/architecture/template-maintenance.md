@@ -108,3 +108,8 @@ The design stays understandable and GitHub-native. The cost is that adopters cho
 ## Supersession
 
 This document supersedes the former [Repository Engineering Lifecycle Manager architecture](repository-engineering-lifecycle.md), whose E1–E8 scope was broader than the product need. The old path remains as a short historical pointer; active requirements are maintained in [#19](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/19), [#107](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/107), and [#108](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/108).
+
+
+## Consumer-owned Skill extensions
+
+Bootstrap-managed Skill files are not consumer customization points. Consumers specialize a Skill through the repository-owned `agent-customizations/skills/<skill-id>.md` extension layer. These paths are intentionally excluded from `bootstrap-managed` entries in the manifest, so the updater never replaces them. The canonical Skill reads the extension as additive context; it cannot weaken canonical safety, authorization, evidence, or stronger target-local governance. See [the customization contract](skill-customization.md). A reusable improvement is proposed upstream in Bootstrap; a target-only specialization stays in the consumer extension.
