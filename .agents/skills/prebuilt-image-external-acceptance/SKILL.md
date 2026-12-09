@@ -397,5 +397,5 @@ Do not close external acceptance based on a successful diagnostic probe or a sma
 
 ## Consumer customization
 
-Before applying this Skill, check for `agent-customizations/skills/prebuilt-image-external-acceptance.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+Before applying this Skill, check for `agent-customizations/skills/prebuilt-image-external-acceptance.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
 

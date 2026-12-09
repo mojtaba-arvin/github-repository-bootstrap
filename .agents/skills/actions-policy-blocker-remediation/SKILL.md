@@ -19,9 +19,9 @@ Resolve verified GitHub Actions event-policy blockers without weakening workflow
 
 Do not force a code change or PR when the workflow is already correctly implemented and the blocker is exclusively an Actions event policy. In that case, finish the diagnosis and evidence record, then use the registered Gateway capability if available. If no such capability exists, extend Gateway when authorized or report the exact capability blocker; provide an owner-local command only when the owner session is genuinely required or explicitly authorized.
 
-## Mandatory operation routing
+## GitHub operation routing
 
-Before any GitHub action, load [GitHub Operation Routing](../github-operation-routing/SKILL.md). It is the single source of truth for action-by-action capability selection, authorization, privacy, Gateway/Task-v1 boundaries, mutation routes, and read-back verification. Follow its current contract and the target repository's stronger rules; do not copy or locally redefine routing policy here. Continue with this Skill's domain-specific procedure only through an authorized route.
+Follow the compact routing rules in AGENTS.md. Load GitHub Operation Routing only for privileged, unsupported, cross-surface, or ambiguous operations; for privileged Gateway work, follow docs/gateway-operation-routing.md.
 
 ## 1. Establish the exact target and reproduce the blocker
 
@@ -139,5 +139,5 @@ Treat documentation and API versions as time-sensitive. Cite the exact official 
 
 ## Consumer customization
 
-Before applying this Skill, check for `agent-customizations/skills/actions-policy-blocker-remediation.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+Before applying this Skill, check for `agent-customizations/skills/actions-policy-blocker-remediation.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
 

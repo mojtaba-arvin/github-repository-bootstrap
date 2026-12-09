@@ -15,9 +15,9 @@ description: Assess and apply a target-adapted engineering baseline in an existi
 
 Bring an explicitly named legacy repository toward the shared engineering baseline without imposing a foreign architecture or weakening existing controls. This is an execution skill, not a report-only audit.
 
-## Mandatory operation routing
+## GitHub operation routing
 
-Before any GitHub action, load [GitHub Operation Routing](../github-operation-routing/SKILL.md). It is the single source of truth for action-by-action capability selection, authorization, privacy, Gateway/Task-v1 boundaries, mutation routes, and read-back verification. Follow its current contract and the target repository's stronger rules; do not copy or locally redefine routing policy here. Continue with this Skill's domain-specific procedure only through an authorized route.
+Follow the compact routing rules in AGENTS.md. Load GitHub Operation Routing only for privileged, unsupported, cross-surface, or ambiguous operations; for privileged Gateway work, follow docs/gateway-operation-routing.md.
 
 ## Required inputs
 
@@ -39,9 +39,9 @@ Read the current public source rather than relying on a SHA copied into this Ski
 - [Shared baseline update instructions](https://github.com/mojtaba-arvin/github-repository-bootstrap#manifest-lifecycle-and-shared-baseline-updates)
 
 Use the shared public Skills as the portable contracts:
-- [Engineering Standards](https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/skills/engineering-standards/SKILL.md) for cross-repository quality expectations.
-- [Engineering Evidence](https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/skills/engineering-evidence/SKILL.md) for requirement-to-delivery traceability.
-- [GitHub Operation Routing](https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/skills/github-operation-routing/SKILL.md) for action-by-action GitHub capability selection.
+- [Engineering Standards](https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/.agents/skills/engineering-standards/SKILL.md) for cross-repository quality expectations.
+- [Engineering Evidence](https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/.agents/skills/engineering-evidence/SKILL.md) for requirement-to-delivery traceability.
+- [GitHub Operation Routing](https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/.agents/skills/github-operation-routing/SKILL.md) for action-by-action GitHub capability selection.
 
 This specialist is responsible for target-specific assessment and adaptation only. It must not maintain a second canonical policy package, hardcode an old Bootstrap commit, duplicate the shared updater, or invent an alternate distribution mechanism.
 
@@ -139,5 +139,5 @@ For a portfolio rollout, process the explicit allowlist sequentially. Do not rea
 
 ## Consumer customization
 
-Before applying this Skill, check for `agent-customizations/skills/apply-engineering-standards.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+Before applying this Skill, check for `agent-customizations/skills/apply-engineering-standards.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
 

@@ -39,9 +39,9 @@ This Skill is a retrofit and implementation specialist, not a mandate to impose 
 - Use GitHub-native operations for the target repository; do not clone it. Follow the target's own merge method and protection rules.
 - Distinguish exact PR-head CI from post-merge default-branch CI. Never claim a run passed while it is queued, in progress, skipped, missing, or for a different SHA.
 
-## Mandatory operation routing
+## GitHub operation routing
 
-Before any GitHub action, load [GitHub Operation Routing](../github-operation-routing/SKILL.md). It is the single source of truth for action-by-action capability selection, authorization, privacy, Gateway/Task-v1 boundaries, mutation routes, and read-back verification. Follow its current contract and the target repository's stronger rules; do not copy or locally redefine routing policy here. Continue with this Skill's domain-specific procedure only through an authorized route.
+Follow the compact routing rules in AGENTS.md. Load GitHub Operation Routing only for privileged, unsupported, cross-surface, or ambiguous operations; for privileged Gateway work, follow docs/gateway-operation-routing.md.
 
 ## Execution procedure
 
@@ -193,5 +193,5 @@ Never label the task "fully enforced" if only the PR CI gate exists: describe it
 
 ## Consumer customization
 
-Before applying this Skill, check for `agent-customizations/skills/branch-policy-implementation.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+Before applying this Skill, check for `agent-customizations/skills/branch-policy-implementation.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
 
