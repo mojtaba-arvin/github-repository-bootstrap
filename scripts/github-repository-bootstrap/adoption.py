@@ -228,7 +228,7 @@ def plan_adoption(
         elif sha256(existing, path) == source_digest and existing_mode == mode:
             destination_verification.append({
                 "path": path, "status": "VERIFIED_IDENTICAL", "code": None,
-                "expected_sha256": source_digest, "actual_sha256": sha256(existing), "mode": existing_mode,
+                "expected_sha256": source_digest, "actual_sha256": sha256(existing, path), "mode": existing_mode,
             })
             adopt.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest})
         else:
@@ -240,7 +240,7 @@ def plan_adoption(
                 "path": path,
                 "reason": "DESTINATION_PATH_COLLISION",
                 "source_sha256": source_digest,
-                "destination_sha256": sha256(existing),
+                "destination_sha256": sha256(existing, path),
             })
 
     managed_paths = {
