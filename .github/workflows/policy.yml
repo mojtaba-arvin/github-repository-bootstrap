@@ -77,14 +77,13 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-      administration: read
     steps:
       - name: Check out the trusted base-branch validator
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
-      - name: Require admin-authorized synchronized actor policy changes
+      - name: Require owner-authored synchronized actor policy changes
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_EVENT_PATH: ${{ github.event_path }}
