@@ -2,7 +2,7 @@
 """Deterministic preview and routing for adopting legacy repositories into Bootstrap."""
 from __future__ import annotations
 
-import hashlib
+from hash_validation import verified_sha256
 import json
 import re
 import subprocess
@@ -42,7 +42,7 @@ def valid_relative_path(value: str) -> bool:
 
 
 def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+    return verified_sha256(data)
 
 
 def route_existing_manifest(manifest: dict[str, Any] | None) -> str:
