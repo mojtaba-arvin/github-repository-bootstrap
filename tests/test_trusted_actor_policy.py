@@ -22,6 +22,28 @@ def documents(base_ids=None, head_ids=None):
     )
 
 
+def valid_bot_attestation():
+    return {
+        "author_login": "github-actions[bot]",
+        "body": "Initialization PR\n<!-- bootstrap-initialization-run-id:12345 actor-id:6056661 -->",
+        "run": {
+            "id": 12345,
+            "event": "workflow_dispatch",
+            "path": ".github/workflows/initialize-template.yml@refs/heads/main",
+            "actor": {"id": 6056661, "login": "maintainer"},
+            "repository": {"full_name": "example/project"},
+            "head_branch": "main",
+            "head_sha": "abc123",
+            "status": "completed",
+            "conclusion": "success",
+        },
+        "repository": "example/project",
+        "owner": {"id": 6056661, "login": "maintainer", "type": "User"},
+        "base_ref": "main",
+        "base_sha": "abc123",
+    }
+
+
 class TrustedActorPolicyChangeTests(unittest.TestCase):
     paths = {".github/agent-policy.json", "bootstrap-manifest.json"}
 
@@ -60,6 +82,49 @@ class TrustedActorPolicyChangeTests(unittest.TestCase):
         docs = documents([], [101, 101])
         with self.assertRaisesRegex(ValueError, "unique"):
             checker.validate_actor_transition(*docs, self.paths, "OWNER")
+
+    def test_accepts_bot_pr_only_with_matching_successful_owner_dispatch_attestation(self):
+        args = valid_bot_attestation()
+        self.assertTrue(checker.validate_bot_initialization(**args))
+
+    def test_rejects_bot_attestations_with_wrong_actor_event_path_or_sha(self):
+        mutations = [
+            ("author_login", "someone-else"),
+            ("body", "missing marker"),
+            ("repository", "other/project"),
+            ("base_ref", "release"),
+            ("base_sha", "different"),
+        ]
+        for key, value in mutations:
+            args = valid_bot_attestation()
+            args[key] = value
+            with self.subTest(key=key):
+                with self.assertRaises(ValueError):
+                    checker.validate_bot_initialization(**args)
+
+        for key, value in [
+            ("event", "push"),
+            ("path", ".github/workflows/other.yml"),
+            ("status", "in_progress"),
+            ("conclusion", "failure"),
+            ("head_branch", "feature"),
+            ("head_sha", "different"),
+        ]:
+            args = valid_bot_attestation()
+            args["run"][key] = value
+            with self.subTest(run_field=key):
+                with self.assertRaises(ValueError):
+                    checker.validate_bot_initialization(**args)
+
+    def test_rejects_non_personal_owner_and_mismatched_run_actor(self):
+        args = valid_bot_attestation()
+        args["owner"]["type"] = "Organization"
+        with self.assertRaisesRegex(ValueError, "Personal repository owner"):
+            checker.validate_bot_initialization(**args)
+        args = valid_bot_attestation()
+        args["run"]["actor"]["id"] = 777
+        with self.assertRaisesRegex(ValueError, "not initiated"):
+            checker.validate_bot_initialization(**args)
 
 
 if __name__ == "__main__":
