@@ -5,6 +5,7 @@ from __future__ import annotations
 from hash_validation import verified_sha256
 from adoption_reconciliation import GATEWAY_CAPABILITY_BASES, reconcile_file
 import base64
+import copy
 import json
 import re
 from typing import Any
