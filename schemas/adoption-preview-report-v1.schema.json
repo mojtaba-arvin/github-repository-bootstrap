@@ -32,9 +32,11 @@
     "hash_verification": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["method", "known_answer_test", "independent_implementations_agree", "status"],
+      "required": ["method", "verifier_version", "verifier_sha256", "known_answer_test", "independent_implementations_agree", "status"],
       "properties": {
         "method": { "type": "string", "minLength": 1 },
+        "verifier_version": { "type": "string", "minLength": 1 },
+        "verifier_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "known_answer_test": { "const": "PASS" },
         "independent_implementations_agree": { "const": "PASS" },
         "status": { "const": "PASS" }
