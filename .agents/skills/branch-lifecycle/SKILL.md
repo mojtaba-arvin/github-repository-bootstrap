@@ -79,3 +79,23 @@ Distinguish `REF_PRESENT`, `REF_ABSENT`, and `REF_LOOKUP_FAILED`. Distinguish a 
 ## Consumer customization
 
 Check `agent-customizations/skills/branch-lifecycle.md`; if present, load it under the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). It may add repository-specific inventory sources, branch naming context, and cleanup safeguards, but it may not impose a shared numeric branch limit or weaken explicit authorization and exact-SHA checks.
+
+
+## Executable reconciliation contract
+
+The Skill separates three responsibilities:
+
+1. **Branch Inventory** collects all remote branch refs and records pagination completion, page errors, truncation, repository identity, ref, and SHA.
+2. **PR Inventory and Reconciliation** independently collects open PR metadata and direct head-ref lookups in each PR's head repository. The pure reconciler at `scripts/github-repository-bootstrap/branch_reconciliation.py` consumes those observations; it does not call GitHub or mutate refs.
+3. **Branch Lifecycle** consumes reconciled evidence and classifies work as Active, Historical, or Unresolved. It owns create/reuse/cleanup decisions, not GitHub data collection.
+
+The input contract is `schemas/branch-inventory-reconciliation-v1.schema.json`. Run the deterministic pure function `reconcile_inventory(snapshot)` after collecting both inventories and direct-ref observations. Match only exact `(head_repository, head_ref)` pairs and compare exact SHAs.
+
+Reconciliation states are:
+- `MATCHED`: branch inventory and direct ref agree with the PR head.
+- `PR_HEAD_RESOLVED`: branch-list entry is absent, but direct lookup in the head repository resolves the exact PR head SHA.
+- `UNRESOLVED`: direct lookup is missing, failed, or authoritatively not-found; only explicit not-found is reported as `REF_ABSENT`.
+- `STALE`: observed SHA values disagree.
+- `INVENTORY_INCOMPLETE`: either paginated inventory is incomplete; absence cannot be inferred.
+
+These are reconciliation states, not lifecycle states or cleanup authorization. Preserve observations and reasons. Inventory collection remains external; this repository does not claim to include a live GitHub API collector.
