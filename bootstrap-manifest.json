@@ -123,9 +123,9 @@
       },
       "github-agent-gateway": {
         "repository": "mojtaba-arvin/github-agent-gateway",
-        "version": "0.1.0-dev.6",
+        "version": "0.1.0-dev.1",
         "channel": "development",
-        "commit": "45015d95108b0e61dcb640af9756c82728defb0a",
+        "commit": "8b5b5f6eb23ff5db7aa5f75d2f2a710732a5a722",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
