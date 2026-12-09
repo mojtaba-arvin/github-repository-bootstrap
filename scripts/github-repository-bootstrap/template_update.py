@@ -319,7 +319,7 @@ def local_source_tree_map(root: Path, commit_sha: str) -> tuple[str, dict[str, d
         raise ValueError("local Bootstrap source commit has no valid root tree")
     listing = run_source_git(root, "ls-tree", "-r", "-z", "--full-tree", commit_sha).stdout
     entries: dict[str, dict] = {}
-    for record in listing.split(b"\\0"):
+    for record in listing.split(b"\0"):
         if not record:
             continue
         try:
