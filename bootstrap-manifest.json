@@ -425,7 +425,7 @@
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/bootstrap-adoption/SKILL.md",
-        "sha256": "d87194aa98057f819923cc1ea9bd9e2c7ac9d1fad288365d8807e195092c3ab0"
+        "sha256": "c3b522f8d39b7e027e1e7d2c6853b7aea1f73c84836148a3ee9768455fb6bef3"
       },
       "docs/architecture/agent-skill-host-compatibility.md": {
         "owner": "bootstrap-managed",
@@ -440,7 +440,7 @@
       "docs/architecture/adoption-execution-contract.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/adoption-execution-contract.md",
-        "sha256": "66da760960e00402dffaf5cf1781f125ce8eb1920df5fd9ad18c6c4456342075"
+        "sha256": "124b1d726302fa71188b30400c51c5ccd7868d02f01e0dbeed77fe3ff617a868"
       },
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
