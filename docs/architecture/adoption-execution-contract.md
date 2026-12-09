@@ -167,3 +167,6 @@ Apply must receive the same child result and expected Preview ID. It rereads the
 
 
 For the legacy consumer AGENTS layout, the exact known Gateway operations pointer can be compacted without touching surrounding project instructions. The replacement explicitly directs agents to read the Gateway lock/config through the canonical capability document and preserves the existing capability-status pointer and read-only task restriction. Any edited/unknown line is left untouched; no general-purpose text shortening is allowed. The 6500-character ceiling is checked after the exact replacement.
+
+
+Gateway-backed adoption must complete GH-022 (`gateway.instance.qualify`) before GH-021 Preview. The qualification attestation is `GATEWAY_INSTANCE_QUALIFIED`; the `required_permissions` evidence must match the requested operation. A missing or stale qualification blocks execution.
