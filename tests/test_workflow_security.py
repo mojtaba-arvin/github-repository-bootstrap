@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PINNED_ACTION = re.compile(r"^uses:\s+[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}\s*$", re.MULTILINE)
+
+
+class WorkflowSecurityTests(unittest.TestCase):
+    def test_every_shipped_workflow_declares_top_level_permissions(self):
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            content = path.read_text(encoding="utf-8")
+            with self.subTest(workflow=path.name):
+                self.assertRegex(content, r"(?m)^permissions:\s*$")
+
+    def test_all_third_party_action_references_are_immutable_full_shas(self):
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            content = path.read_text(encoding="utf-8")
+            action_lines = [line for line in content.splitlines() if re.match(r"\s*-?\s*uses:", line)]
+            with self.subTest(workflow=path.name):
+                for line in action_lines:
+                    self.assertRegex(line.strip(), r"^-?\s*uses:\s+[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}\s*$")
+
+    def test_policy_workflow_uses_read_only_token_and_pinned_actions(self):
+        content = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
+        self.assertIn("contents: read", content)
+        self.assertNotIn("contents: write", content)
+        self.assertNotIn("issues: write", content)
+        self.assertNotIn("pull-requests: write", content)
+        self.assertNotIn("actions/checkout@v4", content)
+        self.assertNotIn("actions/setup-python@v5", content)
+
+    def test_task_workflow_never_receives_write_permissions(self):
+        content = (ROOT / ".github/workflows/agent-task.yml").read_text(encoding="utf-8")
+        self.assertNotIn("contents: write", content)
+        self.assertNotIn("pull-requests: write", content)
+        self.assertNotIn("issues: write", content)
+        self.assertNotIn("id-token: write", content)
+
+    def test_only_initialization_write_job_has_repository_write_permissions(self):
+        content = (ROOT / ".github/workflows/initialize-template.yml").read_text(encoding="utf-8")
+        self.assertEqual(content.count("contents: write"), 1)
+        self.assertEqual(content.count("issues: write"), 1)
+        self.assertEqual(content.count("pull-requests: write"), 1)
+        self.assertIn("persist-credentials: false", content)
+
+
+if __name__ == "__main__":
+    unittest.main()
