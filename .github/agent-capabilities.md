@@ -19,6 +19,7 @@ If an operation is not in the live catalog, report the exact gap and implement a
 - Pinned gateway commit: `9c13ed065b9ac961cf64939e85ec7f6cc9a4fa3a` (`.github/agent-gateway.json` `gateway_ref`)
 - Target policy: `.github/agent-policy.json` (actor/task allowlist)
 - Gateway source config: `.github/agent-gateway.json` (repository and immutable source pin)
+- Task workflow source commit: `bootstrap-manifest.gateway.commit` (`05f320f18152351b6c99419df56ac3d06e99b65d`)
 - Target workflow: `.github/workflows/agent-task.yml`
 - Enabled task types: `inspect`, `test`, `build`
 - Fixed scripts: `.github/agent-tasks/{inspect,test,build}.sh`
@@ -39,7 +40,7 @@ Router and CircleCI are optional capacity integrations. GitHub Actions remains t
 - `GATEWAY_REPOSITORY_READABLE`: verified
 - `GATEWAY_REF_PINNED`: verified at `9c13ed065b9ac961cf64939e85ec7f6cc9a4fa3a` from `.github/agent-gateway.json` `gateway_ref`
 - `TARGET_POLICY_PRESENT`: verified
-- `TARGET_WORKFLOW_PRESENT`: verified; byte-for-byte identical to the canonical target template at the pinned Gateway revision
+- `TARGET_WORKFLOW_PRESENT`: verified; byte-for-byte identical to the canonical target template at `bootstrap-manifest.gateway.commit` (`05f320f18152351b6c99419df56ac3d06e99b65d`)
 - `TARGET_TASK_SCRIPTS_PRESENT`: verified for all three task types
 - `TARGET_TASK_SCRIPTS_DIGEST_VERIFIED`: all three installed scripts match their recorded SHA-256 digests
 - `TARGET_ACTIONS_ENABLED`: verified by successful target workflow runs
