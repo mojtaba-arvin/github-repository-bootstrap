@@ -19,6 +19,7 @@ IDEMPOTENCY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
 PLAN_FIELDS = (
     "status",
     "operations",
+    "source_verification",
     "adopt_identical",
     "preserved_destination_paths",
     "conflicts",
@@ -55,6 +56,7 @@ def canonical_plan_document(
     source_commit: str,
     profile: str,
     plan: dict[str, Any],
+    requested_outcome: str = "pr_only",
 ) -> dict[str, Any]:
     """Build the exact immutable plan identity shared by every execution adapter."""
     _require(target_repository, isinstance(target_repository, str) and REPOSITORY_RE.fullmatch(target_repository), "target repository must be owner/name")
@@ -63,6 +65,7 @@ def canonical_plan_document(
     _require(source_repository, source_repository == SOURCE_REPOSITORY, "source repository is not the canonical Bootstrap repository")
     _require(source_commit, isinstance(source_commit, str) and SHA_RE.fullmatch(source_commit), "source commit must be a full lowercase 40-character SHA")
     _require(profile, profile == PROFILE, "unsupported adoption profile")
+    _require(requested_outcome, requested_outcome in ("pr_only", "merge_if_authorized"), "unsupported requested outcome")
     _require(plan, isinstance(plan, dict) and all(field in plan for field in PLAN_FIELDS), "plan is missing canonical fields")
 
     operations = plan["operations"]
@@ -83,6 +86,7 @@ def canonical_plan_document(
             "commit": source_commit,
         },
         "profile": profile,
+        "requested_outcome": requested_outcome,
         "plan": {field: plan[field] for field in PLAN_FIELDS},
     }
     canonical_json_bytes(document)
@@ -95,13 +99,19 @@ def plan_digest(document: dict[str, Any]) -> str:
     return hashlib.sha256(canonical_json_bytes(document)).hexdigest()
 
 
-def build_preview_request(target_repository: str, source_commit: str) -> dict[str, Any]:
+def build_preview_request(
+    target_repository: str,
+    source_commit: str,
+    requested_outcome: str = "pr_only",
+) -> dict[str, Any]:
     """Build a strict read-only Preview request."""
     _require(target_repository, isinstance(target_repository, str) and REPOSITORY_RE.fullmatch(target_repository), "target repository must be owner/name")
     _require(source_commit, isinstance(source_commit, str) and SHA_RE.fullmatch(source_commit), "source commit must be a full lowercase 40-character SHA")
+    _require(requested_outcome, requested_outcome in ("pr_only", "merge_if_authorized"), "unsupported requested outcome")
     return {
         "contract_version": CONTRACT_VERSION,
         "operation": "preview",
+        "requested_outcome": requested_outcome,
         "target": {"repository": target_repository},
         "source": {"repository": SOURCE_REPOSITORY, "commit": source_commit},
         "profile": PROFILE,
@@ -115,6 +125,7 @@ def build_apply_request(
     source_commit: str,
     digest: str,
     idempotency_key: str,
+    requested_outcome: str = "pr_only",
 ) -> dict[str, Any]:
     """Build an Apply request bound to one exact Preview and one idempotency key."""
     _require(target_repository, isinstance(target_repository, str) and REPOSITORY_RE.fullmatch(target_repository), "target repository must be owner/name")
@@ -122,9 +133,11 @@ def build_apply_request(
     _require(source_commit, isinstance(source_commit, str) and SHA_RE.fullmatch(source_commit), "source commit must be a full lowercase 40-character SHA")
     _require(digest, isinstance(digest, str) and DIGEST_RE.fullmatch(digest), "plan digest must be a full lowercase SHA-256 digest")
     _require(idempotency_key, isinstance(idempotency_key, str) and IDEMPOTENCY_RE.fullmatch(idempotency_key), "idempotency key must be 8-128 safe characters")
+    _require(requested_outcome, requested_outcome in ("pr_only", "merge_if_authorized"), "unsupported requested outcome")
     return {
         "contract_version": CONTRACT_VERSION,
         "operation": "apply",
+        "requested_outcome": requested_outcome,
         "target": {
             "repository": target_repository,
             "destination_base_sha": destination_base_sha,
