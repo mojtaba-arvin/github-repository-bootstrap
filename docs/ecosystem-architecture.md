@@ -26,6 +26,14 @@ The Bootstrap template is Personal-first and does not require, install, or call 
 - The policy package is descriptive until a target-local validator/template/workflow consumes it. File presence alone is not enforcement.
 - Dataset readiness is optional and advisory. It must not be a required product merge check. Commercial export/training requires separate rights-holder authorization.
 
+## Task-v1 trusted actor boundary
+
+- `.github/agent-policy.json` stores a unique list of numeric GitHub user IDs. The list authorizes Task-v1 execution only; it is not a general agent allowlist and does not gate ordinary repository reads, PR-based development, or merges.
+- For the no-secret Actions path, initial enrollment accepts only the Personal repository owner after matching the event sender ID/login to the workflow actor context, verifying the non-fork destination, and requiring dispatch from the default branch. The Actions token does not expose an Administration permission scope for arbitrary admin lookups. Organization-owned destinations use the local initializer, which checks the authenticated account's `ADMIN` viewer permission.
+- Missing, denied, malformed, ambiguous, bot, fork, mismatched, or non-admin identity fails closed. The Actions runtime token identity is never enrolled as the human initiator.
+- Subsequent additions/removals are policy changes: update the policy and manifest allowlists together in an issue-linked PR. The PR author must have GitHub's `OWNER` association; GitHub permissions and active rulesets govern merging. Keep actor IDs unique and numeric.
+- GitHub repository permissions and active rulesets continue to govern ordinary collaboration and PR merging; trusted actor membership is only an additional Task-v1 execution check.
+
 ## Operation routing
 
 1. **GitHub API operations** (supported Issues, comments, files, branches, commits, and PR operations) use the connected GitHub integration directly when it already provides the required capability.

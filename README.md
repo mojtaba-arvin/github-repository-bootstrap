@@ -29,7 +29,13 @@ This repository is the maintained bootstrap implementation **and** the GitHub te
    Review the proposed changes. Apply settings only after the required PR gate has passed on the exact current PR-head SHA. Follow [repository governance](docs/repository-governance.md).
 9. Verify the destination's own CI, ruleset, branch protection, and task-v1 behavior before describing the new repository as operational.
 
-Requirements for the initializer: an authenticated GitHub CLI session (`gh auth login`), Git, and Python 3. The initializer uses only the standard library; it does not install packages. Run it from the root of the newly created repository.
+Requirements for the local initializer: an authenticated GitHub CLI session (`gh auth login`), Git, and Python 3. The initializer uses only the standard library; it does not install packages. Run it from the root of the newly created repository.
+
+### Trusted actor security boundary
+
+The local initializer enrolls only the authenticated human GitHub `User` when the destination is not a fork and GitHub reports `ADMIN` as that account's `viewerPermission` on the exact repository. The no-secret Actions path is stricter: it accepts only the Personal repository owner, because `GITHUB_TOKEN` does not expose an Administration permission scope with which to verify arbitrary admin collaborators. Organization-owned destinations can use the local initializer as a verified repository admin. The Actions runtime identity is never used as the human actor.
+
+The numeric IDs in `.github/agent-policy.json` authorize **Task-v1 execution only**. They do not restrict ordinary repository reading, agent-assisted development through normal PRs, GitHub collaboration, or PR merging; those remain governed by GitHub permissions, rulesets, and branch protection. Add or remove additional actors through a reviewed PR that updates the policy and manifest allowlists together. The PR changing the allowlist must be authored by an account GitHub identifies with the `OWNER` author association. Other collaborators may propose a change, but cannot author the allowlist PR. GitHub permissions and active rulesets continue to govern who may merge it. Keep the IDs unique and numeric; do not use usernames or bot identities.
 
 ## What the template provides
 
