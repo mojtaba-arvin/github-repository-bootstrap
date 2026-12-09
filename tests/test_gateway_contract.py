@@ -120,6 +120,14 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("Refusing to initialize the source template repository itself", source)
         self.assertIn("initialize_template.py", script.read_text(encoding="utf-8"))
 
+    def test_policy_workflow_uses_trusted_pull_request_target_and_untrusted_test_checkout(self):
+        workflow = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
+        self.assertIn("pull_request_target:", workflow)
+        self.assertIn("ref: ${{ github.event.pull_request.base.sha }}", workflow)
+        self.assertIn("persist-credentials: false", workflow)
+        self.assertIn("ref: ${{ github.event.pull_request.head.sha || github.sha }}", workflow)
+        self.assertIn("name: Trusted actor policy", workflow)
+
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
         architecture = (ROOT / "docs/ecosystem-architecture.md").read_text(encoding="utf-8")
         capabilities = (ROOT / ".github/agent-capabilities.md").read_text(encoding="utf-8")
