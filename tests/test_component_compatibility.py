@@ -62,6 +62,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         errors = validate_manifest_compatibility(manifest, MATRIX)
         self.assertTrue(any("commit disagrees" in error for error in errors))
 
+    def test_unknown_task_contract_is_rejected(self):
         combo = dict(MATRIX["supported_combinations"][0])
         combo["task_contract"] = "task-v2"
         self.assertFalse(is_compatible(combo, MATRIX["components"]))
