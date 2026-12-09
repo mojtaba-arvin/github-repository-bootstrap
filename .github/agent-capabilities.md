@@ -70,3 +70,20 @@ The task-v1 installation recorded above is **not** the central control plane. It
 Before an Inbox write, the agent must resolve the exact operator-configured `GATEWAY_REPOSITORY`, verify the actual visibility of both Gateway and target, confirm the target is installed in the App, and check the exact operation and required permissions in the live registry. Never guess a Gateway repository or send private/internal/unknown target metadata to a public Inbox. If the active GitHub integration cannot create/read Issues in the configured Inbox, report that transport blocker; do not claim Gateway execution or silently substitute a privileged direct mutation.
 
 GH-005 branch deletion is registered as `rest.refs.delete` and requires Contents:write, Administration:read, and Pull requests:read. It accepts `ref: heads/<branch>` and the full expected branch-head SHA; the Gateway rejects default/protected/ruleset-matched branches and branches referenced by open PRs, then verifies absence. GitHub does not provide atomic compare-and-delete, so this retains a documented external race window.
+
+### GH-022 — Gateway instance qualification
+
+- **Operation:** `gateway.instance.qualify` over Gateway Protocol v1.
+- **Purpose:** qualify the operator-selected Gateway repository, immutable commit and Skill version, exact target repository, and the target's App installation before a Bootstrap parent consumes Gateway-owned files or performs a later operation.
+- **Parameters:** the complete non-secret `instance_config` from `schemas/gateway-instance-config-v1.schema.json` plus an explicit `required_permissions` map. The numeric App ID is identity metadata, not a credential. Never include a token, private key, JWT, installation ID, or actor identity in the request.
+- **Verification:** the protected Gateway workflow uses its read-only token for Gateway source reads and its exact-target App installation token for target metadata and `GET /installation/repositories`. The App ID and installation ID come from the protected token-mint action outputs. The operation never calls JWT-only `GET /installation` with an installation token.
+- **Result:** require top-level `status: ok` and `data.qualification.status: GATEWAY_INSTANCE_QUALIFIED`; compare the returned Gateway ID/SHA/Skill version, App ID, target ID, installation ID, and explicit permission map. Every failure or mismatch stops the parent flow.
+- **Safety:** GET-only; no target Issue, ref, commit, PR, workflow run, settings, or merge is created. A public Gateway qualifies public targets only; private/internal/unknown targets require an explicitly configured private Gateway and never fall back to a public Inbox.
+- **Boundary:** qualification is not authorization for a later mutation. The parent still applies its own policy and obtains explicit user intent for high-impact actions.
+
+
+## Environment lifecycle and Gateway lifecycle Skill (GH-019)
+
+- The minimum App permission map for the documented Environment lifecycle read path includes `Deployments: read` and `Contents: read`; request only the operation-specific minimum.
+- Read-back must compare the exact target Environment and workflow metadata, including `updated_at` and the canonical `config_sha256` digest where the operation contract defines it.
+- Use the **Canonical Gateway lifecycle Skill** for the supported Environment lifecycle procedure. Privileged operations that are not from the list of direct GitHub Connector actions must be routed through the registered Gateway capability, not approximated with direct connector calls or task-v1.
