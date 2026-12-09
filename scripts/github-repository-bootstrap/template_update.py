@@ -408,57 +408,72 @@ def create_update_pr(repository: str, source_repository: str, source_commit: str
     branch_name = f"chore/issue-{issue_number}-template-update-{source_commit[:12]}"
     ref_path = f"repos/{repository}/git/ref/heads/{quote(branch_name, safe='/')}"
     existing_ref = api("GET", ref_path, missing_ok=True)
+    new_commit_sha = None
+
     if existing_ref is not None:
+        new_commit_sha = existing_ref.get("object", {}).get("sha")
+        if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
+            raise ValueError("existing update branch has no valid commit SHA")
+        existing_commit = api("GET", f"repos/{repository}/git/commits/{new_commit_sha}")
+        parents = existing_commit.get("parents", [])
+        if not parents or parents[0].get("sha") != target_base_sha:
+            return {
+                "status": "STALE_DESTINATION",
+                "repository": repository,
+                "message": "Existing update branch was created from a different destination base SHA; it was not changed.",
+            }
+        _existing_tree_sha, existing_tree = tree_map(repository, new_commit_sha)
+        for item in blobs_to_write:
+            entry = existing_tree.get(item["path"])
+            if entry is None or sha256(decode_blob(repository, entry, {})) != sha256(item["content"]):
+                raise ValueError("existing update branch content differs from the deterministic update plan")
+
         pulls = api("GET", f"repos/{repository}/pulls?state=open&head={quote(repository.split('/')[0] + ':' + branch_name, safe='')}")
         for pull in pulls if isinstance(pulls, list) else []:
             if pull.get("head", {}).get("ref") != branch_name:
                 continue
-            existing_head = pull.get("head", {}).get("sha")
-            if existing_head != existing_ref.get("object", {}).get("sha"):
-                raise ValueError("existing update PR head does not match its branch ref")
-            if source_commit not in pull.get("body", ""):
-                raise ValueError("existing update PR does not attest the requested source commit")
-            existing_commit = api("GET", f"repos/{repository}/git/commits/{existing_head}")
-            parents = existing_commit.get("parents", [])
-            if not parents or parents[0].get("sha") != target_base_sha:
-                return {
-                    "status": "STALE_DESTINATION",
-                    "repository": repository,
-                    "pull_request_url": pull.get("html_url"),
-                    "message": "Existing update PR was created from a different destination base SHA; review it instead of silently refreshing it.",
-                }
-            _existing_tree_sha, existing_tree = tree_map(repository, existing_head)
-            for item in blobs_to_write:
-                entry = existing_tree.get(item["path"])
-                if entry is None or sha256(decode_blob(repository, entry, {})) != sha256(item["content"]):
-                    raise ValueError("existing update PR content differs from the deterministic update plan")
+            if pull.get("head", {}).get("sha") != new_commit_sha or source_commit not in pull.get("body", ""):
+                raise ValueError("existing update PR does not match the verified branch and source revision")
             return {
                 "status": "EXISTING_PR",
                 "repository": repository,
                 "issue_number": issue_number,
                 "pull_request_url": pull.get("html_url"),
-                "head_sha": existing_head,
+                "head_sha": new_commit_sha,
                 "verified_paths": [item["path"] for item in blobs_to_write],
             }
-        raise ValueError("deterministic update branch already exists without an open PR; refusing to overwrite it")
+    else:
+        base_commit = api("GET", f"repos/{repository}/git/commits/{target_base_sha}")
+        base_tree_sha = base_commit.get("tree", {}).get("sha")
+        new_tree = api("POST", f"repos/{repository}/git/trees", {
+            "base_tree": base_tree_sha,
+            "tree": tree_entries,
+        })
+        tree_sha = new_tree.get("sha")
+        if not isinstance(tree_sha, str) or not SHA_RE.fullmatch(tree_sha):
+            raise ValueError("GitHub did not return a valid update tree SHA")
+        new_commit = api("POST", f"repos/{repository}/git/commits", {
+            "message": f"chore(template): update managed baseline from {source_commit[:12]}",
+            "tree": tree_sha,
+            "parents": [target_base_sha],
+        })
+        new_commit_sha = new_commit.get("sha")
+        if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
+            raise ValueError("GitHub did not return a valid update commit SHA")
+        latest_target = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
+        if latest_target.get("sha") != target_base_sha:
+            return {
+                "status": "STALE_DESTINATION",
+                "repository": repository,
+                "expected_base_sha": target_base_sha,
+                "actual_base_sha": latest_target.get("sha"),
+                "message": "Destination default branch moved before branch creation; no destination ref or pull request was created.",
+            }
+        api("POST", f"repos/{repository}/git/refs", {
+            "ref": f"refs/heads/{branch_name}",
+            "sha": new_commit_sha,
+        })
 
-    base_commit = api("GET", f"repos/{repository}/git/commits/{target_base_sha}")
-    base_tree_sha = base_commit.get("tree", {}).get("sha")
-    new_tree = api("POST", f"repos/{repository}/git/trees", {
-        "base_tree": base_tree_sha,
-        "tree": tree_entries,
-    })
-    tree_sha = new_tree.get("sha")
-    if not isinstance(tree_sha, str) or not SHA_RE.fullmatch(tree_sha):
-        raise ValueError("GitHub did not return a valid update tree SHA")
-    new_commit = api("POST", f"repos/{repository}/git/commits", {
-        "message": f"chore(template): update managed baseline from {source_commit[:12]}",
-        "tree": tree_sha,
-        "parents": [target_base_sha],
-    })
-    new_commit_sha = new_commit.get("sha")
-    if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
-        raise ValueError("GitHub did not return a valid update commit SHA")
     latest_target = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
     if latest_target.get("sha") != target_base_sha:
         return {
@@ -466,12 +481,8 @@ def create_update_pr(repository: str, source_repository: str, source_commit: str
             "repository": repository,
             "expected_base_sha": target_base_sha,
             "actual_base_sha": latest_target.get("sha"),
-            "message": "Destination default branch moved before branch creation; no destination ref or pull request was created.",
+            "message": "Destination default branch moved before pull request creation; the update branch was left intact for safe inspection.",
         }
-    api("POST", f"repos/{repository}/git/refs", {
-        "ref": f"refs/heads/{branch_name}",
-        "sha": new_commit_sha,
-    })
 
     pr_body = (
         f"## Summary\nPropose the reviewed Bootstrap-managed baseline from "
