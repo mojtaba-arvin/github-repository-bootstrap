@@ -33,3 +33,16 @@ The composite plan carries per-path owner, migration ID, before/after content SH
 ## Limitations
 
 This merge engine is intentionally conservative and line-oriented. It does not merge binary or non-UTF-8 files, JSON semantic structures, YAML semantics, or overlapping edits. The allowlisted migration IDs are capabilities, not blanket permission: a migration is enabled only when the exact manifest entry supplies a verified base and migration metadata. Do not register a legacy policy/workflow migration until its historical base blob and transformation have been verified at a pinned source revision.
+
+## Immutable migration registrations
+
+The manifest pins historical file blobs by source commit and SHA-256. The migration inputs are committed under `migration-bases/` and are never loaded from a floating branch:
+
+- `legacy-agent-policy-v1`: Bootstrap commit `d0618b21528c93166e3e0142d08a424a783e7e2c`, `.github/agent-policy.json`, SHA-256 `8223034dc051834872470114dc6c5e9a3e8d19cd1e6daa9f059d41add59b6b6b`. The semantic migration retires only the old Gateway pin and preserves destination trusted actor IDs and any stricter supported task-type subset.
+- `legacy-agent-workflow-v1`: Bootstrap commit `d0618b21528c93166e3e0142d08a424a783e7e2c`, `.github/workflows/agent-task.yml`, SHA-256 `c6948ac484684c8432382709bad376621454b1c071578ac594342e0b1877ff2c`. Disjoint workflow edits merge; overlapping edits block.
+- `gateway-capabilities-v1`: Gateway commit `1e7789d9948655adafc62615d00926d4049377cb`, `templates/agent-capabilities.md`, SHA-256 `6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8`. Only the exact Required operation routing section is appended to a customized capability document; partial or conflicting managed sections block.
+
+The policy migration is gated by a verified Gateway `BOOTSTRAP_CHILD` result in the same composite plan. Unknown task types, invalid actor IDs, unsupported policy shapes, stale bases, binary files, partial routing markers, and overlapping edits fail closed. No migration base is inferred from a destination file.
+
+
+The current Gateway pin is `1ec808f9ff1a3d5ab6ba7c7aa848b502148bdef6` (`0.1.0-dev.9`). Its capability document is registered as `gateway-capabilities-v2` at `migration-bases/gateway-capabilities-v2.md`, SHA-256 `fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e`. The v1 snapshot remains immutable for historical reference; the child plan uses v2 only.
