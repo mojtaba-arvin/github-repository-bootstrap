@@ -289,8 +289,15 @@ def create_adoption_pr(
     source_manifest, selected_manifest, schema, matrix, matrix_schema, source_files, source_modes = source_bundle(
         source_repository, source_commit, source_root, profile
     )
-    gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
-    gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result)
+    components = (source_manifest.get("desired_state") or {}).get("components", {})
+    gateway_child_required = isinstance(components, dict) and isinstance(components.get("github-agent-gateway"), dict)
+    gateway_source = None
+    gateway_capability_bases: dict[str, bytes] = {}
+    if gateway_child_required:
+        gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
+    elif gateway_child_result is not None:
+        raise ValueError("GATEWAY_CHILD_NOT_CONFIGURED: child result supplied without a pinned Gateway component")
+    gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result) if gateway_child_required else None
     target = repository_snapshot(repository)
     default_ref = target.get("defaultBranchRef")
     if not isinstance(default_ref, dict):
@@ -341,7 +348,7 @@ def create_adoption_pr(
 
     gateway_destination_files: dict[str, bytes] = {}
     gateway_destination_modes: dict[str, str] = {}
-    for child_path in GATEWAY_CHILD_PATHS:
+    for child_path in gateway_paths:
         child_entry = target_tree.get(child_path)
         if child_entry is None:
             continue
@@ -447,18 +454,18 @@ def create_adoption_pr(
         destination_files=gateway_destination_files,
         capability_bases=gateway_capability_bases,
     )
-    gateway_plan = build_gateway_child_plan(
-        child_result=gateway_child_result,
-        target_repository=repository,
-        default_branch=target_default,
-        destination_base_sha=target_base_sha,
-        gateway_source=gateway_source,
-        destination_files=gateway_destination_files,
-        destination_modes=gateway_destination_modes,
-        capability_base=capability_base,
-        capability_base_commit=capability_base_commit,
-    )
-    plan = combine_composite_plan(plan, gateway_plan)
+        gateway_plan = build_gateway_child_plan(
+            child_result=gateway_child_result,
+            target_repository=repository,
+            default_branch=target_default,
+            destination_base_sha=target_base_sha,
+            gateway_source=gateway_source,
+            destination_files=gateway_destination_files,
+            destination_modes=gateway_destination_modes,
+            capability_base=capability_base,
+            capability_base_commit=capability_base_commit,
+        )
+        plan = combine_composite_plan(plan, gateway_plan)
     plan["package_integrity"] = package_report
     if plan.get("status") != "READY":
         return plan
