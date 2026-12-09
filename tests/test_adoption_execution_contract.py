@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from adoption_contract import (  # noqa: E402
     build_apply_request,
+    build_gateway_child_plan,
     build_preview_request,
     canonical_plan_document,
     classify_branch_inventory,
@@ -36,7 +37,9 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             ],
             "adopt_identical": [],
             "reconciliation_evidence": [],
-            "gateway_child_validation": {"status": "READY", "source_commit": "3" * 40},
+            "gateway_child_validation": {"status": "READY", "mode": "BOOTSTRAP_CHILD", "source_commit": "3" * 40, "files": [{"path": ".github/agent-gateway.json", "owner": "externally-managed", "before_sha256": None, "after_sha256": "c" * 64}]},
+            "agents_integration": {"status": "READY", "path": "AGENTS.md", "before_sha256": "d" * 64, "expected_sha256": "e" * 64, "before_mode": "100644", "after_mode": "100644", "owner": "repository-owned", "migration_id": "bootstrap-agents-pointer-v1", "actual_chars": 6473, "limit": 6500},
+            "ownership": {"bootstrap_paths": [".github/agent-policy.json"], "gateway_paths": [".github/agent-gateway.json"], "bootstrap_owners": {".github/agent-policy.json": "bootstrap-managed"}, "gateway_owners": {".github/agent-gateway.json": "externally-managed"}, "overlaps": []},
             "preserved_destination_paths": ["README.md"],
             "conflicts": [],
             "summary": {"create": 2, "adopt_identical": 0, "conflicts": 0},
@@ -50,7 +53,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "gateway_source": {
                 "repository": "mojtaba-arvin/github-agent-gateway",
                 "commit": "3" * 40,
-                "version": "0.1.0-dev.8",
+                "repository_id": 1485549376, "app_id": None, "visibility": "public", "version": "0.1.0-dev.9",
             },
             "profile": "standard-agent",
             "plan": self.plan,
@@ -74,7 +77,16 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         changed["plan"]["reconciliation_evidence"] = [{"path": "AGENTS.md", "kind": "THREE_WAY_MERGE", "version": 1}]
         self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
         changed = copy.deepcopy(self.identity)
-        changed["gateway_source"]["version"] = "0.1.0-dev.9"
+        changed["gateway_source"]["version"] = "0.1.0-dev.10"
+        self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
+        changed = copy.deepcopy(self.identity)
+        changed["plan"]["gateway_child_validation"]["files"][0]["before_sha256"] = "f" * 64
+        self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
+        changed = copy.deepcopy(self.identity)
+        changed["plan"]["agents_integration"]["expected_sha256"] = "9" * 64
+        self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
+        changed = copy.deepcopy(self.identity)
+        changed["plan"]["ownership"]["gateway_owners"][".github/agent-gateway.json"] = "repository-owned"
         self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
 
     def test_digest_binds_target_source_base_and_plan(self):
@@ -179,6 +191,116 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(result["operations"], [])
         self.assertEqual(result["ownership"]["overlaps"], [".agents/skills/a/SKILL.md"])
         self.assertIn("BOOTSTRAP_GATEWAY_OWNERSHIP_OVERLAP", [item["reason"] for item in result["conflicts"]])
+
+
+    def test_gateway_child_result_is_validated_and_normalized_with_capability_customization(self):
+        import base64
+        import hashlib
+        import json
+        from adoption_reconciliation import GATEWAY_CAPABILITIES_BASE_COMMIT
+
+        root = Path(__file__).resolve().parents[1]
+        capability_base = (root / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        gateway_source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "commit": GATEWAY_CAPABILITIES_BASE_COMMIT,
+            "repository_id": 1485549376, "app_id": None, "visibility": "public",
+            "version": "0.1.0-dev.9",
+        }
+        locator = json.dumps({
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_ref": gateway_source["commit"],
+            "gateway_repository_id": gateway_source["repository_id"],
+            "gateway_app_id": gateway_source["app_id"],
+            "gateway_visibility": gateway_source["visibility"],
+            "gateway_skill_version": gateway_source["version"],
+        }).encode()
+        lock = json.dumps({
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {"repository_config": ".github/agent-gateway.json", "repository_field": "gateway_repository", "ref_field": "gateway_ref", "path": "skills/github-agent-gateway/SKILL.md", "version_file": "VERSION", "ref": gateway_source["commit"]},
+            "version": gateway_source["version"],
+        }).encode()
+        raw = {
+            ".github/agent-gateway.json": ("templates/target-agent-gateway.json", locator),
+            ".github/agent-gateway-skill.json": ("templates/target-agent-skill.json", lock),
+            ".github/agent-capabilities.md": ("templates/agent-capabilities.md", capability_base),
+        }
+        files = [{
+            "path": path, "source_path": source_path, "owner": "externally-managed",
+            "mode": "100644", "sha256": hashlib.sha256(content).hexdigest(),
+            "content_base64": base64.b64encode(content).decode("ascii"),
+        } for path, (source_path, content) in raw.items()]
+        child = {
+            "schema_version": 1, "mode": "BOOTSTRAP_CHILD", "status": "READY",
+            "source_qualification": {"status": "VERIFIED", "repository": gateway_source["repository"],
+                "commit": gateway_source["commit"], "repository_id": gateway_source["repository_id"],
+                "app_id": gateway_source["app_id"], "visibility": gateway_source["visibility"], "version": gateway_source["version"]},
+            "target_scope": {"status": "VERIFIED", "repository": "example/legacy", "destination_base_sha": "1" * 40},
+            "target": {"repository": "example/legacy", "default_branch": "main", "destination_base_sha": "1" * 40},
+            "source": gateway_source, "files": files,
+        }
+        existing_capabilities = b"# Local capability policy\\nKeep this project-specific text.\\n"
+        plan = build_gateway_child_plan(
+            child_result=child, target_repository="example/legacy", default_branch="main",
+            destination_base_sha="1" * 40, gateway_source=gateway_source,
+            destination_files={".github/agent-capabilities.md": existing_capabilities},
+            destination_modes={".github/agent-capabilities.md": "100644"},
+            capability_base=capability_base,
+        )
+        self.assertEqual(plan["status"], "READY")
+        self.assertEqual(len(plan["operations"]), 3)
+        cap_operation = next(item for item in plan["operations"] if item["path"] == ".github/agent-capabilities.md")
+        merged = base64.b64decode(cap_operation["content_base64"])
+        self.assertIn(b"Keep this project-specific text.", merged)
+        self.assertIn(b"## Required operation routing", merged)
+        self.assertEqual(plan["gateway_child_validation"]["mode"], "BOOTSTRAP_CHILD")
+        self.assertEqual(plan["gateway_child_validation"]["files"][0]["owner"], "externally-managed")
+
+    def test_gateway_child_result_rejects_stale_target_and_unverified_file_digest(self):
+        import base64
+        import hashlib
+        import json
+        from adoption_reconciliation import GATEWAY_CAPABILITIES_BASE_COMMIT
+
+        root = Path(__file__).resolve().parents[1]
+        capability_base = (root / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        gateway_source = {"repository": "mojtaba-arvin/github-agent-gateway",
+            "commit": GATEWAY_CAPABILITIES_BASE_COMMIT, "repository_id": 1485549376,
+            "app_id": None, "visibility": "public", "version": "0.1.0-dev.9"}
+        contents = {
+            ".github/agent-gateway.json": json.dumps({"schema_version": 1, "gateway_repository": gateway_source["repository"], "gateway_ref": gateway_source["commit"], "gateway_repository_id": gateway_source["repository_id"], "gateway_app_id": gateway_source["app_id"], "gateway_visibility": gateway_source["visibility"], "gateway_skill_version": gateway_source["version"]}).encode(),
+            ".github/agent-gateway-skill.json": json.dumps({"schema_version": 1, "document_type": "gateway_agent_skill_lock", "skill": "github-agent-gateway", "source": {"repository_config": ".github/agent-gateway.json", "repository_field": "gateway_repository", "ref_field": "gateway_ref", "path": "skills/github-agent-gateway/SKILL.md", "version_file": "VERSION", "ref": gateway_source["commit"]}, "version": gateway_source["version"]}).encode(),
+            ".github/agent-capabilities.md": capability_base,
+        }
+        sources = {
+            ".github/agent-gateway.json": "templates/target-agent-gateway.json",
+            ".github/agent-gateway-skill.json": "templates/target-agent-skill.json",
+            ".github/agent-capabilities.md": "templates/agent-capabilities.md",
+        }
+        files = [{"path": p, "source_path": sources[p], "owner": "externally-managed", "mode": "100644",
+            "sha256": hashlib.sha256(v).hexdigest(), "content_base64": base64.b64encode(v).decode("ascii")}
+            for p, v in contents.items()]
+        child = {"schema_version": 1, "mode": "BOOTSTRAP_CHILD", "status": "READY",
+            "source_qualification": {"status": "VERIFIED", "repository": gateway_source["repository"],
+                "commit": gateway_source["commit"], "repository_id": gateway_source["repository_id"],
+                "app_id": gateway_source["app_id"], "visibility": gateway_source["visibility"], "version": gateway_source["version"]},
+            "target_scope": {"status": "VERIFIED", "repository": "example/legacy", "destination_base_sha": "1" * 40},
+            "target": {"repository": "example/legacy", "default_branch": "main", "destination_base_sha": "1" * 40},
+            "source": gateway_source, "files": files}
+        kwargs = dict(child_result=child, target_repository="example/legacy", default_branch="main",
+            destination_base_sha="1" * 40, gateway_source=gateway_source, destination_files={},
+            destination_modes={}, capability_base=capability_base)
+        stale = copy.deepcopy(child)
+        stale["target_scope"]["destination_base_sha"] = "2" * 40
+        with self.assertRaisesRegex(ValueError, "target scope"):
+            build_gateway_child_plan(**(kwargs | {"child_result": stale}))
+        corrupt = copy.deepcopy(child)
+        corrupt["files"][0]["sha256"] = "f" * 64
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            build_gateway_child_plan(**(kwargs | {"child_result": corrupt}))
 
     def test_branch_inventory_classifies_lifecycle_without_numeric_limits(self):
         result = classify_branch_inventory(
