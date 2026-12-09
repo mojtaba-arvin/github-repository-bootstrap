@@ -79,15 +79,46 @@ Configure these independently in each destination. Never place credentials or ow
 
 For public-upstream Gateway operations, only verified public targets are eligible. Private targets must not send identifiers or operational data to a public Issue Inbox; use an appropriately private operator-controlled Gateway instance if central Gateway operations are needed.
 
-## Manifest lifecycle and current update capability
+## Manifest lifecycle and shared baseline updates
 
 The manifest is versioned independently from the engineering policy. See [the v2 schema](bootstrap-manifest.schema.json), [the v1 migration schema](bootstrap-manifest-v1.schema.json), and [the observed snapshot schema](bootstrap-observed-state.schema.json).
 
 Validate the current manifest with `python3 scripts/github-repository-bootstrap/manifest_state.py validate` or `make manifest-validate`. Legacy schema-v1 manifests can be migrated with `python3 scripts/github-repository-bootstrap/manifest_state.py migrate --manifest bootstrap-manifest.json` to preview the v2 result; add `--write` only after review.
 
-`observe --repository OWNER/REPOSITORY` reads declared Bootstrap-managed paths through authenticated GitHub CLI at one resolved commit SHA. `audit` and `plan` are read-only and deterministic. The local `apply --target-root DIRECTORY --write` command creates only missing Bootstrap-managed files after digest and safety checks. It never overwrites existing files, local drift, repository-owned content, or owner-managed content; it does not change GitHub settings or push to a remote repository.
+`observe --repository OWNER/REPOSITORY` reads declared Bootstrap-managed paths through authenticated GitHub CLI at one resolved commit SHA. `audit` and `plan` are read-only and deterministic. The local `apply --target-root DIRECTORY --write` command remains a local create-only materializer; it never overwrites existing files or changes a remote repository.
 
-**Remote shared-file updates are not yet implemented.** The accepted behavior is specified in [issue #107](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/107): immutable source pin, ownership filtering, drift conflicts by default, destination branch/PR, and exact-head read-back. Do not treat the current local create-only apply as an upgrade mechanism.
+### Propose a shared baseline update
+
+The remote updater creates a tracking Issue and a destination pull request from one immutable Bootstrap source commit. It does not need Gateway, a local destination clone, a hosted service, or a fleet database.
+
+```bash
+make template-update \
+  TARGET_REPOSITORY=OWNER/REPOSITORY \
+  SOURCE_SHA=FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA
+```
+
+Equivalent direct invocation:
+
+```bash
+python3 scripts/github-repository-bootstrap/template_update.py \
+  --target-repository OWNER/REPOSITORY \
+  --source-sha FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA
+```
+
+The authenticated GitHub CLI identity needs read access to the source and **Contents: write, Issues: write, and Pull requests: write** on the destination. The source SHA must resolve exactly and be an ancestor of the source repository's default branch. The destination must have a valid schema-v2 manifest and a component combination supported by the pinned compatibility matrix.
+
+Update behavior is deliberately conservative:
+
+- Only source paths explicitly marked `bootstrap-managed` are eligible. Destination `repository-owned` and `owner-managed` paths are skipped.
+- A clean tracked file can be replaced; a missing managed file can be created.
+- An existing untracked path is adopted only if its bytes already exactly match the source. Otherwise it is a conflict.
+- A file whose current digest matches neither its recorded destination baseline nor the source digest blocks the entire update. No local edit is discarded.
+- Removed source-managed paths are reported as conflicts; the updater does not delete files.
+- The destination manifest's managed-file digests are advanced in the same proposed change.
+- The updater rechecks the destination default-branch SHA, creates one issue-linked branch and PR, then reads back the exact PR head and verifies every proposed file digest.
+- Re-running reuses an existing PR only after verifying its source SHA, parent base SHA, branch ref, and file contents. An interrupted branch with the exact planned content can be resumed; a different branch is never overwritten.
+
+A `BLOCKED` result creates no update branch or PR. A stale destination SHA requires a fresh run. The PR is never auto-merged; the destination's own required checks and maintainers control acceptance. The updater does not change repository settings, secrets, collaborators, rulesets, or branch protection.
 
 ## Development and validation
 

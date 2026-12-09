@@ -1,0 +1,588 @@
+#!/usr/bin/env python3
+"""Propose safe, immutable, PR-only updates of Bootstrap-managed template files."""
+from __future__ import annotations
+
+import argparse
+import base64
+import copy
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path, PurePosixPath
+from urllib.parse import quote
+
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+SOURCE_REPOSITORY = "mojtaba-arvin/github-repository-bootstrap"
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+
+class GitHubAPIError(ValueError):
+    pass
+
+
+def api(method: str, endpoint: str, payload: dict | None = None, *, missing_ok: bool = False):
+    command = ["gh", "api", endpoint]
+    body = None
+    if method != "GET":
+        command.extend(["--method", method, "--input", "-"])
+        body = json.dumps(payload or {}, separators=(",", ":"))
+    result = subprocess.run(command, input=body, capture_output=True, text=True, check=False)
+    if result.returncode:
+        diagnostic = f"{result.stdout} {result.stderr}"
+        if missing_ok and re.search(r"\b404\b", diagnostic):
+            return None
+        if re.search(r"\b(401|403|404|409|422|429)\b", diagnostic):
+            raise GitHubAPIError(f"GitHub API {method} {endpoint} was rejected; no success is assumed")
+        raise GitHubAPIError(f"GitHub API {method} {endpoint} failed; no success is assumed")
+    try:
+        return json.loads(result.stdout) if result.stdout.strip() else {}
+    except json.JSONDecodeError as exc:
+        raise GitHubAPIError("GitHub API returned invalid JSON") from exc
+
+
+def valid_repository(value: str) -> bool:
+    return bool(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", value))
+
+
+def valid_relative_path(value: str) -> bool:
+    if not isinstance(value, str) or not value or "\\" in value:
+        return False
+    path = PurePosixPath(value)
+    return not path.is_absolute() and all(part not in ("", ".", "..") for part in path.parts)
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def destination_head_is_current(expected_sha: str, actual_sha: str | None) -> bool:
+    return bool(SHA_RE.fullmatch(expected_sha)) and actual_sha == expected_sha
+
+
+def branch_content_matches_plan(
+    parent_sha: str | None,
+    expected_parent_sha: str,
+    expected_files: dict[str, bytes],
+    actual_files: dict[str, bytes],
+) -> bool:
+    if parent_sha != expected_parent_sha:
+        return False
+    return all(
+        path in actual_files and sha256(actual_files[path]) == sha256(content)
+        for path, content in expected_files.items()
+    )
+
+
+def validate_contract(manifest: dict, schema: dict, matrix: dict, matrix_schema: dict, expected_repository: str) -> None:
+    from manifest_state import validate_schema
+    from validate_component_compatibility import validate_matrix, validate_manifest_compatibility
+
+    if schema.get("$schema") != "https://json-schema.org/draft/2020-12/schema":
+        raise ValueError("unsupported manifest JSON Schema draft")
+    errors = validate_schema(manifest, schema)
+    if errors:
+        raise ValueError("manifest contract invalid: " + "; ".join(errors))
+    if manifest.get("schema_version") != 2:
+        raise ValueError("only manifest schema v2 is supported for shared updates")
+    if manifest.get("repository", "").lower() != expected_repository.lower():
+        raise ValueError("manifest repository identity does not match the requested repository")
+    errors = validate_matrix(matrix, matrix_schema)
+    errors.extend(validate_manifest_compatibility(manifest, matrix))
+    if errors:
+        raise ValueError("component compatibility contract invalid: " + "; ".join(errors))
+
+
+def plan_update(
+    destination_manifest: dict,
+    source_manifest: dict,
+    destination_files: dict[str, bytes],
+    source_files: dict[str, bytes],
+    destination_modes: dict[str, str],
+    source_modes: dict[str, str],
+    *,
+    source_repository: str,
+    source_commit: str,
+    target_base_sha: str,
+) -> dict:
+    """Build an all-or-nothing update plan without mutating either repository."""
+    if not SHA_RE.fullmatch(source_commit):
+        raise ValueError("source revision must be a full lowercase 40-character commit SHA")
+    if not SHA_RE.fullmatch(target_base_sha):
+        raise ValueError("destination base must be a full lowercase 40-character commit SHA")
+    if destination_manifest.get("schema_version") != 2 or source_manifest.get("schema_version") != 2:
+        raise ValueError("only manifest schema v2 is supported")
+    dest_paths = destination_manifest["desired_state"]["managed_paths"]
+    source_paths = source_manifest["desired_state"]["managed_paths"]
+    updated = copy.deepcopy(destination_manifest)
+    updated_paths = updated["desired_state"]["managed_paths"]
+    changes: list[dict] = []
+    conflicts: list[dict] = []
+    seen_source_paths: set[str] = set()
+
+    for path, source_entry in sorted(source_paths.items()):
+        if source_entry.get("owner") != "bootstrap-managed":
+            continue
+        if not valid_relative_path(path):
+            conflicts.append({"path": path, "reason": "UNSAFE_SOURCE_PATH"})
+            continue
+        destination_entry = dest_paths.get(path)
+        if destination_entry and destination_entry.get("owner") != "bootstrap-managed":
+            continue
+        source_path = source_entry.get("source_path", path)
+        if not valid_relative_path(source_path):
+            conflicts.append({"path": path, "reason": "UNSAFE_SOURCE_PATH"})
+            continue
+        seen_source_paths.add(path)
+        source_content = source_files.get(source_path)
+        source_mode = source_modes.get(source_path)
+        if source_content is None or source_mode not in ("100644", "100755"):
+            conflicts.append({"path": path, "reason": "SOURCE_FILE_MISSING_OR_UNSAFE"})
+            continue
+        source_digest = sha256(source_content)
+        if source_digest != source_entry.get("sha256"):
+            conflicts.append({"path": path, "reason": "SOURCE_DIGEST_MISMATCH"})
+            continue
+
+        current_content = destination_files.get(path)
+        current_mode = destination_modes.get(path)
+        action = None
+        if destination_entry is None:
+            if current_content is None:
+                action = "create"
+            elif sha256(current_content) == source_digest and current_mode in ("100644", "100755"):
+                action = None
+            else:
+                conflicts.append({"path": path, "reason": "UNTRACKED_DESTINATION_PATH"})
+                continue
+        elif current_content is None:
+            action = "create"
+        else:
+            if current_mode not in ("100644", "100755"):
+                conflicts.append({"path": path, "reason": "DESTINATION_NOT_REGULAR_FILE"})
+                continue
+            current_digest = sha256(current_content)
+            if current_digest == source_digest:
+                action = None
+            elif current_digest == destination_entry.get("sha256"):
+                action = "replace"
+            else:
+                conflicts.append({"path": path, "reason": "MANAGED_PATH_DRIFT"})
+                continue
+
+        updated_paths[path] = {
+            "owner": "bootstrap-managed",
+            "sha256": source_digest,
+            "source_path": source_path,
+        }
+        if action:
+            changes.append({
+                "path": path,
+                "action": action,
+                "mode": source_mode,
+                "content": source_content,
+                "expected_sha256": source_digest,
+            })
+
+    for path, entry in sorted(dest_paths.items()):
+        if entry.get("owner") == "bootstrap-managed" and path not in seen_source_paths:
+            conflicts.append({"path": path, "reason": "SOURCE_OWNERSHIP_RETIRED"})
+
+    if conflicts:
+        return {
+            "status": "BLOCKED",
+            "operations": [],
+            "conflicts": conflicts,
+            "updated_manifest": None,
+        }
+
+    manifest_changed = updated_paths != dest_paths
+    if not changes and not manifest_changed:
+        return {"status": "NOOP", "operations": [], "conflicts": [], "updated_manifest": updated}
+
+    updated["applied_state"] = {
+        "status": "APPLIED",
+        "operations": [
+            {
+                "path": item["path"],
+                "action": item["action"],
+                "status": "applied",
+                "expected_sha256": item["expected_sha256"],
+            }
+            for item in changes
+        ],
+    }
+    return {
+        "status": "READY",
+        "operations": changes,
+        "conflicts": [],
+        "updated_manifest": updated,
+    }
+
+
+def decode_blob(repository: str, entry: dict, cache: dict[str, bytes]) -> bytes:
+    if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
+        raise ValueError("managed source/destination entry is not a regular Git blob")
+    blob_sha = entry.get("sha")
+    if not isinstance(blob_sha, str) or not SHA_RE.fullmatch(blob_sha):
+        raise ValueError("Git tree returned an invalid blob SHA")
+    if blob_sha not in cache:
+        result = api("GET", f"repos/{repository}/git/blobs/{blob_sha}")
+        if result.get("encoding") != "base64" or not isinstance(result.get("content"), str):
+            raise ValueError("GitHub did not return a base64 Git blob")
+        try:
+            cache[blob_sha] = base64.b64decode(result["content"], validate=False)
+        except (ValueError, base64.binascii.Error) as exc:
+            raise ValueError("GitHub returned an invalid Git blob") from exc
+    return cache[blob_sha]
+
+
+def tree_map(repository: str, commit_sha: str) -> tuple[str, dict[str, dict]]:
+    commit = api("GET", f"repos/{repository}/git/commits/{commit_sha}")
+    tree_sha = commit.get("tree", {}).get("sha")
+    if not isinstance(tree_sha, str) or not SHA_RE.fullmatch(tree_sha):
+        raise ValueError("GitHub commit has no valid root tree")
+    tree = api("GET", f"repos/{repository}/git/trees/{tree_sha}?recursive=1")
+    if tree.get("truncated"):
+        raise ValueError("repository Git tree is truncated; refusing incomplete planning")
+    entries = {
+        item["path"]: item for item in tree.get("tree", [])
+        if isinstance(item, dict) and isinstance(item.get("path"), str)
+    }
+    return tree_sha, entries
+
+
+def load_json_blob(repository: str, entries: dict[str, dict], path: str, cache: dict[str, bytes]) -> dict:
+    entry = entries.get(path)
+    if entry is None:
+        raise ValueError(f"required contract file is missing: {path}")
+    try:
+        return json.loads(decode_blob(repository, entry, cache))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"required contract file is invalid JSON: {path}") from exc
+
+
+def resolve_commit(repository: str, commit_sha: str) -> dict:
+    if not SHA_RE.fullmatch(commit_sha):
+        raise ValueError("source revision must be an immutable full commit SHA, not a branch or tag")
+    commit = api("GET", f"repos/{repository}/commits/{commit_sha}")
+    if commit.get("sha") != commit_sha:
+        raise ValueError("GitHub did not resolve the exact requested source commit")
+    return commit
+
+
+def open_update_issue(repository: str, source_commit: str, files: list[str]) -> int:
+    marker = f"template-update-source:{source_commit}"
+    query = quote(f"repo:{repository} is:issue is:open \"{marker}\"", safe="")
+    results = api("GET", f"search/issues?q={query}")
+    for issue in results.get("items", []):
+        if marker in issue.get("body", ""):
+            return int(issue["number"])
+    body = (
+        "This issue tracks a reviewed shared-template update.\n\n"
+        f"- Source repository: {SOURCE_REPOSITORY}\n"
+        f"- Immutable source commit: `{source_commit}`\n"
+        f"- Managed paths proposed: {len(files)}\n"
+        f"- Paths: " + ", ".join(f"`{path}`" for path in files) + "\n\n"
+        f"Machine correlation marker: `{marker}`\n"
+        "The update is delivered only through a pull request; no default-branch write is performed."
+    )
+    created = api("POST", f"repos/{repository}/issues", {
+        "title": f"[Template update] Apply baseline {source_commit[:12]}",
+        "body": body,
+    })
+    number = created.get("number")
+    if type(number) is not int:
+        raise ValueError("GitHub did not return the created tracking Issue number")
+    return number
+
+
+def create_update_pr(repository: str, source_repository: str, source_commit: str) -> dict:
+    if not valid_repository(repository) or not valid_repository(source_repository):
+        raise ValueError("repositories must use owner/name form")
+    if repository.lower() == source_repository.lower():
+        raise ValueError("the template source repository cannot be its own update destination")
+    resolve_commit(source_repository, source_commit)
+
+    source_meta = api("GET", f"repos/{source_repository}")
+    source_default = source_meta.get("default_branch")
+    if not isinstance(source_default, str):
+        raise ValueError("source repository has no default branch")
+    comparison = api("GET", f"repos/{source_repository}/compare/{source_commit}...{quote(source_default, safe='')}")
+    if comparison.get("status") not in ("ahead", "identical"):
+        raise ValueError("source commit is not an ancestor of the source default branch")
+
+    target_meta = api("GET", f"repos/{repository}")
+    if target_meta.get("archived") or target_meta.get("disabled"):
+        raise ValueError("destination repository is archived or disabled")
+    target_default = target_meta.get("default_branch")
+    if not isinstance(target_default, str) or not target_default:
+        raise ValueError("destination repository has no default branch")
+    target_head = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
+    target_base_sha = target_head.get("sha")
+    if not isinstance(target_base_sha, str) or not SHA_RE.fullmatch(target_base_sha):
+        raise ValueError("destination default branch did not resolve to an immutable SHA")
+
+    source_tree_sha, source_tree = tree_map(source_repository, source_commit)
+    _target_tree_sha, target_tree = tree_map(repository, target_base_sha)
+    source_cache: dict[str, bytes] = {}
+    target_cache: dict[str, bytes] = {}
+    source_manifest = load_json_blob(source_repository, source_tree, "bootstrap-manifest.json", source_cache)
+    source_schema = load_json_blob(source_repository, source_tree, "bootstrap-manifest.schema.json", source_cache)
+    source_matrix = load_json_blob(source_repository, source_tree, "component-compatibility.json", source_cache)
+    matrix_schema = load_json_blob(source_repository, source_tree, "component-compatibility.schema.json", source_cache)
+    validate_contract(source_manifest, source_schema, source_matrix, matrix_schema, source_repository)
+
+    target_manifest = load_json_blob(repository, target_tree, "bootstrap-manifest.json", target_cache)
+    validate_contract(target_manifest, source_schema, source_matrix, matrix_schema, repository)
+
+    source_files: dict[str, bytes] = {}
+    source_modes: dict[str, str] = {}
+    for path, entry in source_manifest["desired_state"]["managed_paths"].items():
+        if entry.get("owner") != "bootstrap-managed":
+            continue
+        source_path = entry.get("source_path", path)
+        if not valid_relative_path(source_path):
+            raise ValueError(f"source manifest contains unsafe path: {path}")
+        tree_entry = source_tree.get(source_path)
+        if tree_entry is None:
+            continue
+        source_files[source_path] = decode_blob(source_repository, tree_entry, source_cache)
+        source_modes[source_path] = tree_entry.get("mode", "")
+
+    destination_files: dict[str, bytes] = {}
+    destination_modes: dict[str, str] = {}
+    paths_to_read = {
+        path for path, item in target_manifest["desired_state"]["managed_paths"].items()
+        if item.get("owner") == "bootstrap-managed"
+    }
+    paths_to_read.update(
+        path for path, item in source_manifest["desired_state"]["managed_paths"].items()
+        if item.get("owner") == "bootstrap-managed"
+        and (
+            path not in target_manifest["desired_state"]["managed_paths"]
+            or target_manifest["desired_state"]["managed_paths"][path].get("owner") == "bootstrap-managed"
+        )
+    )
+    for path in paths_to_read:
+        entry = target_tree.get(path)
+        if entry is not None:
+            destination_files[path] = decode_blob(repository, entry, target_cache)
+            destination_modes[path] = entry.get("mode", "")
+
+    plan = plan_update(
+        target_manifest, source_manifest, destination_files, source_files,
+        destination_modes, source_modes, source_repository=source_repository,
+        source_commit=source_commit, target_base_sha=target_base_sha,
+    )
+    if plan["status"] != "READY":
+        return {
+            "status": plan["status"],
+            "repository": repository,
+            "source_commit": source_commit,
+            "target_base_sha": target_base_sha,
+            "operations": [
+                {key: value for key, value in item.items() if key != "content"}
+                for item in plan["operations"]
+            ],
+            "conflicts": plan["conflicts"],
+        }
+
+    changed_paths = [item["path"] for item in plan["operations"]]
+    if not changed_paths and plan["updated_manifest"] == target_manifest:
+        return {"status": "NOOP", "repository": repository, "source_commit": source_commit, "target_base_sha": target_base_sha}
+
+    manifest_entry = target_tree.get("bootstrap-manifest.json")
+    if manifest_entry is None or manifest_entry.get("mode") not in ("100644", "100755"):
+        raise ValueError("destination manifest is not a regular tracked file")
+    manifest_bytes = (json.dumps(plan["updated_manifest"], indent=2, ensure_ascii=False) + "\n").encode()
+    blobs_to_write = list(plan["operations"]) + [{
+        "path": "bootstrap-manifest.json",
+        "content": manifest_bytes,
+        "mode": manifest_entry["mode"],
+    }]
+    tree_entries = []
+    for item in blobs_to_write:
+        blob = api("POST", f"repos/{repository}/git/blobs", {
+            "content": base64.b64encode(item["content"]).decode("ascii"),
+            "encoding": "base64",
+        })
+        blob_sha = blob.get("sha")
+        if not isinstance(blob_sha, str) or not SHA_RE.fullmatch(blob_sha):
+            raise ValueError("GitHub did not return a valid blob SHA")
+        tree_entries.append({
+            "path": item["path"],
+            "mode": item["mode"],
+            "type": "blob",
+            "sha": blob_sha,
+        })
+
+    latest_target = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
+    if not destination_head_is_current(target_base_sha, latest_target.get("sha")):
+        return {
+            "status": "STALE_DESTINATION",
+            "repository": repository,
+            "expected_base_sha": target_base_sha,
+            "actual_base_sha": latest_target.get("sha"),
+            "message": "Destination default branch moved during planning; no branch or pull request was created.",
+        }
+
+    issue_number = open_update_issue(repository, source_commit, changed_paths)
+    branch_name = f"chore/issue-{issue_number}-template-update-{source_commit[:12]}"
+    ref_path = f"repos/{repository}/git/ref/heads/{quote(branch_name, safe='/')}"
+    existing_ref = api("GET", ref_path, missing_ok=True)
+    new_commit_sha = None
+
+    if existing_ref is not None:
+        new_commit_sha = existing_ref.get("object", {}).get("sha")
+        if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
+            raise ValueError("existing update branch has no valid commit SHA")
+        existing_commit = api("GET", f"repos/{repository}/git/commits/{new_commit_sha}")
+        parents = existing_commit.get("parents", [])
+        parent_sha = parents[0].get("sha") if parents else None
+        if not destination_head_is_current(target_base_sha, parent_sha):
+            return {
+                "status": "STALE_DESTINATION",
+                "repository": repository,
+                "message": "Existing update branch was created from a different destination base SHA; it was not changed.",
+            }
+        _existing_tree_sha, existing_tree = tree_map(repository, new_commit_sha)
+        existing_files = {}
+        for item in blobs_to_write:
+            entry = existing_tree.get(item["path"])
+            if entry is not None:
+                existing_files[item["path"]] = decode_blob(repository, entry, {})
+        expected_files = {item["path"]: item["content"] for item in blobs_to_write}
+        if not branch_content_matches_plan(parent_sha, target_base_sha, expected_files, existing_files):
+            raise ValueError("existing update branch content differs from the deterministic update plan")
+
+        pulls = api("GET", f"repos/{repository}/pulls?state=open&head={quote(repository.split('/')[0] + ':' + branch_name, safe='')}")
+        for pull in pulls if isinstance(pulls, list) else []:
+            if pull.get("head", {}).get("ref") != branch_name:
+                continue
+            if (
+                pull.get("head", {}).get("sha") != new_commit_sha
+                or pull.get("base", {}).get("ref") != target_default
+                or source_commit not in pull.get("body", "")
+            ):
+                raise ValueError("existing update PR does not match the verified branch, base, and source revision")
+            return {
+                "status": "EXISTING_PR",
+                "repository": repository,
+                "issue_number": issue_number,
+                "pull_request_url": pull.get("html_url"),
+                "head_sha": new_commit_sha,
+                "verified_paths": [item["path"] for item in blobs_to_write],
+            }
+    else:
+        base_commit = api("GET", f"repos/{repository}/git/commits/{target_base_sha}")
+        base_tree_sha = base_commit.get("tree", {}).get("sha")
+        new_tree = api("POST", f"repos/{repository}/git/trees", {
+            "base_tree": base_tree_sha,
+            "tree": tree_entries,
+        })
+        tree_sha = new_tree.get("sha")
+        if not isinstance(tree_sha, str) or not SHA_RE.fullmatch(tree_sha):
+            raise ValueError("GitHub did not return a valid update tree SHA")
+        new_commit = api("POST", f"repos/{repository}/git/commits", {
+            "message": f"chore(template): update managed baseline from {source_commit[:12]}",
+            "tree": tree_sha,
+            "parents": [target_base_sha],
+        })
+        new_commit_sha = new_commit.get("sha")
+        if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
+            raise ValueError("GitHub did not return a valid update commit SHA")
+        latest_target = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
+        if latest_target.get("sha") != target_base_sha:
+            return {
+                "status": "STALE_DESTINATION",
+                "repository": repository,
+                "expected_base_sha": target_base_sha,
+                "actual_base_sha": latest_target.get("sha"),
+                "message": "Destination default branch moved before branch creation; no destination ref or pull request was created.",
+            }
+        api("POST", f"repos/{repository}/git/refs", {
+            "ref": f"refs/heads/{branch_name}",
+            "sha": new_commit_sha,
+        })
+
+    latest_target = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
+    if latest_target.get("sha") != target_base_sha:
+        return {
+            "status": "STALE_DESTINATION",
+            "repository": repository,
+            "expected_base_sha": target_base_sha,
+            "actual_base_sha": latest_target.get("sha"),
+            "message": "Destination default branch moved before pull request creation; the update branch was left intact for safe inspection.",
+        }
+
+    pr_body = (
+        f"## Summary\nPropose the reviewed Bootstrap-managed baseline from "
+        f"[{source_commit[:12]}]({source_meta.get('html_url', 'https://github.com/' + source_repository)}/commit/{source_commit}).\n\n"
+        f"- Destination base SHA: `{target_base_sha}`\n"
+        f"- Immutable source SHA: `{source_commit}`\n"
+        "- Only paths explicitly marked `bootstrap-managed` were considered.\n"
+        "- Locally drifted, untracked, repository-owned, and owner-managed files were not overwritten.\n"
+        "- The destination default branch was not modified; its own PR checks and maintainers control merge.\n\n"
+        "Review the changed files and destination CI before merging.\n\n"
+        f"Closes #{issue_number}"
+    )
+    pr = api("POST", f"repos/{repository}/pulls", {
+        "title": f"chore(template): update managed baseline ({source_commit[:12]})",
+        "head": branch_name,
+        "base": target_default,
+        "body": pr_body,
+    })
+    pr_number = pr.get("number")
+    if type(pr_number) is not int:
+        raise ValueError("update branch was created but GitHub did not return a pull request number")
+
+    verified_pr = api("GET", f"repos/{repository}/pulls/{pr_number}")
+    if verified_pr.get("head", {}).get("sha") != new_commit_sha:
+        raise ValueError("pull request head changed before verification")
+    verified_tree_sha, verified_tree = tree_map(repository, new_commit_sha)
+    for item in blobs_to_write:
+        entry = verified_tree.get(item["path"])
+        if entry is None:
+            raise ValueError(f"PR read-back is missing {item['path']}")
+        readback = decode_blob(repository, entry, {})
+        if sha256(readback) != sha256(item["content"]):
+            raise ValueError(f"PR read-back digest mismatch for {item['path']}")
+
+    return {
+        "status": "PULL_REQUEST_CREATED",
+        "repository": repository,
+        "issue_number": issue_number,
+        "pull_request_number": pr_number,
+        "pull_request_url": verified_pr.get("html_url"),
+        "source_commit": source_commit,
+        "target_base_sha": target_base_sha,
+        "head_sha": new_commit_sha,
+        "verified_paths": [item["path"] for item in blobs_to_write],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target-repository", required=True, help="Destination repository in owner/name form")
+    parser.add_argument("--source-repository", default=SOURCE_REPOSITORY)
+    parser.add_argument("--source-sha", required=True, help="Full immutable Bootstrap source commit SHA")
+    args = parser.parse_args()
+    try:
+        if not valid_repository(args.target_repository) or not valid_repository(args.source_repository):
+            raise ValueError("repositories must use owner/name form")
+        auth = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, check=False)
+        if auth.returncode:
+            raise ValueError("GitHub CLI is not authenticated")
+        result = create_update_pr(args.target_repository, args.source_repository, args.source_sha)
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return 3 if result.get("status") in ("BLOCKED", "STALE_DESTINATION") else 0
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"TEMPLATE_UPDATE_ERROR: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
