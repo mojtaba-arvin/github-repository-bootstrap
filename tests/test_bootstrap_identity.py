@@ -89,10 +89,12 @@ class BootstrapIdentityTests(unittest.TestCase):
                     self.validate(permission=permission)
 
     def test_rejects_ambiguous_or_malformed_event_payload(self):
-        for event in ({}, {"sender": None}, {"sender": {"type": "User"}}, None):
+        for event in ({}, {"sender": None}, {"sender": {"type": "User"}}):
             with self.subTest(event=event):
                 with self.assertRaises(ValueError):
                     self.validate(event)
+        with self.assertRaises(ValueError):
+            identity.validate_initiator(None, repository="example/project", actor_login="maintainer", actor_id="6056661", ref="refs/heads/main", default_branch="main", permission="admin")
 
 
 if __name__ == "__main__":
