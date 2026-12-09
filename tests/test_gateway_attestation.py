@@ -86,7 +86,7 @@ def fixture(permission="admin", *, actor_id=ACTOR_ID, actor_login=ACTOR,
     dispatch_issue = issue(
         600, "workflow.dispatch", DISPATCH_REQUEST_ID,
         {
-            "workflow": "initialize-template.yml", "ref": SHA,
+            "workflow": "initialize-template.yml", "ref": "main",
             "inputs": {"gateway_permission_issue_number": "588", "preview_only": "false"},
             "request_id_input": "gateway_request_id",
             "source_issue_number_input": "gateway_source_issue_number",
