@@ -39,8 +39,11 @@ from template_update import (
 )
 
 
-def sha256(data: bytes) -> str:
-    return verified_sha256(data)
+def sha256(data: bytes, path: str | None = None) -> str:
+    try:
+        return verified_sha256(data)
+    except HashValidationError as exc:
+        raise HashValidationError(str(exc), path=path) from exc
 
 
 def source_bundle(source_repository: str, source_commit: str, source_root: Path, profile: str):
@@ -79,7 +82,7 @@ def source_bundle(source_repository: str, source_commit: str, source_root: Path,
         if mode not in ("100644", "100755"):
             raise ValueError(f"SOURCE_MODE_UNSAFE:{path}:source_path={source_path}:mode={mode}")
         content = decode_local_source_blob(source_root, entry, cache)
-        actual_digest = sha256(content)
+        actual_digest = sha256(content, path)
         expected_digest = item.get("sha256")
         if actual_digest != expected_digest:
             raise ValueError(
@@ -154,7 +157,7 @@ def build_adopted_manifest(
                 "path": item["path"],
                 "action": item["action"],
                 "status": "applied",
-                "expected_sha256": sha256(item["content"]),
+                "expected_sha256": sha256(item["content"], item["path"]),
             }
             for item in sorted(applied_files, key=lambda value: value["path"])
         ],
@@ -326,12 +329,12 @@ def create_adoption_pr(
     agents_plan = plan_agents_guidance(agents_existing)
     if agents_plan["status"] != "READY":
         return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": agents_plan["reason"]}]}
-    agents_plan["before_sha256"] = sha256(agents_existing) if agents_existing is not None else None
+    agents_plan["before_sha256"] = sha256(agents_existing, "AGENTS.md") if agents_existing is not None else None
     plan["agents_integration"] = {
         "action": agents_plan["action"],
         "path": "AGENTS.md",
         "before_sha256": agents_plan.get("before_sha256"),
-        "expected_sha256": sha256(agents_plan["content"]),
+        "expected_sha256": sha256(agents_plan["content"], "AGENTS.md"),
     }
     plan.update({
         "adoption_profile": profile,
@@ -559,7 +562,7 @@ def create_adoption_pr(
             expected_mode = next(item["mode"] for item in files_to_write if item["path"] == path)
             if entry.get("type") != "blob" or entry.get("mode") != expected_mode:
                 raise ValueError(f"adoption PR read-back mode mismatch for {path}")
-            if sha256(readback) != sha256(expected):
+            if sha256(readback, path) != sha256(expected, path):
                 raise ValueError(f"adoption PR read-back digest mismatch for {path}")
     except HashValidationError as exc:
         return {
