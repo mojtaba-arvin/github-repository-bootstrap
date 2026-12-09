@@ -349,54 +349,9 @@ Do not:
 - Close an Issue as complete because documentation or a plan was written.
 
 
-## Phase 14 — Apply the four-layer architecture without turning it into four mandatory services
+## Architecture reference
 
-Map the target's actual components to these logical responsibilities. They may be modules, functions, CLI steps, jobs, or services; do not force four deployable components.
-
-| Logical layer | Responsibility | Questions to resolve |
-|---|---|---|
-| 1. Data Intake & Quarantine | Accept authorized sources, enforce bounds, isolate untrusted input, capture source/provenance metadata | Who may submit it? Which adapters exist? What is quarantined? How are failures and cleanup handled? |
-| 2. Data Package & Registry | Give datasets/resources stable identity, version/snapshot, metadata, ownership/classification, integrity, and lifecycle state | What is the smallest durable package contract? Where is metadata stored? What is immutable? |
-| 3. Data Engineering Pipeline | Inspect, profile, validate, qualify, transform, and produce traceable derived artifacts | Which checks are generic technical checks and which are domain-specific? Which transformations are deterministic and versioned? |
-| 4. Domain Engine & Evaluation | Consume qualified/snapshotted inputs, execute product workflows, and evaluate outputs against an explicit protocol | What exact capability is being exercised? What input/model/config/protocol produced the result? What does the result prove? |
-
-The data flow is:
-
-`authorized source → intake/quarantine → inspect → validate → capability qualification → immutable snapshot (when needed) → domain workflow → evaluation/result`
-
-A target may start at Level 0 and implement only a direct input and a narrow validation boundary. Add package registry, pipeline orchestration, or distributed services only when the actual workflow requires them. Keep domain processing out of generic intake code and generic parsing out of the domain engine.
-
-## Phase 15 — Implement the lifecycle as explicit, target-owned transitions
-
-Use the lifecycle vocabulary from the RFC as a conceptual model:
-
-1. **Registered** — identity and minimum source metadata exist.
-2. **Quarantined** — untrusted input is isolated and not yet consumable.
-3. **Inspected** — format, structure, size, and safety have been examined.
-4. **Validated** — technical/domain contract checks pass to the declared level.
-5. **Qualified** — the dataset is fit for a named capability under a versioned profile.
-6. **Snapshotted** — an immutable or otherwise reproducible input reference is recorded where required.
-7. **Evaluated** — a product run or evaluation has consumed that exact input reference and emitted traceable results.
-
-Do not force a persistent state machine if a simple local workflow does not need one. If lifecycle states are persisted, define allowed transitions, terminal/rejection states, retry behavior, idempotency, cancellation, cleanup, and who may trigger each transition. A rejected or partially qualified dataset must not be silently promoted. A validation result must not imply qualification; qualification must not imply evaluation; evaluation must not imply independent real-world acceptance.
-
-## Phase 16 — Choose patterns by the property they provide
-
-Use this mapping during design review. Patterns are options, not a checklist:
-
-| Pattern | Use when | Avoid when |
-|---|---|---|
-| Ports & Adapters | Multiple source/storage interfaces must remain outside domain logic | One stable local input has no realistic adapter variation |
-| Pipeline | Processing has ordered, independently testable stages | A direct function is clearer and sufficient |
-| Strategy | Real alternative parsers, validators, splitters, or transforms exist | There is only one implementation and no extension need |
-| Specification | Named capability rules need composition and explainable outcomes | A small explicit validation function is enough |
-| Registry | Supported profiles, adapters, datasets, or snapshots need discovery | A static mapping or directory is sufficient |
-| State Machine | Lifecycle transitions, retries, or authorization need enforcement | The workflow is linear and stateless |
-| Immutable Artifacts / Content Addressing | Reproducibility, deduplication, or integrity needs stable identity | A mutable local working file is adequate and no replay is claimed |
-| Provenance / Lineage | Results must be traced to source and transformations | The workflow is ephemeral and no audit/reproduction claim is made |
-| Tenant Isolation | Multiple users/organizations share a process or storage boundary | The product is truly single-user; do not invent tenancy |
-
-For every selected pattern, name the concrete invariant it enforces and the test that proves it. Do not adopt a pattern merely because it appears in the table.
+The [Data Enablement Architecture RFC](../../docs/architecture/data-enablement.md) is the single source of truth for the logical layers, lifecycle states, domain profiles, and design-pattern guidance (sections 5, 7, 14, and 15). Apply those concepts as modules/functions/jobs/services only where the target requires them; do not duplicate the RFC here or turn logical layers into mandatory services. Preserve the target's actual adoption level, domain semantics, explicit lifecycle transitions, and evidence boundaries.
 
 ## Phase 17 — Execute the repository change, not only the architecture proposal
 
@@ -440,17 +395,19 @@ When the target is a new repository or a new product whose data architecture has
 
 The new-repository deliverables are not a mandatory set of files. Produce only what the target's governance and product complexity justify. At minimum, the repository must have an explicit supported input boundary, a useful data-consuming workflow, a way to understand validation/qualification outcomes, privacy/rights handling, reproducible result context where needed, and a tested self-hosted onboarding path appropriate to its maturity.
 
-## Phase 19 — Domain adaptation patterns from portfolio pilots
+## Phase 19 — Domain adaptation patterns
 
-Use the following as examples of boundary preservation, not as implementation templates to copy:
+Use these as boundary checks, not reusable schemas or deployment templates:
 
-- **Forecasting / business time series:** qualify sales history separately from inventory, stockout, purchase-order, supplier lead-time, and replenishment capabilities. Keep observed retail/inventory evidence and global calibration claims independent from a customer's ability to import data.
-- **Audio / speech:** keep local user corpora distinct from public benchmarks, human-gold annotations, and natural-conversation evidence. Keep raw audio/transcripts private and network/provider egress disabled by default unless explicitly opted in.
-- **Network / delivery measurements:** imported measurements may support descriptive baselines only. They do not prove retry semantics, idempotency, failover, durability, capacity, or production SLOs.
-- **Health-adjacent sensors:** apply the target's privacy, consent, ethics, and rights gates before human-subject data. Synthetic or non-human replay is software evidence only, not physiological, clinical, safety, HIL, or scientific validation.
-- **Enterprise analytics:** separate local catalog import and technical queryability from semantic correctness, decision evidence, authentication, browser-session security, tenant isolation, and multi-replica guarantees.
+| Domain | Keep these evidence boundaries separate |
+|---|---|
+| Forecasting / business time series | Sales history; inventory/stockouts; purchase orders; supplier lead times; replenishment; global calibration claims. |
+| Audio / speech | User corpora; public benchmarks; human-gold labels; natural-conversation evidence. Keep raw audio/transcripts private and provider egress opt-in. |
+| Network / delivery | Imported measurements support descriptive baselines, not retry, idempotency, failover, durability, capacity, or production-SLO claims. |
+| Health-adjacent sensors | Apply consent, privacy, ethics, and rights gates. Synthetic/non-human replay is software evidence, not physiological, clinical, safety, HIL, or scientific validation. |
+| Enterprise analytics | Separate catalog import/queryability from semantic correctness, decision evidence, authentication, browser security, tenant isolation, and multi-replica guarantees. |
 
-Never copy a pilot's schema, package format, database, or runtime into another product without a separate domain decision.
+Never transfer a pilot's schema, package format, database, or runtime to another product without a separate domain decision.
 
 ## Phase 20 — Operational completion gate
 
@@ -473,4 +430,5 @@ Mark each item **not applicable** only with a short reason. Report the product's
 
 ## Consumer customization
 
-Before applying this Skill to a target repository, check for `agent-customizations/skills/data-enablement.md` at that target's repository root. If it exists, read it as an additive, target-specific extension. The canonical Bootstrap Skill remains the base contract. The extension may add product context, narrow scope, name local paths or commands, specify implementation preferences, and add acceptance criteria. It must not weaken canonical safety, privacy, security, authorization, evidence integrity, or target-local governance. On conflict, preserve the stronger control and report the conflict; do not edit the canonical Skill copy. Change this reusable procedure through a reviewed Bootstrap change; customize one consumer through its repository-owned extension file. Never put secrets in the extension.
+Before applying this Skill, check for `agent-customizations/skills/data-enablement.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+
