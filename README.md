@@ -91,6 +91,16 @@ Configure these independently in each destination. Never place credentials or ow
 
 For public-upstream Gateway operations, only verified public targets are eligible. Private targets must not send identifiers or operational data to a public Issue Inbox; use an appropriately private operator-controlled Gateway instance if central Gateway operations are needed.
 
+## Adopt an existing repository
+
+From a Bootstrap checkout with GitHub CLI authenticated, run a read-only adoption preview against a pinned Bootstrap commit. The destination repository does not need to be cloned:
+
+```bash
+make template-adopt TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA
+```
+
+This operation observes only the declared Bootstrap-managed candidate paths and the destination manifest at one resolved default-branch SHA. It never writes to the destination. Existing schema-v2 adopters are routed to the existing update workflow; supported legacy manifests are routed to migration; unknown or conflicting states fail closed. PR-based application is tracked separately in [#152](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/152). See the [adoption architecture](docs/architecture/bootstrap-adoption-architecture.md).
+
 ## Manifest lifecycle and shared baseline updates
 
 The manifest is versioned independently from the engineering policy. See [the v2 schema](bootstrap-manifest.schema.json), [the v1 migration schema](bootstrap-manifest-v1.schema.json), and [the observed snapshot schema](bootstrap-observed-state.schema.json).
