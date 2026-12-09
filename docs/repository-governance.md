@@ -11,6 +11,7 @@
 - PR aggregate gate: `.github/workflows/policy.yml`
 - Agent task authorization: `.github/agent-policy.json`
 - Agent task execution: `.github/workflows/agent-task.yml`
+- Template initialization: `.github/workflows/initialize-template.yml` and `scripts/github-repository-bootstrap/initialize-template-ci.sh`
 - Manifest state and source pins: [bootstrap-manifest.json](../bootstrap-manifest.json), [v2 schema](../bootstrap-manifest.schema.json), and [legacy v1 schema](../bootstrap-manifest-v1.schema.json), and [observed snapshot schema](../bootstrap-observed-state.schema.json)
 - Trust boundaries: [ecosystem-architecture.md](ecosystem-architecture.md)
 
@@ -26,24 +27,19 @@ Dataset readiness remains opt-in and advisory; it must never be added to the ord
 
 This repository's GitHub template flag is enabled. Create destinations through **Use this template → Create a new repository**. Choose either a Personal account or an Organization; Personal-owned repositories are fully supported and no Organization is required.
 
-After creation, clone the destination and run the initializer from its root:
+After creation, open the destination's **Actions** tab and run **Initialize template repository** from the default branch. The workflow validates the initiating human and repository context, runs a deterministic preview, creates/reuses an initialization Issue, and opens an issue-linked PR from a dedicated branch. It never pushes to the default branch and requires no local clone, local `gh auth`, Gateway installation, or workstation package installation. Use `preview_only=true` to validate without creating an Issue, branch, or PR.
 
-```bash
-gh repo clone OWNER/NEW-REPOSITORY
-cd NEW-REPOSITORY
-bash scripts/github-repository-bootstrap/initialize-template.sh
-bash scripts/github-repository-bootstrap/initialize-template.sh --apply
-```
+The no-secret Actions path accepts only the Personal repository owner. The standard Actions token cannot verify arbitrary Organization admin collaborators; use the local initializer for an Organization-owned destination. That local path requires an authenticated human `User`, a non-fork destination, and `ADMIN` as the account's `viewerPermission`. GitHub Actions must be enabled in the destination; if PR creation is disabled, enable **Allow GitHub Actions to create and approve pull requests** and verify repository/Organization token policies. These settings are not copied from the template.
 
-The first invocation previews the changes. The apply invocation discovers the destination repository, default branch, and authenticated numeric user ID; sets that ID as the initial task-v1 trusted actor; updates repository identity and template provenance; and clears copied source verification evidence. It requires a human GitHub `User` with `ADMIN` viewer permission on a non-fork destination. The no-secret Actions path accepts only the Personal repository owner; Organization-owned destinations use the local initializer with an admin account because `GITHUB_TOKEN` cannot verify arbitrary admin collaborators. The script uses GitHub CLI authentication, Git, and Python 3; no third-party Python packages are installed.
+The initialization workflow has job-scoped `contents:write`, `issues:write`, and `pull-requests:write` permissions only. It checks out the destination's default branch, validates the real manifest schema through the shared core, and creates only an issue-linked initialization branch and PR. The workflow is idempotent: it previews before creating an Issue, reuses the open initialization Issue/branch/PR on retries, serializes concurrent runs, and exits without writes when the destination is already initialized. If permissions are unavailable, it reports the exact missing operation and preserves the branch/Issue for a safe retry. The workflow never needs a Gateway or central runner.
 
-Trusted actor IDs gate Task-v1 execution only. They do not restrict ordinary GitHub collaboration, agent-assisted development through normal PRs, or PR merging; those remain controlled by GitHub permissions and rulesets. Add/remove actors through a reviewed PR that updates `.github/agent-policy.json` and `bootstrap-manifest.json` together. The PR changing the allowlist must be authored by an account GitHub identifies with the `OWNER` author association; GitHub permissions and rulesets govern merge rights. Use unique numeric IDs, never usernames or bot identities.
+Trusted actor IDs gate Task-v1 execution only. They do not restrict ordinary GitHub collaboration, agent-assisted development through normal PRs, or PR merging; those remain controlled by GitHub permissions and rulesets. Add/remove actors through a reviewed PR that updates `.github/agent-policy.json` and `bootstrap-manifest.json` together. The PR author must have GitHub's `OWNER` association, or be the bot PR created by a successful owner-dispatched initialization workflow whose run ID, owner ID, workflow path, base branch, and exact base SHA are verified by the trusted base-branch validator. Use unique numeric IDs, never usernames or bot identities.
 
 Then replace project-specific README content and review the copied instructions, tests, and workflows. Enable/review Actions, allowed actions, and workflow token permissions. Run `bash scripts/github-repository-bootstrap/bootstrap.sh OWNER/NEW-REPOSITORY` in audit mode; apply settings only after the required PR gate has succeeded on the exact current PR-head SHA.
 
 GitHub copies repository files, not repository administration state. Each destination must independently configure rulesets, branch protection, Actions settings, secrets, variables, environments, App installations, collaborators, Projects, and external CI services. These are destination setup tasks, not Organization prerequisites.
 
-### Optional integrations
+## Optional integrations
 
 The baseline and target-local task-v1 workflow do not depend on Organization Projects or the central Gateway Issue Inbox. Organization Projects v2 (GH-018) is a separate, optional Gateway control-plane capability and is not installed or configured by this template. Central Gateway App-backed operations are also optional and require separate operator-owned configuration.
 

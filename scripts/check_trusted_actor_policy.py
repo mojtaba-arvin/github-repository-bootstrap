@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Require owner-authored, synchronized policy/manifest changes for Task-v1 actor allowlists."""
+"""Require owner-authored or owner-dispatched, synchronized Task-v1 actor allowlist changes."""
 from __future__ import annotations
 
 import base64
 import binascii
 import json
 import os
+import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -15,7 +17,10 @@ from typing import Any
 
 POLICY_PATH = ".github/agent-policy.json"
 MANIFEST_PATH = "bootstrap-manifest.json"
+INITIALIZER_WORKFLOW = ".github/workflows/initialize-template.yml"
 API = "https://api.github.com"
+BOT_LOGIN = "github-actions[bot]"
+BOT_RUN_MARKER = re.compile(r"<!--\s*bootstrap-initialization-run-id:([1-9][0-9]*)\s+actor-id:([1-9][0-9]*)\s*-->")
 
 
 def validate_actor_transition(
@@ -25,6 +30,7 @@ def validate_actor_transition(
     head_manifest: dict[str, Any],
     changed_paths: set[str],
     author_association: str | None,
+    bot_authorized: bool = False,
 ) -> bool:
     """Validate an actor-list transition; return False when no actor list changed."""
     base_policy_ids = base_policy.get("trusted_actor_ids")
@@ -38,8 +44,8 @@ def validate_actor_transition(
     required_paths = {POLICY_PATH, MANIFEST_PATH}
     if not required_paths.issubset(changed_paths):
         raise ValueError("trusted actor changes must update agent-policy.json and bootstrap-manifest.json together")
-    if author_association != "OWNER":
-        raise ValueError("only a verified repository OWNER may author a trusted actor allowlist change")
+    if author_association != "OWNER" and not bot_authorized:
+        raise ValueError("only a verified repository OWNER or owner-dispatched initialization bot may change trusted actors")
 
     for label, actor_ids in (
         ("base policy", base_policy_ids),
@@ -59,6 +65,50 @@ def validate_actor_transition(
     return True
 
 
+def validate_bot_initialization(
+    *,
+    author_login: str,
+    body: str,
+    run: dict[str, Any],
+    repository: str,
+    owner: dict[str, Any],
+    base_ref: str,
+    base_sha: str,
+) -> bool:
+    """Accept the Actions bot only when a successful owner-dispatched initializer created it."""
+    if not isinstance(run, dict) or not isinstance(owner, dict):
+        raise ValueError("attested workflow run or repository owner metadata is malformed")
+    if author_login != BOT_LOGIN:
+        raise ValueError("PR author is neither the repository owner nor the GitHub Actions bot")
+    marker = BOT_RUN_MARKER.search(body or "")
+    if not marker:
+        raise ValueError("bot initialization PR is missing its run/actor attestation marker")
+    run_id, actor_id = int(marker.group(1)), int(marker.group(2))
+    if type(owner.get("id")) is not int or owner.get("type") != "User" or owner["id"] != actor_id:
+        raise ValueError("bot initialization attestation does not identify the Personal repository owner")
+    if run.get("id") != run_id or run.get("event") != "workflow_dispatch":
+        raise ValueError("attested run is not the matching workflow_dispatch execution")
+    run_path = run.get("path")
+    if not isinstance(run_path, str) or run_path.split("@", 1)[0] != INITIALIZER_WORKFLOW:
+        raise ValueError("attested run did not execute the destination initialization workflow")
+    actor = run.get("actor")
+    if not isinstance(actor, dict) or actor.get("id") != actor_id:
+        raise ValueError("attested workflow run was not initiated by the verified repository owner")
+    owner_login = owner.get("login")
+    actor_login = actor.get("login")
+    if not isinstance(owner_login, str) or not isinstance(actor_login, str) or actor_login.casefold() != owner_login.casefold():
+        raise ValueError("attested workflow actor login does not match the repository owner")
+    run_repository = run.get("repository")
+    run_repository_name = run_repository.get("full_name") if isinstance(run_repository, dict) else None
+    if not isinstance(run_repository_name, str) or run_repository_name.casefold() != repository.casefold():
+        raise ValueError("attested workflow run belongs to a different repository")
+    if run.get("head_branch") != base_ref or run.get("head_sha") != base_sha:
+        raise ValueError("attested workflow run does not match the PR's exact base branch and SHA")
+    if run.get("status") != "completed" or run.get("conclusion") != "success":
+        raise ValueError("attested initialization workflow has not completed successfully")
+    return True
+
+
 def api_get(endpoint: str, token: str) -> Any:
     request = urllib.request.Request(
         f"{API}/{endpoint.lstrip('/')}",
@@ -70,6 +120,16 @@ def api_get(endpoint: str, token: str) -> Any:
     )
     with urllib.request.urlopen(request, timeout=20) as response:
         return json.load(response)
+
+
+def wait_for_workflow_run(repository: str, run_id: int, token: str) -> dict[str, Any]:
+    for attempt in range(30):
+        run = api_get(f"repos/{repository}/actions/runs/{run_id}", token)
+        if isinstance(run, dict) and run.get("status") == "completed":
+            return run
+        if attempt < 29:
+            time.sleep(2)
+    raise ValueError("owner-dispatched initialization run did not complete within 60 seconds")
 
 
 def fetch_file_json(repository: str, path: str, ref: str, token: str) -> dict[str, Any]:
@@ -131,6 +191,35 @@ def main() -> int:
         head_policy = fetch_file_json(head_repo, POLICY_PATH, head_sha, token)
         base_manifest = fetch_file_json(repository, MANIFEST_PATH, base_sha, token)
         head_manifest = fetch_file_json(head_repo, MANIFEST_PATH, head_sha, token)
+        actor_lists_changed = (
+            base_policy.get("trusted_actor_ids") != head_policy.get("trusted_actor_ids")
+            or base_manifest.get("identity", {}).get("trusted_actor_ids")
+            != head_manifest.get("identity", {}).get("trusted_actor_ids")
+        )
+        if not actor_lists_changed:
+            print("No Task-v1 actor allowlist values changed.")
+            return 0
+
+        bot_authorized = False
+        author = pr.get("user", {}).get("login", "")
+        author_association = pr.get("author_association")
+        if author_association != "OWNER":
+            body = pr.get("body") or ""
+            marker = BOT_RUN_MARKER.search(body)
+            if author != BOT_LOGIN or not marker:
+                raise ValueError("trusted actor changes require a repository OWNER-authored PR")
+            run_id = int(marker.group(1))
+            repository_data = api_get(f"repos/{repository}", token)
+            run = wait_for_workflow_run(repository, run_id, token)
+            bot_authorized = validate_bot_initialization(
+                author_login=author,
+                body=body,
+                run=run,
+                repository=repository,
+                owner=repository_data.get("owner", {}),
+                base_ref=base.get("ref", ""),
+                base_sha=base_sha,
+            )
 
         changed_actor_policy = validate_actor_transition(
             base_policy,
@@ -138,10 +227,11 @@ def main() -> int:
             base_manifest,
             head_manifest,
             changed,
-            pr.get("author_association"),
+            author_association,
+            bot_authorized,
         )
         if changed_actor_policy:
-            print("Verified synchronized Task-v1 actor allowlist change authored by repository owner.")
+            print("Verified synchronized Task-v1 actor allowlist change from an authorized owner path.")
         else:
             print("No Task-v1 actor allowlist values changed.")
         return 0

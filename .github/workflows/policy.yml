@@ -32,7 +32,7 @@ jobs:
       - name: Validate component SemVer and compatibility matrix
         run: python scripts/validate_component_compatibility.py
       - name: Parse canonical workflow templates
-        run: ruby -e "require 'yaml'; ARGV.each { |path| YAML.parse_file(path) }" .github/workflows/agent-task.yml .github/workflows/policy.yml
+        run: ruby -e "require 'yaml'; ARGV.each { |path| YAML.parse_file(path) }" .github/workflows/agent-task.yml .github/workflows/policy.yml .github/workflows/initialize-template.yml
 
   branch-name:
     name: Branch name
@@ -89,6 +89,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     steps:
       - name: Check out trusted base-branch validator
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

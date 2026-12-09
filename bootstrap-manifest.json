@@ -181,6 +181,16 @@
       "SECURITY.md": {
         "owner": "repository-owned",
         "sha256": "9ff1a3e1922a0496b183a329f232084c84ea59810f7d383d08c0c67e66277db4"
+      },
+      ".github/workflows/initialize-template.yml": {
+        "owner": "bootstrap-managed",
+        "sha256": "d59eb02bdd32b92004a5fe42065e888976b33f82d01bef81094c378c4eed0b63",
+        "source_path": ".github/workflows/initialize-template.yml"
+      },
+      "scripts/github-repository-bootstrap/initialize-template-ci.sh": {
+        "owner": "bootstrap-managed",
+        "sha256": "2ffa64667cea677d8e68807100a8a87cf36c236795bdf9ca7ecffa407b361f73",
+        "source_path": "scripts/github-repository-bootstrap/initialize-template-ci.sh"
       }
     }
   },
