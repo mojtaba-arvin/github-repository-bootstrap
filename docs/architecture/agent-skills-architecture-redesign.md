@@ -86,6 +86,8 @@ Host discovery references:
 - [GitHub Copilot Skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills)
 - [OpenAI Build Skills](https://learn.chatgpt.com/docs/build-skills)
 
+The first-pass inventory and overlap analysis is recorded separately in [Initial Agent Skills Inventory and Architecture Audit](agent-skills-audit-initial-findings.md). It is deliberately provisional until the representative trigger/composition evaluation is complete.
+
 ## Explicit non-decisions
 
 This ADR does not yet freeze:
