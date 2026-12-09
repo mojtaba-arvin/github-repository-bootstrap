@@ -143,6 +143,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
     def test_composite_plan_merges_disjoint_bootstrap_and_gateway_paths(self):
         bootstrap = copy.deepcopy(self.plan)
         gateway = copy.deepcopy(self.plan)
+        gateway["preserved_destination_paths"] = []
         gateway["operations"] = [{
             "path": ".github/agent-gateway.json",
             "action": "create",
@@ -179,6 +180,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
     def test_composite_plan_blocks_bootstrap_gateway_path_overlap(self):
         bootstrap = copy.deepcopy(self.plan)
         gateway = copy.deepcopy(self.plan)
+        gateway["preserved_destination_paths"] = []
         gateway["operations"] = [{
             "path": ".agents/skills/a/SKILL.md",
             "action": "create",
