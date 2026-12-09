@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from hash_validation import verified_sha256
-from adoption_reconciliation import GATEWAY_CAPABILITIES_BASE_COMMIT, GATEWAY_CAPABILITIES_BASE_SHA256, GATEWAY_CAPABILITIES_MIGRATION_ID, reconcile_file
+from adoption_reconciliation import GATEWAY_CAPABILITY_BASES, reconcile_file
 import base64
 import json
 import re
@@ -282,6 +282,60 @@ def combine_composite_plan(
     }
 
 
+def select_gateway_capability_base(
+    *,
+    gateway_source: dict[str, Any],
+    destination_files: dict[str, bytes],
+    capability_bases: dict[str, bytes],
+) -> tuple[bytes | None, str | None]:
+    """Select a historical capability base from the destination's immutable Gateway lock."""
+    existing_capability = destination_files.get(".github/agent-capabilities.md")
+    existing_lock = destination_files.get(".github/agent-gateway-skill.json")
+    if existing_lock is None:
+        if existing_capability is not None:
+            raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: capability document exists without its immutable Skill lock")
+        candidate = gateway_source.get("commit")
+        if candidate in capability_bases:
+            return capability_bases[candidate], candidate
+        return None, candidate if isinstance(candidate, str) else None
+
+    try:
+        lock = json.loads(existing_lock.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination Skill lock is invalid") from exc
+    lock_source = lock.get("source") if isinstance(lock, dict) else None
+    base_commit = lock_source.get("ref") if isinstance(lock_source, dict) else None
+    if not isinstance(base_commit, str) or not SHA_RE.fullmatch(base_commit):
+        raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination Skill lock has no immutable source ref")
+
+    locator_bytes = destination_files.get(".github/agent-gateway.json")
+    if locator_bytes is None:
+        raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination Skill lock has no matching Gateway locator")
+    try:
+        locator = json.loads(locator_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination Gateway locator is invalid") from exc
+    if (
+        not isinstance(locator, dict)
+        or locator.get("gateway_repository") != gateway_source.get("repository")
+        or locator.get("gateway_ref") != base_commit
+        or locator.get("gateway_repository_id") != gateway_source.get("repository_id")
+        or locator.get("gateway_app_id") != gateway_source.get("app_id")
+        or locator.get("gateway_visibility") != gateway_source.get("visibility")
+        or lock_source.get("repository_config") != ".github/agent-gateway.json"
+        or lock_source.get("repository_field") != "gateway_repository"
+        or lock_source.get("ref_field") != "gateway_ref"
+        or lock_source.get("path") != "skills/github-agent-gateway/SKILL.md"
+    ):
+        raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination locator and Skill lock disagree")
+
+    if base_commit == gateway_source.get("commit"):
+        return capability_bases.get(base_commit), base_commit
+    if base_commit not in capability_bases:
+        raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination Gateway ref has no verified immutable migration base")
+    return capability_bases[base_commit], base_commit
+
+
 def build_gateway_child_plan(
     *,
     child_result: dict[str, Any],
@@ -291,7 +345,8 @@ def build_gateway_child_plan(
     gateway_source: dict[str, str],
     destination_files: dict[str, bytes],
     destination_modes: dict[str, str],
-    capability_base: bytes,
+    capability_base: bytes | None,
+    capability_base_commit: str | None,
 ) -> dict[str, Any]:
     """Validate Gateway's read-only BOOTSTRAP_CHILD response and normalize it for composition."""
     _require(target_repository, isinstance(target_repository, str) and REPOSITORY_RE.fullmatch(target_repository), "target repository must be owner/name")
@@ -391,10 +446,15 @@ def build_gateway_child_plan(
         and lock.get("version") == gateway_source["version"]
         and lock_source.get("path") == "skills/github-agent-gateway/SKILL.md",
         "Gateway Skill lock does not match the pinned source identity")
-    _require(capability_base, isinstance(capability_base, bytes)
-        and verified_sha256(capability_base) == GATEWAY_CAPABILITIES_BASE_SHA256
-        and gateway_source["commit"] == GATEWAY_CAPABILITIES_BASE_COMMIT,
-        "Gateway capability migration base is not the registered immutable revision")
+    base_metadata = GATEWAY_CAPABILITY_BASES.get(capability_base_commit) if capability_base_commit else None
+    if capability_base is not None:
+        _require(capability_base, isinstance(capability_base, bytes)
+            and base_metadata is not None
+            and verified_sha256(capability_base) == base_metadata["sha256"],
+            "Gateway capability migration base is not a registered immutable revision")
+    else:
+        _require(capability_base_commit, capability_base_commit is None or capability_base_commit == gateway_source["commit"],
+            "Gateway capability migration base ref is invalid")
     capability_text = decoded[".github/agent-capabilities.md"][0].decode("utf-8")
     heading = "## Required operation routing — do not stop at Connector capability gaps"
     heading_index = capability_text.find(heading)
@@ -416,7 +476,7 @@ def build_gateway_child_plan(
             "expected_sha256": source_sha, "actual_sha256": source_sha})
         existing = destination_files.get(path)
         existing_mode = destination_modes.get(path)
-        migration_id = GATEWAY_CAPABILITIES_MIGRATION_ID if path == ".github/agent-capabilities.md" else None
+        migration_id = base_metadata["migration_id"] if path == ".github/agent-capabilities.md" and base_metadata else None
         after_content = content
         action = "create"
         if existing is None:
@@ -445,28 +505,48 @@ def build_gateway_child_plan(
                     "code": None, "expected_sha256": source_sha, "actual_sha256": source_sha,
                     "mode": existing_mode, "planned_sha256": source_sha, "planned_mode": mode})
         elif path == ".github/agent-capabilities.md":
-            merged = reconcile_file(path=path, source=content, source_mode=mode,
-                destination=existing, destination_mode=existing_mode, base=capability_base,
-                rule={"version": 1, "migration_id": migration_id,
-                    "base_sha256": GATEWAY_CAPABILITIES_BASE_SHA256})
-            if merged.get("status") != "READY" or "content" not in merged:
-                conflicts.append({"path": path, "reason": merged.get("reason", merged.get("kind", "THREE_WAY_CONFLICT")),
-                    "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
-                destination_verification.append({"path": path, "status": "BLOCKED",
-                    "code": merged.get("reason", merged.get("kind")), "expected_sha256": source_sha,
-                    "actual_sha256": verified_sha256(existing), "mode": existing_mode})
+            if capability_base is None:
+                if capability_base_commit == gateway_source["commit"]:
+                    after_content = existing
+                    reconciliation_evidence.append({
+                        "path": path, "version": 1, "migration_id": "gateway-capabilities-current-source-v1",
+                        "owner": "externally-managed", "before_sha256": verified_sha256(existing),
+                        "after_sha256": verified_sha256(existing), "base_sha256": source_sha,
+                        "base_source_commit": gateway_source["commit"],
+                        "reason": "destination is already pinned to this exact Gateway source; preserve local capability changes",
+                    })
+                    destination_verification.append({"path": path, "status": "PRESERVED_CUSTOMIZATION",
+                        "code": None, "expected_sha256": source_sha, "actual_sha256": verified_sha256(existing),
+                        "planned_sha256": verified_sha256(existing), "mode": existing_mode, "planned_mode": existing_mode})
+                else:
+                    conflicts.append({"path": path, "reason": "GATEWAY_CAPABILITY_BASE_UNKNOWN",
+                        "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
+                    destination_verification.append({"path": path, "status": "BLOCKED",
+                        "code": "GATEWAY_CAPABILITY_BASE_UNKNOWN", "expected_sha256": source_sha,
+                        "actual_sha256": verified_sha256(existing), "mode": existing_mode})
             else:
-                after_content = merged["content"]
-                reconciliation_evidence.append({key: value for key, value in merged.items() if key != "content"}
-                    | {"owner": "externally-managed",
-                       "reason": "append only the pinned Gateway routing section; preserve all existing capability content"})
-                if after_content != existing:
-                    operations.append({"path": path, "source_path": source_path, "mode": mode,
-                        "sha256": verified_sha256(after_content), "action": "replace",
-                        "content_base64": base64.b64encode(after_content).decode("ascii"), "owner": "externally-managed"})
-                destination_verification.append({"path": path, "status": "THREE_WAY_MERGED" if after_content != existing else "PRESERVED_CUSTOMIZATION",
-                    "code": None, "expected_sha256": source_sha, "actual_sha256": verified_sha256(existing),
-                    "planned_sha256": verified_sha256(after_content), "mode": existing_mode, "planned_mode": mode})
+                base_sha = base_metadata["sha256"]
+                merged = reconcile_file(path=path, source=content, source_mode=mode,
+                    destination=existing, destination_mode=existing_mode, base=capability_base,
+                    rule={"version": 1, "migration_id": migration_id, "base_sha256": base_sha})
+                if merged.get("status") != "READY" or "content" not in merged:
+                    conflicts.append({"path": path, "reason": merged.get("reason", merged.get("kind", "THREE_WAY_CONFLICT")),
+                        "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
+                    destination_verification.append({"path": path, "status": "BLOCKED",
+                        "code": merged.get("reason", merged.get("kind")), "expected_sha256": source_sha,
+                        "actual_sha256": verified_sha256(existing), "mode": existing_mode})
+                else:
+                    after_content = merged["content"]
+                    reconciliation_evidence.append({key: value for key, value in merged.items() if key != "content"}
+                        | {"owner": "externally-managed", "base_source_commit": capability_base_commit,
+                           "reason": "append only the pinned Gateway routing section; preserve all existing capability content"})
+                    if after_content != existing:
+                        operations.append({"path": path, "source_path": source_path, "mode": mode,
+                            "sha256": verified_sha256(after_content), "action": "replace",
+                            "content_base64": base64.b64encode(after_content).decode("ascii"), "owner": "externally-managed"})
+                    destination_verification.append({"path": path, "status": "THREE_WAY_MERGED" if after_content != existing else "PRESERVED_CUSTOMIZATION",
+                        "code": None, "expected_sha256": source_sha, "actual_sha256": verified_sha256(existing),
+                        "planned_sha256": verified_sha256(after_content), "mode": existing_mode, "planned_mode": mode})
         else:
             conflicts.append({"path": path, "reason": "GATEWAY_OWNED_DESTINATION_CUSTOMIZED",
                 "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
