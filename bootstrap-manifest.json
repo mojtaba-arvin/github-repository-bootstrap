@@ -267,7 +267,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "f141e1572128036423b32f98d7c28d7ee21b8e416aaff03cb61ef4e6395b9d4e"
+        "sha256": "04b7941f2c777118f31d01479aa7358f48571d9ad12ca7d0c4e40fce044d46e1"
       },
       ".agents/skills/actions-policy-blocker-remediation/SKILL.md": {
         "owner": "bootstrap-managed",
