@@ -59,6 +59,18 @@ class PreviewAuditTests(unittest.TestCase):
         self.assertEqual(first["file_decisions"][0]["decision"], "ADD")
         self.assertEqual(first["preview_report"]["file_changes"][0]["after_sha256"], digest(b"bootstrap content"))
 
+    def test_plan_id_binds_package_integrity_validation_evidence(self):
+        first_plan = self.make_plan()
+        first_plan["package_integrity_validation"] = {
+            "status": "READY", "diagnostics": [], "packages": [{"package": "demo", "included_paths": ["a.md"]}]
+        }
+        second_plan = self.make_plan()
+        second_plan["package_integrity_validation"] = {
+            "status": "BLOCKED", "diagnostics": [{"code": "PACKAGE_FILE_MISSING", "target": "a.md"}],
+            "packages": [{"package": "demo", "included_paths": ["a.md"]}]
+        }
+        self.assertNotEqual(finalize_preview(first_plan)["plan_id"], finalize_preview(second_plan)["plan_id"])
+
     def test_plan_id_changes_when_destination_identity_changes(self):
         first = finalize_preview(self.make_plan())
         changed = self.make_plan()
@@ -153,6 +165,8 @@ class PreviewAuditTests(unittest.TestCase):
         with patch("adoption.inspect_adoption", return_value={
             "status": "READY", "plan_id": "a" * 64, "default_branch": "main", "destination_base_sha": "b" * 40,
         }), patch.object(adoption_apply, "source_bundle", return_value=({}, selected, {}, {}, {}, {}, {})), \
+             patch.object(adoption_apply, "load_package_contract", return_value=({}, set())), \
+             patch.object(adoption_apply, "validate_adoption_package", return_value={"status": "READY", "diagnostics": []}), \
              patch.object(adoption_apply, "repository_snapshot", return_value={
                  "defaultBranchRef": {"name": "main", "target": {"oid": "b" * 40}}
              }), patch.object(adoption_apply, "tree_map", return_value=("t" * 40, {})), \

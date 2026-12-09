@@ -84,3 +84,28 @@ Existing schema-v2 manifests remain valid and retain their current ownership sem
 - The schema rejects malformed contract structure and unsafe path forms.
 - The contract has no side effects and does not change existing adoption behavior.
 - Later enforcement evaluates the final installed filesystem for every supported profile and distributable Skill.
+
+
+## Enforced Preview and Apply behavior
+
+The source validator is `scripts/github-repository-bootstrap/validate_package_integrity.py`; the production package declaration is `package-integrity.json`. Source CI validates the complete distributable package without network access.
+
+Adoption Preview loads the package contract from the exact pinned source checkout, resolves its dependency closure, and reads only those dependency paths plus the existing bounded managed-path snapshot from the destination base SHA. It evaluates a virtual final filesystem composed of:
+
+- Package members and Bootstrap-managed dependency paths that the plan will install.
+- Explicit dependencies already present as regular readable files in the destination snapshot.
+- No source-only dependency that is absent from the actual install operation set.
+
+A destination dependency that is a symlink, gitlink, directory, unreadable blob, or otherwise not a regular file is rejected. A required dependency missing from both the install set and destination snapshot blocks Preview. Markdown link and anchor diagnostics are included in the plan and therefore affect the canonical `plan_id`.
+
+Apply repeats the package validation after re-reading the exact destination base SHA and rebuilding the adoption plan. It does not rely only on the earlier Preview's validation result. If the second package validation is blocked, or if the resulting plan digest differs, Apply returns without creating an issue, branch, commit, or pull request.
+
+The Preview report includes package-integrity status and diagnostics. The validator implementation, production package contract, and schema are included in the tool identity digest, so changing validation logic or the dependency declaration changes the plan identity.
+
+## Ownership and distribution example
+
+The package contract declares that a file is required for a distributable Skill. The destination manifest independently declares whether Bootstrap may install and update that file. For a required path dependency:
+
+- If its owner is `bootstrap-managed`, the adoption plan may install it and the validator checks the planned install bytes.
+- If its owner is repository-owned or otherwise not Bootstrap-managed, the destination must already contain a compatible regular file.
+- Package membership never changes ownership and never authorizes overwriting a destination-owned file.

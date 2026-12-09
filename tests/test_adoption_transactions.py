@@ -63,7 +63,7 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
             "defaultBranchRef": {"name": "main", "target": {"oid": self.base_sha}},
         }
 
-    def run_preview(self, destination_tree):
+    def run_preview(self, destination_tree, package_report=None):
         with (
             patch("template_update.verify_source_checkout") as verify,
             patch("template_update.resolve_commit"),
@@ -73,6 +73,8 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
                 side_effect=lambda root, entry, cache: self.payloads[entry["path"]],
             ),
             patch("template_update.validate_contract"),
+            patch("adoption.load_package_contract", return_value=({}, {self.path})),
+            patch("adoption.validate_adoption_package", return_value=package_report or {"status": "READY", "diagnostics": []}),
             patch("template_update.repository_snapshot", return_value=self.target),
             patch("template_update.tree_map", return_value=("e" * 40, destination_tree)) as read_tree,
             patch("template_update.decode_blob") as decode,
@@ -103,6 +105,23 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
             item["reason"] == "DESTINATION_PARENT_NOT_DIRECTORY"
             for item in result["conflicts"]
         ))
+
+    def test_preview_blocks_missing_package_dependency_before_ready(self):
+        report = {
+            "status": "BLOCKED",
+            "diagnostics": [{
+                "code": "PACKAGE_FILE_MISSING",
+                "package": "demo-package",
+                "source": self.path,
+                "target": "docs/required.md",
+                "message": "required dependency missing",
+            }],
+        }
+        result, _, _, _ = self.run_preview({}, report)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["operations"], [])
+        self.assertEqual(result["package_integrity_validation"], report)
+        self.assertTrue(any(item["reason"] == "PACKAGE_FILE_MISSING" for item in result["conflicts"]))
 
     def test_preview_routes_a_valid_v2_manifest_to_existing_sync(self):
         existing = {
@@ -232,6 +251,8 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
                 "headRefOid": self.head_sha, "baseRefName": "main",
             }),
             patch("adoption_apply.decode_blob", side_effect=lambda repo, entry, cache: self.expected[entry["path"]]),
+            patch("adoption_apply.load_package_contract", return_value=({}, {self.skill_path})),
+            patch("adoption_apply.validate_adoption_package", return_value={"status": "READY", "diagnostics": []}),
         ]
         return patches
 
@@ -271,9 +292,31 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             raise AssertionError(f"unexpected GitHub API write: {endpoint}")
         return call
 
+    def test_apply_package_integrity_failure_stops_before_issue_or_git_writes(self):
+        patches = self.patch_apply()
+        patches[18] = patch("adoption_apply.validate_adoption_package", return_value={
+            "status": "BLOCKED",
+            "diagnostics": [{
+                "code": "PACKAGE_FILE_MISSING",
+                "package": "demo-package",
+                "source": self.skill_path,
+                "target": "docs/required.md",
+                "message": "required dependency missing",
+            }],
+        })
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
+            result = adoption_apply.create_adoption_pr(
+                self.repository, self.source_repository, self.source_sha, ROOT,
+                expected_plan_id="a" * 64,
+            )
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["operations"], [])
+        graphql_mock.assert_not_called()
+        api_mock.assert_not_called()
+
     def test_apply_creates_issue_linked_pr_and_verifies_exact_contents(self):
         patches = self.patch_apply()
-        with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16]:
+        with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
             )
@@ -289,7 +332,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
 
     def test_stale_destination_stops_before_issue_branch_or_pr_writes(self):
         patches = self.patch_apply(stale=True)
-        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16]:
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
             )
@@ -306,7 +349,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             ("e" * 40, self.verified_tree),
         ])
         patches[10] = patch("adoption_apply.graphql_open_pulls", return_value=[])
-        with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16]:
+        with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
             )
@@ -319,7 +362,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
 
     def test_exact_existing_branch_and_pr_are_reused_without_writes(self):
         patches = self.patch_apply(existing=True)
-        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13], patches[14] as api_mock, patches[15], patches[16]:
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13], patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
             )

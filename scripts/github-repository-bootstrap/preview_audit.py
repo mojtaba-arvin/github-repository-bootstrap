@@ -9,7 +9,7 @@ from typing import Any
 from adoption_contract import canonical_json_bytes
 from hash_validation import HASH_VALIDATION_VERSION, verification_metadata, verified_sha256
 
-TOOL_FILES = ("adoption.py", "adoption_apply.py", "adoption_contract.py", "hash_validation.py", "preview_audit.py")
+TOOL_FILES = ("adoption.py", "adoption_apply.py", "adoption_contract.py", "hash_validation.py", "preview_audit.py", "validate_package_integrity.py")
 
 
 @lru_cache(maxsize=1)
@@ -26,6 +26,8 @@ def _tool_identity() -> tuple[dict[str, str], dict[str, str]]:
     if not tool_version:
         raise ValueError("Bootstrap VERSION file is empty")
     tool_file_digests["VERSION"] = verified_sha256(version_file.read_bytes())
+    tool_file_digests["package-integrity.json"] = verified_sha256((repository_root / "package-integrity.json").read_bytes())
+    tool_file_digests["schemas/package-integrity-v1.schema.json"] = verified_sha256((repository_root / "schemas/package-integrity-v1.schema.json").read_bytes())
     tool_sha = verified_sha256(canonical_json_bytes(tool_file_digests))
     return (
         {"name": "github-repository-bootstrap", "version": tool_version, "sha256": tool_sha},
@@ -110,7 +112,7 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
     counts = {
         "match": sum(item["status"] == "MATCH" for item in decisions),
         "conflict": sum(item["status"] == "CONFLICT" for item in decisions),
-        "validation_error": 0,
+        "validation_error": sum(item.get("code") != "OPTIONAL_DEPENDENCY_MISSING" for item in plan.get("package_integrity_validation", {}).get("diagnostics", [])),
         "add": sum(item["decision"] == "ADD" for item in decisions),
         "noop": sum(item["decision"] == "NOOP" for item in decisions),
         "preserve": sum(item["decision"] == "PRESERVE" for item in decisions),
@@ -132,6 +134,7 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
             "status": "PASS",
         },
         "counts": counts,
+        "package_integrity": copy.deepcopy(plan.get("package_integrity_validation", {"status": "NOT_RUN", "diagnostics": []})),
         "file_changes": copy.deepcopy(decisions),
     }
     return plan

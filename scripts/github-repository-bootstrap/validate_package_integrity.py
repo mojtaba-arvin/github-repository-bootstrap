@@ -175,8 +175,12 @@ def validate_package(
     destination_root: Path | None = None,
     selected_packages: list[str] | None = None,
     install_paths: set[str] | None = None,
+    destination_files: dict[str, bytes] | None = None,
+    invalid_destination_paths: set[str] | None = None,
 ) -> dict[str, Any]:
     package_ids = selected_packages or [package["id"] for package in contract["packages"]]
+    destination_files = destination_files or {}
+    invalid_destination_paths = invalid_destination_paths or set()
     all_diagnostics: list[dict[str, Any]] = []
     reports = []
     by_id = {package["id"]: package for package in contract["packages"]}
@@ -205,8 +209,12 @@ def validate_package(
             source_file = source_root / path
             destination_file = destination_root / path if destination_root else None
             source_is_installable = install_paths is None or path in members or path in install_paths
-            if source_is_installable and source_file.is_file():
+            if path in invalid_destination_paths and not (source_is_installable and source_file.is_file()):
+                all_diagnostics.append(diagnostic("PACKAGE_FILE_UNSAFE", package_id, None, path, "destination dependency is not a regular readable file"))
+            elif source_is_installable and source_file.is_file():
                 available[path] = ("source", source_file.read_bytes())
+            elif path in destination_files:
+                available[path] = ("destination", destination_files[path])
             elif destination_file is not None and destination_file.is_file():
                 available[path] = ("destination", destination_file.read_bytes())
             elif path in optional_paths:
