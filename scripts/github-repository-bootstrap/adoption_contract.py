@@ -192,6 +192,10 @@ def combine_composite_plan(
     gateway_paths = path_set(gateway_plan)
     overlaps = sorted(bootstrap_paths & gateway_paths)
     conflicts = list(bootstrap_plan["conflicts"]) + list(gateway_plan["conflicts"])
+    if bootstrap_plan.get("status") != "READY" and not bootstrap_plan["conflicts"]:
+        conflicts.append({"path": "", "reason": "BOOTSTRAP_CHILD_PLAN_BLOCKED"})
+    if gateway_plan.get("status") != "READY" and not gateway_plan["conflicts"]:
+        conflicts.append({"path": "", "reason": "GATEWAY_CHILD_PLAN_BLOCKED"})
     conflicts.extend({
         "path": path,
         "reason": "BOOTSTRAP_GATEWAY_OWNERSHIP_OVERLAP",
