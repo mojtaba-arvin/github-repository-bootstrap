@@ -16,8 +16,9 @@ If an operation is not in the live catalog, report the exact gap and implement a
 
 - Status: `AVAILABLE_VERIFIED`
 - Gateway repository: `mojtaba-arvin/github-agent-gateway`
-- Pinned gateway commit: `5341146785be34cdf140892a7c965c1099321fc3`
-- Target policy: `.github/agent-policy.json`
+- Pinned gateway commit: `.github/agent-gateway.json` `gateway_ref`
+- Target policy: `.github/agent-policy.json` (actor/task allowlist)
+- Gateway source config: `.github/agent-gateway.json` (repository and immutable source pin)
 - Target workflow: `.github/workflows/agent-task.yml`
 - Enabled task types: `inspect`, `test`, `build`
 - Fixed scripts: `.github/agent-tasks/{inspect,test,build}.sh`
@@ -36,7 +37,7 @@ Router and CircleCI are optional capacity integrations. GitHub Actions remains t
 ## Verified evidence
 
 - `GATEWAY_REPOSITORY_READABLE`: verified
-- `GATEWAY_REF_PINNED`: verified at `5341146785be34cdf140892a7c965c1099321fc3`
+- `GATEWAY_REF_PINNED`: verified from `.github/agent-gateway.json` `gateway_ref`
 - `TARGET_POLICY_PRESENT`: verified
 - `TARGET_WORKFLOW_PRESENT`: verified; byte-for-byte identical to the canonical target template at the pinned Gateway revision
 - `TARGET_TASK_SCRIPTS_PRESENT`: verified for all three task types
