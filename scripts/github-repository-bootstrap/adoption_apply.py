@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import base64
 from hash_validation import HashValidationError, verified_sha256
 import json
 from pathlib import Path
@@ -384,11 +385,20 @@ def create_adoption_pr(
     applied_files: list[dict[str, Any]] = []
     for operation in plan["operations"]:
         source_path = operation["source_path"]
+        if "content_base64" in operation:
+            try:
+                operation_content = base64.b64decode(operation["content_base64"], validate=True)
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f"invalid planned reconciliation payload for {operation['path']}") from exc
+        else:
+            operation_content = source_files[source_path]
+        if sha256(operation_content, operation["path"]) != operation.get("sha256"):
+            raise ValueError(f"planned content digest mismatch for {operation['path']}")
         applied_files.append({
             "path": operation["path"],
-            "content": source_files[source_path],
+            "content": operation_content,
             "mode": operation["mode"],
-            "action": "create",
+            "action": operation.get("action", "create"),
         })
     if agents_plan["action"] != "noop":
         applied_files.append({
