@@ -21,7 +21,7 @@ MANIFEST_PATH = "bootstrap-manifest.json"
 INITIALIZER_WORKFLOW = ".github/workflows/initialize-template.yml"
 API = "https://api.github.com"
 BOT_LOGIN = "github-actions[bot]"
-BOT_RUN_MARKER = re.compile(r"<!--\s*bootstrap-initialization-run-id:([1-9][0-9]*)\s+actor-id:([1-9][0-9]*)\s*-->")
+BOT_RUN_MARKER = re.compile(r"<!--\s*bootstrap-initialization-run-id:([1-9][0-9]*)\s+permission-issue:([1-9][0-9]*)\s+dispatch-issue:([1-9][0-9]*)\s+request-id:([A-Za-z0-9][A-Za-z0-9._:-]{7,127})\s+actor-login:([A-Za-z0-9-]+)\s+actor-id:([1-9][0-9]*)\s*-->")
 
 
 def validate_actor_transition(
