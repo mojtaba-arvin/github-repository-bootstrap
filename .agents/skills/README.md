@@ -53,6 +53,12 @@ Repository guidance contains the minimum always-on GitHub routing invariants. Th
 |---|---|---|
 | [Repository Engineering Governance](repository-engineering-governance/SKILL.md) | An existing repository needs engineering-baseline adoption, governance/protection repair, contribution-control repair, or agent-operability remediation. | New-repository initialization, ordinary feature work, or a Gateway-owned change. |
 
+## Existing repository adoption
+
+| Skill | Trigger | Non-trigger |
+|---|---|---|
+| [Bootstrap Adoption](bootstrap-adoption/SKILL.md) | Add Bootstrap-managed capabilities to an existing repository through read-only Preview and a reviewed PR. | New template creation, schema-v2 routine updates, or standalone Skill installation. |
+
 ## Invocation, composition, and authority
 
 - Select Skills from their explicit task trigger, not keyword coincidence or catalog category.
