@@ -92,6 +92,15 @@ class GatewayInstallContractTests(unittest.TestCase):
         capabilities = (ROOT / ".github/agent-capabilities.md").read_text(encoding="utf-8")
         self.assertIn("GH-022", capabilities)
         self.assertIn("gateway.instance.qualify", capabilities)
+        for preserved in (
+            "Deployments: read",
+            "Contents: read",
+            "updated_at",
+            "config_sha256",
+            "Canonical Gateway lifecycle Skill",
+            "not from the list of direct GitHub Connector actions",
+        ):
+            self.assertIn(preserved, capabilities)
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-gateway.json"]["owner"], "externally-managed")
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-gateway-skill.json"]["owner"], "externally-managed")
         self.assertEqual(manifest["gateway"]["initialization_protocol"]["version"], 1)
