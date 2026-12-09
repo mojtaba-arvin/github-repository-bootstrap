@@ -6,7 +6,8 @@ This directory contains the public, portable engineering policy package. It is d
 
 - `engineering-policy.json`: machine-readable policy configuration and enforcement boundaries.
 - `engineering-policy.schema.json`: JSON Schema for the configuration.
-- `STANDARD.md`: human-readable requirements and interpretation guidance.
+- `STANDARD.md`: human-readable engineering requirements and interpretation guidance.
+- `ISSUE-LIFECYCLE.md`: actionable Issue creation, classification, capability preflight, lifecycle boundaries, blocker hygiene, and history-preserving disposition.
 
 ## Installation contract
 
