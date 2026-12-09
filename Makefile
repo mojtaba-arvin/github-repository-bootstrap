@@ -10,6 +10,7 @@ manifest-migrate:
 	python3 scripts/github-repository-bootstrap/manifest_state.py migrate --write
 
 # Requires gh auth with Contents:write, Issues:write, and Pull requests:write on the destination.
+# SOURCE_SHA must equal HEAD of this Bootstrap checkout; the updater verifies origin and ancestry.
 template-update:
 	@test -n "$(TARGET_REPOSITORY)" || (echo "Set TARGET_REPOSITORY=OWNER/REPOSITORY" >&2; exit 2)
 	@test -n "$(SOURCE_SHA)" || (echo "Set SOURCE_SHA to a full immutable Bootstrap commit SHA" >&2; exit 2)

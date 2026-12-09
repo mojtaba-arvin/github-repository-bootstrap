@@ -11,7 +11,6 @@ import re
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
-from urllib.parse import quote
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 SOURCE_REPOSITORY = "mojtaba-arvin/github-repository-bootstrap"
@@ -23,7 +22,10 @@ class GitHubAPIError(ValueError):
     pass
 
 
-def api(method: str, endpoint: str, payload: dict | None = None, *, missing_ok: bool = False):
+def api(method: str, endpoint: str, payload: dict | None = None):
+    """REST fallback restricted to Git Database writes needed to preserve file modes."""
+    if method != "POST" or not any(part in endpoint for part in ("/git/blobs", "/git/trees", "/git/commits", "/git/refs")):
+        raise ValueError("REST fallback is restricted to Git Database writes needed to preserve file modes")
     command = ["gh", "api", endpoint]
     body = None
     if method != "GET":
@@ -41,6 +43,113 @@ def api(method: str, endpoint: str, payload: dict | None = None, *, missing_ok: 
         return json.loads(result.stdout) if result.stdout.strip() else {}
     except json.JSONDecodeError as exc:
         raise GitHubAPIError("GitHub API returned invalid JSON") from exc
+
+
+
+def graphql(query: str, variables: dict) -> dict:
+    """Execute a bounded GitHub GraphQL operation through the authenticated CLI."""
+    payload = json.dumps({"query": query, "variables": variables}, separators=(",", ":"))
+    result = subprocess.run(["gh", "api", "graphql", "--input", "-"], input=payload, capture_output=True, text=True, check=False)
+    if result.returncode:
+        raise GitHubAPIError("GitHub GraphQL request failed; no success is assumed")
+    try:
+        response = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise GitHubAPIError("GitHub GraphQL returned invalid JSON") from exc
+    if response.get("errors"):
+        messages = "; ".join(str(item.get("message", "GraphQL error")) for item in response["errors"])
+        raise GitHubAPIError(f"GitHub GraphQL rejected the operation: {messages}")
+    data = response.get("data")
+    if not isinstance(data, dict):
+        raise GitHubAPIError("GitHub GraphQL response has no data object")
+    return data
+
+
+def repository_snapshot(repository: str) -> dict:
+    owner, name = repository.split("/", 1)
+    data = graphql(
+        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){id nameWithOwner isArchived defaultBranchRef{name target{oid}}}}",
+        {"owner": owner, "name": name},
+    )
+    snapshot = data.get("repository")
+    if not isinstance(snapshot, dict):
+        raise ValueError(f"repository is unavailable: {repository}")
+    return snapshot
+
+
+def graphql_commit(repository: str, expression: str) -> dict:
+    owner, name = repository.split("/", 1)
+    data = graphql(
+        "query($owner:String!,$name:String!,$expression:String!){repository(owner:$owner,name:$name){object(expression:$expression){... on Commit{oid tree{oid} parents(first:1){nodes{oid}}}}}}",
+        {"owner": owner, "name": name, "expression": expression},
+    )
+    commit = (data.get("repository") or {}).get("object")
+    if not isinstance(commit, dict) or not SHA_RE.fullmatch(str(commit.get("oid", ""))):
+        raise ValueError(f"commit object is unavailable: {repository}@{expression}")
+    return commit
+
+
+def graphql_ref(repository: str, qualified_name: str) -> dict | None:
+    owner, name = repository.split("/", 1)
+    data = graphql(
+        "query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){name target{oid ... on Commit{parents(first:1){nodes{oid}}}}}}}",
+        {"owner": owner, "name": name, "ref": qualified_name},
+    )
+    return (data.get("repository") or {}).get("ref")
+
+
+def graphql_tree_entries(repository: str, tree_oid: str) -> list[dict]:
+    owner, name = repository.split("/", 1)
+    data = graphql(
+        "query($owner:String!,$name:String!,$oid:GitObjectID!){repository(owner:$owner,name:$name){object(oid:$oid){... on Tree{entries{name mode type oid}}}}}",
+        {"owner": owner, "name": name, "oid": tree_oid},
+    )
+    tree = (data.get("repository") or {}).get("object")
+    if not isinstance(tree, dict) or not isinstance(tree.get("entries"), list):
+        raise ValueError("GitHub GraphQL did not return a complete tree")
+    return tree["entries"]
+
+
+def graphql_blob_text(repository: str, blob_oid: str) -> bytes:
+    owner, name = repository.split("/", 1)
+    data = graphql(
+        "query($owner:String!,$name:String!,$oid:GitObjectID!){repository(owner:$owner,name:$name){object(oid:$oid){... on Blob{text}}}}",
+        {"owner": owner, "name": name, "oid": blob_oid},
+    )
+    blob = (data.get("repository") or {}).get("object")
+    if not isinstance(blob, dict) or not isinstance(blob.get("text"), str):
+        raise ValueError("GitHub GraphQL did not return a UTF-8 text blob")
+    return blob["text"].encode("utf-8")
+
+
+def graphql_open_issues(repository: str, marker: str) -> list[dict]:
+    data = graphql(
+        "query($query:String!){search(query:$query,type:ISSUE,first:10){nodes{... on Issue{number body}}}}",
+        {"query": f"repo:{repository} is:issue is:open \"{marker}\""},
+    )
+    nodes = ((data.get("search") or {}).get("nodes") or [])
+    return [item for item in nodes if marker in (item.get("body") or "")]
+
+
+def graphql_open_pulls(repository: str, branch: str, base: str) -> list[dict]:
+    owner, name = repository.split("/", 1)
+    data = graphql(
+        "query($owner:String!,$name:String!,$head:String!,$base:String!){repository(owner:$owner,name:$name){pullRequests(first:100,states:OPEN,headRefName:$head,baseRefName:$base){nodes{number url body headRefName headRefOid baseRefName}}}}",
+        {"owner": owner, "name": name, "head": branch, "base": base},
+    )
+    return ((data.get("repository") or {}).get("pullRequests") or {}).get("nodes", [])
+
+
+def graphql_pull(repository: str, number: int) -> dict:
+    owner, name = repository.split("/", 1)
+    data = graphql(
+        "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){number url body headRefOid baseRefName headRefName}}}",
+        {"owner": owner, "name": name, "number": number},
+    )
+    pull = (data.get("repository") or {}).get("pullRequest")
+    if not isinstance(pull, dict):
+        raise ValueError("GitHub GraphQL could not read the created pull request")
+    return pull
 
 
 def valid_repository(value: str) -> bool:
@@ -199,11 +308,18 @@ def plan_update(
         }
 
     manifest_changed = updated_paths != dest_paths
-    if not changes and not manifest_changed:
+    provenance = {
+        "source_repository": source_repository,
+        "source_commit": source_commit,
+        "destination_base_sha": target_base_sha,
+    }
+    prior_applied = updated.get("applied_state", {})
+    if not changes and not manifest_changed and all(prior_applied.get(key) == value for key, value in provenance.items()):
         return {"status": "NOOP", "operations": [], "conflicts": [], "updated_manifest": updated}
 
     updated["applied_state"] = {
         "status": "APPLIED",
+        **provenance,
         "operations": [
             {
                 "path": item["path"],
@@ -225,33 +341,53 @@ def plan_update(
 def decode_blob(repository: str, entry: dict, cache: dict[str, bytes]) -> bytes:
     if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
         raise ValueError("managed source/destination entry is not a regular Git blob")
-    blob_sha = entry.get("sha")
-    if not isinstance(blob_sha, str) or not SHA_RE.fullmatch(blob_sha):
-        raise ValueError("Git tree returned an invalid blob SHA")
-    if blob_sha not in cache:
-        result = api("GET", f"repos/{repository}/git/blobs/{blob_sha}")
-        if result.get("encoding") != "base64" or not isinstance(result.get("content"), str):
-            raise ValueError("GitHub did not return a base64 Git blob")
-        try:
-            cache[blob_sha] = base64.b64decode(result["content"], validate=False)
-        except (ValueError, base64.binascii.Error) as exc:
-            raise ValueError("GitHub returned an invalid Git blob") from exc
-    return cache[blob_sha]
+    blob_oid = entry.get("oid") or entry.get("sha")
+    if not isinstance(blob_oid, str) or not SHA_RE.fullmatch(blob_oid):
+        raise ValueError("Git tree returned an invalid blob OID")
+    if blob_oid not in cache:
+        cache[blob_oid] = graphql_blob_text(repository, blob_oid)
+    return cache[blob_oid]
 
 
-def tree_map(repository: str, commit_sha: str) -> tuple[str, dict[str, dict]]:
-    commit = api("GET", f"repos/{repository}/git/commits/{commit_sha}")
-    tree_sha = commit.get("tree", {}).get("sha")
-    if not isinstance(tree_sha, str) or not SHA_RE.fullmatch(tree_sha):
-        raise ValueError("GitHub commit has no valid root tree")
-    tree = api("GET", f"repos/{repository}/git/trees/{tree_sha}?recursive=1")
-    if tree.get("truncated"):
-        raise ValueError("repository Git tree is truncated; refusing incomplete planning")
-    entries = {
-        item["path"]: item for item in tree.get("tree", [])
-        if isinstance(item, dict) and isinstance(item.get("path"), str)
-    }
-    return tree_sha, entries
+def tree_map(repository: str, commit_sha: str, paths: set[str] | None = None) -> tuple[str, dict[str, dict]]:
+    """Read only explicitly requested paths; never inventory an entire consumer repository."""
+    commit = graphql_commit(repository, commit_sha)
+    tree_oid = commit.get("tree", {}).get("oid")
+    if not isinstance(tree_oid, str) or not SHA_RE.fullmatch(tree_oid):
+        raise ValueError("GitHub GraphQL commit has no valid root tree")
+    if paths is None:
+        raise ValueError("tree_map requires an explicit bounded set of paths")
+    entries: dict[str, dict] = {}
+    directory_cache: dict[str, dict[str, dict]] = {}
+
+    def children(directory_oid: str) -> dict[str, dict]:
+        if directory_oid not in directory_cache:
+            mapped = {}
+            for item in graphql_tree_entries(repository, directory_oid):
+                name = item.get("name")
+                if not isinstance(name, str) or "/" in name or name in ("", ".", ".."):
+                    raise ValueError("GitHub GraphQL tree returned an unsafe path entry")
+                mapped[name] = {"name": name, "mode": item.get("mode"), "type": str(item.get("type", "")).lower(), "oid": item.get("oid")}
+            directory_cache[directory_oid] = mapped
+        return directory_cache[directory_oid]
+
+    for path in sorted(paths):
+        if not valid_relative_path(path):
+            raise ValueError(f"unsafe requested repository path: {path}")
+        parts = path.split("/")
+        directory_oid = tree_oid
+        prefix = ""
+        for index, part in enumerate(parts):
+            item = children(directory_oid).get(part)
+            if item is None:
+                break
+            prefix = f"{prefix}/{part}" if prefix else part
+            entries[prefix] = {"path": prefix, "mode": item["mode"], "type": item["type"], "oid": item["oid"]}
+            if index < len(parts) - 1:
+                if item["type"] != "tree" or not isinstance(item["oid"], str) or not SHA_RE.fullmatch(item["oid"]):
+                    break
+                directory_oid = item["oid"]
+    return tree_oid, entries
 
 
 def load_json_blob(repository: str, entries: dict[str, dict], path: str, cache: dict[str, bytes]) -> dict:
@@ -267,8 +403,8 @@ def load_json_blob(repository: str, entries: dict[str, dict], path: str, cache: 
 def resolve_commit(repository: str, commit_sha: str) -> dict:
     if not SHA_RE.fullmatch(commit_sha):
         raise ValueError("source revision must be an immutable full commit SHA, not a branch or tag")
-    commit = api("GET", f"repos/{repository}/commits/{commit_sha}")
-    if commit.get("sha") != commit_sha:
+    commit = graphql_commit(repository, commit_sha)
+    if commit.get("oid") != commit_sha:
         raise ValueError("GitHub did not resolve the exact requested source commit")
     return commit
 
@@ -356,11 +492,9 @@ def load_local_source_json(root: Path, entries: dict[str, dict], path: str, cach
 
 def open_update_issue(repository: str, source_commit: str, files: list[str]) -> int:
     marker = f"template-update-source:{source_commit}"
-    query = quote(f"repo:{repository} is:issue is:open \"{marker}\"", safe="")
-    results = api("GET", f"search/issues?q={query}")
-    for issue in results.get("items", []):
-        if marker in issue.get("body", ""):
-            return int(issue["number"])
+    existing = graphql_open_issues(repository, marker)
+    if existing:
+        return int(existing[0]["number"])
     body = (
         "This issue tracks a reviewed shared-template update.\n\n"
         f"- Source repository: {SOURCE_REPOSITORY}\n"
@@ -370,13 +504,15 @@ def open_update_issue(repository: str, source_commit: str, files: list[str]) -> 
         f"Machine correlation marker: `{marker}`\n"
         "The update is delivered only through a pull request; no default-branch write is performed."
     )
-    created = api("POST", f"repos/{repository}/issues", {
-        "title": f"[Template update] Apply baseline {source_commit[:12]}",
-        "body": body,
-    })
-    number = created.get("number")
+    snapshot = repository_snapshot(repository)
+    result = graphql(
+        "mutation($input:CreateIssueInput!){createIssue(input:$input){issue{number url}}}",
+        {"input": {"repositoryId": snapshot["id"], "title": f"[Template update] Apply baseline {source_commit[:12]}", "body": body}},
+    )
+    issue = (result.get("createIssue") or {}).get("issue") or {}
+    number = issue.get("number")
     if type(number) is not int:
-        raise ValueError("GitHub did not return the created tracking Issue number")
+        raise ValueError("GitHub GraphQL did not return the created tracking Issue number")
     return number
 
 
@@ -392,39 +528,26 @@ def create_update_pr(
         raise ValueError("the template source repository cannot be its own update destination")
 
     if source_root is None:
-        resolve_commit(source_repository, source_commit)
-        source_meta = api("GET", f"repos/{source_repository}")
-        source_default = source_meta.get("default_branch")
-        if not isinstance(source_default, str):
-            raise ValueError("source repository has no default branch")
-        comparison = api("GET", f"repos/{source_repository}/compare/{source_commit}...{quote(source_default, safe='')}")
-        if comparison.get("status") not in ("ahead", "identical"):
-            raise ValueError("source commit is not an ancestor of the source default branch")
-        source_tree_sha, source_tree = tree_map(source_repository, source_commit)
-        source_cache: dict[str, bytes] = {}
-        source_json = lambda path: load_json_blob(source_repository, source_tree, path, source_cache)
-        source_bytes = lambda entry, _path: decode_blob(source_repository, entry, source_cache)
-    else:
-        source_root = verify_source_checkout(Path(source_root), source_repository, source_commit)
-        source_meta = {"html_url": f"https://github.com/{source_repository}"}
-        source_tree_sha, source_tree = local_source_tree_map(source_root, source_commit)
-        source_cache = {}
-        source_json = lambda path: load_local_source_json(source_root, source_tree, path, source_cache)
-        source_bytes = lambda entry, _path: decode_local_source_blob(source_root, entry, source_cache)
+        source_root = ROOT
+    source_root = verify_source_checkout(Path(source_root), source_repository, source_commit)
+    source_meta = {"html_url": f"https://github.com/{source_repository}"}
+    source_tree_sha, source_tree = local_source_tree_map(source_root, source_commit)
+    source_cache: dict[str, bytes] = {}
+    source_json = lambda path: load_local_source_json(source_root, source_tree, path, source_cache)
+    source_bytes = lambda entry, _path: decode_local_source_blob(source_root, entry, source_cache)
 
-    target_meta = api("GET", f"repos/{repository}")
-    if target_meta.get("archived") or target_meta.get("disabled"):
+    target_meta = repository_snapshot(repository)
+    if target_meta.get("isArchived"):
         raise ValueError("destination repository is archived or disabled")
-    target_default = target_meta.get("default_branch")
+    target_default = (target_meta.get("defaultBranchRef") or {}).get("name")
     if not isinstance(target_default, str) or not target_default:
         raise ValueError("destination repository has no default branch")
-    target_head = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
-    target_base_sha = target_head.get("sha")
+    target_base_sha = ((target_meta.get("defaultBranchRef") or {}).get("target") or {}).get("oid")
     if not isinstance(target_base_sha, str) or not SHA_RE.fullmatch(target_base_sha):
         raise ValueError("destination default branch did not resolve to an immutable SHA")
 
-    _target_tree_sha, target_tree = tree_map(repository, target_base_sha)
     target_cache: dict[str, bytes] = {}
+    _target_tree_sha, target_tree = tree_map(repository, target_base_sha, {"bootstrap-manifest.json"})
     source_manifest = source_json("bootstrap-manifest.json")
     source_schema = source_json("bootstrap-manifest.schema.json")
     source_matrix = source_json("component-compatibility.json")
@@ -462,6 +585,7 @@ def create_update_pr(
             or target_manifest["desired_state"]["managed_paths"][path].get("owner") == "bootstrap-managed"
         )
     )
+    _target_tree_sha, target_tree = tree_map(repository, target_base_sha, paths_to_read | {"bootstrap-manifest.json"})
     for path in paths_to_read:
         entry = target_tree.get(path)
         if entry is not None:
@@ -515,36 +639,36 @@ def create_update_pr(
             "sha": blob_sha,
         })
 
-    latest_target = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
-    if not destination_head_is_current(target_base_sha, latest_target.get("sha")):
+    latest_target_ref = graphql_ref(repository, f"refs/heads/{target_default}")
+    latest_target_sha = ((latest_target_ref or {}).get("target") or {}).get("oid")
+    if not destination_head_is_current(target_base_sha, latest_target_sha):
         return {
             "status": "STALE_DESTINATION",
             "repository": repository,
             "expected_base_sha": target_base_sha,
-            "actual_base_sha": latest_target.get("sha"),
+            "actual_base_sha": latest_target_sha,
             "message": "Destination default branch moved during planning; no branch or pull request was created.",
         }
 
     issue_number = open_update_issue(repository, source_commit, changed_paths)
     branch_name = f"chore/issue-{issue_number}-template-update-{source_commit[:12]}"
-    ref_path = f"repos/{repository}/git/ref/heads/{quote(branch_name, safe='/')}"
-    existing_ref = api("GET", ref_path, missing_ok=True)
+    existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     new_commit_sha = None
 
     if existing_ref is not None:
-        new_commit_sha = existing_ref.get("object", {}).get("sha")
+        new_commit_sha = (existing_ref.get("target") or {}).get("oid")
         if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
             raise ValueError("existing update branch has no valid commit SHA")
-        existing_commit = api("GET", f"repos/{repository}/git/commits/{new_commit_sha}")
-        parents = existing_commit.get("parents", [])
-        parent_sha = parents[0].get("sha") if parents else None
+        existing_commit = graphql_commit(repository, new_commit_sha)
+        parents = (existing_commit.get("parents") or {}).get("nodes", [])
+        parent_sha = parents[0].get("oid") if parents else None
         if not destination_head_is_current(target_base_sha, parent_sha):
             return {
                 "status": "STALE_DESTINATION",
                 "repository": repository,
                 "message": "Existing update branch was created from a different destination base SHA; it was not changed.",
             }
-        _existing_tree_sha, existing_tree = tree_map(repository, new_commit_sha)
+        _existing_tree_sha, existing_tree = tree_map(repository, new_commit_sha, {item["path"] for item in blobs_to_write})
         existing_files = {}
         for item in blobs_to_write:
             entry = existing_tree.get(item["path"])
@@ -554,13 +678,13 @@ def create_update_pr(
         if not branch_content_matches_plan(parent_sha, target_base_sha, expected_files, existing_files):
             raise ValueError("existing update branch content differs from the deterministic update plan")
 
-        pulls = api("GET", f"repos/{repository}/pulls?state=open&head={quote(repository.split('/')[0] + ':' + branch_name, safe='')}")
-        for pull in pulls if isinstance(pulls, list) else []:
-            if pull.get("head", {}).get("ref") != branch_name:
+        pulls = graphql_open_pulls(repository, branch_name, target_default)
+        for pull in pulls:
+            if pull.get("headRefName") != branch_name:
                 continue
             if (
-                pull.get("head", {}).get("sha") != new_commit_sha
-                or pull.get("base", {}).get("ref") != target_default
+                pull.get("headRefOid") != new_commit_sha
+                or pull.get("baseRefName") != target_default
                 or source_commit not in pull.get("body", "")
             ):
                 raise ValueError("existing update PR does not match the verified branch, base, and source revision")
@@ -568,13 +692,13 @@ def create_update_pr(
                 "status": "EXISTING_PR",
                 "repository": repository,
                 "issue_number": issue_number,
-                "pull_request_url": pull.get("html_url"),
+                "pull_request_url": pull.get("url"),
                 "head_sha": new_commit_sha,
                 "verified_paths": [item["path"] for item in blobs_to_write],
             }
     else:
-        base_commit = api("GET", f"repos/{repository}/git/commits/{target_base_sha}")
-        base_tree_sha = base_commit.get("tree", {}).get("sha")
+        base_commit = graphql_commit(repository, target_base_sha)
+        base_tree_sha = base_commit.get("tree", {}).get("oid")
         new_tree = api("POST", f"repos/{repository}/git/trees", {
             "base_tree": base_tree_sha,
             "tree": tree_entries,
@@ -590,8 +714,9 @@ def create_update_pr(
         new_commit_sha = new_commit.get("sha")
         if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
             raise ValueError("GitHub did not return a valid update commit SHA")
-        latest_target = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
-        if latest_target.get("sha") != target_base_sha:
+        latest_target_ref = graphql_ref(repository, f"refs/heads/{target_default}")
+        latest_target_sha = ((latest_target_ref or {}).get("target") or {}).get("oid")
+        if latest_target_sha != target_base_sha:
             return {
                 "status": "STALE_DESTINATION",
                 "repository": repository,
@@ -604,8 +729,9 @@ def create_update_pr(
             "sha": new_commit_sha,
         })
 
-    latest_target = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
-    if latest_target.get("sha") != target_base_sha:
+    latest_target_ref = graphql_ref(repository, f"refs/heads/{target_default}")
+    latest_target_sha = ((latest_target_ref or {}).get("target") or {}).get("oid")
+    if latest_target_sha != target_base_sha:
         return {
             "status": "STALE_DESTINATION",
             "repository": repository,
@@ -625,18 +751,23 @@ def create_update_pr(
         "Review the changed files and destination CI before merging.\n\n"
         f"Closes #{issue_number}"
     )
-    pr = api("POST", f"repos/{repository}/pulls", {
-        "title": f"chore(template): update managed baseline ({source_commit[:12]})",
-        "head": branch_name,
-        "base": target_default,
-        "body": pr_body,
-    })
+    pr_result = graphql(
+        "mutation($input:CreatePullRequestInput!){createPullRequest(input:$input){pullRequest{number url headRefOid baseRefName}}}",
+        {"input": {
+            "repositoryId": repository_snapshot(repository)["id"],
+            "title": f"chore(template): update managed baseline ({source_commit[:12]})",
+            "headRefName": branch_name,
+            "baseRefName": target_default,
+            "body": pr_body,
+        }},
+    )
+    pr = (pr_result.get("createPullRequest") or {}).get("pullRequest") or {}
     pr_number = pr.get("number")
     if type(pr_number) is not int:
         raise ValueError("update branch was created but GitHub did not return a pull request number")
 
-    verified_pr = api("GET", f"repos/{repository}/pulls/{pr_number}")
-    if verified_pr.get("head", {}).get("sha") != new_commit_sha:
+    verified_pr = graphql_pull(repository, pr_number)
+    if verified_pr.get("headRefOid") != new_commit_sha:
         raise ValueError("pull request head changed before verification")
     verified_tree_sha, verified_tree = tree_map(repository, new_commit_sha)
     for item in blobs_to_write:
@@ -652,7 +783,7 @@ def create_update_pr(
         "repository": repository,
         "issue_number": issue_number,
         "pull_request_number": pr_number,
-        "pull_request_url": verified_pr.get("html_url"),
+        "pull_request_url": verified_pr.get("url"),
         "source_commit": source_commit,
         "target_base_sha": target_base_sha,
         "head_sha": new_commit_sha,
@@ -668,7 +799,8 @@ def main() -> int:
     parser.add_argument(
         "--source-root",
         type=Path,
-        help="Verified local Bootstrap Git checkout at source-sha (avoids cross-repository API reads)",
+        default=ROOT,
+        help="Bootstrap Git checkout whose HEAD is the requested immutable source SHA",
     )
     args = parser.parse_args()
     try:

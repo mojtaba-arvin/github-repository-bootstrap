@@ -91,10 +91,18 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertEqual(updated["desired_state"]["managed_paths"]["README.md"]["owner"], "repository-owned")
         self.assertEqual(updated["desired_state"]["managed_paths"]["scripts/owner-policy.sh"]["owner"], "owner-managed")
         self.assertEqual(updated["applied_state"]["status"], "APPLIED")
+        self.assertEqual(updated["applied_state"]["source_repository"], self.common["source_repository"])
+        self.assertEqual(updated["applied_state"]["source_commit"], self.common["source_commit"])
+        self.assertEqual(updated["applied_state"]["destination_base_sha"], self.common["target_base_sha"])
 
     def test_already_current_file_is_noop(self):
         destination = copy.deepcopy(self.destination)
         destination["desired_state"]["managed_paths"][self.path]["sha256"] = digest(self.new)
+        destination["applied_state"].update({
+            "source_repository": self.common["source_repository"],
+            "source_commit": self.common["source_commit"],
+            "destination_base_sha": self.common["target_base_sha"],
+        })
         result = plan_update(
             destination, self.source, {self.path: self.new}, {self.path: self.new},
             {self.path: "100644"}, {self.path: "100644"}, **self.common,
@@ -218,10 +226,17 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             validate_contract(MANIFEST, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, "other/repository")
 
     def test_moving_refs_are_rejected_before_github_api_access(self):
-        with patch("template_update.api") as mocked:
+        with patch("template_update.graphql") as mocked:
             with self.assertRaisesRegex(ValueError, "immutable full commit SHA"):
                 resolve_commit("owner/repository", "main")
             mocked.assert_not_called()
+
+    def test_updater_uses_graphql_for_reads_and_limits_rest_to_git_database_writes(self):
+        source = (ROOT / "scripts/github-repository-bootstrap/template_update.py").read_text(encoding="utf-8")
+        self.assertIn('["gh", "api", "graphql", "--input", "-"]', source)
+        self.assertNotIn('api("GET"', source)
+        self.assertIn("REST fallback is restricted to Git Database writes", source)
+        self.assertIn("tree_map requires an explicit bounded set of paths", source)
 
     def test_destination_head_must_match_the_planned_immutable_sha(self):
         self.assertTrue(destination_head_is_current("a" * 40, "a" * 40))
@@ -237,7 +252,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         }))
 
     def test_exact_sha_resolution_must_return_the_same_sha(self):
-        with patch("template_update.api", return_value={"sha": "c" * 40}):
+        with patch("template_update.graphql", return_value={"repository": {"object": {"oid": "c" * 40}}}):
             with self.assertRaisesRegex(ValueError, "exact requested source commit"):
                 resolve_commit("owner/repository", "a" * 40)
 

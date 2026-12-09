@@ -7,6 +7,20 @@
 - Do not add private prompts, private orchestration, or consumer-specific implementation details to these public Skills.
 - Preserve target-local governance and stronger controls when documenting portable guidance.
 
+
+### Shared Skill discovery and invocation
+
+The repository template includes the canonical public Skills under `skills/`. Do not rely on conversation memory, previously loaded prompts, or private tooling to discover them.
+
+1. Start with [`skills/README.md`](skills/README.md) to discover the current catalog and each Skill's invocation conditions.
+2. Before any GitHub read, write, workflow dispatch, or repository operation, load [`github-operation-routing`](skills/github-operation-routing/SKILL.md) and classify that action independently.
+3. Load [`engineering-standards`](skills/engineering-standards/SKILL.md) when defining or evaluating engineering requirements, Issues, PRs, architecture, provenance, security, or licensing. Do not load it for every routine edit.
+4. Load [`engineering-evidence`](skills/engineering-evidence/SKILL.md) when planning acceptance, making completion/test/release claims, or assembling traceability from requirement through implementation and verification. Do not require a separate evidence artifact for every trivial change.
+5. Load only the Skills relevant to the current task. A specialist may reference a shared Skill by its repository-relative path; it must not copy its content or create a competing local implementation.
+6. Treat the Skill files present at the checked-out Bootstrap commit as one immutable snapshot. Use the full 40-character Bootstrap source SHA and the manifest's per-file SHA-256 digests when recording or updating that snapshot. Never silently follow a floating `main` URL for a controlled update.
+
+The catalog is the discovery index; it does not mean all Skills execute on every task. Their invocation is conditional on the operation being performed.
+
 ## Repository contribution contract
 
 - Read `docs/branch-naming-policy.md`, `docs/commit-message-policy.md`, and `docs/repository-governance.md` before creating branches, commits, or pull requests.
