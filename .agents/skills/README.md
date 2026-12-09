@@ -61,7 +61,7 @@ This catalog is the discovery index for portable, reusable Skills maintained by 
 - Load only the Skill(s) whose trigger matches the current task. The catalog categories help discovery; they do not imply execution.
 - Routing is an action precondition for GitHub operations. Standards and Evidence are conditional engineering contracts, not mandatory steps in every task.
 - A Skill can be independently invoked. A parent orchestrator may delegate it only when its trigger and evidence justify that specialist.
-- Before applying a Skill to a consumer repository, check for the matching agent-customizations/skills/<skill-id>.md extension described in [the customization contract](../docs/architecture/skill-customization.md).
+- Before applying a Skill to a consumer repository, check for the matching agent-customizations/skills/<skill-id>.md extension described in [the customization contract](../../../docs/architecture/skill-customization.md).
 - Target-local governance and stronger controls remain authoritative.
 
 ## Versioning and compatibility
