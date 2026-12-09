@@ -225,22 +225,37 @@ def _open_adoption_issue(repository: str, source_commit: str, destination_sha: s
         return int(existing[0]["number"])
     snapshot = repository_snapshot(repository)
     body = (
-        "This Issue tracks the one-time adoption of Bootstrap-managed capabilities.\n\n"
-        f"- Source repository: mojtaba-arvin/github-repository-bootstrap\n"
-        f"- Immutable Bootstrap source commit: `{source_commit}`\n"
-        f"- Destination base SHA: `{destination_sha}`\n"
-        f"- Adoption profile: `{profile}`\n"
-        f"- Proposed paths: {len(paths)}\n"
-        f"- Paths: " + ", ".join(f"`{path}`" for path in paths) + "\n\n"
+        "## Goal\n"
+        "Adopt the verified Bootstrap-managed baseline through one reviewable, issue-linked pull request.\n\n"
+        "## Scope\n"
+        f"- Source repository: mojtaba-arvin/github-repository-bootstrap at `{source_commit}`.\n"
+        f"- Destination base SHA: `{destination_sha}`.\n"
+        f"- Adoption profile: `{profile}`.\n"
+        f"- Proposed paths: {len(paths)}.\n"
+        f"- Paths: " + ", ".join(f"`{path}`" for path in paths) + "\n"
+        "- Existing project-owned content is preserved; AGENTS.md integration is additive.\n"
+        "- No default-branch write or repository-settings change is performed.\n\n"
+        "## Acceptance\n"
+        "- The Gateway Preview is READY with zero conflicts.\n"
+        "- The Apply PR is based on the exact destination SHA and all managed paths pass read-back.\n"
+        "- The default branch remains unchanged until this PR is merged.\n\n"
         f"Machine correlation marker: `{marker}`\n"
-        "The adoption is delivered only through a pull request. No default-branch write is performed."
     )
+    labels = graphql(
+        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){labels(first:100){nodes{id name}}}}",
+        {"owner": repository.split("/", 1)[0], "name": repository.split("/", 1)[1]},
+    )
+    label_nodes = ((labels.get("repository") or {}).get("labels") or {}).get("nodes") or []
+    process_label = next((item.get("id") for item in label_nodes if item.get("name") == "kind:process"), None)
+    if not isinstance(process_label, str) or not process_label:
+        raise ValueError("destination repository is missing the required kind:process label")
     result = graphql(
         "mutation($input:CreateIssueInput!){createIssue(input:$input){issue{number url}}}",
         {"input": {
             "repositoryId": snapshot["id"],
             "title": f"[Bootstrap adoption] Add shared baseline ({source_commit[:12]})",
             "body": body,
+            "labelIds": [process_label],
         }},
     )
     issue = (result.get("createIssue") or {}).get("issue") or {}
@@ -624,7 +639,7 @@ def create_adoption_pr(
         "- No repository settings, secrets, rulesets, branch protections, collaborators, or App installations are changed.\n"
         "- No default-branch write or automatic merge is performed.\n\n"
         "Review the changed files and run the destination's required checks before merging.\n\n"
-        f"Issue: #{issue_number}\n"
+        f"Process issue: #{issue_number}\n"
         f"Closes #{issue_number}"
     )
     pr_result = graphql(

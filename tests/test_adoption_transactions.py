@@ -306,6 +306,8 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
 
     def graphql_side_effect(self):
         def call(query, variables):
+            if "labels(first:100)" in query:
+                return {"repository": {"labels": {"nodes": [{"id": "process-label-id", "name": "kind:process"}]}}}
             if "createIssue" in query:
                 return {"createIssue": {"issue": {"number": 321, "url": "https://github.com/example/legacy-project/issues/321"}}}
             if "createPullRequest" in query:
@@ -374,7 +376,11 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         self.assertEqual(commit_call.args[2]["author"], {"name": "Mojtaba Arvin", "email": "m.arvin@live.com"})
         self.assertEqual(commit_call.args[2]["committer"], {"name": "Mojtaba Arvin", "email": "m.arvin@live.com"})
         pr_call = next(call for call in graphql_mock.call_args_list if "createPullRequest" in call.args[0])
-        self.assertIn("Issue: #321", pr_call.args[1]["input"]["body"])
+        self.assertIn("Process issue: #321", pr_call.args[1]["input"]["body"])
+        issue_call = next(call for call in graphql_mock.call_args_list if "createIssue" in call.args[0])
+        self.assertEqual(issue_call.args[1]["input"]["labelIds"], ["process-label-id"])
+        self.assertIn("## Goal", issue_call.args[1]["input"]["body"])
+        self.assertIn("## Acceptance", issue_call.args[1]["input"]["body"])
 
     def test_stale_destination_stops_before_issue_branch_or_pr_writes(self):
         patches = self.patch_apply(stale=True)
