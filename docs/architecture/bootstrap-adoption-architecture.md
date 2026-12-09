@@ -46,7 +46,23 @@ Every path proposed by adoption receives an explicit destination ownership class
 
 A file is never considered Bootstrap-owned merely because its path matches a template path. Adoption must not silently take ownership of customized content. A local change to an already-managed file is a conflict, consistent with the existing updater.
 
-Existing AGENTS.md is repository-owned. Where it is valid UTF-8 and can be safely extended, the adoption PR may append one deterministic, clearly delimited discovery block that points to the Bootstrap Skill catalog. The original content is preserved byte-for-byte; an existing or altered marker, unsafe encoding, or ambiguous structure is a conflict. The file remains repository-owned after adoption and is never updated by the Bootstrap updater. If a safe additive extension cannot be produced, the plan reports the manual integration step instead of overwriting the file.
+AGENTS.md is repository-owned. If it is absent, the adoption PR creates a minimal additive entry point. If it exists and does not already point to the Skill catalog, the PR appends one deterministic, clearly delimited discovery block. Existing content is preserved byte-for-byte; an existing or altered marker, unsafe encoding, non-regular file, or ambiguous structure is a conflict. If it already references the catalog, no change is needed. The file remains repository-owned after adoption and is never updated by the Bootstrap updater.
+
+### Default adoption profile
+
+The first supported profile is `standard-agent`. It adopts the public Skill catalog and packages, engineering policy contracts, Skill customization references, the optional read-only Task-v1 workflow/scripts, and the shared template-update workflow. It does not copy every file from the template repository.
+
+The following template-creation and source-owner administration paths are explicitly excluded from the adopted baseline:
+
+- `.github/workflows/initialize-template.yml`
+- `scripts/github-repository-bootstrap/initialize-template-ci.sh`
+- `scripts/github-repository-bootstrap/initialize_template.py`
+- `scripts/github-repository-bootstrap/gateway_attestation.py`
+- `scripts/check_trusted_actor_policy.py`
+
+These paths are recorded as repository-owned in the generated destination manifest. This is an explicit opt-out: later template updates must not reinstall template-initialization machinery or owner-specific policy administration. The source template's required Gateway component metadata remains in the manifest compatibility contract, but the destination's top-level Gateway configuration is left empty/unconfigured. No Gateway App installation, credential, trust relationship, or settings change is implied.
+
+Task-v1 files are included as an optional read-only execution surface, but the generated policy and manifest trusted-actor lists remain empty. Task-v1 cannot authorize any actor until a destination owner separately opts in through a reviewed change that updates the two allowlists together.
 
 ### Manifest seeding
 
