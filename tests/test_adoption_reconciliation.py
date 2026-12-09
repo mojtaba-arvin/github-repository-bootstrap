@@ -151,7 +151,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
     def test_10_legacy_policy_rejects_unknown_task_types_instead_of_widening(self):
         base = (ROOT / "migration-bases/legacy-agent-policy-v1.json").read_bytes()
         source = (ROOT / ".github/agent-policy.json").read_bytes()
-        destination = b'{\n  "schema_version": 1,\n  "gateway_ref": "' + b"1" * 40 + b'",\n  "trusted_actor_ids": [6056661],\n  "enabled_task_types": ["shell"]\n}\n'
+        destination = b'{\n  "schema_version": 1,\n  "gateway_ref": "354fb3ceb133764a8842abcb1f9d8f0879bf51f9",\n  "trusted_actor_ids": [6056661],\n  "enabled_task_types": ["shell"]\n}\n'
         result = reconcile_file(path=".github/agent-policy.json", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule("legacy-agent-policy-v1", base))
