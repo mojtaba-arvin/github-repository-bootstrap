@@ -82,9 +82,9 @@ if [[ -n "$existing_pr" ]]; then
 fi
 
 if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-  git fetch origin "$branch"
+  git fetch origin "refs/heads/$branch:refs/remotes/origin/$branch"
   git switch --create "$branch" --track "origin/$branch"
-  git fetch origin "$DEFAULT_BRANCH"
+  git fetch origin "refs/heads/$DEFAULT_BRANCH:refs/remotes/origin/$DEFAULT_BRANCH"
   if ! git merge --no-edit "origin/$DEFAULT_BRANCH"; then
     echo "The existing initialization branch conflicts with the current default branch. Resolve or delete that stale branch, then rerun this workflow." >&2
     exit 1
