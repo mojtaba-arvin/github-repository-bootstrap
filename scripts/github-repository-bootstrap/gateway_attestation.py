@@ -126,9 +126,9 @@ def validate_attestation(
     if len(matching) != 1:
         raise ValueError("Gateway permission request must have exactly one correlated result comment")
     body = matching[0]
-    app_match = re.search(r"^Gateway App: ([A-Za-z0-9-]+)\\[bot\\]$", body, re.M)
+    app_match = re.search(r"^Gateway App: ([A-Za-z0-9-]+)[[]bot[]]$", body, re.M)
     run_match = re.search(
-        rf"^Workflow run: https://github\\.com/{re.escape(gateway_repository)}/actions/runs/([1-9][0-9]*)$",
+        rf"^Workflow run: https://github[.]com/{re.escape(gateway_repository)}/actions/runs/([1-9][0-9]*)$",
         body, re.M,
     )
     if not app_match or not run_match:
@@ -192,9 +192,9 @@ def verify_from_github(gateway_repository: str, issue_number: int, target_reposi
                 x["body"].startswith(RESULT_MARKER) and f"Request: {request_id}" in x["body"]]
     if len(matching) != 1:
         raise ValueError("Gateway permission result comment is not uniquely available")
-    app_match = re.search(r"^Gateway App: ([A-Za-z0-9-]+)\\[bot\\]$", matching[0], re.M)
+    app_match = re.search(r"^Gateway App: ([A-Za-z0-9-]+)[[]bot[]]$", matching[0], re.M)
     run_match = re.search(
-        rf"^Workflow run: https://github\\.com/{re.escape(gateway_repository)}/actions/runs/([1-9][0-9]*)$",
+        rf"^Workflow run: https://github[.]com/{re.escape(gateway_repository)}/actions/runs/([1-9][0-9]*)$",
         matching[0], re.M,
     )
     if not app_match or not run_match:
