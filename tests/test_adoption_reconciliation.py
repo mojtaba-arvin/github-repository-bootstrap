@@ -84,19 +84,19 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["migration_id"], "legacy-agent-workflow-v1")
 
     def test_05_customized_gateway_capabilities_receive_only_pinned_routing_section(self):
-        base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         source = base
         destination = b"# Existing project capability contract\\n\\nKeep every local operation and note.\\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
-            rule=self.rule("gateway-capabilities-v1", base))
+            rule=self.rule("gateway-capabilities-v2", base))
         self.assertEqual(result["status"], "READY")
         self.assertIn(b"Keep every local operation and note.", result["content"])
         self.assertIn(b"## Required operation routing", result["content"])
         self.assertIn(b"<!-- github-agent-gateway:required-operation-routing:start -->", result["content"])
         again = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=result["content"], destination_mode="100644", base=base,
-            rule=self.rule("gateway-capabilities-v1", base))
+            rule=self.rule("gateway-capabilities-v2", base))
         self.assertEqual(again["status"], "READY")
         self.assertEqual(again["content"], result["content"])
         self.assertTrue(again["already_present"])
@@ -113,7 +113,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(too_long["reason"], "AGENTS_LENGTH_LIMIT_EXCEEDED")
 
     def test_06b_exact_legacy_gateway_block_is_replaced_by_a_pointer_only(self):
-        source = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_text(encoding="utf-8")
+        source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_text(encoding="utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         block = source[source.index(heading):].rstrip()
         existing = ("# Repository instructions\\n" + block + "\\n").encode()
@@ -169,11 +169,11 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["reason"], "POLICY_DESTINATION_GATEWAY_PIN_UNRECOGNIZED")
 
     def test_11_gateway_routing_partial_markers_block(self):
-        base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         destination = b"# Local doc\\n<!-- github-agent-gateway:required-operation-routing:start -->\\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=base, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
-            rule=self.rule("gateway-capabilities-v1", base))
+            rule=self.rule("gateway-capabilities-v2", base))
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["reason"], "GATEWAY_ROUTING_MARKER_CONFLICT")
 
