@@ -57,3 +57,14 @@ The generic build task remains installed and enabled for ecosystem consistency, 
 - Reruns may execute scripts again; scripts must be idempotent.
 - Metadata administration and release publication are not installed as task-v1 capabilities.
 - GitHub repository protection/settings remain separate from Gateway execution verification.
+
+
+## Required central Gateway routing contract
+
+See [Gateway operation routing](../docs/gateway-operation-routing.md) for the executable ChatGPT/GitHub Connector procedure, privacy preflight, asynchronous result handling, and GH-005 request example.
+
+The task-v1 installation recorded above is **not** the central control plane. It cannot perform ref deletion, ruleset changes, repository metadata administration, or other privileged API mutations. Those operations use the operator-configured central Gateway Issue Inbox and its GitHub App. The Gateway is an Issue-based asynchronous workflow, not a native ChatGPT tool or MCP connection.
+
+Before an Inbox write, the agent must resolve the exact operator-configured `GATEWAY_REPOSITORY`, verify the actual visibility of both Gateway and target, confirm the target is installed in the App, and check the exact operation and required permissions in the live registry. Never guess a Gateway repository or send private/internal/unknown target metadata to a public Inbox. If the active GitHub integration cannot create/read Issues in the configured Inbox, report that transport blocker; do not claim Gateway execution or silently substitute a privileged direct mutation.
+
+GH-005 branch deletion is registered as `rest.refs.delete` and requires Contents:write, Administration:read, and Pull requests:read. It accepts `ref: heads/<branch>` and the full expected branch-head SHA; the Gateway rejects default/protected/ruleset-matched branches and branches referenced by open PRs, then verifies absence. GitHub does not provide atomic compare-and-delete, so this retains a documented external race window.
