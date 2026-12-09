@@ -1,16 +1,15 @@
 ---
+name: repository-governance-repair
+description: Audit and repair governance and agent-operability controls in an existing repository. Invoke for repository governance work, not new-repository initialization or ordinary feature work.
+---
+
+# Repository Governance Repair
 
 ## Invocation and applicability
 
 **Category:** Repository Governance & Agent Operability.  
 **Trigger:** When an existing repository's protection, contribution, permissions, agent-operability, or repository governance controls need an evidence-based audit or repair.  
 **Do not invoke:** New repository initialization, ordinary feature implementation, or Gateway-owned work that belongs to the Gateway Skill.
-
-name: repository-governance-repair
-description: Audit and repair governance and agent-operability controls in an existing repository. Invoke for repository governance work, not new-repository initialization or ordinary feature work.
----
-
-# Repository Governance Repair
 
 ## Mission and scope
 

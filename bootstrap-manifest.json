@@ -274,52 +274,52 @@
       "skills/issue-creation-decision/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": "skills/issue-creation-decision/SKILL.md",
-        "sha256": "5e31b2033efcabaa0cc953b1631442c8144d57bcef523df7e57647b56570430b"
+        "sha256": "1f2f23e02671d035965dede2f53a69ea8dcbaabbe79ccf76f48d536339c645fe"
       },
       "skills/dataset-readiness/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": "skills/dataset-readiness/SKILL.md",
-        "sha256": "0205b3252535ca3bcaec0393790097d1694eb24cde04cfa71eba838a6ebc2b44"
+        "sha256": "d77ead19e39cb79bcf068236ab64c98e47a1b62b1afec6ed0ee9dc7622c7b9ad"
       },
       "skills/data-enablement/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": "skills/data-enablement/SKILL.md",
-        "sha256": "b5dc048f8c7bd22a3882c6f3f53556f8d2619319963577eaed9f897f032b172e"
+        "sha256": "3bc0fe6c714b8e919ba57dbb8b83442daf207e574a9749883f577cd0affc83f3"
       },
       "skills/cli-data-efficiency/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": "skills/cli-data-efficiency/SKILL.md",
-        "sha256": "34d96d32542179a9fb8a58a32a6b5fb0060cb3c1e9a50ef8b43e11bf5ff1cdf5"
+        "sha256": "a72c0407cbf6ec10c69a13f3a731a0c38ba3de2226f41e46101a11a252ebb7b1"
       },
       "skills/prebuilt-image-external-acceptance/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": "skills/prebuilt-image-external-acceptance/SKILL.md",
-        "sha256": "80036470398590c6ecb441e898a8db80b8556ebc63a6c70eaf30868c80b5f827"
+        "sha256": "3b80e0e7e05513247aa6eeece6e916c943406b26fa7132d7b5b0376d1d6dfaa4"
       },
       "skills/actions-policy-blocker-remediation/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": "skills/actions-policy-blocker-remediation/SKILL.md",
-        "sha256": "3cbd5853f9c1c8daf1e232052193eeb64e4020c26155d237902c6bcf596c68a8"
+        "sha256": "2aca4967750685adb8ac7e766fb4e286516b80a2c498873274abca1e1de649ce"
       },
       "skills/commit-message-audit/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": "skills/commit-message-audit/SKILL.md",
-        "sha256": "bc2d5c180048f23db23035f87bbe14f5f0afe4d0204f97890d157872bc348580"
+        "sha256": "6ab76b67fb4012e2fd59841ca62ff1b363193fa4a7e492397f4fac0eb4b78661"
       },
       "skills/branch-policy-implementation/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": "skills/branch-policy-implementation/SKILL.md",
-        "sha256": "f41c9de80028046e5c9e57042423548b4854b9d4b26d4a0abfda19176fedd5b9"
+        "sha256": "f7ef720effb2d7cd8b339e90d151802db67b35ae872a1fd6553fdc889976085f"
       },
       "skills/repository-governance-repair/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": "skills/repository-governance-repair/SKILL.md",
-        "sha256": "831f2a5e6147ab75d925c990fb4421ef835e3117798b761c018d2404647d17e4"
+        "sha256": "a15bb968d26e26e5fb66d42b4a20c445d711411f396e5f2a3f410675daac113e"
       },
       "skills/apply-engineering-standards/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": "skills/apply-engineering-standards/SKILL.md",
-        "sha256": "8b9dd40cb077314792dd51e53eda1ba979545b6d6d0bdb183af8ae052ebf55ef"
+        "sha256": "46df137288f6c40d8ae7bc38e1376fc58c890b6610b6063f595e8ed6f8c58eb5"
       },
       "skills/data-enablement/ADOPTION-PLAN-TEMPLATE.md": {
         "owner": "bootstrap-managed",

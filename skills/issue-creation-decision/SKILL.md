@@ -1,16 +1,15 @@
 ---
+name: issue-creation-decision
+description: Decide whether proposed work warrants a GitHub Issue and create, split, retain, close, or defer backlog items only when justified. Invoke for explicit Issue/backlog disposition decisions, not routine implementation.
+---
+
+# Issue Creation Decision
 
 ## Invocation and applicability
 
 **Category:** Backlog & Issue Management.  
 **Trigger:** Before creating, splitting, retaining, closing, or deferring Issues, or when deciding whether proposed work belongs in the actionable backlog.  
 **Do not invoke:** Routine Issue comments/labels, implementation that does not change backlog disposition, or a request with no Issue decision.
-
-name: issue-creation-decision
-description: Decide whether proposed work warrants a GitHub Issue and create, split, retain, close, or defer backlog items only when justified. Invoke for explicit Issue/backlog disposition decisions, not routine implementation.
----
-
-# Issue Creation Decision
 
 ## Mission
 

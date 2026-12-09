@@ -1,16 +1,15 @@
 ---
+name: dataset-readiness
+description: Assess whether a named dataset is fit for a stated purpose across quality, provenance, rights, representativeness, and operational readiness. Invoke for dataset suitability decisions, not product ingestion architecture.
+---
+
+# Dataset Readiness
 
 ## Invocation and applicability
 
 **Category:** Data Quality & Readiness.  
 **Trigger:** When assessing whether a named dataset is suitable, sufficiently documented, lawful to use, representative, or operationally ready for a stated purpose.  
 **Do not invoke:** Product data-ingestion architecture, candidate-source discovery, or ordinary application data validation.
-
-name: dataset-readiness
-description: Assess whether a named dataset is fit for a stated purpose across quality, provenance, rights, representativeness, and operational readiness. Invoke for dataset suitability decisions, not product ingestion architecture.
----
-
-# Dataset Readiness
 
 ## Mission
 

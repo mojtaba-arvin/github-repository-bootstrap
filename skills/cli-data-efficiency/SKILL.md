@@ -1,16 +1,15 @@
 ---
+name: cli-data-efficiency
+description: Improve bounded, batched remote-data retrieval, caching, and terminal rendering in CLIs and data-backed interfaces. Invoke when the task has a data-view or rendering surface.
+---
+
+# CLI Data Efficiency
 
 ## Invocation and applicability
 
 **Category:** Developer Tooling & Data Access.  
 **Trigger:** For CLI/API dashboards, list/overview commands, remote-data refresh or caching, paginated data retrieval, GraphQL/REST loading, or terminal table rendering.  
 **Do not invoke:** General backend performance, non-data CLI commands, or tasks with no remote-data or tabular-output surface.
-
-name: cli-data-efficiency
-description: Improve bounded, batched remote-data retrieval, caching, and terminal rendering in CLIs and data-backed interfaces. Invoke when the task has a data-view or rendering surface.
----
-
-# CLI Data Efficiency
 
 ## Mission
 

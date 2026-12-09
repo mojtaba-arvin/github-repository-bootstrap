@@ -1,16 +1,15 @@
 ---
+name: actions-policy-blocker-remediation
+description: Diagnose and remediate proven GitHub Actions event-policy startup blockers without weakening workflow or repository security. Invoke only after evidence identifies event-policy rejection as the root cause.
+---
+
+# GitHub Actions Policy Blocker Remediation
 
 ## Invocation and applicability
 
 **Category:** GitHub Actions & CI Governance.  
 **Trigger:** When a reproducible GitHub Actions run is blocked before job execution by a repository/organization/enterprise event policy.  
 **Do not invoke:** A failing test, workflow syntax/runtime bug, missing secret, runner outage, quota exhaustion, or ordinary CI diagnosis without event-policy evidence.
-
-name: actions-policy-blocker-remediation
-description: Diagnose and remediate proven GitHub Actions event-policy startup blockers without weakening workflow or repository security. Invoke only after evidence identifies event-policy rejection as the root cause.
----
-
-# GitHub Actions Policy Blocker Remediation
 
 ## Mission and completion boundary
 

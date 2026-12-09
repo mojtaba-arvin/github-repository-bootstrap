@@ -1,16 +1,15 @@
 ---
+name: commit-message-audit
+description: Audit commit subjects and PR titles, remediate safe unmerged history, or implement target-adapted commit-message enforcement. Invoke for commit/PR-title policy work, not ordinary commit authoring.
+---
+
+# Commit Message Audit
 
 ## Invocation and applicability
 
 **Category:** Git & Change Governance.  
 **Trigger:** When asked to audit commit subjects/PR titles, remediate eligible unmerged messages, or implement commit-message and PR-title enforcement.  
 **Do not invoke:** Writing a single new commit message, general PR review, or changing shared/merged history without explicit authorization.
-
-name: commit-message-audit
-description: Audit commit subjects and PR titles, remediate safe unmerged history, or implement target-adapted commit-message enforcement. Invoke for commit/PR-title policy work, not ordinary commit authoring.
----
-
-# Commit Message Audit
 
 ## Purpose and invocation
 

@@ -1,16 +1,15 @@
 ---
+name: prebuilt-image-external-acceptance
+description: Design and validate self-contained, digest-pinned Docker/OCI deliverables and external-host acceptance. Invoke only when an external host or non-CI runtime claim is part of the deliverable.
+---
+
+# Prebuilt Image and External-Host Acceptance
 
 ## Invocation and applicability
 
 **Category:** Build, Packaging & External Acceptance.  
 **Trigger:** When a deliverable must be a self-contained Docker/OCI image for another host, or CI cannot establish a required external-host acceptance claim.  
 **Do not invoke:** Ordinary Dockerfile maintenance, CI-only container tests, or projects with no container deliverable or external-host acceptance requirement.
-
-name: prebuilt-image-external-acceptance
-description: Design and validate self-contained, digest-pinned Docker/OCI deliverables and external-host acceptance. Invoke only when an external host or non-CI runtime claim is part of the deliverable.
----
-
-# Prebuilt Image and External-Host Acceptance
 
 ## Mission
 

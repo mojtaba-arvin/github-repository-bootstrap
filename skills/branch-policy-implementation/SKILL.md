@@ -1,16 +1,15 @@
 ---
+name: branch-policy-implementation
+description: Audit or implement a target-specific branch naming policy while preserving coherent local controls and active work. Invoke for an explicit branch-policy gap or retrofit.
+---
+
+# Branch Policy Implementation
 
 ## Invocation and applicability
 
 **Category:** Git & Change Governance.  
 **Trigger:** When branch naming policy is missing, contradictory, needs a target-specific retrofit, or the user explicitly requests a branch-policy audit/implementation.  
 **Do not invoke:** Routine branch creation, a universal naming-standard proposal, or a target with coherent equivalent/stronger controls.
-
-name: branch-policy-implementation
-description: Audit or implement a target-specific branch naming policy while preserving coherent local controls and active work. Invoke for an explicit branch-policy gap or retrofit.
----
-
-# Branch Policy Implementation
 
 ## Purpose
 

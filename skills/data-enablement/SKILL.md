@@ -1,16 +1,15 @@
 ---
+name: data-enablement
+description: Design or implement a product's user-owned-data intake, qualification, provenance, lifecycle, privacy, evaluation, and self-hosted operating model. Invoke when data is a product capability or adoption blocker, not for dataset sourcing alone.
+---
+
+# Data Enablement Architecture
 
 ## Invocation and applicability
 
 **Category:** Data Architecture & Product Enablement.  
 **Trigger:** When a data-dependent product needs user/organization-owned data intake, qualification, provenance, lifecycle, privacy/tenancy, evaluation, or self-hosted onboarding designed or implemented.  
 **Do not invoke:** Dataset sourcing research alone, a one-off dataset quality assessment, or unrelated product architecture.
-
-name: data-enablement
-description: Design or implement a product's user-owned-data intake, qualification, provenance, lifecycle, privacy, evaluation, and self-hosted operating model. Invoke when data is a product capability or adoption blocker, not for dataset sourcing alone.
----
-
-# Data Enablement Architecture
 
 ## Mission
 

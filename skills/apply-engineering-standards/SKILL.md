@@ -1,16 +1,15 @@
 ---
+name: apply-engineering-standards
+description: Assess and apply a target-adapted engineering baseline in an existing repository. Invoke for a concrete standards gap or requested baseline adoption, not every routine edit.
+---
+
+# Apply Engineering Standards to an Existing Repository
 
 ## Invocation and applicability
 
 **Category:** Engineering Quality & Standards.  
 **Trigger:** When assessing or applying a shared engineering baseline to an existing repository, or resolving a concrete standards gap in its contribution/engineering workflow.  
 **Do not invoke:** Every routine code change, a blanket architecture rewrite, or replacing stronger target-local policy.
-
-name: apply-engineering-standards
-description: Assess and apply a target-adapted engineering baseline in an existing repository. Invoke for a concrete standards gap or requested baseline adoption, not every routine edit.
----
-
-# Apply Engineering Standards to an Existing Repository
 
 ## Mission
 
