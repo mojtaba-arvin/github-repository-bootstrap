@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import importlib.util
 import binascii
 import json
 import os
@@ -15,6 +14,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
+sys.path.insert(0, str(Path(__file__).parent / "github-repository-bootstrap"))
+from gateway_attestation import verify_from_github
 
 POLICY_PATH = ".github/agent-policy.json"
 MANIFEST_PATH = "bootstrap-manifest.json"
@@ -109,14 +110,7 @@ def validate_bot_initialization(
         raise ValueError("attested workflow run does not match the PR's exact base branch and SHA")
     if run.get("status") != "completed" or run.get("conclusion") != "success":
         raise ValueError("attested initialization workflow has not completed successfully")
-    spec = importlib.util.spec_from_file_location(
-        "gateway_attestation", Path(__file__).parent / "github-repository-bootstrap/gateway_attestation.py"
-    )
-    if spec is None or spec.loader is None:
-        raise ValueError("Gateway attestation validator is unavailable")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    module.verify_from_github(
+    verify_from_github(
         gateway_repository=gateway_repository,
         permission_issue_number=permission_issue_number,
         dispatch_issue_number=dispatch_issue_number,
