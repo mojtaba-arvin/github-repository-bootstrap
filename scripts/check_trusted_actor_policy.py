@@ -76,6 +76,8 @@ def validate_bot_initialization(
     base_sha: str,
 ) -> bool:
     """Accept the Actions bot only when a successful owner-dispatched initializer created it."""
+    if not isinstance(run, dict) or not isinstance(owner, dict):
+        raise ValueError("attested workflow run or repository owner metadata is malformed")
     if author_login != BOT_LOGIN:
         raise ValueError("PR author is neither the repository owner nor the GitHub Actions bot")
     marker = BOT_RUN_MARKER.search(body or "")
