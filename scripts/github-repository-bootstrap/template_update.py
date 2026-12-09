@@ -323,7 +323,7 @@ def local_source_tree_map(root: Path, commit_sha: str) -> tuple[str, dict[str, d
         if not record:
             continue
         try:
-            metadata, raw_path = record.split(b"\\t", 1)
+            metadata, raw_path = record.split(b"\t", 1)
             mode, kind, object_sha = metadata.decode("ascii").split(" ")
             path = raw_path.decode("utf-8")
         except (ValueError, UnicodeDecodeError) as exc:
