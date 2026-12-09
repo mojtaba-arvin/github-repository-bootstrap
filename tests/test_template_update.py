@@ -11,7 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from template_update import (  # noqa: E402\n    branch_content_matches_plan,\n    destination_head_is_current,\n    plan_update,\n    resolve_commit,\n)
+from template_update import (  # noqa: E402
+    branch_content_matches_plan,
+    destination_head_is_current,
+    plan_update,
+    resolve_commit,
+)
 
 
 def digest(value: bytes) -> str:
