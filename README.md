@@ -73,7 +73,7 @@ Configure these independently in each destination. Never place credentials or ow
 
 - **Personal account:** the baseline, governance, bootstrap scripts, and target-local Task-v1 workflow support Personal-owned repositories.
 - **Organization account:** the same baseline works in an Organization. The standard Gateway path supports both Personal and Organization-owned destinations. Gateway verifies the initiating human's effective `admin` role, including inherited grants, before dispatching initialization.
-- **No Organization dependency:** Bootstrap neither requires an Organization nor uses Organization Projects. Organization Projects v2 is a separate, optional Gateway capability; it is not installed or configured by this template.
+- **No Organization dependency:** Bootstrap neither requires an Organization nor uses Organization Projects. Organization Projects v2 (GH-018) is a separate, optional Gateway capability; it is not installed or configured by this template.
 - **Gateway orchestration:** Gateway authenticates the requester and dispatches initialization. The initializer runs on the destination repository's own Actions Runner.
 - **No ownership coupling:** template owner, Gateway operator, and destination owner are independent.
 
