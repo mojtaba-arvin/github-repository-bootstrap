@@ -60,7 +60,7 @@ The following template-creation and source-owner administration paths are explic
 - `scripts/github-repository-bootstrap/gateway_attestation.py`
 - `scripts/check_trusted_actor_policy.py`
 
-These paths are recorded as repository-owned in the generated destination manifest. This is an explicit opt-out: later template updates must not reinstall template-initialization machinery or owner-specific policy administration. The source template's required Gateway component metadata remains in the manifest compatibility contract, but the destination's top-level Gateway configuration is left empty/unconfigured. No Gateway App installation, credential, trust relationship, or settings change is implied.
+These paths are recorded as repository-owned in the generated destination manifest. This is an explicit opt-out: later template updates must not reinstall template-initialization machinery or owner-specific policy administration. The required Gateway component is part of the standard-agent adoption transaction. Bootstrap resolves `.github/agent-gateway.json` and `.github/agent-gateway-skill.json` at its pinned source commit, loads the canonical Gateway Skill from the exact locked Gateway commit, and delegates Gateway-specific source qualification and target bundle installation to that child Skill. The Gateway Skill itself is not copied into the destination; its source and version are pinned by the consumer lock. Gateway-owned target files remain `externally-managed`, so Bootstrap's updater cannot overwrite them. This installs repository artifacts only; it does not install a GitHub App, grant permissions, enable Actions, provision credentials, or enroll trusted actors.
 
 Task-v1 files are included as an optional read-only execution surface, but the generated policy and manifest trusted-actor lists remain empty. Task-v1 cannot authorize any actor until a destination owner separately opts in through a reviewed change that updates the two allowlists together.
 
@@ -73,7 +73,7 @@ Generate a schema-v2 manifest from the pinned Bootstrap contract plus observed d
 - Include only files actually proposed as Bootstrap-managed and record their SHA-256 digests and source paths.
 - Mark destination-specific files as repository-owned and external settings/configuration as owner-managed only where their ownership is known.
 - Initialize observed/applied state from the exact destination base and adoption plan; do not carry over source repository verification runs, trusted actor IDs, owner identity, or target-specific operational claims.
-- Leave optional Gateway integration disabled/unconfigured unless a separate, explicitly authorized destination setup has supplied the required locator and trust configuration. Adoption does not install credentials or grant App access.
+- Preserve the exact Gateway repository/ref and Skill lock resolved from the pinned Bootstrap source; install the Gateway-owned target bundle through the canonical Gateway child Skill; record those paths as `externally-managed`. Keep trusted actors empty. Adoption never installs credentials or grants App access.
 - Validate against the current manifest schema and component compatibility matrix before any write.
 
 Unknown ownership is not guessed. If a valid manifest cannot be produced without inventing target-specific values, adoption stops and reports the missing owner decision.
@@ -131,6 +131,12 @@ Existing repositories can gain shared Bootstrap capabilities without being recre
 The canonical request/result contract is versioned independently from any transport. [Adoption execution contract v1](adoption-execution-contract.md) defines Preview, Apply, plan digest, idempotency, result statuses, Connector sequencing, Gateway security requirements, and conformance. The JSON Schema is [schemas/adoption-execution-v1.schema.json](../../schemas/adoption-execution-v1.schema.json).
 
 The direct GitHub Connector is an agent-side adapter: the agent performs supported reads and Git data/Issue/PR operations under its connected identity. Gateway is a dedicated registered capability using the existing Gateway Protocol v1 Issue Inbox; it is not implemented by chaining arbitrary generic REST/GraphQL requests. Both adapters must consume the same canonical plan and preserve the same issue-linked branch/one-commit/PR and read-back invariants. CLI remains an optional local adapter. Gateway remains optional and must not be used for a public Inbox unless both Gateway and target visibility are independently verified and the target is public.
+
+## Required Gateway dependency
+
+Gateway is a first-class child dependency of the standard-agent Bootstrap install/adoption path, not an optional manual follow-up. The Bootstrap source's `.github/agent-gateway.json` and `.github/agent-gateway-skill.json` are the authoritative locator/ref and lock. The agent fetches the canonical Gateway Skill and `VERSION` from that exact immutable commit, verifies equality, and invokes the Skill's `INSTALL` procedure as part of the same Preview and adoption PR. The Skill remains canonical in the Gateway repository and is never vendored into Bootstrap or the consumer. Gateway-owned target files are externally managed and excluded from Bootstrap overwrite/update ownership.
+
+A successful adoption PR proves only that the repository files and source lock were prepared. It does not prove that the operator's GitHub App is installed on the target, that Actions are enabled, or that the App has required permissions. These are explicitly reported as operational prerequisites, not reasons to ask the user for a second installation command.
 
 ## Explicit non-goals
 
