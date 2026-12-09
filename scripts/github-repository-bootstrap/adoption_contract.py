@@ -323,11 +323,12 @@ def select_gateway_capability_base(
         or locator.get("gateway_repository_id") != gateway_source.get("repository_id")
         or locator.get("gateway_app_id") != gateway_source.get("app_id")
         or locator.get("gateway_visibility") != gateway_source.get("visibility")
-        or locator.get("gateway_skill_version") != lock.get("version")
         or not isinstance(lock, dict)
         or lock.get("schema_version") != 1
         or lock.get("document_type") != "gateway_agent_skill_lock"
         or lock.get("skill") != "github-agent-gateway"
+        or not isinstance(lock_source, dict)
+        or locator.get("gateway_skill_version") != lock.get("version")
         or lock_source.get("repository_config") != ".github/agent-gateway.json"
         or lock_source.get("repository_field") != "gateway_repository"
         or lock_source.get("ref_field") != "gateway_ref"
