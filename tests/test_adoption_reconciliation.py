@@ -158,6 +158,16 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["reason"], "POLICY_TASK_TYPES_CHANGED")
 
+    def test_10b_legacy_policy_rejects_unregistered_gateway_pin(self):
+        base = (ROOT / "migration-bases/legacy-agent-policy-v1.json").read_bytes()
+        source = (ROOT / ".github/agent-policy.json").read_bytes()
+        destination = b'{\n  "schema_version": 1,\n  "gateway_ref": "' + b"1" * 40 + b'",\n  "trusted_actor_ids": [6056661],\n  "enabled_task_types": ["inspect", "test"]\n}\n'
+        result = reconcile_file(path=".github/agent-policy.json", source=source, source_mode="100644",
+            destination=destination, destination_mode="100644", base=base,
+            rule=self.rule("legacy-agent-policy-v1", base))
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], "POLICY_DESTINATION_GATEWAY_PIN_UNRECOGNIZED")
+
     def test_11_gateway_routing_partial_markers_block(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
         destination = b"# Local doc\\n<!-- github-agent-gateway:required-operation-routing:start -->\\n"
