@@ -13,7 +13,7 @@ TASK_SHA256 = {
     "test": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",
     "build": "75b21bd10b39d70c0f007be28003b62d3b3c9bf58b9601b0552ec0f3feb47843",
 }
-INITIALIZER_SHA256 = "6c843413202d00be54ac10332f08f3adebd4980e101630c19c3e8cda7b203e14"
+INITIALIZER_SHA256 = "fda7c5e07a2b48c2efc7a454c88c1896c1dcb48aa6798becaff7c59dcb2d853b"
 
 
 class GatewayInstallContractTests(unittest.TestCase):
@@ -194,6 +194,8 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("issues: write", create_job)
         self.assertIn("pull-requests: write", create_job)
         self.assertIn("gateway_attestation.py", workflow)
+        self.assertNotIn("`admin`", workflow)
+        self.assertIn("Effective destination permission: admin", workflow)
         self.assertIn('manifest.get("gateway",{}).get("repository")', workflow)
         self.assertNotIn("gh auth", workflow)
         self.assertNotIn("git push origin main", workflow)
