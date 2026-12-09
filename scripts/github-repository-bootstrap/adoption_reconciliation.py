@@ -13,6 +13,7 @@ MAX_TEXT_BYTES = 1_000_000
 KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-policy-v1",
     "legacy-agent-workflow-v1",
+    "generic-three-way-merge-v1",
     "gateway-capabilities-v1",
     "gateway-capabilities-v2",
 })
@@ -247,9 +248,9 @@ def reconcile_file(
         except ValueError as exc:
             return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "path": path, "reason": str(exc)}
         migration_id = validated["migration_id"]
-        if migration_id == "legacy-agent-policy-v1":
+        if migration_id == "legacy-agent-policy-v1" and path == ".github/agent-policy.json":
             merged = _reconcile_legacy_policy(base, source, destination)
-        elif migration_id in ("gateway-capabilities-v1", GATEWAY_CAPABILITIES_MIGRATION_ID):
+        elif path == ".github/agent-capabilities.md" and migration_id in ("gateway-capabilities-v1", GATEWAY_CAPABILITIES_MIGRATION_ID):
             expected_base_sha = GATEWAY_CAPABILITIES_BASE_SHA256 if migration_id == GATEWAY_CAPABILITIES_MIGRATION_ID else GATEWAY_CAPABILITIES_V1_BASE_SHA256
             merged = _reconcile_gateway_capabilities(base, source, destination, expected_base_sha)
         else:
