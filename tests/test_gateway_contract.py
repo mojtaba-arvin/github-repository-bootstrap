@@ -153,7 +153,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("The standard Gateway path supports both Personal and Organization-owned destinations", readme)
         self.assertIn("emergency/developer fallback", readme)
         attestation_tests = (ROOT / "tests/test_gateway_attestation.py").read_text(encoding="utf-8")
-        self.assertIn("test_accepts_verified_organization_admin", attestation_tests)
+        self.assertIn("test_accepts_gateway_attested_initialization_for_organization_admin", attestation_tests)
 
     def test_policy_gate_requires_admin_for_trusted_actor_allowlist_changes(self):
         workflow = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
