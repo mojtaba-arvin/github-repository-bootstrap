@@ -146,6 +146,78 @@ class ManifestStateTests(unittest.TestCase):
         )
         self.assertEqual(plan["plan_id"], plan_document(MANIFEST, observed)["plan_id"])
 
+    def test_three_adoption_profiles_preserve_ownership_and_fail_closed(self):
+        managed_path = ".github/agent-policy.json"
+        managed_digest = MANIFEST["desired_state"]["managed_paths"][managed_path]["sha256"]
+
+        profiles = [
+            {
+                "name": "clean-minimal",
+                "manifest_paths": {
+                    managed_path: {"owner": "bootstrap-managed", "sha256": managed_digest, "source_path": managed_path},
+                },
+                "observed_paths": {
+                    managed_path: {"exists": True, "readable": True, "sha256": managed_digest},
+                },
+                "expected_status": "READY",
+                "expected_operations": [],
+            },
+            {
+                "name": "customized-strong-governance",
+                "manifest_paths": {
+                    managed_path: {"owner": "bootstrap-managed", "sha256": managed_digest, "source_path": managed_path},
+                    "README.md": {"owner": "repository-owned"},
+                    "scripts/owner-policy.sh": {"owner": "owner-managed"},
+                },
+                "observed_paths": {
+                    managed_path: {"exists": True, "readable": True, "sha256": managed_digest},
+                    "README.md": {"exists": True, "readable": True, "sha256": "1" * 64},
+                    "scripts/owner-policy.sh": {"exists": True, "readable": True, "sha256": "2" * 64},
+                    "custom-workflow.yml": {"exists": True, "readable": True, "sha256": "3" * 64},
+                },
+                "expected_status": "READY",
+                "expected_operations": [],
+            },
+            {
+                "name": "locally-drifted-managed-file",
+                "manifest_paths": {
+                    managed_path: {"owner": "bootstrap-managed", "sha256": managed_digest, "source_path": managed_path},
+                },
+                "observed_paths": {
+                    managed_path: {"exists": True, "readable": True, "sha256": "0" * 64},
+                },
+                "expected_status": "BLOCKED",
+                "expected_operations": [],
+            },
+        ]
+
+        for profile in profiles:
+            with self.subTest(profile=profile["name"]):
+                manifest = copy.deepcopy(MANIFEST)
+                manifest["desired_state"]["managed_paths"] = profile["manifest_paths"]
+                observed = {
+                    "repository": manifest["repository"],
+                    "default_branch": manifest["default_branch"],
+                    "ref": "main",
+                    "head_sha": "d" * 40,
+                    "observed_at": None,
+                    "managed_paths": profile["observed_paths"],
+                }
+                audit = audit_document(manifest, observed)
+                plan = plan_document(manifest, observed)
+                self.assertEqual(plan["status"], profile["expected_status"])
+                self.assertEqual(plan["operations"], profile["expected_operations"])
+                if profile["name"] == "customized-strong-governance":
+                    statuses = {item["path"]: item["status"] for item in audit["diff"]}
+                    self.assertEqual(statuses["README.md"], "UNMANAGED")
+                    self.assertEqual(statuses["scripts/owner-policy.sh"], "UNMANAGED")
+                    self.assertEqual(statuses["custom-workflow.yml"], "UNTRACKED")
+                if profile["name"] == "locally-drifted-managed-file":
+                    self.assertEqual(
+                        plan["conflicts"],
+                        [{"path": managed_path, "reason": "MANAGED_PATH_DRIFT"}],
+                    )
+
     def test_audit_rejects_malformed_snapshot(self):
         observed = {"repository": MANIFEST["repository"], "default_branch": "main", "ref": "main", "head_sha": "a" * 40, "observed_at": None, "managed_paths": {"bad": "not-an-object"}}
         with self.assertRaisesRegex(ValueError, "observed snapshot is invalid"):
