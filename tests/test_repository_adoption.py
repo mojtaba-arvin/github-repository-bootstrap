@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -9,7 +10,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from adoption import plan_adoption, route_existing_manifest, valid_relative_path  # noqa: E402
+from adoption import (
+    ADOPTION_EXCLUDED_PATHS,
+    AGENTS_GUIDANCE,
+    plan_adoption,
+    plan_agents_guidance,
+    path_ancestor_conflicts,
+    route_existing_manifest,
+    select_adoption_manifest,
+    valid_relative_path,
+)  # noqa: E402
+from adoption_apply import build_adopted_manifest  # noqa: E402
 
 
 def digest(value: bytes) -> str:
@@ -131,6 +142,106 @@ class AdoptionPlanTests(unittest.TestCase):
             destination_modes={"a.txt": "100644", "z.txt": "100644"},
         )
         self.assertEqual(first, second)
+
+
+
+class AdoptionProfileTests(unittest.TestCase):
+    def test_standard_profile_excludes_template_creation_and_owner_admin_paths(self):
+        source = {
+            "schema_version": 2,
+            "desired_state": {
+                "managed_paths": {
+                    path: {"owner": "bootstrap-managed", "sha256": "a" * 64}
+                    for path in ADOPTION_EXCLUDED_PATHS
+                } | {
+                    ".agents/skills/example/SKILL.md": {
+                        "owner": "bootstrap-managed",
+                        "sha256": "b" * 64,
+                        "source_path": ".agents/skills/example/SKILL.md",
+                    }
+                }
+            },
+        }
+        selected = select_adoption_manifest(source)
+        for path in ADOPTION_EXCLUDED_PATHS:
+            self.assertEqual(selected["desired_state"]["managed_paths"][path], {"owner": "repository-owned"})
+        self.assertEqual(
+            selected["desired_state"]["managed_paths"][".agents/skills/example/SKILL.md"]["owner"],
+            "bootstrap-managed",
+        )
+        self.assertEqual(source["desired_state"]["managed_paths"][next(iter(ADOPTION_EXCLUDED_PATHS))]["owner"], "bootstrap-managed")
+
+
+    def test_existing_file_or_symlink_ancestor_blocks_nested_adoption(self):
+        conflicts = path_ancestor_conflicts(
+            {".agents/skills/example/SKILL.md"},
+            {
+                ".agents": {"path": ".agents", "type": "blob", "mode": "120000"},
+            },
+        )
+        self.assertEqual(len(conflicts), 1)
+        self.assertEqual(conflicts[0]["reason"], "DESTINATION_PARENT_NOT_DIRECTORY")
+        self.assertEqual(conflicts[0]["ancestor"], ".agents")
+
+    def test_agents_guidance_is_create_append_or_noop_and_never_overwrites(self):
+        created = plan_agents_guidance(None)
+        self.assertEqual(created["action"], "create")
+        self.assertIn(b".agents/skills/README.md", created["content"])
+
+        existing = b"# Local instructions\nKeep this text exactly.\n"
+        appended = plan_agents_guidance(existing)
+        self.assertEqual(appended["action"], "append")
+        self.assertTrue(appended["content"].startswith(existing))
+        self.assertIn(AGENTS_GUIDANCE.encode(), appended["content"])
+
+        already_linked = b"# Local instructions\nSee .agents/skills/README.md\n"
+        self.assertEqual(plan_agents_guidance(already_linked)["action"], "noop")
+        self.assertEqual(plan_agents_guidance(already_linked)["content"], already_linked)
+
+    def test_agents_partial_marker_and_non_utf8_are_conflicts(self):
+        partial = (AGENTS_GUIDANCE.splitlines()[0] + "\nlocal change\n").encode()
+        self.assertEqual(plan_agents_guidance(partial)["reason"], "AGENTS_MARKER_CONFLICT")
+        self.assertEqual(plan_agents_guidance(b"\xff")["reason"], "AGENTS_NOT_UTF8")
+
+    def test_adopted_manifest_is_destination_specific_and_does_not_copy_owner_evidence(self):
+        root = Path(__file__).resolve().parents[1]
+        source_manifest = json.loads((root / "bootstrap-manifest.json").read_text(encoding="utf-8"))
+        schema = json.loads((root / "bootstrap-manifest.schema.json").read_text(encoding="utf-8"))
+        matrix = json.loads((root / "component-compatibility.json").read_text(encoding="utf-8"))
+        matrix_schema = json.loads((root / "component-compatibility.schema.json").read_text(encoding="utf-8"))
+        selected = select_adoption_manifest(source_manifest)
+        applied = [{
+            "path": "AGENTS.md",
+            "content": AGENTS_GUIDANCE.encode("utf-8"),
+            "mode": "100644",
+            "action": "create",
+        }]
+        result = build_adopted_manifest(
+            source_manifest=source_manifest,
+            selected_manifest=selected,
+            schema=schema,
+            matrix=matrix,
+            matrix_schema=matrix_schema,
+            repository="example/legacy-project",
+            default_branch="trunk",
+            source_repository="mojtaba-arvin/github-repository-bootstrap",
+            source_commit="a" * 40,
+            destination_base_sha="b" * 40,
+            applied_files=applied,
+        )
+        self.assertEqual(result["repository"], "example/legacy-project")
+        self.assertEqual(result["default_branch"], "trunk")
+        self.assertEqual(result["creation"]["method"], "adopted-existing-repository")
+        self.assertEqual(result["gateway"], {})
+        self.assertEqual(result["identity"]["trusted_actor_ids"], [])
+        self.assertEqual(result["verification"]["state"], "NOT_VERIFIED")
+        self.assertEqual(result["verification"]["evidence"], {})
+        self.assertEqual(result["migration_state"]["history"], [])
+        self.assertEqual(result["desired_state"]["managed_paths"]["AGENTS.md"], {"owner": "repository-owned"})
+        for path in ADOPTION_EXCLUDED_PATHS:
+            self.assertEqual(result["desired_state"]["managed_paths"][path], {"owner": "repository-owned"})
+        self.assertEqual(result["applied_state"]["operations"][0]["path"], "AGENTS.md")
+        self.assertEqual(result["applied_state"]["operations"][0]["status"], "applied")
 
 
 if __name__ == "__main__":
