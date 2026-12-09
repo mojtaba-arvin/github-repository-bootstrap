@@ -44,6 +44,7 @@ class InitializerCoreTests(unittest.TestCase):
             policy_path.write_text(json.dumps(policy), encoding="utf-8")
             manifest_path = root / "bootstrap-manifest.json"
             manifest = json.loads(manifest_path.read_text())
+            manifest["identity"]["trusted_actor_ids"] = [101, 202]
             manifest["identity"]["operator_note"] = "preserve"
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
@@ -59,6 +60,29 @@ class InitializerCoreTests(unittest.TestCase):
             self.assertEqual(output_manifest["observed_state"]["status"], "NOT_OBSERVED")
             self.assertEqual(output_manifest["applied_state"]["status"], "NOT_RECORDED")
             initializer.validate_v2(output_manifest)
+
+    def test_without_actor_id_preserves_empty_allowlists_for_organization_admin_setup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            result = initializer.transform(root, "example/organization-project", "main", None)
+            output_policy = json.loads(result[str(root / ".github/agent-policy.json")])
+            output_manifest = json.loads(result[str(root / "bootstrap-manifest.json")])
+            self.assertEqual(output_policy["trusted_actor_ids"], [])
+            self.assertEqual(output_manifest["identity"]["trusted_actor_ids"], [])
+            self.assertEqual(output_manifest["repository"], "example/organization-project")
+            self.assertEqual(output_manifest["template_provenance"]["used"], True)
+
+    def test_rejects_policy_manifest_actor_allowlist_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            manifest_path = root / "bootstrap-manifest.json"
+            manifest = json.loads(manifest_path.read_text())
+            manifest["identity"]["trusted_actor_ids"] = [123]
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "allowlists must match"):
+                initializer.transform(root, "example/project", "main", None)
 
     def test_rejects_source_template_invalid_actor_and_invalid_branch(self):
         with tempfile.TemporaryDirectory() as directory:
