@@ -284,6 +284,7 @@ def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple
         gateway_source["repository"] != "mojtaba-arvin/github-agent-gateway"
         or not isinstance(gateway_source["commit"], str)
         or not SHA_RE.fullmatch(gateway_source["commit"])
+        or "gateway_app_id" not in locator
         or type(gateway_source["repository_id"]) is not int
         or gateway_source["repository_id"] <= 0
         or gateway_source["visibility"] not in ("public", "private")
