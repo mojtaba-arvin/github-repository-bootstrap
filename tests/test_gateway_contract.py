@@ -13,6 +13,7 @@ TASK_SHA256 = {
     "test": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",
     "build": "75b21bd10b39d70c0f007be28003b62d3b3c9bf58b9601b0552ec0f3feb47843",
 }
+INITIALIZER_SHA256 = "c5269e776a2d4ad0f4fb8ed820ddf044a84ef5e5e751d0df845fa8cce6b763e7"
 
 
 class GatewayInstallContractTests(unittest.TestCase):
@@ -55,6 +56,8 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["identity"]["trusted_actor_ids"], [])
         self.assertEqual(manifest["gateway"]["commit"], GATEWAY_SHA)
         self.assertIn(".github/workflows/agent-task.yml", manifest["desired_state"]["managed_paths"])
+        self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["sha256"], INITIALIZER_SHA256)
+        self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["owner"], "bootstrap-managed")
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-tasks/test.sh"]["sha256"],
                          TASK_SHA256["test"])
         self.assertEqual(manifest["desired_state"]["managed_paths"]["Makefile"]["owner"], "repository-owned")
@@ -141,6 +144,33 @@ class GatewayInstallContractTests(unittest.TestCase):
         checker = (ROOT / "scripts/check_trusted_actor_policy.py").read_text(encoding="utf-8")
         self.assertIn('author_association != "OWNER"', checker)
         self.assertIn("trusted actor changes must update agent-policy.json and bootstrap-manifest.json together", checker)
+
+    def test_destination_initialization_workflow_is_manual_minimal_and_pr_only(self):
+        workflow = (ROOT / ".github/workflows/initialize-template.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("preview_only:", workflow)
+        self.assertIn("default: false", workflow)
+        self.assertIn("contents: write", workflow)
+        self.assertIn("issues: write", workflow)
+        self.assertIn("pull-requests: write", workflow)
+        self.assertIn("actions/checkout@11d5960a326750d5838078e36cf38b85af677262", workflow)
+        self.assertIn("actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065", workflow)
+        self.assertIn("github.event.repository.default_branch", workflow)
+        self.assertIn("initialize_template.py", workflow)
+        self.assertIn("initialize-template-ci.sh", workflow)
+        self.assertNotIn("github-agent-gateway", workflow)
+        self.assertNotIn("gh auth", workflow)
+        self.assertNotIn("git push origin main", workflow)
+        script = ROOT / "scripts/github-repository-bootstrap/initialize-template-ci.sh"
+        syntax = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
+        self.assertEqual(syntax.returncode, 0, syntax.stderr)
+        script_text = script.read_text(encoding="utf-8")
+        self.assertIn("gh issue create", script_text)
+        self.assertIn("gh pr create", script_text)
+        self.assertIn("git push --set-upstream origin", script_text)
+        self.assertIn("NO_CHANGES", script_text)
+        self.assertIn("GITHUB_RUN_ID", script_text)
+        self.assertNotIn("--force", script_text)
 
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
         architecture = (ROOT / "docs/ecosystem-architecture.md").read_text(encoding="utf-8")
