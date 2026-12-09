@@ -61,7 +61,7 @@ def canonical_plan_document(
     destination_base_sha: str,
     source_repository: str,
     source_commit: str,
-    gateway_source: dict[str, str],
+    gateway_source: dict[str, Any],
     profile: str,
     plan: dict[str, Any],
     requested_outcome: str = "pr_only",
@@ -299,6 +299,9 @@ def build_gateway_child_plan(
     _require(gateway_source, isinstance(gateway_source, dict)
         and gateway_source.get("repository") == "mojtaba-arvin/github-agent-gateway"
         and isinstance(gateway_source.get("commit"), str) and SHA_RE.fullmatch(gateway_source["commit"])
+        and type(gateway_source.get("repository_id")) is int and gateway_source["repository_id"] > 0
+        and gateway_source.get("visibility") in ("public", "private")
+        and (gateway_source.get("app_id") is None or (type(gateway_source.get("app_id")) is int and gateway_source["app_id"] > 0))
         and isinstance(gateway_source.get("version"), str) and bool(gateway_source["version"]),
         "pinned Gateway source identity is invalid")
     _require(child_result, isinstance(child_result, dict)
@@ -311,6 +314,9 @@ def build_gateway_child_plan(
         and qualification.get("status") == "VERIFIED"
         and qualification.get("repository") == gateway_source["repository"]
         and qualification.get("commit") == gateway_source["commit"]
+        and qualification.get("repository_id") == gateway_source["repository_id"]
+        and qualification.get("visibility") == gateway_source["visibility"]
+        and qualification.get("app_id") == gateway_source["app_id"]
         and qualification.get("version") == gateway_source["version"],
         "Gateway child source qualification is not verified for the pinned source")
     scope = child_result.get("target_scope")
@@ -329,6 +335,9 @@ def build_gateway_child_plan(
     _require(source, isinstance(source, dict)
         and source.get("repository") == gateway_source["repository"]
         and source.get("commit") == gateway_source["commit"]
+        and source.get("repository_id") == gateway_source["repository_id"]
+        and source.get("visibility") == gateway_source["visibility"]
+        and source.get("app_id") == gateway_source["app_id"]
         and source.get("version") == gateway_source["version"],
         "Gateway child source does not match the pinned parent config and lock")
     expected = {
@@ -362,13 +371,21 @@ def build_gateway_child_plan(
     lock = json.loads(decoded[".github/agent-gateway-skill.json"][0].decode("utf-8"))
     _require(locator, isinstance(locator, dict) and locator.get("schema_version") == 1
         and locator.get("gateway_repository") == gateway_source["repository"]
-        and locator.get("gateway_ref") == gateway_source["commit"],
+        and locator.get("gateway_ref") == gateway_source["commit"]
+        and locator.get("gateway_repository_id") == gateway_source["repository_id"]
+        and locator.get("gateway_app_id") == gateway_source["app_id"]
+        and locator.get("gateway_visibility") == gateway_source["visibility"]
+        and locator.get("gateway_skill_version") == gateway_source["version"],
         "Gateway locator does not match the pinned source identity")
     lock_source = lock.get("source") if isinstance(lock, dict) else None
     _require(lock, isinstance(lock, dict) and isinstance(lock_source, dict)
         and lock.get("schema_version") == 1
         and lock.get("document_type") == "gateway_agent_skill_lock"
         and lock.get("skill") == "github-agent-gateway"
+        and lock_source.get("repository_config") == ".github/agent-gateway.json"
+        and lock_source.get("repository_field") == "gateway_repository"
+        and lock_source.get("ref_field") == "gateway_ref"
+        and lock_source.get("version_file") == "VERSION"
         and lock_source.get("ref") == gateway_source["commit"]
         and lock.get("version") == gateway_source["version"]
         and lock_source.get("path") == "skills/github-agent-gateway/SKILL.md",
@@ -398,7 +415,7 @@ def build_gateway_child_plan(
             "expected_sha256": source_sha, "actual_sha256": source_sha})
         existing = destination_files.get(path)
         existing_mode = destination_modes.get(path)
-        migration_id = "gateway-capabilities-v1" if path == ".github/agent-capabilities.md" else None
+        migration_id = "gateway-capabilities-v2" if path == ".github/agent-capabilities.md" else None
         after_content = content
         action = "create"
         if existing is None:
