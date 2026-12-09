@@ -300,6 +300,7 @@ def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple
         or lock_source.get("version_file") != "VERSION"
         or lock.get("schema_version") != 1
         or lock.get("document_type") != "gateway_agent_skill_lock"
+        or lock.get("skill") != "github-agent-gateway"
     ):
         raise ValueError("pinned Gateway source config and Skill lock do not agree")
     if gateway_source["commit"] != GATEWAY_CAPABILITIES_BASE_COMMIT:
