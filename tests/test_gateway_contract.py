@@ -151,7 +151,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn('actor_args=()', script)
         self.assertIn("The existing allowlist is preserved", script)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("The standard Gateway path verifies effective `admin` permission", readme)
+        self.assertIn("The standard Gateway path supports both Personal and Organization-owned destinations", readme)
         self.assertIn("emergency/developer fallback", readme)
         attestation_tests = (ROOT / "tests/test_gateway_attestation.py").read_text(encoding="utf-8")
         self.assertIn("test_accepts_gateway_attested_initialization_for_organization_admin", attestation_tests)
