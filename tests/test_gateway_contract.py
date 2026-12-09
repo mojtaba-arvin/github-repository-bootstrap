@@ -102,9 +102,11 @@ class GatewayInstallContractTests(unittest.TestCase):
         initializer = (ROOT / "scripts/github-repository-bootstrap/initialize-template.sh").read_text(encoding="utf-8")
         self.assertIn("gh repo view", initializer)
         self.assertIn("gh api user --jq .id", initializer)
-        self.assertIn('manifest["verification"]', initializer)
-        self.assertIn('manifest["repository"] = repository', initializer)
-        self.assertIn('"NOT_APPLICABLE_TO_DESTINATION"', initializer)
+        self.assertIn("initialize_template.py", initializer)
+        core = (ROOT / "scripts/github-repository-bootstrap/initialize_template.py").read_text(encoding="utf-8")
+        self.assertIn("validate_v2(manifest)", core)
+        self.assertIn('manifest["repository"] = repository', core)
+        self.assertIn('"NOT_APPLICABLE_TO_DESTINATION"', core)
         self.assertIn("--apply", initializer)
 
     def test_template_initializer_has_valid_shell_and_safe_help_mode(self):
@@ -114,9 +116,9 @@ class GatewayInstallContractTests(unittest.TestCase):
         help_result = subprocess.run(["bash", str(script), "--help"], capture_output=True, text=True)
         self.assertEqual(help_result.returncode, 0, help_result.stderr)
         self.assertIn("--apply", help_result.stdout)
-        source = script.read_text(encoding="utf-8")
+        source = (ROOT / "scripts/github-repository-bootstrap/initialize_template.py").read_text(encoding="utf-8")
         self.assertIn("Refusing to initialize the source template repository itself", source)
-        self.assertIn("hashlib.sha256", source)
+        self.assertIn("initialize_template.py", script.read_text(encoding="utf-8"))
 
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
         architecture = (ROOT / "docs/ecosystem-architecture.md").read_text(encoding="utf-8")
