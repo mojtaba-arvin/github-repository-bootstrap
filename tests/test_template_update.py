@@ -15,6 +15,8 @@ sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 from template_update import (  # noqa: E402
     branch_content_matches_plan,
     api,
+    graphql,
+    create_pull_request_rest,
     GitHubAPIError,
     destination_head_is_current,
     plan_update,
@@ -88,6 +90,86 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         with patch("template_update.subprocess.run", return_value=failed):
             with self.assertRaises(GitHubAPIError):
                 api("POST", "repos/example/project/git/blobs", {"content": "eA==", "encoding": "base64"})
+
+    def test_graphql_cli_failure_preserves_sanitized_diagnostic(self):
+        failed = SimpleNamespace(
+            returncode=1,
+            stdout="",
+            stderr="HTTP 403: Resource not accessible by integration",
+        )
+        with patch("template_update.subprocess.run", return_value=failed):
+            with self.assertRaisesRegex(GitHubAPIError, "HTTP 403: Resource not accessible by integration"):
+                graphql("query { viewer { login } }", {})
+
+    def test_graphql_cli_failure_redacts_token_like_values(self):
+        failed = SimpleNamespace(
+            returncode=1,
+            stdout="",
+            stderr="HTTP 401 token=ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+        )
+        with patch("template_update.subprocess.run", return_value=failed):
+            with self.assertRaises(GitHubAPIError) as raised:
+                graphql("query { viewer { login } }", {})
+        self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz0123456789", str(raised.exception))
+        self.assertIn("[REDACTED]", str(raised.exception))
+
+    def test_rest_pull_request_creation_validates_requested_head_and_base(self):
+        response = {
+            "number": 343,
+            "html_url": "https://github.com/example/project/pull/343",
+            "head": {"ref": "chore/issue-1-template-update"},
+            "base": {"ref": "main"},
+        }
+        with patch("template_update.subprocess.run", return_value=SimpleNamespace(
+            returncode=0, stdout=__import__("json").dumps(response), stderr=""
+        )) as mocked:
+            result = create_pull_request_rest(
+                "example/project",
+                title="Template update",
+                body="Review the update",
+                head="chore/issue-1-template-update",
+                base="main",
+            )
+        self.assertEqual(result["number"], 343)
+        self.assertEqual(mocked.call_args.args[0][:5], [
+            "gh", "api", "repos/example/project/pulls", "--method", "POST"
+        ])
+        self.assertIn('"head":"chore/issue-1-template-update"', mocked.call_args.kwargs["input"])
+
+    def test_rest_pull_request_creation_rejects_mismatched_response(self):
+        response = {
+            "number": 343,
+            "html_url": "https://github.com/example/project/pull/343",
+            "head": {"ref": "unexpected"},
+            "base": {"ref": "main"},
+        }
+        with patch("template_update.subprocess.run", return_value=SimpleNamespace(
+            returncode=0, stdout=__import__("json").dumps(response), stderr=""
+        )):
+            with self.assertRaisesRegex(GitHubAPIError, "did not match the requested head/base"):
+                create_pull_request_rest(
+                    "example/project",
+                    title="Template update",
+                    body="Review the update",
+                    head="expected",
+                    base="main",
+                )
+
+    def test_rest_pull_request_creation_surfaces_github_rejection(self):
+        failed = SimpleNamespace(
+            returncode=1,
+            stdout="",
+            stderr="HTTP 422: Validation Failed",
+        )
+        with patch("template_update.subprocess.run", return_value=failed):
+            with self.assertRaisesRegex(GitHubAPIError, "HTTP 422: Validation Failed"):
+                create_pull_request_rest(
+                    "example/project",
+                    title="Template update",
+                    body="Review the update",
+                    head="feature",
+                    base="main",
+                )
 
     def test_clean_managed_file_is_replaced_and_manifest_baseline_advances(self):
         result = self.plan()
@@ -250,6 +332,9 @@ class TemplateUpdatePlanTests(unittest.TestCase):
     def test_updater_uses_graphql_for_reads_and_limits_rest_to_git_database_writes(self):
         source = (ROOT / "scripts/github-repository-bootstrap/template_update.py").read_text(encoding="utf-8")
         self.assertIn('["gh", "api", "graphql", "--input", "-"]', source)
+        self.assertIn('f"repos/{repository}/pulls"', source)
+        self.assertIn("create_pull_request_rest(", source)
+        self.assertNotIn("mutation($input:CreatePullRequestInput!", source)
         self.assertNotIn('api("GET"', source)
         self.assertIn("REST fallback is restricted to Git Database writes", source)
         self.assertIn("isDisabled", source)
@@ -313,3 +398,5 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
