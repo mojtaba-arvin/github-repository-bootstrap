@@ -13,6 +13,7 @@ MAX_TEXT_BYTES = 1_000_000
 KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-policy-v1",
     "legacy-agent-workflow-v1",
+    "gateway-capabilities-v1",
     "gateway-capabilities-v2",
 })
 
@@ -107,6 +108,8 @@ def verify_destination_base(expected_sha: str, actual_sha: str) -> dict[str, Any
 GATEWAY_CAPABILITIES_BASE_COMMIT = "1ec808f9ff1a3d5ab6ba7c7aa848b502148bdef6"
 GATEWAY_CAPABILITIES_BASE_SHA256 = "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
 GATEWAY_CAPABILITIES_MIGRATION_ID = "gateway-capabilities-v2"
+GATEWAY_CAPABILITIES_V1_BASE_COMMIT = "1e7789d9948655adafc62615d00926d4049377cb"
+GATEWAY_CAPABILITIES_V1_BASE_SHA256 = "6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8"
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
 GATEWAY_ROUTING_END = "<!-- github-agent-gateway:required-operation-routing:end -->"
 KNOWN_LEGACY_GATEWAY_REFS = {
@@ -166,9 +169,9 @@ def _reconcile_legacy_policy(base: bytes, source: bytes, destination: bytes) -> 
     }
 
 
-def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: bytes) -> dict[str, Any]:
+def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: bytes, expected_base_sha256: str) -> dict[str, Any]:
     """Append only the pinned Gateway routing section to a customized capability document."""
-    if content_sha256(base) != GATEWAY_CAPABILITIES_BASE_SHA256 or source != base:
+    if content_sha256(base) != expected_base_sha256 or source != base:
         return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "reason": "GATEWAY_CAPABILITIES_BASE_NOT_PINNED"}
     try:
         source_text = source.decode("utf-8")
@@ -246,8 +249,9 @@ def reconcile_file(
         migration_id = validated["migration_id"]
         if migration_id == "legacy-agent-policy-v1":
             merged = _reconcile_legacy_policy(base, source, destination)
-        elif migration_id == GATEWAY_CAPABILITIES_MIGRATION_ID:
-            merged = _reconcile_gateway_capabilities(base, source, destination)
+        elif migration_id in ("gateway-capabilities-v1", GATEWAY_CAPABILITIES_MIGRATION_ID):
+            expected_base_sha = GATEWAY_CAPABILITIES_BASE_SHA256 if migration_id == GATEWAY_CAPABILITIES_MIGRATION_ID else GATEWAY_CAPABILITIES_V1_BASE_SHA256
+            merged = _reconcile_gateway_capabilities(base, source, destination, expected_base_sha)
         else:
             merged = three_way_merge(base, source, destination)
         if merged["status"] == "READY" and "content" in merged:
