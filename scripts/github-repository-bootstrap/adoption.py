@@ -434,6 +434,7 @@ def main() -> int:
     parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--profile", choices=["standard-agent"], default="standard-agent")
     parser.add_argument("--apply", action="store_true", help="Create a reviewed destination adoption pull request")
+    parser.add_argument("--migrate", action="store_true", help="Preview or apply the registered remote manifest-v1 to v2 migration")
     args = parser.parse_args()
     try:
         if not REPOSITORY_RE.fullmatch(args.target_repository):
@@ -441,7 +442,17 @@ def main() -> int:
         auth = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, check=False)
         if auth.returncode:
             raise ValueError("GitHub CLI is not authenticated")
-        if args.apply:
+        if args.migrate:
+            from adoption_migrate import create_manifest_migration_pr, inspect_manifest_migration
+            if args.apply:
+                result = create_manifest_migration_pr(
+                    args.target_repository, args.source_repository, args.source_sha, args.source_root
+                )
+            else:
+                result = inspect_manifest_migration(
+                    args.target_repository, args.source_repository, args.source_sha, args.source_root
+                )
+        elif args.apply:
             from adoption_apply import create_adoption_pr
             result = create_adoption_pr(
                 args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile
@@ -451,7 +462,10 @@ def main() -> int:
                 args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile
             )
         print(json.dumps(result, indent=2, sort_keys=True))
-        return 3 if result.get("status") not in ("READY", "ALREADY_ADOPTED", "PULL_REQUEST_CREATED", "EXISTING_PR") else 0
+        return 3 if result.get("status") not in (
+            "READY", "ALREADY_ADOPTED", "MIGRATION_REQUIRED", "NOT_REQUIRED",
+            "ALREADY_CURRENT", "PULL_REQUEST_CREATED", "EXISTING_PR",
+        ) else 0
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"BOOTSTRAP_ADOPTION_ERROR: {exc}", file=sys.stderr)
         return 2
