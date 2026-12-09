@@ -65,17 +65,17 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
 
     def run_preview(self, destination_tree):
         with (
-            patch("adoption.verify_source_checkout") as verify,
-            patch("adoption.resolve_commit"),
-            patch("adoption.local_source_tree_map", return_value=("d" * 40, self.source_tree)),
+            patch("template_update.verify_source_checkout") as verify,
+            patch("template_update.resolve_commit"),
+            patch("template_update.local_source_tree_map", return_value=("d" * 40, self.source_tree)),
             patch(
                 "adoption.decode_local_source_blob",
                 side_effect=lambda root, entry, cache: self.payloads[entry["path"]],
             ),
-            patch("adoption.validate_contract"),
-            patch("adoption.repository_snapshot", return_value=self.target),
-            patch("adoption.tree_map", return_value=("e" * 40, destination_tree)) as read_tree,
-            patch("adoption.decode_blob") as decode,
+            patch("template_update.validate_contract"),
+            patch("template_update.repository_snapshot", return_value=self.target),
+            patch("template_update.tree_map", return_value=("e" * 40, destination_tree)) as read_tree,
+            patch("template_update.decode_blob") as decode,
         ):
             result = adoption.inspect_adoption(
                 self.repository, self.source_repository, self.source_sha, ROOT
@@ -116,17 +116,17 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
             }
         }
         with (
-            patch("adoption.verify_source_checkout"),
-            patch("adoption.resolve_commit"),
-            patch("adoption.local_source_tree_map", return_value=("d" * 40, self.source_tree)),
+            patch("template_update.verify_source_checkout"),
+            patch("template_update.resolve_commit"),
+            patch("template_update.local_source_tree_map", return_value=("d" * 40, self.source_tree)),
             patch(
                 "adoption.decode_local_source_blob",
                 side_effect=lambda root, entry, cache: self.payloads[entry["path"]],
             ),
-            patch("adoption.validate_contract"),
-            patch("adoption.repository_snapshot", return_value=self.target),
-            patch("adoption.tree_map", return_value=("e" * 40, tree)),
-            patch("adoption.decode_blob", return_value=json.dumps(existing).encode()),
+            patch("template_update.validate_contract"),
+            patch("template_update.repository_snapshot", return_value=self.target),
+            patch("template_update.tree_map", return_value=("e" * 40, tree)),
+            patch("template_update.decode_blob", return_value=json.dumps(existing).encode()),
         ):
             result = adoption.inspect_adoption(
                 self.repository, self.source_repository, self.source_sha, ROOT
