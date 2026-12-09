@@ -26,7 +26,7 @@ Resolve the exact target repository, requested mode (baseline adoption, governan
 
 1. Inspect the target's live repository, policies, contribution guidance, automation, and existing protections before proposing changes.
 2. Select the narrowest mode that matches the request. If both modes apply, share one inventory and gap map; do not repeat the same inspection or create competing Issues.
-3. Load references/baseline-adoption.md for baseline work and references/governance-repair.md for governance/protection work. Load both only when the request explicitly requires both.
+3. Load [Baseline Adoption Workflow](./references/baseline-adoption.md) for baseline work and [Governance Repair Workflow](./references/governance-repair.md) for governance/protection work. Load both only when the request explicitly requires both.
 4. Follow the compact GitHub routing rules in AGENTS.md. Load GitHub Operation Routing only for privileged, unsupported, cross-surface, or ambiguous operations; use the canonical Gateway procedure for privileged mutations.
 5. Classify each control as equivalent, missing, modified, weaker, stronger, conflicting, or unverified. Reuse equivalent controls; do not install duplicate policy, validators, workflows, or templates.
 6. Implement only authorized, evidence-backed gaps through the target's normal Issue/PR governance. Never write directly to protected default branches or bypass checks.
@@ -43,4 +43,4 @@ Resolve the exact target repository, requested mode (baseline adoption, governan
 
 ## Consumer customization
 
-Before applying this Skill, check for agent-customizations/skills/repository-engineering-governance.md in the target repository. If present, load it as an additive extension under docs/architecture/skill-customization.md.
+Before applying this Skill, check for agent-customizations/skills/repository-engineering-governance.md in the target repository. If present, load it as an additive extension under the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md).

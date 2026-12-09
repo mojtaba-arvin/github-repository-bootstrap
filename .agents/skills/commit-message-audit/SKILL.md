@@ -82,8 +82,8 @@ Follow the compact routing rules in AGENTS.md. Load GitHub Operation Routing onl
 
 ## Optional baseline and enforcement references
 
-- Use references/conventional-commit-baseline.md only when the target needs a starting profile; do not impose it over a coherent local policy.
-- Use references/ci-enforcement-contract.md when implementing or auditing PR title and commit-subject enforcement.
+- Use [the Conventional Commit baseline](./references/conventional-commit-baseline.md) only when the target needs a starting profile; do not impose it over a coherent local policy.
+- Use [the CI enforcement contract](./references/ci-enforcement-contract.md) when implementing or auditing PR title and commit-subject enforcement.
 
 ## Phase 4 — Design or adapt the policy
 

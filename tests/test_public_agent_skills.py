@@ -179,5 +179,20 @@ class PublicAgentSkillTests(unittest.TestCase):
         kinds = {case["kind"] for case in fixture["cases"]}
         self.assertEqual(kinds, {"positive", "negative", "ambiguous", "composition"})
 
+
+    def test_on_demand_references_are_linked_from_skill_entrypoints(self):
+        expected = {
+            "issue-creation-decision": ["decision-model.md", "issue-authoring.md", "backlog-reconciliation.md"],
+            "data-enablement": ["new-repository-onboarding.md", "domain-adaptation.md"],
+            "prebuilt-image-external-acceptance": ["e-002-case-study.md", "registry-blob-diagnostics.md", "image-transfer-optimization.md"],
+            "commit-message-audit": ["conventional-commit-baseline.md", "ci-enforcement-contract.md"],
+            "repository-engineering-governance": ["baseline-adoption.md", "governance-repair.md"],
+        }
+        for skill, references in expected.items():
+            content = (SKILLS_DIR / skill / "SKILL.md").read_text(encoding="utf-8")
+            for reference in references:
+                with self.subTest(skill=skill, reference=reference):
+                    self.assertRegex(content, rf"\]\([^)]*{re.escape(reference)}[^)]*\)")
+
 if __name__ == "__main__":
     unittest.main()

@@ -140,7 +140,7 @@ Record why the selected level is enough and which measured/product trigger would
 
 ## Architecture contract
 
-Use the canonical Data Enablement Architecture RFC at ../../../docs/architecture/data-enablement.md for source adapters, package metadata, domain profiles, storage/evaluation boundaries, qualification, privacy, provenance, versioning, and evaluation design. Load only the RFC sections needed for the target product; do not duplicate its domain-neutral architecture in this Skill.
+Use the canonical [Data Enablement Architecture RFC](../../../docs/architecture/data-enablement.md) for source adapters, package metadata, domain profiles, storage/evaluation boundaries, qualification, privacy, provenance, versioning, and evaluation design. Load only the RFC sections needed for the target product; do not duplicate its domain-neutral architecture in this Skill.
 
 ## Phase 10 — Issue decomposition and execution plan
 
@@ -264,10 +264,10 @@ When implementation is requested:
 
 If the connector cannot expose a check listing, do not claim checks passed. Do not treat an empty auxiliary status response as proof that GitHub cannot merge; for an explicitly authorized merge, use the guarded merge API and respect its result. Never weaken a required check, branch rule, evidence threshold, or independent approval requirement to force completion.
 
-Load references/new-repository-onboarding.md only when the task includes creating or onboarding a new repository.
+Load [New Repository Onboarding](./references/new-repository-onboarding.md) only when the task includes creating or onboarding a new repository.
 
 
-Load references/domain-adaptation.md only when adapting the architecture to a specific domain.
+Load [Domain Adaptation Patterns](./references/domain-adaptation.md) only when adapting the architecture to a specific domain.
 
 
 ## Phase 20 — Operational completion gate

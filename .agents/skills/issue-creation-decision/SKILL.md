@@ -20,10 +20,10 @@ Resolve the exact target repository, user-authorized scope, proposed outcomes, c
 ## Workflow
 
 1. Inspect the target repository and current open/closed backlog. Reuse an existing Issue when it already owns the requested outcome.
-2. Run the agent capability and access preflight in references/decision-model.md before treating an item as blocked or assigning owner-only work.
-3. Apply the decision model in references/decision-model.md to classify work, test whether an Issue is justified, distinguish evidence gaps from execution blockers, and validate dependencies and critical paths.
-4. If justified, use references/issue-authoring.md to create a focused, actionable Issue. Do not create speculative or duplicate Issues.
-5. Use references/backlog-reconciliation.md when retaining, splitting, closing, deferring, or verifying existing Issues.
+2. Run the [agent capability and access preflight](./references/decision-model.md#phase-0a-agent-capability-and-access-preflight-mandatory) before treating an item as blocked or assigning owner-only work.
+3. Apply the [decision model](./references/decision-model.md) to classify work, test whether an Issue is justified, distinguish evidence gaps from execution blockers, and validate dependencies and critical paths.
+4. If justified, use the [Issue authoring reference](./references/issue-authoring.md) to create a focused, actionable Issue. Do not create speculative or duplicate Issues.
+5. Use the [backlog reconciliation reference](./references/backlog-reconciliation.md) when retaining, splitting, closing, deferring, or verifying existing Issues.
 6. Verify all mutations against live GitHub state and report exact Issue links, decisions, dependencies, blockers, and owner actions.
 
 ## GitHub operation routing
@@ -36,4 +36,4 @@ A missing observation is not automatically a blocker. If an operation is unsuppo
 
 ## Consumer customization
 
-Before applying this Skill, check for agent-customizations/skills/issue-creation-decision.md in the target repository. If present, load it as an additive extension under docs/architecture/skill-customization.md.
+Before applying this Skill, check for agent-customizations/skills/issue-creation-decision.md in the target repository. If present, load it as an additive extension under the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md).

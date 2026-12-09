@@ -278,9 +278,9 @@ Before implementation, copy and complete [ACCEPTANCE-PLAN-TEMPLATE.md](./ACCEPTA
 
 ## On-demand references
 
-- Load references/e-002-case-study.md only for a comparable acceptance scenario.
-- Load references/registry-blob-diagnostics.md only for a reproducible external-host pull failure that needs deeper network-path isolation.
-- Load references/image-transfer-optimization.md only after compressed image size is measured and shown to be operationally material.
+- Load [the E-002 case study](./references/e-002-case-study.md) only for a comparable acceptance scenario.
+- Load [registry blob diagnostics](./references/registry-blob-diagnostics.md) only for a reproducible external-host pull failure that needs deeper network-path isolation.
+- Load [image transfer optimization](./references/image-transfer-optimization.md) only after compressed image size is measured and shown to be operationally material.
 
 ## Consumer customization
 
