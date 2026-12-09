@@ -323,6 +323,7 @@ def select_gateway_capability_base(
         or locator.get("gateway_repository_id") != gateway_source.get("repository_id")
         or locator.get("gateway_app_id") != gateway_source.get("app_id")
         or locator.get("gateway_visibility") != gateway_source.get("visibility")
+        or locator.get("gateway_skill_version") != lock.get("version")
         or not isinstance(lock, dict)
         or lock.get("schema_version") != 1
         or lock.get("document_type") != "gateway_agent_skill_lock"
@@ -579,12 +580,14 @@ def build_gateway_child_plan(
                     normalized = copy.deepcopy(existing_doc)
                     old_source = normalized.get("source")
                     new_source = candidate_doc.get("source")
+                    old_ref = old_source.get("ref") if isinstance(old_source, dict) else None
+                    old_version = existing_doc.get("version")
                     if isinstance(old_source, dict) and isinstance(new_source, dict):
                         old_source["ref"] = new_source.get("ref")
                         normalized["version"] = candidate_doc.get("version")
                         safe_pin_update = (
-                            existing_doc.get("version") == old_metadata["version"]
-                            and old_source.get("ref") == gateway_source["commit"]
+                            old_ref == capability_base_commit
+                            and old_version == old_metadata["version"]
                             and normalized == candidate_doc
                         )
             if safe_pin_update:
