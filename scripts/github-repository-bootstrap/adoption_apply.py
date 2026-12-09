@@ -40,6 +40,7 @@ from template_update import (
     tree_map,
     validate_contract,
     verify_source_checkout,
+    SourceCheckoutError,
 )
 
 
@@ -52,7 +53,20 @@ def sha256(data: bytes, path: str | None = None) -> str:
 
 def source_bundle(source_repository: str, source_commit: str, source_root: Path, profile: str):
     """Load and validate source contracts and selected files from the exact checkout commit."""
-    verify_source_checkout(source_root, source_repository, source_commit)
+    try:
+        source_snapshot = repository_snapshot(source_repository)
+    except Exception as exc:
+        raise SourceCheckoutError(
+            "SOURCE_CHECKOUT_INVALID",
+            "Bootstrap source repository metadata could not be verified during Apply",
+        ) from exc
+    source_default_branch = (source_snapshot.get("defaultBranchRef") or {}).get("name")
+    if not isinstance(source_default_branch, str) or not source_default_branch:
+        raise SourceCheckoutError(
+            "SOURCE_DEFAULT_BRANCH_REF_MISSING",
+            "Bootstrap source repository has no readable default branch during Apply",
+        )
+    verify_source_checkout(source_root, source_repository, source_commit, source_default_branch)
     resolve_commit(source_repository, source_commit)
     _tree_sha, entries = local_source_tree_map(source_root, source_commit)
     cache: dict[str, bytes] = {}
