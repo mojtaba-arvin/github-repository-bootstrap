@@ -206,7 +206,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         attestation = (ROOT / "scripts/github-repository-bootstrap/gateway_attestation.py").read_text(encoding="utf-8")
         self.assertIn("Gateway App", attestation)
         self.assertIn("trusted_actor_ids", attestation)
-        self.assertIn("permission") 
+        self.assertIn("permission", attestation)
         self.assertIn("workflow_actor_id", attestation)
 
     def test_manifest_state_cli_accepts_the_current_template_manifest(self):
