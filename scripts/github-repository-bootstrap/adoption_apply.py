@@ -266,6 +266,7 @@ def create_adoption_pr(
     profile: str = "standard-agent",
     expected_plan_id: str | None = None,
     gateway_child_result: dict[str, Any] | None = None,
+    commit_identity: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Apply only the exact previously previewed plan to one issue-linked branch."""
     from adoption import inspect_adoption
@@ -630,11 +631,20 @@ def create_adoption_pr(
         tree_sha = new_tree.get("sha")
         if not isinstance(tree_sha, str) or not SHA_RE.fullmatch(tree_sha):
             raise ValueError("GitHub did not return a valid adoption tree SHA")
-        new_commit = api("POST", f"repos/{repository}/git/commits", {
+        commit_payload: dict[str, Any] = {
             "message": f"chore(bootstrap): adopt baseline from {source_commit[:12]}",
             "tree": tree_sha,
             "parents": [target_base_sha],
-        })
+        }
+        if commit_identity is not None:
+            author_name = commit_identity.get("name")
+            author_email = commit_identity.get("email")
+            if not isinstance(author_name, str) or not author_name.strip() or not isinstance(author_email, str) or not author_email.strip():
+                raise ValueError("commit_identity requires a non-empty name and email")
+            identity = {"name": author_name.strip(), "email": author_email.strip()}
+            commit_payload["author"] = identity
+            commit_payload["committer"] = identity
+        new_commit = api("POST", f"repos/{repository}/git/commits", commit_payload)
         head_sha = new_commit.get("sha")
         if not isinstance(head_sha, str) or not SHA_RE.fullmatch(head_sha):
             raise ValueError("GitHub did not return a valid adoption commit SHA")
