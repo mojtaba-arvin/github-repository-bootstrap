@@ -50,6 +50,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
                         "sha256": digest(self.old),
                     },
                     "README.md": {"owner": "repository-owned"},
+                    "scripts/owner-policy.sh": {"owner": "owner-managed"},
                 }
             },
             "applied_state": {"status": "NOT_RECORDED", "operations": []},
@@ -81,6 +82,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         updated = result["updated_manifest"]
         self.assertEqual(updated["desired_state"]["managed_paths"][self.path]["sha256"], digest(self.new))
         self.assertEqual(updated["desired_state"]["managed_paths"]["README.md"]["owner"], "repository-owned")
+        self.assertEqual(updated["desired_state"]["managed_paths"]["scripts/owner-policy.sh"]["owner"], "owner-managed")
         self.assertEqual(updated["applied_state"]["status"], "APPLIED")
 
     def test_already_current_file_is_noop(self):
@@ -106,17 +108,22 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         }
         destination = copy.deepcopy(self.destination)
         destination["desired_state"]["managed_paths"]["README.md"] = {"owner": "repository-owned"}
+        destination["desired_state"]["managed_paths"]["scripts/owner-policy.sh"] = {"owner": "owner-managed"}
+        source["desired_state"]["managed_paths"]["scripts/owner-policy.sh"] = {
+            "owner": "bootstrap-managed", "source_path": "scripts/owner-policy.sh", "sha256": digest(b"upstream policy")
+        }
         result = plan_update(
             destination, source,
-            {self.path: self.old, "README.md": b"local readme"},
-            {self.path: self.new, "README.md": b"upstream"},
-            {self.path: "100644", "README.md": "100644"},
-            {self.path: "100644", "README.md": "100644"},
+            {self.path: self.old, "README.md": b"local readme", "scripts/owner-policy.sh": b"local policy"},
+            {self.path: self.new, "README.md": b"upstream", "scripts/owner-policy.sh": b"upstream policy"},
+            {self.path: "100644", "README.md": "100644", "scripts/owner-policy.sh": "100644"},
+            {self.path: "100644", "README.md": "100644", "scripts/owner-policy.sh": "100644"},
             **self.common,
         )
         self.assertEqual(result["status"], "READY")
         self.assertEqual([item["path"] for item in result["operations"]], [self.path])
         self.assertEqual(result["updated_manifest"]["desired_state"]["managed_paths"]["README.md"], {"owner": "repository-owned"})
+        self.assertEqual(result["updated_manifest"]["desired_state"]["managed_paths"]["scripts/owner-policy.sh"], {"owner": "owner-managed"})
 
     def test_new_managed_file_is_created_only_when_destination_path_is_absent(self):
         source = copy.deepcopy(self.source)
@@ -161,6 +168,30 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "BLOCKED")
         self.assertIn({"path": self.path, "reason": "SOURCE_OWNERSHIP_RETIRED"}, result["conflicts"])
+
+    def test_unsafe_source_path_is_rejected(self):
+        source = copy.deepcopy(self.source)
+        source["desired_state"]["managed_paths"]["../escape"] = {
+            "owner": "bootstrap-managed", "source_path": "../escape", "sha256": digest(b"unsafe")
+        }
+        result = plan_update(
+            self.destination, source, {self.path: self.old},
+            {self.path: self.new, "../escape": b"unsafe"},
+            {self.path: "100644"}, {self.path: "100644", "../escape": "100644"},
+            **self.common,
+        )
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn({"path": "../escape", "reason": "UNSAFE_SOURCE_PATH"}, result["conflicts"])
+
+    def test_malformed_source_sha_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "full lowercase 40-character"):
+            plan_update(
+                self.destination, self.source, {self.path: self.old}, {self.path: self.new},
+                {self.path: "100644"}, {self.path: "100644"},
+                source_repository=self.common["source_repository"],
+                source_commit="not-a-sha",
+                target_base_sha=self.common["target_base_sha"],
+            )
 
     def test_moving_refs_are_rejected_before_github_api_access(self):
         with patch("template_update.api") as mocked:
