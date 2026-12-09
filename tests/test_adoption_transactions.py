@@ -299,7 +299,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         def call(repository, ref):
             if ref == "refs/heads/main":
                 return {"target": {"oid": self.base_sha}}
-            if existing and ref == "refs/heads/chore/issue-321-bootstrap-adoption-aaaaaaaaaaaa":
+            if existing and ref == "refs/heads/feat/issue-321-bootstrap-adoption-aaaaaaaaaaaa":
                 return {"target": {"oid": self.head_sha}}
             return None
         return call
