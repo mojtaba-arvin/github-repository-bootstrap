@@ -75,7 +75,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
     def test_04_legacy_workflow_migration_merges_against_the_verified_historical_blob(self):
         base = (ROOT / "migration-bases/legacy-agent-workflow-v1.yml").read_bytes()
         source = (ROOT / ".github/workflows/agent-task.yml").read_bytes()
-        destination = base + b"\\n# target-local workflow note\\n"
+        destination = base + b"\n# target-local workflow note\n"
         result = reconcile_file(path=".github/workflows/agent-task.yml", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule("legacy-agent-workflow-v1", base))
@@ -86,7 +86,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
     def test_05_customized_gateway_capabilities_receive_only_pinned_routing_section(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         source = base
-        destination = b"# Existing project capability contract\\n\\nKeep every local operation and note.\\n"
+        destination = b"# Existing project capability contract\n\nKeep every local operation and note.\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule("gateway-capabilities-v2", base))
@@ -103,7 +103,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_05b_historical_gateway_capabilities_v1_base_remains_verifiable(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
-        destination = b"# Existing historical consumer contract\\nPreserve this content.\\n"
+        destination = b"# Existing historical consumer contract\nPreserve this content.\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=base, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule("gateway-capabilities-v1", base))
@@ -112,13 +112,13 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertIn(b"Required operation routing", result["content"])
 
     def test_06_agents_pointer_is_idempotent_at_6473_characters_and_never_truncates(self):
-        prefix = "# Project instructions\\nCanonical skills live in root .agents/skills/.\\nGitHub operations: .github/agent-capabilities.md\\n"
+        prefix = "# Project instructions\nCanonical skills live in root .agents/skills/.\nGitHub operations: .github/agent-capabilities.md\n"
         existing = (prefix + ("x" * (6473 - len(prefix)))).encode()
         result = plan_agents_guidance(existing)
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["action"], "noop")
         self.assertEqual(result["content"], existing)
-        too_long = plan_agents_guidance(("# Project instructions\\n" + ("x" * 6400)).encode())
+        too_long = plan_agents_guidance(("# Project instructions\n" + ("x" * 6400)).encode())
         self.assertEqual(too_long["status"], "BLOCKED")
         self.assertEqual(too_long["reason"], "AGENTS_LENGTH_LIMIT_EXCEEDED")
 
@@ -126,7 +126,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_text(encoding="utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         block = source[source.index(heading):].rstrip()
-        existing = ("# Repository instructions\\n" + block + "\\n").encode()
+        existing = ("# Repository instructions\n" + block + "\n").encode()
         result = plan_agents_guidance(existing, gateway_routing_block=block)
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["action"], "replace")
@@ -160,8 +160,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_06c_exact_legacy_agents_gateway_pointer_is_compacted_under_budget(self):
         from adoption import COMPACT_GATEWAY_POINTER_LINE, LEGACY_GATEWAY_POINTER_LINE
-        prefix = "# Project instructions\\nCanonical skills: .agents/skills/\\n"
-        suffix = "\\n" + ("x" * (6473 - len(prefix) - len(LEGACY_GATEWAY_POINTER_LINE) - 1))
+        prefix = "# Project instructions\nCanonical skills: .agents/skills/\n"
+        suffix = "\n" + ("x" * (6473 - len(prefix) - len(LEGACY_GATEWAY_POINTER_LINE) - 1))
         existing = (prefix + LEGACY_GATEWAY_POINTER_LINE + suffix).encode()
         self.assertEqual(len(existing.decode("utf-8")), 6473)
         result = plan_agents_guidance(existing, gateway_routing_block="# verified child routing block")
@@ -194,7 +194,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_11_gateway_routing_partial_markers_block(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
-        destination = b"# Local doc\\n<!-- github-agent-gateway:required-operation-routing:start -->\\n"
+        destination = b"# Local doc\n<!-- github-agent-gateway:required-operation-routing:start -->\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=base, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule("gateway-capabilities-v2", base))
