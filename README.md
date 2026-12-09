@@ -13,11 +13,7 @@ This repository is the maintained bootstrap implementation **and** the GitHub te
 5. Review and merge the initialization PR. It updates `.github/agent-policy.json` and `bootstrap-manifest.json` with destination identity/provenance, enrolls the Gateway-verified repository administrator as the initial Task-v1 actor, and clears copied source-repository verification evidence. No local clone, workstation package installation, or direct workflow dispatch is required.
 6. Replace the project-specific sections of `README.md`, review `AGENTS.md`, the issue/PR templates, and the engineering policy. Keep only the workflows and checks that match the new project's actual build/test conventions.
 7. Ensure GitHub Actions is enabled and the configured Gateway App installation includes the destination repository. If the App installation uses selected repositories, the new destination must be included; an all-repositories installation avoids repeating this per repository. If the target workflow cannot create its Issue or PR, enable **Allow GitHub Actions to create and approve pull requests** in Settings → Actions → General and verify repository/Organization token policies. GitHub template creation does not copy these settings or App installations.
-8. Run the bootstrap settings tool in audit mode when you are ready:
-   ```bash
-   bash scripts/github-repository-bootstrap/bootstrap.sh OWNER/NEW-REPOSITORY
-   ```
-   Review the proposed changes. Apply settings only after the required PR gate has passed on the exact current PR-head SHA. Follow [repository governance](docs/repository-governance.md).
+8. Optional settings audit: the local bootstrap settings script is an emergency/developer tool, not part of automatic template initialization. Do not run it as a prerequisite. If you intentionally choose the local audit path, it requires a clone and an authenticated GitHub CLI session; review all proposed changes and never bypass the exact-head PR gate. Follow [repository governance](docs/repository-governance.md).
 9. Verify the destination's own CI, ruleset, branch protection, and task-v1 behavior before describing the new repository as operational.
 
 ### Emergency local fallback
