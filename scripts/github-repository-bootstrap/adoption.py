@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""Deterministic, read-only planning primitives for adopting legacy repositories.
-
-Remote observation and PR application are deliberately separate layers. This
-module accepts bounded snapshots at immutable source/destination commits and
-never performs network or filesystem mutation.
-"""
+"""Deterministic preview and routing for adopting legacy repositories into Bootstrap."""
 from __future__ import annotations
 
 import hashlib
+import json
 import re
-from pathlib import PurePosixPath
+import subprocess
+import sys
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -63,6 +61,49 @@ def route_existing_manifest(manifest: dict[str, Any] | None) -> str:
     return "BLOCKED_UNSUPPORTED_FUTURE_SCHEMA"
 
 
+def select_adoption_manifest(source_manifest: dict[str, Any], profile: str = "standard-agent") -> dict[str, Any]:
+    """Select the supported baseline while excluding template-initialization machinery."""
+    import copy
+
+    if profile != "standard-agent":
+        raise ValueError(f"unsupported adoption profile: {profile}")
+    selected = copy.deepcopy(source_manifest)
+    paths = selected.get("desired_state", {}).get("managed_paths", {})
+    for path in ADOPTION_EXCLUDED_PATHS:
+        entry = paths.get(path)
+        if isinstance(entry, dict) and entry.get("owner") == "bootstrap-managed":
+            # Record an explicit opt-out so later template updates do not reinstall
+            # template-creation-only workflows or owner-policy administration code.
+            paths[path] = {"owner": "repository-owned"}
+    return selected
+
+
+def plan_agents_guidance(existing: bytes | None) -> dict[str, Any]:
+    """Plan a minimal additive catalog pointer without replacing existing AGENTS.md."""
+    if existing is None:
+        return {"status": "READY", "action": "create", "content": (AGENTS_GUIDANCE + "\n").encode("utf-8")}
+    if not isinstance(existing, bytes):
+        return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_READABLE"}
+    try:
+        text = existing.decode("utf-8")
+    except UnicodeDecodeError:
+        return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_UTF8"}
+    has_start = AGENTS_MARKER_START in text
+    has_end = AGENTS_MARKER_END in text
+    if has_start or has_end:
+        if has_start and has_end and AGENTS_GUIDANCE in text:
+            return {"status": "READY", "action": "noop", "content": existing}
+        return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_MARKER_CONFLICT"}
+    if ".agents/skills/README.md" in text:
+        return {"status": "READY", "action": "noop", "content": existing}
+    if not text:
+        updated = AGENTS_GUIDANCE + "\n"
+    else:
+        separator = "" if text.endswith("\n") else "\n"
+        updated = text + separator + "\n" + AGENTS_GUIDANCE + "\n"
+    return {"status": "READY", "action": "append", "content": updated.encode("utf-8")}
+
+
 def plan_adoption(
     *,
     repository: str,
@@ -74,13 +115,7 @@ def plan_adoption(
     destination_files: dict[str, bytes],
     destination_modes: dict[str, str],
 ) -> dict[str, Any]:
-    """Build a stable all-or-nothing plan for Bootstrap-managed source files.
-
-    Missing destination paths are proposed for creation. Byte-identical files
-    are safe to adopt into managed ownership without rewriting them. Any
-    non-identical collision blocks the complete plan. Paths not declared as
-    Bootstrap-managed by the source manifest are never considered.
-    """
+    """Build a stable all-or-nothing plan for Bootstrap-managed source files."""
     if not REPOSITORY_RE.fullmatch(repository):
         raise ValueError("repository must use owner/name form")
     if not SHA_RE.fullmatch(source_commit):
@@ -169,19 +204,16 @@ def plan_adoption(
         },
     }
 
+
 def inspect_adoption(
     repository: str,
     source_repository: str,
     source_commit: str,
-    source_root: "Path",
+    source_root: Path,
+    profile: str = "standard-agent",
 ) -> dict[str, Any]:
     """Observe bounded destination paths and return a read-only adoption plan."""
-    import json
-    import sys
-    from pathlib import Path
-
-    root = Path(source_root)
-    helper_dir = str(root / "scripts/github-repository-bootstrap")
+    helper_dir = str(source_root.resolve() / "scripts/github-repository-bootstrap")
     if helper_dir not in sys.path:
         sys.path.insert(0, helper_dir)
 
@@ -198,10 +230,10 @@ def inspect_adoption(
 
     if not REPOSITORY_RE.fullmatch(repository) or not REPOSITORY_RE.fullmatch(source_repository):
         raise ValueError("repositories must use owner/name form")
-    verify_source_checkout(root, source_repository, source_commit)
+    verify_source_checkout(source_root, source_repository, source_commit)
     resolve_commit(source_repository, source_commit)
 
-    _source_tree_sha, source_tree = local_source_tree_map(root, source_commit)
+    _source_tree_sha, source_tree = local_source_tree_map(source_root, source_commit)
     source_cache: dict[str, bytes] = {}
 
     def source_json(path: str) -> dict[str, Any]:
@@ -209,7 +241,7 @@ def inspect_adoption(
         if entry is None:
             raise ValueError(f"required Bootstrap source contract file is missing: {path}")
         try:
-            return json.loads(decode_local_source_blob(root, entry, source_cache))
+            return json.loads(decode_local_source_blob(source_root, entry, source_cache))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError(f"required Bootstrap source contract file is invalid JSON: {path}") from exc
 
@@ -218,6 +250,7 @@ def inspect_adoption(
     matrix = source_json("component-compatibility.json")
     matrix_schema = source_json("component-compatibility.schema.json")
     validate_contract(source_manifest, source_schema, matrix, matrix_schema, source_repository)
+    selected_manifest = select_adoption_manifest(source_manifest, profile)
 
     target = repository_snapshot(repository)
     if target.get("isArchived") or target.get("isDisabled"):
@@ -231,21 +264,20 @@ def inspect_adoption(
         raise ValueError("destination default branch did not resolve to an immutable commit SHA")
 
     source_paths = {
-        path for path, item in source_manifest["desired_state"]["managed_paths"].items()
+        path for path, item in selected_manifest["desired_state"]["managed_paths"].items()
         if item.get("owner") == "bootstrap-managed"
     }
     source_files: dict[str, bytes] = {}
     source_modes: dict[str, str] = {}
     for path in sorted(source_paths):
-        item = source_manifest["desired_state"]["managed_paths"][path]
+        item = selected_manifest["desired_state"]["managed_paths"][path]
         source_path = item.get("source_path", path)
         entry = source_tree.get(source_path)
         if entry is None:
             continue
-        source_files[source_path] = decode_local_source_blob(root, entry, source_cache)
+        source_files[source_path] = decode_local_source_blob(source_root, entry, source_cache)
         source_modes[source_path] = entry.get("mode", "")
 
-    # Read only manifest presence plus paths explicitly managed by the pinned source.
     target_paths = set(source_paths) | {"bootstrap-manifest.json", "AGENTS.md"}
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_paths)
     target_cache: dict[str, bytes] = {}
@@ -323,40 +355,64 @@ def inspect_adoption(
             destination_files[path] = b""
             destination_modes[path] = "UNREADABLE"
 
+    agents_entry = target_tree.get("AGENTS.md")
+    if agents_entry is None:
+        agents_plan = plan_agents_guidance(None)
+    elif agents_entry.get("type") != "blob" or agents_entry.get("mode") not in ("100644", "100755"):
+        agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_REGULAR_FILE"}
+    else:
+        try:
+            agents_plan = plan_agents_guidance(decode_blob(repository, agents_entry, target_cache))
+        except ValueError:
+            agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_READABLE"}
+
     plan = plan_adoption(
         repository=repository,
         source_commit=source_commit,
         destination_base_sha=target_base_sha,
-        source_manifest=source_manifest,
+        source_manifest=selected_manifest,
         source_files=source_files,
         source_modes=source_modes,
         destination_files=destination_files,
         destination_modes=destination_modes,
     )
+    if agents_plan["status"] != "READY":
+        plan["conflicts"].append({"path": "AGENTS.md", "reason": agents_plan["reason"]})
+        plan["status"] = "BLOCKED"
+        plan["operations"] = []
+        plan["summary"]["conflicts"] = len(plan["conflicts"])
+        plan["summary"]["create"] = 0
+        plan["summary"]["adopt_identical"] = 0
+    plan["agents_integration"] = {
+        "action": agents_plan["action"],
+        "path": "AGENTS.md",
+        "expected_sha256": sha256(agents_plan["content"]),
+    } if agents_plan["status"] == "READY" else {"action": "conflict", "path": "AGENTS.md"}
     plan.update({
+        "adoption_profile": profile,
+        "excluded_template_initialization_paths": sorted(ADOPTION_EXCLUDED_PATHS),
         "default_branch": target_default,
         "next_action": (
-            "Review this read-only plan. Apply support is tracked separately; no destination changes were made."
+            "Review this read-only plan. Apply creates one destination pull request; no default-branch write is performed."
             if plan["status"] == "READY"
             else "Resolve the listed conflicts or unsupported conditions, then rerun preview."
         ),
         "inspected_managed_paths": len(source_paths),
-        "inventory_scope": "bounded Bootstrap-managed candidate paths only; unrelated application files are not enumerated",
+        "inventory_scope": "bounded Bootstrap-managed candidate paths plus AGENTS.md and manifest; unrelated application files are not enumerated",
     })
     return plan
 
 
 def main() -> int:
     import argparse
-    import json
-    import subprocess
-    from pathlib import Path
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target-repository", required=True, help="Destination repository in owner/name form")
     parser.add_argument("--source-repository", default="mojtaba-arvin/github-repository-bootstrap")
     parser.add_argument("--source-sha", required=True, help="Full immutable Bootstrap source commit SHA")
-    parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[2])\n    parser.add_argument("--profile", choices=["standard-agent"], default="standard-agent")\n    parser.add_argument("--apply", action="store_true", help="Create a reviewed adoption pull request (requires adoption write support)")
+    parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--profile", choices=["standard-agent"], default="standard-agent")
+    parser.add_argument("--apply", action="store_true", help="Create a reviewed destination adoption pull request")
     args = parser.parse_args()
     try:
         if not REPOSITORY_RE.fullmatch(args.target_repository):
@@ -364,16 +420,21 @@ def main() -> int:
         auth = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, check=False)
         if auth.returncode:
             raise ValueError("GitHub CLI is not authenticated")
-        result = inspect_adoption(
-            args.target_repository, args.source_repository, args.source_sha, args.source_root
-        )
+        if args.apply:
+            from adoption_apply import create_adoption_pr
+            result = create_adoption_pr(
+                args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile
+            )
+        else:
+            result = inspect_adoption(
+                args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile
+            )
         print(json.dumps(result, indent=2, sort_keys=True))
-        return 3 if result.get("status") not in ("READY", "ALREADY_ADOPTED") else 0
+        return 3 if result.get("status") not in ("READY", "ALREADY_ADOPTED", "PULL_REQUEST_CREATED", "EXISTING_PR") else 0
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"BOOTSTRAP_ADOPTION_ERROR: {exc}", file=sys.stderr)
         return 2
 
 
 if __name__ == "__main__":
-    from pathlib import Path
     raise SystemExit(main())
