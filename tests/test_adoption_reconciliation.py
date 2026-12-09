@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from adoption import plan_adoption
+from adoption import plan_adoption, plan_agents_guidance
 from adoption_reconciliation import (
     RECONCILIATION_VERSION,
     reconcile_file,
@@ -55,41 +55,73 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["before_mode"], "100644")
         self.assertEqual(result["after_mode"], "100755")
 
-    def test_03_legacy_policy_migration_preserves_trusted_actor_state(self):
-        base = b'{\n  "trusted_actor_ids": [],\n  "enabled_task_types": ["inspect"]\n}\n'
-        source = b'{\n  "trusted_actor_ids": [],\n  "enabled_task_types": ["inspect", "test", "build"]\n}\n'
-        destination = b'{\n  "trusted_actor_ids": [6056661],\n  "enabled_task_types": ["inspect"]\n}\n'
+    def test_03_legacy_policy_migration_preserves_trusted_actors_and_task_restrictions(self):
+        base = (ROOT / "migration-bases/legacy-agent-policy-v1.json").read_bytes()
+        source = (ROOT / ".github/agent-policy.json").read_bytes()
+        destination = (
+            b'{\n  "schema_version": 1,\n  "gateway_ref": "354fb3ceb133764a8842abcb1f9d8f0879bf51f9",\n'
+            b'  "trusted_actor_ids": [6056661],\n  "enabled_task_types": ["inspect", "test"]\n}\n'
+        )
         result = reconcile_file(path=".github/agent-policy.json", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule("legacy-agent-policy-v1", base))
         self.assertEqual(result["status"], "READY")
-        self.assertIn(b'"trusted_actor_ids": [6056661]', result["content"])
-        self.assertIn(b'"build"', result["content"])
+        migrated = __import__("json").loads(result["content"])
+        self.assertNotIn("gateway_ref", migrated)
+        self.assertEqual(migrated["trusted_actor_ids"], [6056661])
+        self.assertEqual(migrated["enabled_task_types"], ["inspect", "test"])
+        self.assertEqual(result["retired_legacy_gateway_ref"], "354fb3ceb133764a8842abcb1f9d8f0879bf51f9")
 
-    def test_04_legacy_workflow_gateway_pin_migration_is_disjoint_and_deterministic(self):
-        base = b"uses: old/action@v1\ngateway_ref: old-sha\n"
-        source = b"uses: new/action@v2\ngateway_ref: new-sha\n"
-        destination = b"uses: old/action@v1\ngateway_ref: old-sha\n# local comment\n"
-        result = three_way_merge(base, source, destination)
+    def test_04_legacy_workflow_migration_merges_against_the_verified_historical_blob(self):
+        base = (ROOT / "migration-bases/legacy-agent-workflow-v1.yml").read_bytes()
+        source = (ROOT / ".github/workflows/agent-task.yml").read_bytes()
+        destination = base + b"\\n# target-local workflow note\\n"
+        result = reconcile_file(path=".github/workflows/agent-task.yml", source=source, source_mode="100644",
+            destination=destination, destination_mode="100644", base=base,
+            rule=self.rule("legacy-agent-workflow-v1", base))
         self.assertEqual(result["status"], "READY")
-        self.assertIn(b"gateway_ref: new-sha", result["content"])
-        self.assertIn(b"# local comment", result["content"])
+        self.assertIn(b"target-local workflow note", result["content"])
+        self.assertEqual(result["migration_id"], "legacy-agent-workflow-v1")
 
-    def test_05_customized_gateway_capability_document_three_way_merge_preserves_local_section(self):
-        base = b"# Routing\n- inspect\n\n# Local notes\n"
-        source = b"# Routing\n- inspect\n- privileged operations through Gateway\n\n# Local notes\n"
-        destination = b"# Routing\n- inspect\n\n# Local notes\nKeep this project-specific note.\n"
+    def test_05_customized_gateway_capabilities_receive_only_pinned_routing_section(self):
+        base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
+        source = base
+        destination = b"# Existing project capability contract\\n\\nKeep every local operation and note.\\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule("gateway-capabilities-v1", base))
         self.assertEqual(result["status"], "READY")
-        self.assertIn(b"Keep this project-specific note.", result["content"])
-        self.assertIn(b"privileged operations through Gateway", result["content"])
+        self.assertIn(b"Keep every local operation and note.", result["content"])
+        self.assertIn(b"## Required operation routing", result["content"])
+        self.assertIn(b"<!-- github-agent-gateway:required-operation-routing:start -->", result["content"])
+        again = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
+            destination=result["content"], destination_mode="100644", base=base,
+            rule=self.rule("gateway-capabilities-v1", base))
+        self.assertEqual(again["status"], "READY")
+        self.assertEqual(again["content"], result["content"])
+        self.assertTrue(again["already_present"])
 
-    def test_06_compact_agents_pointer_fits_legacy_length_budget(self):
-        existing = ("# Project instructions\n" + ("local guidance " * 420)).encode()
-        pointer = b"\nRead .github/agent-capabilities.md and the immutable Gateway lock before privileged work.\n"
-        self.assertLessEqual(len(existing + pointer), 6500)
+    def test_06_agents_pointer_is_idempotent_at_6473_characters_and_never_truncates(self):
+        prefix = "# Project instructions\\nCanonical skills live in root .agents/skills/.\\nGitHub operations: .github/agent-capabilities.md\\n"
+        existing = (prefix + ("x" * (6473 - len(prefix)))).encode()
+        result = plan_agents_guidance(existing)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["action"], "noop")
+        self.assertEqual(result["content"], existing)
+        too_long = plan_agents_guidance(("# Project instructions\\n" + ("x" * 6400)).encode())
+        self.assertEqual(too_long["status"], "BLOCKED")
+        self.assertEqual(too_long["reason"], "AGENTS_LENGTH_LIMIT_EXCEEDED")
+
+    def test_06b_exact_legacy_gateway_block_is_replaced_by_a_pointer_only(self):
+        source = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_text(encoding="utf-8")
+        heading = "## Required operation routing — do not stop at Connector capability gaps"
+        block = source[source.index(heading):].rstrip()
+        existing = ("# Repository instructions\\n" + block + "\\n").encode()
+        result = plan_agents_guidance(existing, gateway_routing_block=block)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["action"], "replace")
+        self.assertNotIn(heading.encode(), result["content"])
+        self.assertIn(b".github/agent-capabilities.md", result["content"])
 
     def test_07_destination_sha_change_invalidates_preview_lease(self):
         result = verify_destination_base("a"*40, "b"*40)
@@ -116,6 +148,24 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(invalid["status"], "BLOCKED")
         self.assertEqual(invalid["kind"], "INVALID_RECONCILIATION_RULE")
 
+    def test_10_legacy_policy_rejects_unknown_task_types_instead_of_widening(self):
+        base = (ROOT / "migration-bases/legacy-agent-policy-v1.json").read_bytes()
+        source = (ROOT / ".github/agent-policy.json").read_bytes()
+        destination = b'{\n  "schema_version": 1,\n  "gateway_ref": "' + b"1" * 40 + b'",\n  "trusted_actor_ids": [6056661],\n  "enabled_task_types": ["shell"]\n}\n'
+        result = reconcile_file(path=".github/agent-policy.json", source=source, source_mode="100644",
+            destination=destination, destination_mode="100644", base=base,
+            rule=self.rule("legacy-agent-policy-v1", base))
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], "POLICY_TASK_TYPES_CHANGED")
+
+    def test_11_gateway_routing_partial_markers_block(self):
+        base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
+        destination = b"# Local doc\\n<!-- github-agent-gateway:required-operation-routing:start -->\\n"
+        result = reconcile_file(path=".github/agent-capabilities.md", source=base, source_mode="100644",
+            destination=destination, destination_mode="100644", base=base,
+            rule=self.rule("gateway-capabilities-v1", base))
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], "GATEWAY_ROUTING_MARKER_CONFLICT")
 
 if __name__ == "__main__":
     unittest.main()
