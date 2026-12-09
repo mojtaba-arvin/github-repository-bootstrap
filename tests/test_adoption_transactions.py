@@ -78,7 +78,7 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
             patch("template_update.decode_blob") as decode,
         ):
             result = adoption.inspect_adoption(
-                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
+                self.repository, self.source_repository, self.source_sha, ROOT
             )
         return result, verify, read_tree, decode
 
@@ -129,7 +129,7 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
             patch("template_update.decode_blob", return_value=json.dumps(existing).encode()),
         ):
             result = adoption.inspect_adoption(
-                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
+                self.repository, self.source_repository, self.source_sha, ROOT
             )
         self.assertEqual(result["status"], "ALREADY_ADOPTED")
         self.assertIn("template-update", result["next_action"])
@@ -273,9 +273,9 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
 
     def test_apply_creates_issue_linked_pr_and_verifies_exact_contents(self):
         patches = self.patch_apply()
-        with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16]:
+        with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16]:
             result = adoption_apply.create_adoption_pr(
-                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
+                self.repository, self.source_repository, self.source_sha, ROOT
             )
         self.assertEqual(result["status"], "PULL_REQUEST_CREATED")
         self.assertEqual(result["head_sha"], self.head_sha)
@@ -289,9 +289,9 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
 
     def test_stale_destination_stops_before_issue_branch_or_pr_writes(self):
         patches = self.patch_apply(stale=True)
-        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16]:
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16]:
             result = adoption_apply.create_adoption_pr(
-                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
+                self.repository, self.source_repository, self.source_sha, ROOT
             )
         self.assertEqual(result["status"], "STALE_DESTINATION")
         graphql_mock.assert_not_called()
@@ -306,9 +306,9 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             ("e" * 40, self.verified_tree),
         ])
         patches[10] = patch("adoption_apply.graphql_open_pulls", return_value=[])
-        with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16]:
+        with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16]:
             result = adoption_apply.create_adoption_pr(
-                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
+                self.repository, self.source_repository, self.source_sha, ROOT
             )
         self.assertEqual(result["status"], "PULL_REQUEST_CREATED")
         self.assertEqual(tree_map_mock.call_count, 3)
@@ -319,9 +319,9 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
 
     def test_exact_existing_branch_and_pr_are_reused_without_writes(self):
         patches = self.patch_apply(existing=True)
-        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[13], patches[14] as api_mock, patches[15], patches[16]:
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13], patches[14] as api_mock, patches[15], patches[16]:
             result = adoption_apply.create_adoption_pr(
-                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
+                self.repository, self.source_repository, self.source_sha, ROOT
             )
         self.assertEqual(result["status"], "EXISTING_PR")
         api_mock.assert_not_called()
