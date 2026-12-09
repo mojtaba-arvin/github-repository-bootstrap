@@ -16,11 +16,18 @@ from template_update import (  # noqa: E402
     destination_head_is_current,
     plan_update,
     resolve_commit,
+    validate_contract,
 )
 
 
 def digest(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
+
+
+MANIFEST = __import__("json").loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
+MANIFEST_SCHEMA = __import__("json").loads((ROOT / "bootstrap-manifest.schema.json").read_text(encoding="utf-8"))
+MATRIX = __import__("json").loads((ROOT / "component-compatibility.json").read_text(encoding="utf-8"))
+MATRIX_SCHEMA = __import__("json").loads((ROOT / "component-compatibility.schema.json").read_text(encoding="utf-8"))
 
 
 class TemplateUpdatePlanTests(unittest.TestCase):
@@ -192,6 +199,23 @@ class TemplateUpdatePlanTests(unittest.TestCase):
                 source_commit="not-a-sha",
                 target_base_sha=self.common["target_base_sha"],
             )
+
+    def test_source_manifest_and_component_matrix_must_agree_before_mutation(self):
+        validate_contract(MANIFEST, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, MANIFEST["repository"])
+        invalid = copy.deepcopy(MANIFEST)
+        invalid["desired_state"]["components"]["github-agent-gateway"]["commit"] = "0" * 40
+        with self.assertRaisesRegex(ValueError, "component compatibility contract invalid"):
+            validate_contract(invalid, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, MANIFEST["repository"])
+
+    def test_unsupported_gateway_protocol_combination_fails_closed(self):
+        invalid_matrix = copy.deepcopy(MATRIX)
+        invalid_matrix["components"]["github-agent-gateway"]["contracts"]["request_protocol"] = "gateway-request:v2"
+        with self.assertRaisesRegex(ValueError, "component compatibility contract invalid"):
+            validate_contract(MANIFEST, MANIFEST_SCHEMA, invalid_matrix, MATRIX_SCHEMA, MANIFEST["repository"])
+
+    def test_wrong_repository_identity_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "repository identity"):
+            validate_contract(MANIFEST, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, "other/repository")
 
     def test_moving_refs_are_rejected_before_github_api_access(self):
         with patch("template_update.api") as mocked:
