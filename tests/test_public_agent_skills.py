@@ -101,6 +101,15 @@ class PublicAgentSkillTests(unittest.TestCase):
         routing = (SKILLS_DIR / "github-operation-routing" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("routine supported", routing.lower())
 
+    def test_bootstrap_adoption_requires_pinned_gateway_child_and_single_pr(self):
+        skill = (SKILLS_DIR / "bootstrap-adoption" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("BOOTSTRAP_CHILD", skill)
+        self.assertIn("agent-gateway-skill.json", skill)
+        self.assertIn("full immutable `gateway_ref`", skill)
+        self.assertIn("must not create its own Issue, branch, commit, PR", skill)
+        self.assertIn("one composite canonical plan document", skill)
+        self.assertIn("trusted actors empty", skill)
+
     def test_repository_governance_modes_have_one_entry_point(self):
         self.assertTrue((SKILLS_DIR / "repository-engineering-governance" / "SKILL.md").is_file())
         self.assertTrue((SKILLS_DIR / "repository-engineering-governance" / "references" / "baseline-adoption.md").is_file())
