@@ -31,7 +31,8 @@ class PublicAgentSkillTests(unittest.TestCase):
                 content = (ROOT / path).read_text(encoding="utf-8")
                 self.assertRegex(content, rf"(?m)^name: {re.escape(name)}$")
                 self.assertIn("## Mission", content)
-                self.assertIn("## ", content)
+                required_heading = "## Acceptance" if name == "github-operation-routing" else ("## Review checklist" if name == "engineering-standards" else "## Output")
+                self.assertIn(required_heading, content)
                 self.assertTrue(content.endswith("\n"))
 
     def test_shared_skills_have_no_private_consumer_dependency(self):
@@ -40,6 +41,9 @@ class PublicAgentSkillTests(unittest.TestCase):
                 content = (ROOT / path).read_text(encoding="utf-8").lower()
                 self.assertNotIn("mojtaba-arvin/commands", content)
                 self.assertNotIn("private skill", content)
+        routing = (ROOT / EXPECTED["github-operation-routing"]).read_text(encoding="utf-8")
+        self.assertIn("Prefer lightweight authenticated GraphQL queries", routing)
+        self.assertIn("Do not use REST as the default read path", routing)
 
     def test_all_skill_sources_are_bootstrap_managed_and_digest_locked(self):
         managed = MANIFEST["desired_state"]["managed_paths"]
