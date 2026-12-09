@@ -134,3 +134,12 @@ See [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), [repository gove
 ## Template source status
 
 **Template enabled.** The GitHub repository-template setting is enabled on this source repository. Use **Use this template** to create a new project.
+
+
+## Gateway installation and operation model
+
+Bootstrap installs a **target-local, read-only task-v1** workflow for `inspect`, `test`, and `build`. This is not the central Gateway administration API and cannot delete branches/refs, manage rulesets, or perform other privileged GitHub operations.
+
+Privileged operations use the operator-configured central GitHub Agent Gateway repository's Issue Inbox and its GitHub App. The central Gateway is not automatically exposed as a ChatGPT tool or MCP server; ChatGPT agents use the authenticated GitHub integration to create/read request Issues. The operator's App must be installed on each target repository with the minimum permissions required. App credentials stay in the Gateway repository and are never copied into targets.
+
+The exact routing, visibility checks, request envelope, result verification, and GH-005 guarded ref-deletion procedure are documented in [Gateway operation routing](docs/gateway-operation-routing.md). Template adopters must configure their own Gateway locator and App installation; no upstream operator's Gateway instance is assumed.
