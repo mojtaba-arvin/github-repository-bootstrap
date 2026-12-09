@@ -96,10 +96,14 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["summary"]["reconciled"], 1)
 
     def test_verified_three_way_rule_merges_non_overlapping_destination_customization(self):
-        base = b"# Agent policy\ntrusted_actor_ids: []\ntasks: inspect\n"
-        source = b"# Agent policy\ntrusted_actor_ids: []\ntasks: inspect,test\n"
-        destination = b"# Agent policy\ntrusted_actor_ids: [6056661]\ntasks: inspect\n"
+        base = b"---\nname: example\n---\n"
+        source = b"---\nname: updated\n---\n"
+        destination = b"---\nname: example\n---\n# local note\n"
+        manifest = copy.deepcopy(self.manifest)
+        manifest["desired_state"]["managed_paths"][self.path]["sha256"] = digest(source)
         result = self.plan(
+            source_manifest=manifest,
+            source_files={self.path: source},
             destination_files={self.path: destination},
             destination_modes={self.path: "100644"},
             reconciliation_bases={self.path: base},
@@ -112,8 +116,8 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         operation = result["operations"][0]
         merged = __import__("base64").b64decode(operation["content_base64"])
-        self.assertIn(b"trusted_actor_ids: [6056661]", merged)
-        self.assertIn(b"tasks: inspect,test", merged)
+        self.assertIn(b"name: updated", merged)
+        self.assertIn(b"# local note", merged)
         self.assertEqual(result["reconciliation_evidence"][0]["kind"], "THREE_WAY_MERGE")
 
     def test_different_existing_file_blocks_all_operations(self):
