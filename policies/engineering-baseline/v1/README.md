@@ -6,7 +6,8 @@ This directory contains the public, portable engineering policy package. It is d
 
 - `engineering-policy.json`: machine-readable policy configuration and enforcement boundaries.
 - `engineering-policy.schema.json`: JSON Schema for the configuration.
-- `STANDARD.md`: human-readable requirements and interpretation guidance.
+- `STANDARD.md`: human-readable engineering requirements and interpretation guidance.
+- `ISSUE-LIFECYCLE.md`: actionable Issue creation, classification, capability preflight, lifecycle boundaries, blocker hygiene, and history-preserving disposition.
 
 ## Installation contract
 
@@ -14,7 +15,7 @@ Install these files under a dedicated target-owned path such as `.github/policie
 
 ## Compatibility
 
-- Version: `1`
+- Policy version: `1.1.0` (v1 major series)
 - Dataset readiness: advisory only; never part of the ordinary PR merge gate.
 - Commercial data use: requires separate, explicit rights-holder authorization.
 - The policy is a portable baseline, not a replacement for target-specific security, architecture, CI, branch, or release requirements.
