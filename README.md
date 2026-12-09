@@ -29,7 +29,13 @@ This repository is the maintained bootstrap implementation **and** the GitHub te
    Review the proposed changes. Apply settings only after the required PR gate has passed on the exact current PR-head SHA. Follow [repository governance](docs/repository-governance.md).
 9. Verify the destination's own CI, ruleset, branch protection, and task-v1 behavior before describing the new repository as operational.
 
-Requirements for the initializer: an authenticated GitHub CLI session (`gh auth login`), Git, and Python 3. The initializer uses only the standard library; it does not install packages. Run it from the root of the newly created repository.
+Requirements for the local initializer: an authenticated GitHub CLI session (`gh auth login`), Git, and Python 3. The initializer uses only the standard library; it does not install packages. Run it from the root of the newly created repository.
+
+### Trusted actor security boundary
+
+The initializer enrolls only the authenticated human account when GitHub confirms that the account is a `User`, the destination is not a fork, and the account has `admin` permission on that exact repository. It fails closed if identity or permission lookup is missing, denied, ambiguous, or inconsistent. The Actions runtime identity is never used as the human actor.
+
+The numeric IDs in `.github/agent-policy.json` authorize **Task-v1 execution only**. They do not restrict ordinary repository reading, agent-assisted development through normal PRs, GitHub collaboration, or PR merging; those remain governed by GitHub permissions, rulesets, and branch protection. Add or remove additional actors through a reviewed PR that updates the policy and manifest allowlists together. Only a repository admin should approve and merge that authorization change. Keep the IDs unique and numeric; do not use usernames or bot identities.
 
 ## What the template provides
 
