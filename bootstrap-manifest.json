@@ -186,6 +186,11 @@
         "owner": "bootstrap-managed",
         "sha256": "c5269e776a2d4ad0f4fb8ed820ddf044a84ef5e5e751d0df845fa8cce6b763e7",
         "source_path": ".github/workflows/initialize-template.yml"
+      },
+      "scripts/github-repository-bootstrap/initialize-template-ci.sh": {
+        "owner": "bootstrap-managed",
+        "sha256": "e3013d5fe21a9f0c1cbb463b1060e0496127e1b144660df0cd87e09e5d1c14e0",
+        "source_path": "scripts/github-repository-bootstrap/initialize-template-ci.sh"
       }
     }
   },
