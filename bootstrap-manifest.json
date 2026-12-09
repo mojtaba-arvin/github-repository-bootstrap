@@ -189,7 +189,7 @@
       },
       "scripts/github-repository-bootstrap/initialize-template-ci.sh": {
         "owner": "bootstrap-managed",
-        "sha256": "576cf36f2d7433fb460d7d86ff29d054dca479f3559dd4ceb7ff2c58675535d8",
+        "sha256": "93e45d15427c84e902ff295c630fd9baa35768ff130365c60e32cb6cba12f5da",
         "source_path": "scripts/github-repository-bootstrap/initialize-template-ci.sh"
       }
     }
