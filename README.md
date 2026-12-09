@@ -33,7 +33,7 @@ bash scripts/github-repository-bootstrap/initialize-template.sh --apply
 
 This path requires an authenticated GitHub CLI session (`gh auth login`), Git, and Python 3. It uses only the standard library and verifies that the authenticated human is a `User`, the destination is not a fork, and GitHub reports `ADMIN` as the account's `viewerPermission`. No third-party Python packages are installed.
 
-The local fallback enrolls the authenticated actor only when the repository owner is a Personal `User` and the actor's numeric ID matches that owner ID. For an Organization-owned repository, or a Personal repository where the admin is not the owner, it initializes destination metadata and provenance but preserves the existing actor allowlist. This limitation applies only to the local fallback; the standard Gateway path verifies effective `admin` permission through GitHub's collaborator-permission endpoint using an App installation token with `Metadata: read`.
+The local fallback enrolls the authenticated actor only when the repository owner is a Personal `User` and the actor's numeric ID matches that owner ID. For an Organization-owned repository, or a Personal repository where the admin is not the owner, it initializes destination metadata and provenance but preserves the existing actor allowlist. This limitation applies only to the local fallback. The standard Gateway path supports both Personal and Organization-owned destinations and verifies effective `admin` permission through GitHub's collaborator-permission endpoint using an App installation token with `Metadata: read`.
 
 ### Trusted actor security boundary
 
