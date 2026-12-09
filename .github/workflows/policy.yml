@@ -19,7 +19,11 @@ jobs:
     name: Policy tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out pull request source without persisting credentials
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -39,7 +43,11 @@ jobs:
       issues: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out trusted base-branch validators
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -59,7 +67,11 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out trusted base-branch validators
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -70,10 +82,30 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python scripts/check_pr_commits.py
 
+  trusted-actor-policy:
+    name: Trusted actor policy
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out trusted base-branch validator
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Require owner-authored synchronized actor policy changes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python scripts/check_trusted_actor_policy.py
+
   pr-gate:
     name: PR gate
     if: always()
-    needs: [policy-tests, branch-name, commit-messages]
+    needs: [policy-tests, branch-name, commit-messages, trusted-actor-policy]
     runs-on: ubuntu-latest
     steps:
       - name: Require every applicable policy job
@@ -82,9 +114,11 @@ jobs:
           TESTS_RESULT: ${{ needs.policy-tests.result }}
           BRANCH_RESULT: ${{ needs.branch-name.result }}
           COMMITS_RESULT: ${{ needs.commit-messages.result }}
+          TRUSTED_ACTOR_RESULT: ${{ needs.trusted-actor-policy.result }}
         run: |
           test "$TESTS_RESULT" = success
           if [ "$EVENT_NAME" = pull_request ]; then
             test "$BRANCH_RESULT" = success
             test "$COMMITS_RESULT" = success
+            test "$TRUSTED_ACTOR_RESULT" = success
           fi
