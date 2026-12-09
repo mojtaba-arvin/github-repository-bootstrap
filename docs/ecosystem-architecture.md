@@ -8,7 +8,7 @@ The Bootstrap template is Personal-first and does not require, install, or call 
 
 | Component | Responsibility | Explicit boundary |
 |---|---|---|
-| This repository | Reusable repository baseline, bootstrap implementation, canonical portable policy source, validators, tests, manifest, and operator documentation | Not a general administrator API or central execution service |
+| This repository | Reusable repository baseline, bootstrap implementation, canonical portable policy and Agent Skill sources, validators, tests, manifest, and operator documentation | Not a general administrator API or central execution service |
 | `github-agent-gateway` | Public task-v1 parser and immutable target-workflow template; central Issue Inbox and App-backed operations orchestrate automatic destination initialization | Not an arbitrary shell/API proxy, token broker, or cross-repository runner; Organization Projects remain optional |
 | Each target repository | Owns its policy configuration, optional task workflow, initialization workflow, task scripts, Issues/comments, Actions runs, and logs | Repository-local workflows run in the target's own Actions context |
 | GitHub Rulesets | Enforce PR-only changes, required checks, and branch safety on the default branch | Not a substitute for Gateway task authorization |
@@ -25,6 +25,14 @@ The Bootstrap template is Personal-first and does not require, install, or call 
 - A target's local policy configuration is distinct from the shared baseline. Stronger controls remain in force; unreadable or conflicting policy state fails closed.
 - The policy package is descriptive until a target-local validator/template/workflow consumes it. File presence alone is not enforcement.
 - Dataset readiness is optional and advisory. It must not be a required product merge check. Commercial export/training requires separate rights-holder authorization.
+
+## Shared public Agent Skills
+
+- The canonical portable Skills for GitHub operation routing, engineering standards, and engineering evidence are maintained in [`skills/README.md`](../skills/README.md).
+- Their source files are explicit `bootstrap-managed` paths with SHA-256 digests in the manifest. Shared changes follow the same immutable-source, destination-PR, and destination-CI process as other managed files.
+- Consumers reference the public canonical source; they do not maintain a second copy of the shared Skill logic.
+- The private or target-specific orchestration layer remains outside this repository. Gateway-specific capability registration and privileged-operation implementation remain owned by the GitHub Agent Gateway.
+- Target-local governance and stronger controls remain authoritative.
 
 ## Task-v1 trusted actor boundary
 
