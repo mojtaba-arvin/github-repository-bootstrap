@@ -86,14 +86,19 @@ def validate_bot_initialization(
         raise ValueError("bot initialization attestation does not identify the Personal repository owner")
     if run.get("id") != run_id or run.get("event") != "workflow_dispatch":
         raise ValueError("attested run is not the matching workflow_dispatch execution")
-    if run.get("path", "").split("@", 1)[0] != INITIALIZER_WORKFLOW:
+    run_path = run.get("path")
+    if not isinstance(run_path, str) or run_path.split("@", 1)[0] != INITIALIZER_WORKFLOW:
         raise ValueError("attested run did not execute the destination initialization workflow")
     actor = run.get("actor")
     if not isinstance(actor, dict) or actor.get("id") != actor_id:
         raise ValueError("attested workflow run was not initiated by the verified repository owner")
-    if not isinstance(owner.get("login"), str) or actor.get("login", "").casefold() != owner["login"].casefold():
+    owner_login = owner.get("login")
+    actor_login = actor.get("login")
+    if not isinstance(owner_login, str) or not isinstance(actor_login, str) or actor_login.casefold() != owner_login.casefold():
         raise ValueError("attested workflow actor login does not match the repository owner")
-    if run.get("repository", {}).get("full_name", "").casefold() != repository.casefold():
+    run_repository = run.get("repository")
+    run_repository_name = run_repository.get("full_name") if isinstance(run_repository, dict) else None
+    if not isinstance(run_repository_name, str) or run_repository_name.casefold() != repository.casefold():
         raise ValueError("attested workflow run belongs to a different repository")
     if run.get("head_branch") != base_ref or run.get("head_sha") != base_sha:
         raise ValueError("attested workflow run does not match the PR's exact base branch and SHA")
