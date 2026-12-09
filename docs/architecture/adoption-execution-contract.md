@@ -43,6 +43,7 @@ Required inputs:
 - `source.repository = mojtaba-arvin/github-repository-bootstrap`
 - full lowercase 40-character `source.commit`
 - supported `profile` (initially `standard-agent`)
+- `requested_outcome`: `pr_only` by default, or `merge_if_authorized` only for an explicit user merge request
 
 The adapter resolves the destination default branch and its exact head SHA once. The composite plan is bound to the target repository identity, default branch, destination base SHA, Bootstrap source SHA, Gateway source SHA/version, profile, sorted operations from both plans, ownership decisions, and conflicts.
 
@@ -52,7 +53,7 @@ Preview is strictly read-only. It creates no Issue, branch, ref, commit, PR, wor
 
 Apply accepts only a prior `READY` Preview and requires:
 
-- the same target repository, source commit, and profile;
+- the same target repository, source commit, profile, and requested outcome;
 - the exact `destination_base_sha` returned by Preview;
 - the exact `plan_digest` returned by Preview;
 - a unique `idempotency_key` for the apply attempt.
