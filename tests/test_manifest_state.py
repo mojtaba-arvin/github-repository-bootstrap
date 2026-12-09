@@ -48,6 +48,9 @@ class ManifestStateTests(unittest.TestCase):
         )
         self.assertEqual(migrated["observed_state"]["status"], "NOT_OBSERVED")
         self.assertEqual(migrated["applied_state"]["status"], "NOT_RECORDED")
+        self.assertEqual(migrated["verification"]["state"], "NOT_VERIFIED")
+        self.assertIsNone(migrated["verification"]["last_verified_at"])
+        self.assertEqual(migrated["verification"]["evidence"], {})
         self.assertEqual(
             migrated["migration_state"]["history"],
             [{
