@@ -375,6 +375,39 @@ def build_gateway_child_plan(
         and child_result.get("mode") == "BOOTSTRAP_CHILD"
         and child_result.get("status") == "READY",
         "Gateway child result is missing or not READY")
+    qualification_evidence = child_result.get("qualification")
+    _require(qualification_evidence, isinstance(qualification_evidence, dict)
+        and qualification_evidence.get("qualified") is True
+        and qualification_evidence.get("status") == "GATEWAY_INSTANCE_QUALIFIED",
+        "Gateway child is missing a successful GH-022 instance qualification")
+    qualified_gateway = qualification_evidence.get("gateway")
+    qualified_target = qualification_evidence.get("target")
+    installation = qualification_evidence.get("installation")
+    required_permissions = qualification_evidence.get("required_permissions")
+    granted_permissions = installation.get("permissions") if isinstance(installation, dict) else None
+    _require(qualification_evidence, isinstance(qualified_gateway, dict)
+        and qualified_gateway.get("repository_id") == gateway_source["repository_id"]
+        and qualified_gateway.get("repository") == gateway_source["repository"]
+        and qualified_gateway.get("visibility") == gateway_source["visibility"]
+        and qualified_gateway.get("ref") == gateway_source["commit"]
+        and qualified_gateway.get("skill_version") == gateway_source["version"]
+        and isinstance(qualified_target, dict)
+        and qualified_target.get("repository") == target_repository
+        and qualified_target.get("visibility") in ("public", "private", "internal")
+        and type(qualified_target.get("repository_id")) is int and qualified_target["repository_id"] > 0
+        and isinstance(installation, dict) and installation.get("verified") is True
+        and installation.get("app_id") == gateway_source["app_id"]
+        and type(installation.get("installation_id")) is int and installation["installation_id"] > 0
+        and isinstance(granted_permissions, dict)
+        and granted_permissions.get("contents") in ("read", "write", "admin")
+        and required_permissions == {"contents": "read"},
+        "Gateway instance qualification does not prove the pinned Gateway, exact target, installation, and minimum read-only permission")
+    execution = child_result.get("execution")
+    _require(execution, isinstance(execution, dict)
+        and execution == {
+            "creates_issue": False, "creates_branch": False, "creates_commit": False,
+            "creates_pull_request": False, "starts_workflow": False, "merges": False,
+        }, "Gateway child execution must be strictly read-only")
     qualification = child_result.get("source_qualification")
     _require(qualification, isinstance(qualification, dict)
         and qualification.get("status") == "VERIFIED"
@@ -389,13 +422,18 @@ def build_gateway_child_plan(
     _require(scope, isinstance(scope, dict)
         and scope.get("status") == "VERIFIED"
         and scope.get("repository") == target_repository
-        and scope.get("destination_base_sha") == destination_base_sha,
+        and scope.get("destination_base_sha") == destination_base_sha
+        and scope.get("repository_id") == qualified_target["repository_id"]
+        and scope.get("visibility") == qualified_target["visibility"]
+        and scope.get("installation_id") == installation["installation_id"],
         "Gateway child target scope does not match the parent Preview")
     target = child_result.get("target")
     _require(target, isinstance(target, dict)
         and target.get("repository") == target_repository
         and target.get("default_branch") == default_branch
-        and target.get("destination_base_sha") == destination_base_sha,
+        and target.get("destination_base_sha") == destination_base_sha
+        and target.get("repository_id") == qualified_target["repository_id"]
+        and target.get("visibility") == qualified_target["visibility"],
         "Gateway child target identity differs from the parent Preview")
     source = child_result.get("source")
     _require(source, isinstance(source, dict)
@@ -639,6 +677,8 @@ def build_gateway_child_plan(
         "capability_base_commit": capability_base_commit,
         "capability_base_sha256": base_metadata["sha256"] if base_metadata else None,
         "capability_migration_id": base_metadata["migration_id"] if base_metadata else None,
+        "qualification": qualification_evidence,
+        "execution": execution,
     }
     return {
         "status": "BLOCKED" if blocked else "READY",
