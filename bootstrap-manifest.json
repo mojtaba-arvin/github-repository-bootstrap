@@ -228,7 +228,7 @@
       },
       "policies/engineering-baseline/v1/README.md": {
         "owner": "bootstrap-managed",
-        "sha256": "2ed690eee02a6cfa9d8b071e962007e4db3eb69804a97d3c230ac3e699094ec7",
+        "sha256": "b2c640299f8786a85abae130ab9a8c18cb2202aa1c3be4af31cbdd5e1d8b1985",
         "source_path": "policies/engineering-baseline/v1/README.md"
       },
       "policies/engineering-baseline/v1/STANDARD.md": {
