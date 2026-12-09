@@ -64,18 +64,26 @@ def _load_documents(root: Path) -> tuple[Path, Path, dict[str, Any], dict[str, A
     return policy_path, manifest_path, policy, manifest
 
 
-def transform(root: Path, repository: str, default_branch: str, actor_id: int) -> dict[str, str]:
-    """Return the two deterministic file contents without writing or performing network I/O."""
+def transform(root: Path, repository: str, default_branch: str, actor_id: int | None = None) -> dict[str, str]:
+    """Return deterministic destination files; actor enrollment is optional and explicit."""
     _validate_repository(repository)
     _validate_branch(default_branch)
-    if type(actor_id) is not int or actor_id <= 0:
-        raise ValueError("actor_id must be a positive numeric GitHub user ID")
+    if actor_id is not None and (type(actor_id) is not int or actor_id <= 0):
+        raise ValueError("actor_id must be a positive numeric GitHub user ID when supplied")
 
     policy_path, manifest_path, policy, manifest = _load_documents(root)
     policy = copy.deepcopy(policy)
     manifest = copy.deepcopy(manifest)
 
-    actors = sorted(set(policy["trusted_actor_ids"]) | {actor_id})
+    manifest_actors = manifest.get("identity", {}).get("trusted_actor_ids")
+    if not isinstance(manifest_actors, list) or any(type(value) is not int or value <= 0 for value in manifest_actors):
+        raise ValueError("manifest identity trusted_actor_ids must be an array of positive numeric GitHub user IDs")
+    if len(manifest_actors) != len(set(manifest_actors)):
+        raise ValueError("manifest identity trusted_actor_ids must not contain duplicates")
+    if manifest_actors != policy["trusted_actor_ids"]:
+        raise ValueError("policy and manifest trusted actor allowlists must match before initialization")
+
+    actors = sorted(set(policy["trusted_actor_ids"]) | ({actor_id} if actor_id is not None else set()))
     policy["trusted_actor_ids"] = actors
     policy_text = json.dumps(policy, indent=2, ensure_ascii=False) + "\n"
 
@@ -136,7 +144,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repository", required=True)
     parser.add_argument("--default-branch", required=True)
-    parser.add_argument("--actor-id", required=True, type=int)
+    parser.add_argument("--actor-id", type=int)
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
