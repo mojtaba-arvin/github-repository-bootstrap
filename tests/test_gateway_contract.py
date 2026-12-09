@@ -13,7 +13,7 @@ TASK_SHA256 = {
     "test": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",
     "build": "75b21bd10b39d70c0f007be28003b62d3b3c9bf58b9601b0552ec0f3feb47843",
 }
-INITIALIZER_SHA256 = "d59eb02bdd32b92004a5fe42065e888976b33f82d01bef81094c378c4eed0b63"
+INITIALIZER_SHA256 = "9ff35962d376dcf8f3d027391cff01ca77d34482c5102a278c9d9dec99833fb8"
 
 
 class GatewayInstallContractTests(unittest.TestCase):
@@ -58,7 +58,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn(".github/workflows/agent-task.yml", manifest["desired_state"]["managed_paths"])
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["sha256"], INITIALIZER_SHA256)
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["owner"], "bootstrap-managed")
-        self.assertEqual(manifest["desired_state"]["managed_paths"]["scripts/github-repository-bootstrap/initialize-template-ci.sh"]["sha256"], "2ffa64667cea677d8e68807100a8a87cf36c236795bdf9ca7ecffa407b361f73")
+        self.assertEqual(manifest["desired_state"]["managed_paths"]["scripts/github-repository-bootstrap/initialize-template-ci.sh"]["sha256"], "b81cf18b7cde21d6f694ceffbc5f79c9e6d1d719a0b79a5e0e0b0fdfd2f16f20")
         for path in (".github/workflows/initialize-template.yml", "scripts/github-repository-bootstrap/initialize-template-ci.sh"):
             expected = manifest["desired_state"]["managed_paths"][path]["sha256"]
             self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), expected, path)
@@ -160,7 +160,15 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("pull-requests: write", workflow)
         self.assertIn("actions/checkout@11d5960a326750d5838078e36cf38b85af677262", workflow)
         self.assertIn("actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065", workflow)
-        self.assertIn("github.event.repository.default_branch", workflow)
+        self.assertIn("ref: ${{ github.sha }}", workflow)
+        self.assertIn("current_default_sha", workflow)
+        validate_job = workflow.split("validate-preview:", 1)[1].split("create-pr:", 1)[0]
+        self.assertNotIn("issues: write", validate_job)
+        self.assertNotIn("pull-requests: write", validate_job)
+        create_job = workflow.split("create-pr:", 1)[1]
+        self.assertIn("contents: write", create_job)
+        self.assertIn("issues: write", create_job)
+        self.assertIn("pull-requests: write", create_job)
         self.assertIn("initialize_template.py", workflow)
         self.assertIn("initialize-template-ci.sh", workflow)
         self.assertNotIn("github-agent-gateway", workflow)
@@ -177,6 +185,9 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("existing_initialization_pr", script_text)
         self.assertIn("unexpected file changes", script_text)
         self.assertIn("GITHUB_RUN_ID", script_text)
+        self.assertIn("GITHUB_SHA", script_text)
+        self.assertIn("current_default_sha", script_text)
+        self.assertIn("gh pr edit", script_text)
         self.assertNotIn("--force", script_text)
 
     def test_manifest_state_cli_accepts_the_current_template_manifest(self):
