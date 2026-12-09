@@ -14,16 +14,16 @@ from urllib.parse import unquote, urlsplit
 
 SCHEMA_VERSION = 1
 PACKAGE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,127}$")
-INLINE_LINK_RE = re.compile(r"!?\\[[^\\]]*\\]\\((<[^>]+>|[^)]+)\\)")
-REFERENCE_DEF_RE = re.compile(r"(?m)^\\s{0,3}\\[([^\\]]+)\\]:\\s*(<[^>]+>|\\S+)")
-REFERENCE_USE_RE = re.compile(r"(?<!!)\\[[^\\]]+\\]\\[([^\\]]*)\\]")
-HEADING_RE = re.compile(r"^\\s{0,3}(#{1,6})\\s+(.+?)\\s*#*\\s*$")
-HTML_ANCHOR_RE = re.compile(r"<a\\s+(?:[^>]*?\\s+)?id=[\\"']([^\\"']+)[\\"']", re.I)
+INLINE_LINK_RE = re.compile(r"!?\[[^\]]*\]\((<[^>]+>|[^)]+)\)")
+REFERENCE_DEF_RE = re.compile(r"(?m)^\s{0,3}\[([^\]]+)\]:\s*(<[^>]+>|\S+)")
+REFERENCE_USE_RE = re.compile(r"(?<!!)\[[^\]]+\]\[([^\]]*)\]")
+HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$")
+HTML_ANCHOR_RE = re.compile(r"<a\s+(?:[^>]*?\s+)?id=[\"']([^\"']+)[\"']", re.I)
 BACKTICK = chr(96)
 
 
 def safe_repo_path(value: str) -> bool:
-    if not isinstance(value, str) or not value or value.startswith("/") or "\\\\" in value or "\\x00" in value:
+    if not isinstance(value, str) or not value or value.startswith("/") or "\\" in value or "\x00" in value:
         return False
     return all(part not in ("", ".", "..") for part in value.split("/"))
 
@@ -46,7 +46,7 @@ def strip_code(text: str) -> str:
                 lines.append("")
                 continue
         if fence_char is None:
-            lines.append(re.sub(r"(?<!\\)" + BACKTICK + r"+.*?" + BACKTICK + r"+", "", line))
+            lines.append(re.sub(r"(?<!\)" + BACKTICK + r"+.*?" + BACKTICK + r"+", "", line))
         else:
             lines.append("")
     return "\n".join(lines)
