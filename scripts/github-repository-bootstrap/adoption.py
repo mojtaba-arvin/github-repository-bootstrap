@@ -400,7 +400,7 @@ def plan_adoption(
             continue
         source_verification.append({
             "path": path, "source_path": source_path, "status": "VERIFIED",
-            "code": None, "mode": mode,
+            "code": None, "mode": mode, "owner": entry.get("owner", "bootstrap-managed"),
             "expected_sha256": expected_digest, "actual_sha256": source_digest,
         })
 
@@ -409,9 +409,11 @@ def plan_adoption(
         if existing is None:
             destination_verification.append({
                 "path": path, "status": "ABSENT", "code": None,
-                "expected_sha256": source_digest, "actual_sha256": None, "mode": None,
+                "expected_sha256": source_digest, "actual_sha256": None, "mode": None, "planned_mode": mode,
+                "owner": entry.get("owner", "bootstrap-managed"),
             })
-            create.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest})
+            create.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest,
+                "owner": entry.get("owner", "bootstrap-managed")})
         elif not isinstance(existing, bytes) or existing_mode not in ("100644", "100755"):
             destination_verification.append({
                 "path": path, "status": "BLOCKED", "code": "DESTINATION_NOT_REGULAR_FILE",
@@ -441,7 +443,7 @@ def plan_adoption(
                 destination_verification.append({
                     "path": path, "status": "MODE_ONLY_DRIFT", "code": None,
                     "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
-                    "mode": existing_mode, "planned_mode": mode,
+                    "mode": existing_mode, "planned_mode": mode, "owner": entry.get("owner", "bootstrap-managed"),
                 })
         elif path in reconciliation_bases and path in reconciliation_rules:
             reconciled = reconcile_file(
@@ -460,17 +462,20 @@ def plan_adoption(
                         "path": path, "status": "PRESERVED_CUSTOMIZATION", "code": None,
                         "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
                         "mode": existing_mode, "planned_sha256": sha256(merged, path), "planned_mode": mode,
+                        "owner": entry.get("owner", "bootstrap-managed"),
                     })
                 else:
                     create.append({
                         "path": path, "source_path": source_path, "mode": mode,
                         "sha256": sha256(merged, path), "action": "reconcile_three_way",
                         "content_base64": base64.b64encode(merged).decode("ascii"),
+                        "owner": entry.get("owner", "bootstrap-managed"),
                     })
                     destination_verification.append({
                         "path": path, "status": "THREE_WAY_MERGED", "code": None,
                         "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
                         "mode": existing_mode, "planned_sha256": sha256(merged, path), "planned_mode": mode,
+                        "owner": entry.get("owner", "bootstrap-managed"),
                     })
             else:
                 destination_verification.append({
