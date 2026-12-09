@@ -62,9 +62,9 @@ The adapter must re-read the destination default branch immediately before the f
 
 The plan digest is SHA-256 over canonical UTF-8 JSON (sorted object keys, compact separators, no NaN/Infinity) containing only the versioned plan identity and deterministic plan fields. It binds `requested_outcome`, per-path source and destination verification (expected/actual SHA-256 and Git mode), all Bootstrap and Gateway operations, ownership, conflicts, the pinned Gateway repository/commit/version, and immutable Bootstrap source identity. The normalized Gateway child plan must use the same canonical fields as the Bootstrap plan; `combine_composite_plan()` rejects any path overlap between the two ownership sets and merges their sorted operations/diagnostics before digesting. It excludes timestamps, transport metadata, actor display names, and volatile GitHub response fields.
 
-### Branch admission
+### Branch lifecycle
 
-Branch capacity is evaluated from the destination's own governance, never from raw remote branch count. The adapter inventories branch refs, open PR head refs, active workflow refs, and documented pre-PR checkpoints. A branch is active only with current evidence; it is historical only after the relevant lookups complete; otherwise it is unresolved. The destination's active-branch limit applies. If unresolved refs could bring the active count to the limit, Apply is blocked with `BRANCH_CAPACITY_UNKNOWN`; Preview remains read-only and reports the capacity result separately. Bootstrap never deletes target branches as part of adoption.
+Branch inventory is evidence reconciliation, not admission control. The adapter inventories branch refs, open PR head refs, active workflow refs, and documented pre-PR checkpoints. It follows pagination to completion and directly resolves every known open-PR head ref in the head repository. A branch is active only with current evidence; it is historical only after relevant lookups complete; otherwise it is unresolved. Incomplete inventory is reported as incomplete and must never be converted into a numeric-capacity blocker. Bootstrap imposes no active-branch, total-branch, or concurrent-branch limit. Branch naming, protection, and merge rules remain target-owned. Bootstrap never deletes target branches as part of adoption.
 
 ## Result contract
 

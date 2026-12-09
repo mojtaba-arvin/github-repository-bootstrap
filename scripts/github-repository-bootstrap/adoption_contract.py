@@ -117,12 +117,10 @@ def classify_branch_inventory(
     open_pr_heads: list[str],
     active_workflow_heads: list[str],
     documented_checkpoints: list[str],
-    active_limit: int,
     inventory_complete: bool,
 ) -> dict[str, Any]:
-    """Classify refs from observed activity; never equate raw branch count with active work."""
+    """Classify refs from activity evidence without imposing numeric admission limits."""
     _require(branches, isinstance(branches, list) and all(isinstance(item, str) and item for item in branches), "branches must be non-empty names")
-    _require(active_limit, type(active_limit) is int and active_limit > 0, "active branch limit must be a positive integer")
     _require(inventory_complete, type(inventory_complete) is bool, "inventory_complete must be boolean")
 
     names = sorted(set(name for name in branches if name != "main"))
@@ -144,27 +142,19 @@ def classify_branch_inventory(
     if inventory_complete:
         historical = [name for name in names if name not in active_reasons]
         unresolved: list[str] = []
+        inventory_status = "COMPLETE"
     else:
         historical = []
         unresolved = [name for name in names if name not in active_reasons]
-
-    active_count = len(active)
-    maximum_possible_active = active_count + len(unresolved)
-    if active_count >= active_limit:
-        capacity = "AT_CAPACITY"
-    elif maximum_possible_active >= active_limit:
-        capacity = "UNKNOWN"
-    else:
-        capacity = "AVAILABLE"
+        inventory_status = "INCOMPLETE"
 
     return {
         "raw_branch_count": len(names),
         "active": active,
-        "active_count": active_count,
+        "active_count": len(active),
         "historical": historical,
         "unresolved": unresolved,
-        "active_limit": active_limit,
-        "capacity": capacity,
+        "inventory_status": inventory_status,
     }
 
 
