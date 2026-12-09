@@ -185,6 +185,19 @@ def main() -> int:
             print("No Task-v1 actor allowlist files changed.")
             return 0
 
+        base_policy = fetch_file_json(repository, POLICY_PATH, base_sha, token)
+        head_policy = fetch_file_json(head_repo, POLICY_PATH, head_sha, token)
+        base_manifest = fetch_file_json(repository, MANIFEST_PATH, base_sha, token)
+        head_manifest = fetch_file_json(head_repo, MANIFEST_PATH, head_sha, token)
+        actor_lists_changed = (
+            base_policy.get("trusted_actor_ids") != head_policy.get("trusted_actor_ids")
+            or base_manifest.get("identity", {}).get("trusted_actor_ids")
+            != head_manifest.get("identity", {}).get("trusted_actor_ids")
+        )
+        if not actor_lists_changed:
+            print("No Task-v1 actor allowlist values changed.")
+            return 0
+
         bot_authorized = False
         author = pr.get("user", {}).get("login", "")
         author_association = pr.get("author_association")
@@ -205,11 +218,6 @@ def main() -> int:
                 base_ref=base.get("ref", ""),
                 base_sha=base_sha,
             )
-
-        base_policy = fetch_file_json(repository, POLICY_PATH, base_sha, token)
-        head_policy = fetch_file_json(head_repo, POLICY_PATH, head_sha, token)
-        base_manifest = fetch_file_json(repository, MANIFEST_PATH, base_sha, token)
-        head_manifest = fetch_file_json(head_repo, MANIFEST_PATH, head_sha, token)
 
         changed_actor_policy = validate_actor_transition(
             base_policy,
