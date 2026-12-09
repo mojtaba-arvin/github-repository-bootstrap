@@ -13,6 +13,7 @@ class EngineeringBaselinePackageTests(unittest.TestCase):
         self.policy = json.loads((POLICY_DIR / "engineering-policy.json").read_text(encoding="utf-8"))
         self.schema = json.loads((POLICY_DIR / "engineering-policy.schema.json").read_text(encoding="utf-8"))
         self.standard = (POLICY_DIR / "STANDARD.md").read_text(encoding="utf-8")
+        self.issue_policy = (POLICY_DIR / "ISSUE-LIFECYCLE.md").read_text(encoding="utf-8")
 
     def test_policy_matches_versioned_schema_contract(self):
         self.assertEqual(self.policy["schema_version"], 1)
@@ -50,6 +51,42 @@ class EngineeringBaselinePackageTests(unittest.TestCase):
         self.assertTrue(evidence["preserve_requirement_to_pr_to_commit_traceability"])
         self.assertTrue(evidence["ci_evidence_must_match_exact_head_sha"])
         self.assertTrue(evidence["never_infer_external_acceptance_from_merge"])
+
+    def test_issue_lifecycle_policy_is_public_and_covers_all_primary_classes(self):
+        for work_class in (
+            "CORE_IMPLEMENTATION",
+            "AGENT_SOLVABLE_INVESTIGATION",
+            "AUTOMATED_ACCEPTANCE",
+            "OWNER_ONLY_ACTION",
+            "THIRD_PARTY_ACTION",
+            "POST_COMPLETION_REAL_WORLD_ACCEPTANCE",
+            "FUTURE_CONTINGENCY_OR_HYPOTHETICAL",
+        ):
+            self.assertIn(work_class, self.issue_policy)
+        self.assertIn("## Capability and access preflight", self.issue_policy)
+        self.assertIn("## Separate lifecycle outcomes", self.issue_policy)
+        self.assertIn("## False-blocker audit and dependency hygiene", self.issue_policy)
+        self.assertIn("## Preserve history and verify mutations", self.issue_policy)
+        self.assertIn("portable decision contract", self.issue_policy)
+        self.assertIn("never create an issue merely to request access", self.issue_policy.lower())
+
+    def test_issue_lifecycle_policy_is_included_in_the_bootstrap_managed_set(self):
+        manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
+        entry = manifest["desired_state"]["managed_paths"]["policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md"]
+        self.assertEqual(entry["owner"], "bootstrap-managed")
+        self.assertEqual(entry["source_path"], "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md")
+        self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
+        import hashlib
+        self.assertEqual(entry["sha256"], hashlib.sha256((ROOT / "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md").read_bytes()).hexdigest())
+        for managed_path in (
+            "policies/engineering-baseline/v1/README.md",
+            "policies/engineering-baseline/v1/STANDARD.md",
+            "policies/engineering-baseline/v1/engineering-policy.json",
+            "policies/engineering-baseline/v1/engineering-policy.schema.json",
+        ):
+            managed = manifest["desired_state"]["managed_paths"][managed_path]
+            self.assertEqual(managed["owner"], "bootstrap-managed")
+            self.assertEqual(managed["sha256"], hashlib.sha256((ROOT / managed_path).read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":

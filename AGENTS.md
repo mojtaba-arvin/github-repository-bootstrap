@@ -43,3 +43,8 @@ Important distinctions:
 - Confirm the exact operation in the configured Gateway's live capability catalog and `gateway/api_contract.py`. For guarded branch deletion the operation is `rest.refs.delete` (GH-005), not a direct connector call or task-v1 request.
 - Create one request Issue in the configured Gateway Inbox, then read the correlated preview/result comments and verify the target read-back. Issue creation or dispatch is never success evidence.
 - The Gateway App must be installed on the exact target with the operation's minimum permissions. App credentials remain only in the Gateway repository; never create target secrets or privileged target workflows.
+
+
+## Issue lifecycle decisions
+
+Before creating, splitting, retaining, closing, or deferring Issues, apply the public [Issue Lifecycle Policy](policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md) against the live target repository. Treat it as a decision procedure, not a universal label, branch, or release policy; target-local governance and stronger controls remain authoritative. Do not duplicate or replace this public policy with a private-tooling dependency.
