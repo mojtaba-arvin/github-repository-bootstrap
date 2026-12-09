@@ -50,7 +50,7 @@ Bootstrap updates must not reintroduce the legacy policy field. The Gateway-owne
 
 The Bootstrap manifest may describe an `externally-managed` path to make the ownership boundary visible. This classification is informational to Bootstrap: it is not a source file, is not digest-managed by Bootstrap, and is never eligible for create/replace/delete operations. The updater's write allowlist remains exactly `owner == "bootstrap-managed"`. Overlapping ownership declarations are invalid.
 
-Absence of optional Gateway files is valid. Bootstrap must not create placeholder Gateway files or require a Gateway installation. If those files exist, their bytes and their independent lifecycle remain untouched by Bootstrap updates.
+Absence of optional Gateway files is valid. Consumers created before the ownership migration retain their existing files until an explicit Gateway migration PR updates them. Bootstrap must not create placeholder Gateway files or require a Gateway installation. If those files exist, their bytes and their independent lifecycle remain untouched by Bootstrap updates.
 
 ## Security and operational consequences
 
