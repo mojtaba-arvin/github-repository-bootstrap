@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from hash_validation import HashValidationError, verified_sha256
-from adoption_reconciliation import RECONCILIATION_VERSION, reconcile_file
+from adoption_reconciliation import RECONCILIATION_VERSION, GATEWAY_ROUTING_START, GATEWAY_ROUTING_END, reconcile_file
 import base64
 from preview_audit import finalize_preview
 import json
@@ -24,6 +24,9 @@ ADOPTION_EXCLUDED_PATHS = frozenset({
 })
 AGENTS_MARKER_START = "<!-- github-repository-bootstrap:skill-catalog:start -->"
 AGENTS_MARKER_END = "<!-- github-repository-bootstrap:skill-catalog:end -->"
+MAX_AGENTS_CHARS = 6500
+SKILL_CATALOG_POINTER = "Bootstrap Agent Skills: `.agents/skills/README.md`."
+GATEWAY_AGENTS_POINTER = "GitHub operation routing: `.github/agent-capabilities.md`."
 class AdoptionInspectionError(ValueError):
     """Stable failure code for Bootstrap adoption inspection stages."""
 
@@ -36,6 +39,8 @@ AGENTS_GUIDANCE = """<!-- github-repository-bootstrap:skill-catalog:start -->
 ## Bootstrap Agent Skills
 
 The public Bootstrap Agent Skills catalog is at `.agents/skills/README.md`. Load only Skills whose explicit triggers match the current task. This catalog is additive guidance: repository-local instructions, security requirements, privacy rules, and stronger governance always take precedence. Shared Bootstrap updates arrive through reviewed pull requests; never overwrite local customizations.
+
+GitHub operation routing is documented in `.github/agent-capabilities.md`. Keep the complete Gateway routing contract there rather than duplicating it in this file.
 <!-- github-repository-bootstrap:skill-catalog:end -->"""
 
 
@@ -92,31 +97,75 @@ def select_adoption_manifest(source_manifest: dict[str, Any], profile: str = "st
     return selected
 
 
-def plan_agents_guidance(existing: bytes | None) -> dict[str, Any]:
-    """Plan a minimal additive catalog pointer without replacing existing AGENTS.md."""
+def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | None = None) -> dict[str, Any]:
+    """Plan a compact, lossless AGENTS pointer migration with a hard length ceiling."""
     if existing is None:
-        return {"status": "READY", "action": "create", "content": (AGENTS_GUIDANCE + "\n").encode("utf-8")}
+        updated = (AGENTS_GUIDANCE + "\n").encode("utf-8")
+        actual_chars = len(updated.decode("utf-8"))
+        if actual_chars > MAX_AGENTS_CHARS:
+            return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_LENGTH_LIMIT_EXCEEDED",
+                    "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
+        return {"status": "READY", "action": "create", "content": updated, "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
     if not isinstance(existing, bytes):
         return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_READABLE"}
     try:
         text = existing.decode("utf-8")
     except UnicodeDecodeError:
         return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_UTF8"}
+
+    action = "noop"
     has_start = AGENTS_MARKER_START in text
     has_end = AGENTS_MARKER_END in text
     if has_start or has_end:
-        if has_start and has_end and AGENTS_GUIDANCE in text:
-            return {"status": "READY", "action": "noop", "content": existing}
-        return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_MARKER_CONFLICT"}
-    if ".agents/skills/README.md" in text:
-        return {"status": "READY", "action": "noop", "content": existing}
-    if not text:
-        updated = AGENTS_GUIDANCE + "\n"
-    else:
-        separator = "" if text.endswith("\n") else "\n"
-        updated = text + separator + "\n" + AGENTS_GUIDANCE + "\n"
-    return {"status": "READY", "action": "append", "content": updated.encode("utf-8")}
+        if not (has_start and has_end and AGENTS_GUIDANCE in text):
+            return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_MARKER_CONFLICT"}
 
+    if gateway_routing_block is not None:
+        if not isinstance(gateway_routing_block, str) or not gateway_routing_block.strip():
+            return {"status": "BLOCKED", "action": "conflict", "reason": "GATEWAY_ROUTING_BLOCK_INVALID"}
+        managed = GATEWAY_ROUTING_START + "\n" + gateway_routing_block + "\n" + GATEWAY_ROUTING_END
+        if managed in text:
+            text = text.replace(managed, GATEWAY_AGENTS_POINTER)
+            action = "replace"
+        elif gateway_routing_block in text:
+            text = text.replace(gateway_routing_block, GATEWAY_AGENTS_POINTER)
+            action = "replace"
+        elif GATEWAY_ROUTING_START in text or GATEWAY_ROUTING_END in text or "## Required operation routing" in text:
+            return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_GATEWAY_ROUTING_BOUNDARY_UNSAFE"}
+    elif GATEWAY_ROUTING_START in text or GATEWAY_ROUTING_END in text:
+        return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_GATEWAY_ROUTING_MARKER_UNVERIFIED"}
+
+    catalog_present = ".agents/skills/README.md" in text or ".agents/skills/" in text
+    gateway_present = ".github/agent-capabilities.md" in text
+    if has_start and has_end and AGENTS_GUIDANCE in text:
+        catalog_present = True
+
+    if not catalog_present and not gateway_present:
+        if text:
+            separator = "" if text.endswith("\n") else "\n"
+            updated_text = text + separator + "\n" + AGENTS_GUIDANCE + "\n"
+            action = "append" if action == "noop" else action
+        else:
+            updated_text = AGENTS_GUIDANCE + "\n"
+            action = "create"
+    elif catalog_present and not gateway_present:
+        updated_text = text + ("" if text.endswith("\n") else "\n") + GATEWAY_AGENTS_POINTER + "\n"
+        action = "append" if action == "noop" else action
+    elif gateway_present and not catalog_present:
+        updated_text = text + ("" if text.endswith("\n") else "\n") + SKILL_CATALOG_POINTER + "\n"
+        action = "append" if action == "noop" else action
+    else:
+        updated_text = text
+
+    actual_chars = len(updated_text)
+    if actual_chars > MAX_AGENTS_CHARS:
+        return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_LENGTH_LIMIT_EXCEEDED",
+                "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
+    if action == "noop" and updated_text == text:
+        return {"status": "READY", "action": "noop", "content": existing,
+                "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
+    return {"status": "READY", "action": action, "content": updated_text.encode("utf-8"),
+            "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
 
 
 def path_ancestor_conflicts(paths: set[str], destination_tree: dict[str, dict]) -> list[dict[str, str]]:
@@ -327,19 +376,27 @@ def plan_adoption(
             )
             if reconciled.get("status") == "READY" and reconciled.get("kind") == "THREE_WAY_MERGE":
                 merged = reconciled["content"]
-                create.append({
-                    "path": path, "source_path": source_path, "mode": mode,
-                    "sha256": sha256(merged, path), "action": "reconcile_three_way",
-                    "content_base64": base64.b64encode(merged).decode("ascii"),
-                })
                 reconciliation_evidence.append({
                     key: value for key, value in reconciled.items() if key != "content"
-                } | {"owner": entry.get("owner"), "reason": "non-overlapping source and destination edits merged against verified base"})
-                destination_verification.append({
-                    "path": path, "status": "THREE_WAY_MERGED", "code": None,
-                    "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
-                    "mode": existing_mode, "planned_sha256": sha256(merged, path),
-                })
+                } | {"owner": entry.get("owner"), "reason": reconciled.get("reason", "verified versioned migration preserved all non-conflicting destination changes")})
+                if merged == existing and mode == existing_mode:
+                    preserved.append(path)
+                    destination_verification.append({
+                        "path": path, "status": "PRESERVED_CUSTOMIZATION", "code": None,
+                        "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
+                        "mode": existing_mode, "planned_sha256": sha256(merged, path), "planned_mode": mode,
+                    })
+                else:
+                    create.append({
+                        "path": path, "source_path": source_path, "mode": mode,
+                        "sha256": sha256(merged, path), "action": "reconcile_three_way",
+                        "content_base64": base64.b64encode(merged).decode("ascii"),
+                    })
+                    destination_verification.append({
+                        "path": path, "status": "THREE_WAY_MERGED", "code": None,
+                        "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
+                        "mode": existing_mode, "planned_sha256": sha256(merged, path), "planned_mode": mode,
+                    })
             else:
                 destination_verification.append({
                     "path": path, "status": "BLOCKED", "code": reconciled.get("kind", "THREE_WAY_CONFLICT"),
@@ -398,6 +455,7 @@ def plan_adoption(
         "adopt_identical": adopt,
         "reconciliation_evidence": sorted(reconciliation_evidence, key=lambda item: item["path"]),
         "gateway_child_validation": {"status": "NOT_RUN"},
+        "agents_integration": {"status": "NOT_RUN"},
         "preserved_destination_paths": preserved,
         "conflicts": conflicts,
         "summary": {
