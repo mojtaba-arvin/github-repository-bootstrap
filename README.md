@@ -95,7 +95,28 @@ Validate the current manifest with `python3 scripts/github-repository-bootstrap/
 
 ### Propose a shared baseline update
 
-The remote updater creates a tracking Issue and a destination pull request from one immutable Bootstrap source commit. It does not need Gateway, a local destination clone, a hosted service, or a fleet database.
+**Preferred Agent path — dispatch through the configured Gateway.** Adopting repositories receive the Bootstrap-managed `.github/workflows/template-update.yml` workflow. An agent uses the existing Gateway `workflow.dispatch` operation (GH-001) against the destination repository:
+
+```json
+{
+  "operation": "workflow.dispatch",
+  "target": { "repository": "OWNER/REPOSITORY" },
+  "params": {
+    "workflow": "template-update.yml",
+    "ref": "DEFAULT_BRANCH",
+    "inputs": {
+      "source_sha": "FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA"
+    },
+    "request_id_input": "gateway_request_id"
+  }
+}
+```
+
+The Gateway injects its request ID for exact run correlation. The agent then inspects the returned run with `workflow.run.get` (GH-002) and verifies its terminal conclusion and the resulting destination PR. Dispatch acceptance alone is not success. The configured Gateway App needs Actions:write and Contents:read on the destination; the destination workflow uses its own narrowly scoped `GITHUB_TOKEN` with Contents:write, Issues:write, and Pull requests:write. No Gateway token, PAT, or other credential is stored in the consumer.
+
+The workflow accepts only a full lowercase 40-character source SHA, runs from the destination default branch, fetches and verifies that exact Bootstrap commit against the Bootstrap default branch, and executes the canonical updater from that checked-out source. It uses the target-scoped token only for destination operations; it does not depend on that token having access to the separate Bootstrap repository. The destination must allow GitHub Actions to create pull requests.
+
+**Optional local maintainer path.** The Make target remains supported when the maintainer has a local checkout of this Bootstrap repository and an authenticated GitHub CLI identity with source read access plus **Contents: write, Issues: write, and Pull requests: write** on the destination. A local clone of the destination is not required:
 
 ```bash
 make template-update \
@@ -111,7 +132,7 @@ python3 scripts/github-repository-bootstrap/template_update.py \
   --source-sha FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA
 ```
 
-The authenticated GitHub CLI identity needs read access to the source and **Contents: write, Issues: write, and Pull requests: write** on the destination. The source SHA must resolve exactly and be an ancestor of the source repository's default branch. The destination must have a valid schema-v2 manifest and a component combination supported by the pinned compatibility matrix.
+Both routes require the source SHA to resolve exactly and be an ancestor of the Bootstrap default branch. The destination must have a valid schema-v2 manifest and a component combination supported by the pinned compatibility matrix.
 
 Update behavior is deliberately conservative:
 
