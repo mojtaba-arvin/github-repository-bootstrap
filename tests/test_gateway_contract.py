@@ -7,7 +7,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-GATEWAY_SHA = "5341146785be34cdf140892a7c965c1099321fc3"
+GATEWAY_SHA = "05f320f18152351b6c99419df56ac3d06e99b65d"
 TASK_SHA256 = {
     "inspect": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619",
     "test": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",
@@ -29,11 +29,28 @@ class GatewayInstallContractTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/agent-task.yml").read_text(encoding="utf-8")
         self.assertIn("repository: mojtaba-arvin/github-agent-gateway", workflow)
         self.assertIn("ref: ${{ steps.gateway.outputs.ref }}", workflow)
+        self.assertIn('policy/.github/agent-gateway.json', workflow)
+        self.assertIn('gateway_config.get("gateway_ref")', workflow)
+        self.assertNotIn('policy.get("gateway_ref")', workflow)
+        self.assertIn('policy/.github/agent-gateway.json', workflow)
+        self.assertIn('gateway_config.get("gateway_ref")', workflow)
+        self.assertNotIn('policy.get("gateway_ref")', workflow)
         self.assertIn('git -C policy merge-base --is-ancestor "$task_ref" HEAD', workflow)
         self.assertIn("persist-credentials: false", workflow)
         self.assertNotIn("pull_request_target", workflow)
         self.assertNotIn("contents: write", workflow)
         self.assertNotIn("secrets.", workflow)
+
+    def test_gateway_self_consumer_config_and_skill_lock_are_consistent(self):
+        config = json.loads((ROOT / ".github/agent-gateway.json").read_text(encoding="utf-8"))
+        lock = json.loads((ROOT / ".github/agent-gateway-skill.json").read_text(encoding="utf-8"))
+        policy = json.loads((ROOT / ".github/agent-policy.json").read_text(encoding="utf-8"))
+        self.assertEqual(config["gateway_repository"], "mojtaba-arvin/github-agent-gateway")
+        self.assertEqual(lock["source"]["repository_config"], ".github/agent-gateway.json")
+        self.assertEqual(lock["source"]["ref_field"], "gateway_ref")
+        self.assertEqual(lock["source"]["ref"], config["gateway_ref"])
+        self.assertEqual(lock["version"], "0.1.0-dev.5")
+        self.assertNotIn("gateway_ref", policy)
 
     def test_fixed_scripts_match_recorded_sha256_digests(self):
         for task, expected in TASK_SHA256.items():
@@ -58,6 +75,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-gateway-skill.json"]["owner"], "externally-managed")
         self.assertEqual(manifest["gateway"]["initialization_protocol"]["version"], 1)
         self.assertIn(".github/workflows/agent-task.yml", manifest["desired_state"]["managed_paths"])
+        self.assertEqual(hashlib.sha256((ROOT / ".github/workflows/agent-task.yml").read_bytes()).hexdigest(), manifest["desired_state"]["managed_paths"][".github/workflows/agent-task.yml"]["sha256"])
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["sha256"], INITIALIZER_SHA256)
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["owner"], "bootstrap-managed")
         self.assertEqual(manifest["desired_state"]["managed_paths"]["scripts/github-repository-bootstrap/initialize-template-ci.sh"]["sha256"], "749a192e8ab634a54297806397f38b4a2cf40726de0de460fd719b5eb3875092")
