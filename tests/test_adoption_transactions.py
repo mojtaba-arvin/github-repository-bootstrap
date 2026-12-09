@@ -91,7 +91,7 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
         self.assertEqual(result["agents_integration"]["action"], "create")
         self.assertEqual(result["inspected_managed_paths"], 1)
         self.assertIn(".github/workflows/initialize-template.yml", result["excluded_template_initialization_paths"])
-        verify.assert_called_once_with(ROOT, self.source_repository, self.source_sha)
+        verify.assert_called_once_with(ROOT, self.source_repository, self.source_sha, "main")
         requested = read_tree.call_args.args[2]
         self.assertEqual(requested, {self.path, "bootstrap-manifest.json", "AGENTS.md"})
         decode.assert_not_called()
