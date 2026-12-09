@@ -14,7 +14,7 @@ The product is a **repository template with a safe maintenance path**, not a rep
 - Shared changes are pinned, reviewed in a destination pull request, and validated by that destination's own CI.
 - No central database, hosted service, fleet dashboard, background polling, or mandatory paid service is required.
 
-See [the accepted template maintenance architecture](docs/architecture/template-maintenance.md), [existing-repository adoption architecture](docs/architecture/bootstrap-adoption-architecture.md), [adoption program #149](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/149), and [template maintenance issue #19](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/19).
+See [the accepted template maintenance architecture](docs/architecture/template-maintenance.md), [independent Bootstrap/Gateway ownership](docs/architecture/component-ownership.md), [existing-repository adoption architecture](docs/architecture/bootstrap-adoption-architecture.md), [adoption program #149](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/149), and [template maintenance issue #19](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/19).
 
 ## Adopt an existing repository
 
