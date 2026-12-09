@@ -4,6 +4,7 @@ set -euo pipefail
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 : "${GH_TOKEN:?GH_TOKEN is required}"
 : "${GITHUB_RUN_ID:?GITHUB_RUN_ID is required}"
+: "${GITHUB_SHA:?GITHUB_SHA is required}"
 : "${DEFAULT_BRANCH:?DEFAULT_BRANCH is required}"
 : "${ACTOR_ID:?ACTOR_ID is required}"
 
@@ -11,8 +12,13 @@ CORE="scripts/github-repository-bootstrap/initialize_template.py"
 POLICY=".github/agent-policy.json"
 MANIFEST="bootstrap-manifest.json"
 
-# Compare the deterministic core output with the checked-out destination before
-# creating any Issue or branch. Exit immediately when the destination is ready.
+current_default_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DEFAULT_BRANCH" --jq .object.sha)"
+if [[ "$current_default_sha" != "$GITHUB_SHA" ]]; then
+  echo "The destination default branch advanced after this workflow was dispatched. Rerun the workflow from the current default branch; no Issue, branch, or PR was changed." >&2
+  exit 1
+fi
+
+# Compare the deterministic core output before creating any Issue or branch.
 check_result="$(python - "$GITHUB_WORKSPACE" "$GITHUB_REPOSITORY" "$DEFAULT_BRANCH" "$ACTOR_ID" <<'PY'
 import importlib.util
 import sys
@@ -39,13 +45,6 @@ if [[ "$check_result" != "CHANGES_REQUIRED" ]]; then
   exit 1
 fi
 
-existing_initialization_pr="$(gh pr list --state open --json url,body --limit 100 --jq '.[] | select((.body // "") | contains("<!-- bootstrap-initialization-run-id:")) | .url' | head -n 1)"
-if [[ -n "$existing_initialization_pr" ]]; then
-  echo "An initialization PR is already open: $existing_initialization_pr"
-  echo "pr_url=$existing_initialization_pr" >> "$GITHUB_OUTPUT"
-  exit 0
-fi
-
 issue_number="$(gh issue list --state open --json number,body --limit 100 --jq '.[] | select((.body // "") | contains("<!-- bootstrap-template-initialization -->")) | .number' | head -n 1)"
 if [[ -z "$issue_number" ]]; then
   issue_body="$(cat <<'EOF'
@@ -65,28 +64,24 @@ fi
 
 branch="chore/issue-${issue_number}-initialize-template"
 existing_pr="$(gh pr list --state all --head "$branch" --json number,state,url,mergedAt --jq '.[0] // empty')"
+existing_pr_number=""
+existing_pr_url=""
 if [[ -n "$existing_pr" ]]; then
   pr_state="$(jq -r '.state' <<< "$existing_pr")"
-  pr_number="$(jq -r '.number' <<< "$existing_pr")"
-  pr_url="$(jq -r '.url' <<< "$existing_pr")"
+  existing_pr_number="$(jq -r '.number' <<< "$existing_pr")"
+  existing_pr_url="$(jq -r '.url' <<< "$existing_pr")"
   merged_at="$(jq -r '.mergedAt // empty' <<< "$existing_pr")"
   if [[ -n "$merged_at" ]]; then
-    echo "Initialization PR was already merged: $pr_url"
+    echo "Initialization PR was already merged: $existing_pr_url"
     echo "already_initialized=true" >> "$GITHUB_OUTPUT"
     exit 0
   fi
-  if [[ "$pr_state" == "OPEN" ]]; then
-    echo "An initialization PR is already open: $pr_url"
-    echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"
-    exit 0
+  if [[ "$pr_state" == "CLOSED" ]]; then
+    if ! gh pr reopen "$existing_pr_number"; then
+      echo "Unable to reopen the existing initialization PR $existing_pr_url; inspect it before retrying." >&2
+      exit 1
+    fi
   fi
-  if ! gh pr reopen "$pr_number"; then
-    echo "Unable to reopen the existing initialization PR $pr_url; inspect it before retrying." >&2
-    exit 1
-  fi
-  echo "Reopened existing initialization PR: $pr_url"
-  echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"
-  exit 0
 fi
 
 if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
@@ -148,9 +143,17 @@ Closes #$issue_number
 <!-- bootstrap-initialization-run-id:$GITHUB_RUN_ID actor-id:$ACTOR_ID -->
 EOF
 )"
-if ! pr_url="$(gh pr create --title "chore: initialize template destination" --body "$pr_body" --base "$DEFAULT_BRANCH" --head "$branch" 2>&1)"; then
-  echo "Unable to create the initialization PR. In repository Settings → Actions → General, allow GitHub Actions to create pull requests; also verify pull-requests:write. The branch and Issue are retained for a safe retry. GitHub response: $pr_url" >&2
-  exit 1
+if [[ -n "$existing_pr_number" ]]; then
+  if ! gh pr edit "$existing_pr_number" --body "$pr_body"; then
+    echo "Unable to refresh the existing initialization PR attestation. Verify pull-requests:write and inspect $existing_pr_url." >&2
+    exit 1
+  fi
+  pr_url="$existing_pr_url"
+else
+  if ! pr_url="$(gh pr create --title "chore: initialize template destination" --body "$pr_body" --base "$DEFAULT_BRANCH" --head "$branch" 2>&1)"; then
+    echo "Unable to create the initialization PR. In repository Settings → Actions → General, allow GitHub Actions to create pull requests; also verify pull-requests:write. The branch and Issue are retained for a safe retry. GitHub response: $pr_url" >&2
+    exit 1
+  fi
 fi
 echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"
-echo "Created initialization PR: $pr_url"
+echo "Created or refreshed initialization PR: $pr_url"
