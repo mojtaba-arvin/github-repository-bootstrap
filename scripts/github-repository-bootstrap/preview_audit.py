@@ -94,12 +94,16 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
         if action in ("create", "append", "replace", "noop"):
             decisions.append({
                 "path": "AGENTS.md", "status": "MATCH",
-                "decision": "ADD" if action == "create" else "NOOP" if action == "noop" else "UPDATE" if action == "replace" else "PRESERVE",
+                "decision": "ADD" if action == "create" else "NOOP" if action == "noop" else "UPDATE",
                 "source_sha256": None,
                 "destination_sha256": agents.get("before_sha256"),
                 "before_sha256": agents.get("before_sha256"),
-                "after_sha256": agents.get("expected_sha256"),
-                "reason": "ADDITIVE_SKILL_CATALOG_GUIDANCE",
+                "after_sha256": agents.get("expected_sha256") if action in ("create", "append", "replace") else agents.get("before_sha256"),
+                "before_mode": agents.get("before_mode"),
+                "after_mode": agents.get("after_mode"),
+                "actual_chars": agents.get("actual_chars"),
+                "limit": agents.get("limit"),
+                "reason": "COMPACT_GATEWAY_POINTER_MIGRATION",
             })
         else:
             decisions.append({
