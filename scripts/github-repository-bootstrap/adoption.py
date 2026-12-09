@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from hash_validation import HashValidationError, verified_sha256
+from preview_audit import finalize_preview
 import json
 import re
 import subprocess
@@ -254,7 +255,7 @@ def plan_adoption(
         status = "READY"
         operations = create
 
-    return {
+    plan = {
         "status": status,
         "repository": repository,
         "source_repository": source_manifest.get("repository"),
@@ -274,6 +275,7 @@ def plan_adoption(
             "conflicts": len(conflicts),
         },
     }
+    return finalize_preview(plan)
 
 
 def inspect_adoption(
@@ -433,7 +435,9 @@ def inspect_adoption(
         agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_REGULAR_FILE"}
     else:
         try:
-            agents_plan = plan_agents_guidance(decode_blob(repository, agents_entry, target_cache))
+            agents_existing = decode_blob(repository, agents_entry, target_cache)
+            agents_plan = plan_agents_guidance(agents_existing)
+            agents_plan["before_sha256"] = sha256(agents_existing)
         except ValueError:
             agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_READABLE"}
 
@@ -459,6 +463,7 @@ def inspect_adoption(
     plan["agents_integration"] = {
         "action": agents_plan["action"],
         "path": "AGENTS.md",
+        "before_sha256": agents_plan.get("before_sha256"),
         "expected_sha256": sha256(agents_plan["content"]),
     } if agents_plan["status"] == "READY" else {"action": "conflict", "path": "AGENTS.md"}
     plan.update({
@@ -473,7 +478,7 @@ def inspect_adoption(
         "inspected_managed_paths": len(source_paths),
         "inventory_scope": "bounded Bootstrap-managed candidate paths plus AGENTS.md and manifest; unrelated application files are not enumerated",
     })
-    return plan
+    return finalize_preview(plan)
 
 
 def main() -> int:
@@ -486,6 +491,7 @@ def main() -> int:
     parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--profile", choices=["standard-agent"], default="standard-agent")
     parser.add_argument("--apply", action="store_true", help="Create a reviewed destination adoption pull request")
+    parser.add_argument("--expected-plan-id", help="Exact plan_id returned by a prior READY Preview; required with --apply")
     parser.add_argument("--migrate", action="store_true", help="Preview or apply the registered remote manifest-v1 to v2 migration")
     args = parser.parse_args()
     try:
@@ -506,9 +512,13 @@ def main() -> int:
                 )
         elif args.apply:
             from adoption_apply import create_adoption_pr
-            result = create_adoption_pr(
-                args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile
-            )
+            if not args.expected_plan_id:
+                result = {"status": "BLOCKED_PREVIEW_ID_REQUIRED", "message": "Run Preview first and pass its plan_id with --expected-plan-id; no destination writes were performed."}
+            else:
+                result = create_adoption_pr(
+                    args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile,
+                    expected_plan_id=args.expected_plan_id,
+                )
         else:
             result = inspect_adoption(
                 args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile
@@ -519,7 +529,7 @@ def main() -> int:
             "ALREADY_CURRENT", "PULL_REQUEST_CREATED", "EXISTING_PR",
         ) else 0
     except HashValidationError as exc:
-        print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc)}, sort_keys=True))
+        print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc), "no_writes": True, "operations": [], "conflicts": []}, sort_keys=True))
         return 4
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"BOOTSTRAP_ADOPTION_ERROR: {exc}", file=sys.stderr)
