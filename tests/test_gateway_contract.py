@@ -134,11 +134,12 @@ class GatewayInstallContractTests(unittest.TestCase):
     def test_policy_gate_requires_admin_for_trusted_actor_allowlist_changes(self):
         workflow = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
         self.assertIn("name: Trusted actor policy", workflow)
-        self.assertIn("administration: read", workflow)
+        self.assertIn("pull-requests: read", workflow)
+        self.assertNotIn("administration: read", workflow)
         self.assertIn("ref: ${{ github.event.pull_request.base.sha }}", workflow)
         self.assertIn("needs: [policy-tests, branch-name, commit-messages, trusted-actor-policy]", workflow)
         checker = (ROOT / "scripts/check_trusted_actor_policy.py").read_text(encoding="utf-8")
-        self.assertIn('author_permission != "admin"', checker)
+        self.assertIn('author_association != "OWNER"', checker)
         self.assertIn("trusted actor changes must update agent-policy.json and bootstrap-manifest.json together", checker)
 
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
