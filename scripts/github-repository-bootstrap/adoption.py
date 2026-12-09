@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from hash_validation import HashValidationError, verified_sha256
-from adoption_reconciliation import RECONCILIATION_VERSION, reconcile_file
+from adoption_reconciliation import RECONCILIATION_VERSION, GATEWAY_ROUTING_START, GATEWAY_ROUTING_END, reconcile_file
 import base64
 from preview_audit import finalize_preview
 import json
@@ -14,6 +14,11 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+GATEWAY_CHILD_PATHS = (
+    ".github/agent-gateway.json",
+    ".github/agent-gateway-skill.json",
+    ".github/agent-capabilities.md",
+)
 REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 ADOPTION_EXCLUDED_PATHS = frozenset({
     ".github/workflows/initialize-template.yml",
@@ -24,6 +29,11 @@ ADOPTION_EXCLUDED_PATHS = frozenset({
 })
 AGENTS_MARKER_START = "<!-- github-repository-bootstrap:skill-catalog:start -->"
 AGENTS_MARKER_END = "<!-- github-repository-bootstrap:skill-catalog:end -->"
+MAX_AGENTS_CHARS = 6500
+SKILL_CATALOG_POINTER = "Bootstrap Agent Skills: `.agents/skills/README.md`."
+GATEWAY_AGENTS_POINTER = "GitHub operation routing: `.github/agent-capabilities.md`."
+LEGACY_GATEWAY_POINTER_LINE = "Issue titles: CONTRIBUTING.md. GitHub ops: `.github/agent-capabilities.md` and `.github/agent-capability-status.md`; Gateway tasks: read-only `inspect`/`test`/`build`."
+COMPACT_GATEWAY_POINTER_LINE = "Issue titles: CONTRIBUTING.md. GitHub ops: `.github/agent-capabilities.md` (read Gateway lock/config) and `.github/agent-capability-status.md`; tasks: read-only inspect/test/build only."
 class AdoptionInspectionError(ValueError):
     """Stable failure code for Bootstrap adoption inspection stages."""
 
@@ -36,6 +46,8 @@ AGENTS_GUIDANCE = """<!-- github-repository-bootstrap:skill-catalog:start -->
 ## Bootstrap Agent Skills
 
 The public Bootstrap Agent Skills catalog is at `.agents/skills/README.md`. Load only Skills whose explicit triggers match the current task. This catalog is additive guidance: repository-local instructions, security requirements, privacy rules, and stronger governance always take precedence. Shared Bootstrap updates arrive through reviewed pull requests; never overwrite local customizations.
+
+GitHub operation routing is documented in `.github/agent-capabilities.md`. Keep the complete Gateway routing contract there rather than duplicating it in this file.
 <!-- github-repository-bootstrap:skill-catalog:end -->"""
 
 
@@ -92,31 +104,79 @@ def select_adoption_manifest(source_manifest: dict[str, Any], profile: str = "st
     return selected
 
 
-def plan_agents_guidance(existing: bytes | None) -> dict[str, Any]:
-    """Plan a minimal additive catalog pointer without replacing existing AGENTS.md."""
+def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | None = None) -> dict[str, Any]:
+    """Plan a compact, lossless AGENTS pointer migration with a hard length ceiling."""
     if existing is None:
-        return {"status": "READY", "action": "create", "content": (AGENTS_GUIDANCE + "\n").encode("utf-8")}
+        updated = (AGENTS_GUIDANCE + "\n").encode("utf-8")
+        actual_chars = len(updated.decode("utf-8"))
+        if actual_chars > MAX_AGENTS_CHARS:
+            return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_LENGTH_LIMIT_EXCEEDED",
+                    "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
+        return {"status": "READY", "action": "create", "content": updated, "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
     if not isinstance(existing, bytes):
         return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_READABLE"}
     try:
         text = existing.decode("utf-8")
     except UnicodeDecodeError:
         return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_UTF8"}
+
+    action = "noop"
     has_start = AGENTS_MARKER_START in text
     has_end = AGENTS_MARKER_END in text
     if has_start or has_end:
-        if has_start and has_end and AGENTS_GUIDANCE in text:
-            return {"status": "READY", "action": "noop", "content": existing}
-        return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_MARKER_CONFLICT"}
-    if ".agents/skills/README.md" in text:
-        return {"status": "READY", "action": "noop", "content": existing}
-    if not text:
-        updated = AGENTS_GUIDANCE + "\n"
-    else:
-        separator = "" if text.endswith("\n") else "\n"
-        updated = text + separator + "\n" + AGENTS_GUIDANCE + "\n"
-    return {"status": "READY", "action": "append", "content": updated.encode("utf-8")}
+        if not (has_start and has_end and AGENTS_GUIDANCE in text):
+            return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_MARKER_CONFLICT"}
 
+    if gateway_routing_block is not None:
+        if not isinstance(gateway_routing_block, str) or not gateway_routing_block.strip():
+            return {"status": "BLOCKED", "action": "conflict", "reason": "GATEWAY_ROUTING_BLOCK_INVALID"}
+        managed = GATEWAY_ROUTING_START + "\n" + gateway_routing_block + "\n" + GATEWAY_ROUTING_END
+        if managed in text:
+            text = text.replace(managed, GATEWAY_AGENTS_POINTER)
+            action = "replace"
+        elif gateway_routing_block in text:
+            text = text.replace(gateway_routing_block, GATEWAY_AGENTS_POINTER)
+            action = "replace"
+        elif GATEWAY_ROUTING_START in text or GATEWAY_ROUTING_END in text or "## Required operation routing" in text:
+            return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_GATEWAY_ROUTING_BOUNDARY_UNSAFE"}
+    elif GATEWAY_ROUTING_START in text or GATEWAY_ROUTING_END in text:
+        return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_GATEWAY_ROUTING_MARKER_UNVERIFIED"}
+
+    if gateway_routing_block is not None and LEGACY_GATEWAY_POINTER_LINE in text:
+        text = text.replace(LEGACY_GATEWAY_POINTER_LINE, COMPACT_GATEWAY_POINTER_LINE)
+        action = "replace"
+
+    catalog_present = ".agents/skills/README.md" in text or ".agents/skills/" in text
+    gateway_present = ".github/agent-capabilities.md" in text
+    if has_start and has_end and AGENTS_GUIDANCE in text:
+        catalog_present = True
+
+    if not catalog_present and not gateway_present:
+        if text:
+            separator = "" if text.endswith("\n") else "\n"
+            updated_text = text + separator + "\n" + AGENTS_GUIDANCE + "\n"
+            action = "append" if action == "noop" else action
+        else:
+            updated_text = AGENTS_GUIDANCE + "\n"
+            action = "create"
+    elif catalog_present and not gateway_present:
+        updated_text = text + ("" if text.endswith("\n") else "\n") + GATEWAY_AGENTS_POINTER + "\n"
+        action = "append" if action == "noop" else action
+    elif gateway_present and not catalog_present:
+        updated_text = text + ("" if text.endswith("\n") else "\n") + SKILL_CATALOG_POINTER + "\n"
+        action = "append" if action == "noop" else action
+    else:
+        updated_text = text
+
+    actual_chars = len(updated_text)
+    if actual_chars > MAX_AGENTS_CHARS:
+        return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_LENGTH_LIMIT_EXCEEDED",
+                "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
+    if action == "noop" and updated_text == text:
+        return {"status": "READY", "action": "noop", "content": existing,
+                "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
+    return {"status": "READY", "action": action, "content": updated_text.encode("utf-8"),
+            "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
 
 
 def path_ancestor_conflicts(paths: set[str], destination_tree: dict[str, dict]) -> list[dict[str, str]]:
@@ -191,6 +251,94 @@ def attach_package_integrity(plan: dict[str, Any], report: dict[str, Any]) -> di
         summary["create"] = 0
         summary["adopt_identical"] = 0
     return plan
+
+
+
+def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple[dict[str, Any], bytes]:
+    """Load Gateway identity and capability migration base from the pinned Bootstrap tree."""
+    helper_dir = str(source_root.resolve() / "scripts/github-repository-bootstrap")
+    if helper_dir not in sys.path:
+        sys.path.insert(0, helper_dir)
+    from adoption_reconciliation import GATEWAY_CAPABILITIES_BASE_COMMIT, GATEWAY_CAPABILITIES_BASE_SHA256
+    from template_update import decode_local_source_blob, local_source_tree_map
+
+    _tree_sha, entries = local_source_tree_map(source_root, source_commit)
+    cache: dict[str, bytes] = {}
+
+    def read(path: str) -> bytes:
+        entry = entries.get(path)
+        if entry is None or entry.get("mode") not in ("100644", "100755"):
+            raise ValueError(f"pinned Gateway source contract is missing or unsafe: {path}")
+        return decode_local_source_blob(source_root, entry, cache)
+
+    try:
+        locator = json.loads(read(".github/agent-gateway.json").decode("utf-8"))
+        lock = json.loads(read(".github/agent-gateway-skill.json").decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("pinned Gateway source config or Skill lock is invalid") from exc
+    lock_source = lock.get("source") if isinstance(lock, dict) else None
+    gateway_source = {
+        "repository": locator.get("gateway_repository") if isinstance(locator, dict) else None,
+        "commit": locator.get("gateway_ref") if isinstance(locator, dict) else None,
+        "repository_id": locator.get("gateway_repository_id") if isinstance(locator, dict) else None,
+        "app_id": locator.get("gateway_app_id") if isinstance(locator, dict) else None,
+        "visibility": locator.get("gateway_visibility") if isinstance(locator, dict) else None,
+        "version": lock.get("version") if isinstance(lock, dict) else None,
+    }
+    app_id_valid = gateway_source["app_id"] is None or (type(gateway_source["app_id"]) is int and gateway_source["app_id"] > 0)
+    if (
+        gateway_source["repository"] != "mojtaba-arvin/github-agent-gateway"
+        or not isinstance(gateway_source["commit"], str)
+        or not SHA_RE.fullmatch(gateway_source["commit"])
+        or "gateway_app_id" not in locator
+        or type(gateway_source["repository_id"]) is not int
+        or gateway_source["repository_id"] <= 0
+        or gateway_source["visibility"] not in ("public", "private")
+        or not app_id_valid
+        or not isinstance(gateway_source["version"], str)
+        or locator.get("schema_version") != 1
+        or locator.get("gateway_skill_version") != gateway_source["version"]
+        or not isinstance(lock_source, dict)
+        or lock_source.get("ref") != gateway_source["commit"]
+        or lock_source.get("path") != "skills/github-agent-gateway/SKILL.md"
+        or lock_source.get("repository_config") != ".github/agent-gateway.json"
+        or lock_source.get("repository_field") != "gateway_repository"
+        or lock_source.get("ref_field") != "gateway_ref"
+        or lock_source.get("version_file") != "VERSION"
+        or lock.get("schema_version") != 1
+        or lock.get("document_type") != "gateway_agent_skill_lock"
+        or lock.get("skill") != "github-agent-gateway"
+    ):
+        raise ValueError("pinned Gateway source config and Skill lock do not agree")
+    if gateway_source["commit"] != GATEWAY_CAPABILITIES_BASE_COMMIT:
+        raise ValueError("Gateway capability migration base must be refreshed under a new migration ID before changing the pinned source")
+    capability_base = read("migration-bases/gateway-capabilities-v2.md")
+    if sha256(capability_base, "migration-bases/gateway-capabilities-v2.md") != GATEWAY_CAPABILITIES_BASE_SHA256:
+        raise ValueError("pinned Gateway capability migration base digest mismatch")
+    return gateway_source, capability_base
+
+
+def gateway_routing_block_from_child_result(child_result: dict[str, Any] | None) -> str | None:
+    """Extract the exact complete routing section from a qualified child response."""
+    if child_result is None:
+        return None
+    import base64
+
+    files = child_result.get("files") if isinstance(child_result, dict) else None
+    if not isinstance(files, list):
+        raise ValueError("Gateway child result has no file list")
+    entry = next((item for item in files if isinstance(item, dict) and item.get("path") == ".github/agent-capabilities.md"), None)
+    if entry is None or not isinstance(entry.get("content_base64"), str):
+        raise ValueError("Gateway child result is missing capability documentation")
+    try:
+        text = base64.b64decode(entry["content_base64"], validate=True).decode("utf-8")
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise ValueError("Gateway child capability document is invalid") from exc
+    heading = "## Required operation routing — do not stop at Connector capability gaps"
+    index = text.find(heading)
+    if index < 0:
+        raise ValueError("Gateway child capability document has no complete Required operation routing section")
+    return text[index:].rstrip()
 
 
 def plan_adoption(
@@ -276,7 +424,7 @@ def plan_adoption(
             continue
         source_verification.append({
             "path": path, "source_path": source_path, "status": "VERIFIED",
-            "code": None, "mode": mode,
+            "code": None, "mode": mode, "owner": entry.get("owner", "bootstrap-managed"),
             "expected_sha256": expected_digest, "actual_sha256": source_digest,
         })
 
@@ -285,9 +433,11 @@ def plan_adoption(
         if existing is None:
             destination_verification.append({
                 "path": path, "status": "ABSENT", "code": None,
-                "expected_sha256": source_digest, "actual_sha256": None, "mode": None,
+                "expected_sha256": source_digest, "actual_sha256": None, "mode": None, "planned_mode": mode,
+                "owner": entry.get("owner", "bootstrap-managed"),
             })
-            create.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest})
+            create.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest,
+                "owner": entry.get("owner", "bootstrap-managed")})
         elif not isinstance(existing, bytes) or existing_mode not in ("100644", "100755"):
             destination_verification.append({
                 "path": path, "status": "BLOCKED", "code": "DESTINATION_NOT_REGULAR_FILE",
@@ -317,7 +467,7 @@ def plan_adoption(
                 destination_verification.append({
                     "path": path, "status": "MODE_ONLY_DRIFT", "code": None,
                     "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
-                    "mode": existing_mode, "planned_mode": mode,
+                    "mode": existing_mode, "planned_mode": mode, "owner": entry.get("owner", "bootstrap-managed"),
                 })
         elif path in reconciliation_bases and path in reconciliation_rules:
             reconciled = reconcile_file(
@@ -327,19 +477,30 @@ def plan_adoption(
             )
             if reconciled.get("status") == "READY" and reconciled.get("kind") == "THREE_WAY_MERGE":
                 merged = reconciled["content"]
-                create.append({
-                    "path": path, "source_path": source_path, "mode": mode,
-                    "sha256": sha256(merged, path), "action": "reconcile_three_way",
-                    "content_base64": base64.b64encode(merged).decode("ascii"),
-                })
                 reconciliation_evidence.append({
                     key: value for key, value in reconciled.items() if key != "content"
-                } | {"owner": entry.get("owner"), "reason": "non-overlapping source and destination edits merged against verified base"})
-                destination_verification.append({
-                    "path": path, "status": "THREE_WAY_MERGED", "code": None,
-                    "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
-                    "mode": existing_mode, "planned_sha256": sha256(merged, path),
-                })
+                } | {"owner": entry.get("owner"), "reason": reconciled.get("reason", "verified versioned migration preserved all non-conflicting destination changes")})
+                if merged == existing and mode == existing_mode:
+                    preserved.append(path)
+                    destination_verification.append({
+                        "path": path, "status": "PRESERVED_CUSTOMIZATION", "code": None,
+                        "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
+                        "mode": existing_mode, "planned_sha256": sha256(merged, path), "planned_mode": mode,
+                        "owner": entry.get("owner", "bootstrap-managed"),
+                    })
+                else:
+                    create.append({
+                        "path": path, "source_path": source_path, "mode": mode,
+                        "sha256": sha256(merged, path), "action": "reconcile_three_way",
+                        "content_base64": base64.b64encode(merged).decode("ascii"),
+                        "owner": entry.get("owner", "bootstrap-managed"),
+                    })
+                    destination_verification.append({
+                        "path": path, "status": "THREE_WAY_MERGED", "code": None,
+                        "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
+                        "mode": existing_mode, "planned_sha256": sha256(merged, path), "planned_mode": mode,
+                        "owner": entry.get("owner", "bootstrap-managed"),
+                    })
             else:
                 destination_verification.append({
                     "path": path, "status": "BLOCKED", "code": reconciled.get("kind", "THREE_WAY_CONFLICT"),
@@ -398,6 +559,7 @@ def plan_adoption(
         "adopt_identical": adopt,
         "reconciliation_evidence": sorted(reconciliation_evidence, key=lambda item: item["path"]),
         "gateway_child_validation": {"status": "NOT_RUN"},
+        "agents_integration": {"status": "NOT_RUN"},
         "preserved_destination_paths": preserved,
         "conflicts": conflicts,
         "summary": {
@@ -417,6 +579,7 @@ def inspect_adoption(
     source_commit: str,
     source_root: Path,
     profile: str = "standard-agent",
+    gateway_child_result: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Observe bounded destination paths and return a read-only adoption plan."""
     helper_dir = str(source_root.resolve() / "scripts/github-repository-bootstrap")
@@ -457,6 +620,7 @@ def inspect_adoption(
             raise AdoptionInspectionError("SOURCE_CONTRACT_INVALID", "required Bootstrap source contract file is invalid JSON") from exc
 
     source_manifest = source_json("bootstrap-manifest.json")
+    gateway_source, gateway_capability_base = load_gateway_source_contract(source_root, source_commit)
     source_schema = source_json("bootstrap-manifest.schema.json")
     matrix = source_json("component-compatibility.json")
     matrix_schema = source_json("component-compatibility.schema.json")
@@ -520,7 +684,7 @@ def inspect_adoption(
                 "base_sha256": reconciliation.get("base_sha256"),
             }
 
-    target_paths = set(source_paths) | package_paths | {"bootstrap-manifest.json", "AGENTS.md"}
+    target_paths = set(source_paths) | package_paths | set(GATEWAY_CHILD_PATHS) | {"bootstrap-manifest.json", "AGENTS.md"}
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_paths)
     target_cache: dict[str, bytes] = {}
     target_manifest_entry = target_tree.get("bootstrap-manifest.json")
@@ -599,15 +763,33 @@ def inspect_adoption(
             destination_files[path] = b""
             destination_modes[path] = "UNREADABLE"
 
+    gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result)
+    gateway_destination_files: dict[str, bytes] = {}
+    gateway_destination_modes: dict[str, str] = {}
+    for child_path in GATEWAY_CHILD_PATHS:
+        child_entry = target_tree.get(child_path)
+        if child_entry is None:
+            continue
+        child_mode = child_entry.get("mode", "")
+        gateway_destination_modes[child_path] = child_mode
+        if child_entry.get("type") != "blob" or child_mode not in ("100644", "100755"):
+            gateway_destination_files[child_path] = b""
+            continue
+        try:
+            gateway_destination_files[child_path] = decode_blob(repository, child_entry, target_cache)
+        except ValueError:
+            gateway_destination_files[child_path] = b""
+            gateway_destination_modes[child_path] = "UNREADABLE"
+
     agents_entry = target_tree.get("AGENTS.md")
     if agents_entry is None:
-        agents_plan = plan_agents_guidance(None)
+        agents_plan = plan_agents_guidance(None, gateway_routing_block=gateway_routing_block)
     elif agents_entry.get("type") != "blob" or agents_entry.get("mode") not in ("100644", "100755"):
         agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_REGULAR_FILE"}
     else:
         try:
             agents_existing = decode_blob(repository, agents_entry, target_cache)
-            agents_plan = plan_agents_guidance(agents_existing)
+            agents_plan = plan_agents_guidance(agents_existing, gateway_routing_block=gateway_routing_block)
             agents_plan["before_sha256"] = sha256(agents_existing, "AGENTS.md")
         except ValueError:
             agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_READABLE"}
@@ -646,7 +828,7 @@ def inspect_adoption(
         invalid_package_destination_paths,
     )
     attach_package_integrity(plan, package_report)
-    plan["conflicts"].extend(path_ancestor_conflicts(source_paths, target_tree))
+    plan["conflicts"].extend(path_ancestor_conflicts(set(source_paths) | set(GATEWAY_CHILD_PATHS), target_tree))
     if agents_plan["status"] != "READY":
         plan["conflicts"].append({"path": "AGENTS.md", "reason": agents_plan["reason"]})
     if plan["conflicts"]:
@@ -655,12 +837,55 @@ def inspect_adoption(
         plan["summary"]["conflicts"] = len(plan["conflicts"])
         plan["summary"]["create"] = 0
         plan["summary"]["adopt_identical"] = 0
-    plan["agents_integration"] = {
+    agents_integration = {
+        "status": "READY",
         "action": agents_plan["action"],
         "path": "AGENTS.md",
         "before_sha256": agents_plan.get("before_sha256"),
         "expected_sha256": sha256(agents_plan["content"], "AGENTS.md"),
-    } if agents_plan["status"] == "READY" else {"action": "conflict", "path": "AGENTS.md"}
+        "before_mode": agents_entry.get("mode") if agents_entry is not None else None,
+        "after_mode": agents_entry.get("mode") if agents_entry is not None else "100644",
+        "owner": "repository-owned",
+        "migration_id": "bootstrap-agents-pointer-v1",
+        "actual_chars": agents_plan.get("actual_chars", len(agents_plan["content"].decode("utf-8"))),
+        "limit": agents_plan.get("limit", MAX_AGENTS_CHARS),
+        "reason": "preserve all existing instructions and keep only compact pointers to the skill catalog and Gateway capability document",
+    } if agents_plan["status"] == "READY" else {"status": "BLOCKED", "action": "conflict", "path": "AGENTS.md", "reason": agents_plan["reason"]}
+    plan["agents_integration"] = agents_integration
+    if gateway_child_result is None:
+        plan["status"] = "BLOCKED"
+        plan["operations"] = []
+        plan["conflicts"].append({"path": "", "reason": "GATEWAY_CHILD_NOT_RUN"})
+    else:
+        try:
+            from adoption_contract import build_gateway_child_plan, combine_composite_plan
+            gateway_plan = build_gateway_child_plan(
+                child_result=gateway_child_result,
+                target_repository=repository,
+                default_branch=target_default,
+                destination_base_sha=target_base_sha,
+                gateway_source=gateway_source,
+                destination_files=gateway_destination_files,
+                destination_modes=gateway_destination_modes,
+                capability_base=gateway_capability_base,
+            )
+            bootstrap_plan = plan
+            plan = combine_composite_plan(bootstrap_plan, gateway_plan)
+            plan["package_integrity"] = package_report
+        except (ValueError, KeyError, TypeError) as exc:
+            plan["status"] = "BLOCKED"
+            plan["operations"] = []
+            plan["conflicts"].append({"path": "", "reason": "GATEWAY_CHILD_RESULT_INVALID", "detail": str(exc)})
+    if agents_plan["status"] != "READY":
+        plan["status"] = "BLOCKED"
+        plan["operations"] = []
+        plan["conflicts"].append({"path": "AGENTS.md", "reason": agents_plan["reason"]})
+    if plan["conflicts"]:
+        plan["status"] = "BLOCKED"
+        plan["operations"] = []
+        plan["summary"]["conflicts"] = len(plan["conflicts"])
+        plan["summary"]["create"] = 0
+        plan["summary"]["adopt_identical"] = 0
     error_codes = []
     if plan.get("conflicts"):
         error_codes.append("DESTINATION_PATH_COLLISION")
@@ -678,8 +903,21 @@ def inspect_adoption(
             else "Resolve the listed conflicts or unsupported conditions, then rerun preview."
         ),
         "inspected_managed_paths": len(source_paths),
-        "inventory_scope": "bounded Bootstrap-managed candidate paths, package dependency closure, AGENTS.md and manifest; unrelated application files are not enumerated",
+        "inventory_scope": "bounded Bootstrap-managed paths, the three Gateway child destinations, package dependency closure, AGENTS.md and manifest; unrelated application files are not enumerated",
     })
+    if plan.get("status") == "READY":
+        from adoption_contract import canonical_plan_document, plan_digest
+        canonical = canonical_plan_document(
+            target_repository=repository,
+            default_branch=target_default,
+            destination_base_sha=target_base_sha,
+            source_repository=source_repository,
+            source_commit=source_commit,
+            gateway_source=gateway_source,
+            profile=profile,
+            plan=plan,
+        )
+        plan["composite_plan_digest"] = plan_digest(canonical)
     return finalize_preview(plan)
 
 
@@ -695,7 +933,9 @@ def main() -> int:
     parser.add_argument("--apply", action="store_true", help="Create a reviewed destination adoption pull request")
     parser.add_argument("--expected-plan-id", help="Exact plan_id returned by a prior READY Preview; required with --apply")
     parser.add_argument("--migrate", action="store_true", help="Preview or apply the registered remote manifest-v1 to v2 migration")
+    parser.add_argument("--gateway-child-result-file", type=Path, help="Machine-readable BOOTSTRAP_CHILD result from the pinned Gateway Skill")
     args = parser.parse_args()
+    gateway_child_result = json.loads(args.gateway_child_result_file.read_text(encoding="utf-8")) if args.gateway_child_result_file else None
     try:
         if not REPOSITORY_RE.fullmatch(args.target_repository):
             raise ValueError("target repository must use owner/name form")
@@ -720,10 +960,12 @@ def main() -> int:
                 result = create_adoption_pr(
                     args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile,
                     expected_plan_id=args.expected_plan_id,
+                    gateway_child_result=gateway_child_result,
                 )
         else:
             result = inspect_adoption(
-                args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile
+                args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile,
+                gateway_child_result=gateway_child_result,
             )
         print(json.dumps(result, indent=2, sort_keys=True))
         return 3 if result.get("status") not in (

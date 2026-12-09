@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import difflib
 import hashlib
+import json
+import re
 from typing import Any
 
 RECONCILIATION_VERSION = 1
@@ -12,6 +14,7 @@ KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-policy-v1",
     "legacy-agent-workflow-v1",
     "gateway-capabilities-v1",
+    "gateway-capabilities-v2",
 })
 
 
@@ -101,6 +104,120 @@ def verify_destination_base(expected_sha: str, actual_sha: str) -> dict[str, Any
     return {"status": "CURRENT", "expected_sha": expected_sha, "actual_sha": actual_sha}
 
 
+
+GATEWAY_CAPABILITIES_BASE_COMMIT = "bf0f9a8904b66ce827e7790f3b22be2c32b8b141"
+GATEWAY_CAPABILITIES_BASE_SHA256 = "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
+GATEWAY_CAPABILITIES_MIGRATION_ID = "gateway-capabilities-v2"
+GATEWAY_CAPABILITIES_V1_BASE_COMMIT = "1e7789d9948655adafc62615d00926d4049377cb"
+GATEWAY_CAPABILITIES_V1_BASE_SHA256 = "6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8"
+GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
+GATEWAY_ROUTING_END = "<!-- github-agent-gateway:required-operation-routing:end -->"
+KNOWN_LEGACY_GATEWAY_REFS = {
+    "5341146785be34cdf140892a7c965c1099321fc3",
+    "354fb3ceb133764a8842abcb1f9d8f0879bf51f9",
+}
+
+
+def _valid_actor_ids(value: Any) -> bool:
+    return isinstance(value, list) and all(type(item) is int and item > 0 for item in value) and len(value) == len(set(value))
+
+
+def _reconcile_legacy_policy(base: bytes, source: bytes, destination: bytes) -> dict[str, Any]:
+    """Retire the legacy Gateway pin while preserving destination trust and task restrictions."""
+    try:
+        base_doc = json.loads(base.decode("utf-8"))
+        source_doc = json.loads(source.decode("utf-8"))
+        destination_doc = json.loads(destination.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "POLICY_JSON_INVALID"}
+    if not all(isinstance(item, dict) for item in (base_doc, source_doc, destination_doc)):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "POLICY_SHAPE_CHANGED"}
+    base_keys = {"schema_version", "gateway_ref", "trusted_actor_ids", "enabled_task_types"}
+    source_keys = {"schema_version", "trusted_actor_ids", "enabled_task_types"}
+    if set(base_doc) != base_keys or set(source_doc) != source_keys or not set(destination_doc).issubset(base_keys):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "POLICY_SHAPE_CHANGED"}
+    if any(item.get("schema_version") != 1 for item in (base_doc, source_doc, destination_doc)):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "POLICY_SCHEMA_UNSUPPORTED"}
+    if not isinstance(base_doc.get("gateway_ref"), str) or not re.fullmatch(r"[0-9a-f]{40}", base_doc["gateway_ref"]):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "POLICY_BASE_GATEWAY_PIN_INVALID"}
+    legacy_pin = destination_doc.get("gateway_ref")
+    if legacy_pin is not None and (not isinstance(legacy_pin, str) or legacy_pin not in KNOWN_LEGACY_GATEWAY_REFS):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "POLICY_DESTINATION_GATEWAY_PIN_UNRECOGNIZED"}
+    allowed_tasks = {"inspect", "test", "build"}
+    source_tasks = source_doc.get("enabled_task_types")
+    destination_tasks = destination_doc.get("enabled_task_types")
+    if (not isinstance(source_tasks, list) or not all(isinstance(task, str) for task in source_tasks)
+        or set(source_tasks) != allowed_tasks or len(source_tasks) != len(allowed_tasks)
+        or not isinstance(destination_tasks, list) or not all(isinstance(task, str) for task in destination_tasks)
+        or len(destination_tasks) != len(set(destination_tasks)) or not set(destination_tasks).issubset(allowed_tasks)):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "POLICY_TASK_TYPES_CHANGED"}
+    actor_ids = destination_doc.get("trusted_actor_ids")
+    if not _valid_actor_ids(actor_ids):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "POLICY_TRUSTED_ACTORS_INVALID"}
+    merged_doc = dict(source_doc)
+    merged_doc["trusted_actor_ids"] = actor_ids
+    merged_doc["enabled_task_types"] = destination_tasks
+    merged = (json.dumps(merged_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    return {
+        "status": "READY", "kind": "THREE_WAY_MERGE", "content": merged,
+        "before_sha256": content_sha256(destination), "source_sha256": content_sha256(source),
+        "after_sha256": content_sha256(merged), "base_sha256": content_sha256(base),
+        "preserved_destination_changes": destination != base,
+        "preserved_trusted_actor_ids": actor_ids,
+        "preserved_enabled_task_types": destination_tasks,
+        "retired_legacy_gateway_ref": legacy_pin,
+    }
+
+
+def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: bytes, expected_base_sha256: str) -> dict[str, Any]:
+    """Append only the pinned Gateway routing section to a customized capability document."""
+    if content_sha256(base) != expected_base_sha256 or source != base:
+        return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "reason": "GATEWAY_CAPABILITIES_BASE_NOT_PINNED"}
+    try:
+        source_text = source.decode("utf-8")
+        destination_text = destination.decode("utf-8")
+    except UnicodeDecodeError:
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "NON_UTF8_CONTENT"}
+    if len(destination) > MAX_TEXT_BYTES or b"\x00" in destination:
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UNSUPPORTED_CONTENT"}
+    heading = "## Required operation routing — do not stop at Connector capability gaps"
+    index = source_text.find(heading)
+    if index < 0:
+        return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "reason": "GATEWAY_ROUTING_SECTION_MISSING"}
+    section = source_text[index:].rstrip()
+    managed_block = GATEWAY_ROUTING_START + "\n" + section + "\n" + GATEWAY_ROUTING_END
+    has_start = GATEWAY_ROUTING_START in destination_text
+    has_end = GATEWAY_ROUTING_END in destination_text
+    if has_start or has_end:
+        start_count = destination_text.count(GATEWAY_ROUTING_START)
+        end_count = destination_text.count(GATEWAY_ROUTING_END)
+        start_index = destination_text.find(GATEWAY_ROUTING_START)
+        end_index = destination_text.find(GATEWAY_ROUTING_END)
+        if start_count == 1 and end_count == 1 and start_index < end_index and managed_block in destination_text:
+            return {"status": "READY", "kind": "THREE_WAY_MERGE", "content": destination,
+                    "before_sha256": content_sha256(destination), "source_sha256": content_sha256(source),
+                    "after_sha256": content_sha256(destination), "base_sha256": content_sha256(base),
+                    "preserved_destination_changes": True, "already_present": True}
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_MARKER_CONFLICT"}
+    if heading in destination_text:
+        if section in destination_text:
+            return {"status": "READY", "kind": "THREE_WAY_MERGE", "content": destination,
+                    "before_sha256": content_sha256(destination), "source_sha256": content_sha256(source),
+                    "after_sha256": content_sha256(destination), "base_sha256": content_sha256(base),
+                    "preserved_destination_changes": True, "already_present": True}
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_SECTION_CUSTOMIZED"}
+    merged = destination_text.rstrip() + "\n\n" + managed_block + "\n"
+    encoded = merged.encode("utf-8")
+    if len(merged) > 20000:
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_CAPABILITIES_SIZE_LIMIT"}
+    return {
+        "status": "READY", "kind": "THREE_WAY_MERGE", "content": encoded,
+        "before_sha256": content_sha256(destination), "source_sha256": content_sha256(source),
+        "after_sha256": content_sha256(encoded), "base_sha256": content_sha256(base),
+        "preserved_destination_changes": True, "already_present": False,
+    }
+
+
 def reconcile_file(
     *,
     path: str,
@@ -129,18 +246,24 @@ def reconcile_file(
             validated = validate_rule(rule, base)
         except ValueError as exc:
             return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "path": path, "reason": str(exc)}
-        merged = three_way_merge(base, source, destination)
-        if merged["status"] == "READY":
+        migration_id = validated["migration_id"]
+        if migration_id == "legacy-agent-policy-v1":
+            merged = _reconcile_legacy_policy(base, source, destination)
+        elif migration_id in ("gateway-capabilities-v1", GATEWAY_CAPABILITIES_MIGRATION_ID):
+            expected_base_sha = GATEWAY_CAPABILITIES_BASE_SHA256 if migration_id == GATEWAY_CAPABILITIES_MIGRATION_ID else GATEWAY_CAPABILITIES_V1_BASE_SHA256
+            merged = _reconcile_gateway_capabilities(base, source, destination, expected_base_sha)
+        else:
+            merged = three_way_merge(base, source, destination)
+        if merged["status"] == "READY" and "content" in merged:
             return {
-                "status": "READY", "kind": "THREE_WAY_MERGE", "path": path,
-                "content": merged["content"], "mode": source_mode,
+                **merged,
+                "path": path, "mode": source_mode,
                 "before_mode": destination_mode, "after_mode": source_mode,
-                "migration_id": validated["migration_id"], "reconciliation_version": RECONCILIATION_VERSION,
-                "base_sha256": validated["base_sha256"], "before_sha256": merged["before_sha256"],
-                "source_sha256": merged["source_sha256"], "after_sha256": merged["after_sha256"],
-                "preserved_destination_changes": merged["preserved_destination_changes"],
+                "migration_id": migration_id, "reconciliation_version": RECONCILIATION_VERSION,
+                "base_sha256": validated["base_sha256"],
             }
-        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "path": path, "reason": merged["reason"]}
+        return {"status": "BLOCKED", "kind": merged.get("kind", "THREE_WAY_CONFLICT"),
+            "path": path, "reason": merged.get("reason", "THREE_WAY_CONFLICT")}
     return {
         "status": "BLOCKED", "kind": "DESTINATION_PATH_COLLISION", "path": path,
         "before_sha256": content_sha256(destination), "source_sha256": content_sha256(source),

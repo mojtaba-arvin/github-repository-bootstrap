@@ -263,7 +263,7 @@ class AdoptionProfileTests(unittest.TestCase):
         self.assertTrue(appended["content"].startswith(existing))
         self.assertIn(AGENTS_GUIDANCE.encode(), appended["content"])
 
-        already_linked = b"# Local instructions\nSee .agents/skills/README.md\n"
+        already_linked = b"# Local instructions\nSee .agents/skills/README.md\nSee .github/agent-capabilities.md\n"
         self.assertEqual(plan_agents_guidance(already_linked)["action"], "noop")
         self.assertEqual(plan_agents_guidance(already_linked)["content"], already_linked)
 
