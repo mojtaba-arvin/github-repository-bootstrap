@@ -153,6 +153,8 @@ class PreviewAuditTests(unittest.TestCase):
         with patch("adoption.inspect_adoption", return_value={
             "status": "READY", "plan_id": "a" * 64, "default_branch": "main", "destination_base_sha": "b" * 40,
         }), patch.object(adoption_apply, "source_bundle", return_value=({}, selected, {}, {}, {}, {}, {})), \
+             patch.object(adoption_apply, "load_package_contract", return_value=({}, set())), \
+             patch.object(adoption_apply, "validate_adoption_package", return_value={"status": "READY", "diagnostics": []}), \
              patch.object(adoption_apply, "repository_snapshot", return_value={
                  "defaultBranchRef": {"name": "main", "target": {"oid": "b" * 40}}
              }), patch.object(adoption_apply, "tree_map", return_value=("t" * 40, {})), \
