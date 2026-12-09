@@ -5,6 +5,7 @@
 - Branch names: [branch-naming-policy.md](branch-naming-policy.md)
 - Commit messages and PR titles: [commit-message-policy.md](commit-message-policy.md)
 - Portable engineering contract: [Engineering Baseline v1](../policies/engineering-baseline/v1/README.md)
+- Issue lifecycle decisions: [ISSUE-LIFECYCLE.md](../policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md)
 - Executable checks: `scripts/check_branch_name.py`, `scripts/check_commit_message.py`, and `scripts/check_pr_commits.py`
 - Root contribution forms/templates: `.github/ISSUE_TEMPLATE/` and `.github/PULL_REQUEST_TEMPLATE.md`
 - Security reporting policy: `SECURITY.md`

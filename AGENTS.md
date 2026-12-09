@@ -9,6 +9,10 @@
 - Do not rewrite shared or merged history, force-push, bypass rulesets, weaken checks, or fabricate review/CI evidence.
 - Keep documentation and code in English.
 
+## Issue lifecycle decisions
+
+Before creating, splitting, retaining, closing, or deferring Issues, apply the public [Issue Lifecycle Policy](policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md) against the live target repository. Treat it as a decision procedure, not a universal label, branch, or release policy; target-local governance and stronger controls remain authoritative. Do not duplicate or replace this public policy with a private-tooling dependency.
+
 ## GitHub operations and repository-local execution
 
 Choose the execution path by operation class; do not treat the direct connector, task-v1, and central Gateway as interchangeable.
