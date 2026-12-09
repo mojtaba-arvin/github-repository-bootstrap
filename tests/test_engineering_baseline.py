@@ -67,7 +67,7 @@ class EngineeringBaselinePackageTests(unittest.TestCase):
         self.assertIn("## Separate lifecycle outcomes", self.issue_policy)
         self.assertIn("## False-blocker audit and dependency hygiene", self.issue_policy)
         self.assertIn("## Preserve history and verify mutations", self.issue_policy)
-        self.assertIn("private Skill", self.issue_policy)
+        self.assertIn("portable decision contract", self.issue_policy)
         self.assertIn("never create an issue merely to request access", self.issue_policy.lower())
 
     def test_issue_lifecycle_policy_is_included_in_the_bootstrap_managed_set(self):
@@ -76,6 +76,17 @@ class EngineeringBaselinePackageTests(unittest.TestCase):
         self.assertEqual(entry["owner"], "bootstrap-managed")
         self.assertEqual(entry["source_path"], "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md")
         self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
+        import hashlib
+        self.assertEqual(entry["sha256"], hashlib.sha256((ROOT / "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md").read_bytes()).hexdigest())
+        for managed_path in (
+            "policies/engineering-baseline/v1/README.md",
+            "policies/engineering-baseline/v1/STANDARD.md",
+            "policies/engineering-baseline/v1/engineering-policy.json",
+            "policies/engineering-baseline/v1/engineering-policy.schema.json",
+        ):
+            managed = manifest["desired_state"]["managed_paths"][managed_path]
+            self.assertEqual(managed["owner"], "bootstrap-managed")
+            self.assertEqual(managed["sha256"], hashlib.sha256((ROOT / managed_path).read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":
