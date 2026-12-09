@@ -51,6 +51,10 @@ Use it only as an optional host adapter, not as a Bootstrap runtime dependency:
 
 See GitHub's official gh skill instructions: https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills.
 
+## Routing evaluation
+
+The seed positive, negative, ambiguous, and composition cases are maintained in tests/fixtures/agent-skill-routing.json. CI validates fixture structure and references to existing Skills; running those prompts against a live model/host is a separate evaluation and is not implied by the deterministic tests.
+
 ## Update and integrity contract
 
 - Codex-first consumers update .agents/skills/ via the Bootstrap template-update PR. The manifest SHA-256 digest is the integrity source of truth.
