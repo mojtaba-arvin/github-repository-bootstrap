@@ -13,7 +13,6 @@ MAX_TEXT_BYTES = 1_000_000
 KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-policy-v1",
     "legacy-agent-workflow-v1",
-    "gateway-capabilities-v1",
     "gateway-capabilities-v2",
 })
 
@@ -247,7 +246,7 @@ def reconcile_file(
         migration_id = validated["migration_id"]
         if migration_id == "legacy-agent-policy-v1":
             merged = _reconcile_legacy_policy(base, source, destination)
-        elif migration_id == "gateway-capabilities-v1":
+        elif migration_id == GATEWAY_CAPABILITIES_MIGRATION_ID:
             merged = _reconcile_gateway_capabilities(base, source, destination)
         else:
             merged = three_way_merge(base, source, destination)
