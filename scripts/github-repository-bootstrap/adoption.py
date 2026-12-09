@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from hash_validation import HashValidationError, verified_sha256
+from adoption_reconciliation import RECONCILIATION_VERSION, reconcile_file
+import base64
 from preview_audit import finalize_preview
 import json
 import re
@@ -193,6 +195,8 @@ def plan_adoption(
     source_modes: dict[str, str],
     destination_files: dict[str, bytes],
     destination_modes: dict[str, str],
+    reconciliation_bases: dict[str, bytes] | None = None,
+    reconciliation_rules: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build a stable all-or-nothing plan for Bootstrap-managed source files."""
     if not REPOSITORY_RE.fullmatch(repository):
@@ -208,7 +212,10 @@ def plan_adoption(
     if not isinstance(managed, dict):
         raise ValueError("source manifest has no desired_state.managed_paths object")
 
-    create: list[dict[str, str]] = []
+    create: list[dict[str, Any]] = []
+    reconciliation_evidence: list[dict[str, Any]] = []
+    reconciliation_bases = reconciliation_bases or {}
+    reconciliation_rules = reconciliation_rules or {}
     adopt: list[dict[str, str]] = []
     conflicts: list[dict[str, str | None]] = []
     source_verification: list[dict[str, str | None]] = []
@@ -281,12 +288,59 @@ def plan_adoption(
                 "mode": existing_mode,
             })
             conflicts.append({"path": path, "reason": "DESTINATION_NOT_REGULAR_FILE", "source_sha256": source_digest, "destination_sha256": None})
-        elif sha256(existing, path) == source_digest and existing_mode == mode:
-            destination_verification.append({
-                "path": path, "status": "VERIFIED_IDENTICAL", "code": None,
-                "expected_sha256": source_digest, "actual_sha256": sha256(existing, path), "mode": existing_mode,
-            })
-            adopt.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest})
+        elif sha256(existing, path) == source_digest:
+            if existing_mode == mode:
+                destination_verification.append({
+                    "path": path, "status": "VERIFIED_IDENTICAL", "code": None,
+                    "expected_sha256": source_digest, "actual_sha256": sha256(existing, path), "mode": existing_mode,
+                })
+                adopt.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest})
+            else:
+                operations_item = {"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest, "action": "reconcile_mode"}
+                create.append(operations_item)
+                evidence = {
+                    "path": path, "kind": "MODE_ONLY_DRIFT", "version": RECONCILIATION_VERSION,
+                    "before_sha256": sha256(existing, path), "after_sha256": source_digest,
+                    "before_mode": existing_mode, "after_mode": mode,
+                    "owner": entry.get("owner"), "migration_id": "mode-only-drift-v1",
+                    "reason": "content is byte-identical; only executable mode differs",
+                }
+                reconciliation_evidence.append(evidence)
+                destination_verification.append({
+                    "path": path, "status": "MODE_ONLY_DRIFT", "code": None,
+                    "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
+                    "mode": existing_mode, "planned_mode": mode,
+                })
+        elif path in reconciliation_bases and path in reconciliation_rules:
+            reconciled = reconcile_file(
+                path=path, source=content, source_mode=mode, destination=existing,
+                destination_mode=existing_mode, base=reconciliation_bases[path],
+                rule=reconciliation_rules[path],
+            )
+            if reconciled.get("status") == "READY" and reconciled.get("kind") == "THREE_WAY_MERGE":
+                merged = reconciled["content"]
+                create.append({
+                    "path": path, "source_path": source_path, "mode": mode,
+                    "sha256": sha256(merged, path), "action": "reconcile_three_way",
+                    "content_base64": base64.b64encode(merged).decode("ascii"),
+                })
+                reconciliation_evidence.append({
+                    key: value for key, value in reconciled.items() if key != "content"
+                } | {"owner": entry.get("owner"), "reason": "non-overlapping source and destination edits merged against verified base"})
+                destination_verification.append({
+                    "path": path, "status": "THREE_WAY_MERGED", "code": None,
+                    "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
+                    "mode": existing_mode, "planned_sha256": sha256(merged, path),
+                })
+            else:
+                destination_verification.append({
+                    "path": path, "status": "BLOCKED", "code": reconciled.get("kind", "THREE_WAY_CONFLICT"),
+                    "expected_sha256": source_digest, "actual_sha256": sha256(existing, path), "mode": existing_mode,
+                })
+                conflicts.append({
+                    "path": path, "reason": reconciled.get("kind", "THREE_WAY_CONFLICT"),
+                    "source_sha256": source_digest, "destination_sha256": sha256(existing, path),
+                })
         else:
             destination_verification.append({
                 "path": path, "status": "BLOCKED", "code": "DESTINATION_PATH_COLLISION",
@@ -334,6 +388,7 @@ def plan_adoption(
         "source_verification": source_verification,
         "destination_verification": destination_verification,
         "adopt_identical": adopt,
+        "reconciliation_evidence": sorted(reconciliation_evidence, key=lambda item: item["path"]),
         "preserved_destination_paths": preserved,
         "conflicts": conflicts,
         "summary": {
