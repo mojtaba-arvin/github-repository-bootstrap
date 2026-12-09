@@ -7,6 +7,10 @@ set -euo pipefail
 : "${GITHUB_SHA:?GITHUB_SHA is required}"
 : "${DEFAULT_BRANCH:?DEFAULT_BRANCH is required}"
 : "${ACTOR_ID:?ACTOR_ID is required}"
+: "${GATEWAY_PERMISSION_ISSUE_NUMBER:?GATEWAY_PERMISSION_ISSUE_NUMBER is required}"
+: "${GATEWAY_SOURCE_ISSUE_NUMBER:?GATEWAY_SOURCE_ISSUE_NUMBER is required}"
+: "${GATEWAY_REQUEST_ID:?GATEWAY_REQUEST_ID is required}"
+: "${GATEWAY_ACTOR_LOGIN:?GATEWAY_ACTOR_LOGIN is required}"
 
 CORE="scripts/github-repository-bootstrap/initialize_template.py"
 POLICY=".github/agent-policy.json"
@@ -145,7 +149,7 @@ pr_body="$(cat <<EOF
 
 Closes #$issue_number
 
-<!-- bootstrap-initialization-run-id:$GITHUB_RUN_ID actor-id:$ACTOR_ID -->
+<!-- bootstrap-initialization-run-id:$GITHUB_RUN_ID permission-issue:$GATEWAY_PERMISSION_ISSUE_NUMBER dispatch-issue:$GATEWAY_SOURCE_ISSUE_NUMBER request-id:$GATEWAY_REQUEST_ID actor-login:$GATEWAY_ACTOR_LOGIN actor-id:$ACTOR_ID -->
 EOF
 )"
 if [[ -n "$existing_pr_number" ]]; then
