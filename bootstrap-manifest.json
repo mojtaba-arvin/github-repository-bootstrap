@@ -347,7 +347,7 @@
       ".agents/skills/issue-creation-decision/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/issue-creation-decision/SKILL.md",
-        "sha256": "123e6efb570a5f910660667e3942842130229659931d08a4716e03a14e00e28a"
+        "sha256": "bb74e42a8b87529a56ba69b9272969119600c51d6f63621663a77a9d5327bce9"
       },
       ".agents/skills/issue-creation-decision/references/backlog-reconciliation.md": {
         "owner": "bootstrap-managed",
