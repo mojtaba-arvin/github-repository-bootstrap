@@ -248,8 +248,8 @@
       },
       "skills/README.md": {
         "owner": "bootstrap-managed",
-        "sha256": "874d00f9ec9bce5220d9a5ab93196c69d635483a32fec99e9011f5db5f644182",
-        "source_path": "skills/README.md"
+        "source_path": "skills/README.md",
+        "sha256": "db9d31f29664ed8364ddaa69195d6815f804b191efb8fd696972b5bf78eeb626"
       },
       "skills/github-operation-routing/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -270,6 +270,79 @@
         "owner": "bootstrap-managed",
         "sha256": "87d34eeb36b423a2f834c8a42f8ca0d6a6003100f15047faf4dd9615e51d4746",
         "source_path": ".github/workflows/template-update.yml"
+      },
+      "skills/issue-creation-decision/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/issue-creation-decision/SKILL.md",
+        "sha256": "5e31b2033efcabaa0cc953b1631442c8144d57bcef523df7e57647b56570430b"
+      },
+      "skills/dataset-readiness/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/dataset-readiness/SKILL.md",
+        "sha256": "0205b3252535ca3bcaec0393790097d1694eb24cde04cfa71eba838a6ebc2b44"
+      },
+      "skills/data-enablement/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/data-enablement/SKILL.md",
+        "sha256": "b5dc048f8c7bd22a3882c6f3f53556f8d2619319963577eaed9f897f032b172e"
+      },
+      "skills/cli-data-efficiency/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/cli-data-efficiency/SKILL.md",
+        "sha256": "34d96d32542179a9fb8a58a32a6b5fb0060cb3c1e9a50ef8b43e11bf5ff1cdf5"
+      },
+      "skills/prebuilt-image-external-acceptance/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/prebuilt-image-external-acceptance/SKILL.md",
+        "sha256": "80036470398590c6ecb441e898a8db80b8556ebc63a6c70eaf30868c80b5f827"
+      },
+      "skills/actions-policy-blocker-remediation/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/actions-policy-blocker-remediation/SKILL.md",
+        "sha256": "3cbd5853f9c1c8daf1e232052193eeb64e4020c26155d237902c6bcf596c68a8"
+      },
+      "skills/commit-message-audit/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/commit-message-audit/SKILL.md",
+        "sha256": "bc2d5c180048f23db23035f87bbe14f5f0afe4d0204f97890d157872bc348580"
+      },
+      "skills/branch-policy-implementation/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/branch-policy-implementation/SKILL.md",
+        "sha256": "f41c9de80028046e5c9e57042423548b4854b9d4b26d4a0abfda19176fedd5b9"
+      },
+      "skills/repository-governance-repair/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/repository-governance-repair/SKILL.md",
+        "sha256": "831f2a5e6147ab75d925c990fb4421ef835e3117798b761c018d2404647d17e4"
+      },
+      "skills/apply-engineering-standards/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/apply-engineering-standards/SKILL.md",
+        "sha256": "8b9dd40cb077314792dd51e53eda1ba979545b6d6d0bdb183af8ae052ebf55ef"
+      },
+      "skills/data-enablement/ADOPTION-PLAN-TEMPLATE.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/data-enablement/ADOPTION-PLAN-TEMPLATE.md",
+        "sha256": "f1b060e7d7beeaf5a607d2816aa4e23b43a5e93d499c787a7922ce449f47e2bd"
+      },
+      "skills/prebuilt-image-external-acceptance/ACCEPTANCE-PLAN-TEMPLATE.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "skills/prebuilt-image-external-acceptance/ACCEPTANCE-PLAN-TEMPLATE.md",
+        "sha256": "e7d2eb25e51e4d7eb3fc2193038cc8f9a78a9e47453e395cd8eaa649e1dbb514"
+      },
+      "docs/architecture/data-enablement.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/data-enablement.md",
+        "sha256": "532f0794119e21a60d0afdd3d054bd0f2d04c1922e5fa2818b9df8cd83f1966f"
+      },
+      "docs/architecture/skill-customization.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/skill-customization.md",
+        "sha256": "ca70047b331bedbf41dd727f96a12a52d80d2963a79ab7a1fcfdcd7d3f99773c"
+      },
+      "agent-customizations/README.md": {
+        "owner": "repository-owned"
       }
     }
   },
