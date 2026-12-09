@@ -349,54 +349,9 @@ Do not:
 - Close an Issue as complete because documentation or a plan was written.
 
 
-## Phase 14 — Apply the four-layer architecture without turning it into four mandatory services
+## Architecture reference
 
-Map the target's actual components to these logical responsibilities. They may be modules, functions, CLI steps, jobs, or services; do not force four deployable components.
-
-| Logical layer | Responsibility | Questions to resolve |
-|---|---|---|
-| 1. Data Intake & Quarantine | Accept authorized sources, enforce bounds, isolate untrusted input, capture source/provenance metadata | Who may submit it? Which adapters exist? What is quarantined? How are failures and cleanup handled? |
-| 2. Data Package & Registry | Give datasets/resources stable identity, version/snapshot, metadata, ownership/classification, integrity, and lifecycle state | What is the smallest durable package contract? Where is metadata stored? What is immutable? |
-| 3. Data Engineering Pipeline | Inspect, profile, validate, qualify, transform, and produce traceable derived artifacts | Which checks are generic technical checks and which are domain-specific? Which transformations are deterministic and versioned? |
-| 4. Domain Engine & Evaluation | Consume qualified/snapshotted inputs, execute product workflows, and evaluate outputs against an explicit protocol | What exact capability is being exercised? What input/model/config/protocol produced the result? What does the result prove? |
-
-The data flow is:
-
-`authorized source → intake/quarantine → inspect → validate → capability qualification → immutable snapshot (when needed) → domain workflow → evaluation/result`
-
-A target may start at Level 0 and implement only a direct input and a narrow validation boundary. Add package registry, pipeline orchestration, or distributed services only when the actual workflow requires them. Keep domain processing out of generic intake code and generic parsing out of the domain engine.
-
-## Phase 15 — Implement the lifecycle as explicit, target-owned transitions
-
-Use the lifecycle vocabulary from the RFC as a conceptual model:
-
-1. **Registered** — identity and minimum source metadata exist.
-2. **Quarantined** — untrusted input is isolated and not yet consumable.
-3. **Inspected** — format, structure, size, and safety have been examined.
-4. **Validated** — technical/domain contract checks pass to the declared level.
-5. **Qualified** — the dataset is fit for a named capability under a versioned profile.
-6. **Snapshotted** — an immutable or otherwise reproducible input reference is recorded where required.
-7. **Evaluated** — a product run or evaluation has consumed that exact input reference and emitted traceable results.
-
-Do not force a persistent state machine if a simple local workflow does not need one. If lifecycle states are persisted, define allowed transitions, terminal/rejection states, retry behavior, idempotency, cancellation, cleanup, and who may trigger each transition. A rejected or partially qualified dataset must not be silently promoted. A validation result must not imply qualification; qualification must not imply evaluation; evaluation must not imply independent real-world acceptance.
-
-## Phase 16 — Choose patterns by the property they provide
-
-Use this mapping during design review. Patterns are options, not a checklist:
-
-| Pattern | Use when | Avoid when |
-|---|---|---|
-| Ports & Adapters | Multiple source/storage interfaces must remain outside domain logic | One stable local input has no realistic adapter variation |
-| Pipeline | Processing has ordered, independently testable stages | A direct function is clearer and sufficient |
-| Strategy | Real alternative parsers, validators, splitters, or transforms exist | There is only one implementation and no extension need |
-| Specification | Named capability rules need composition and explainable outcomes | A small explicit validation function is enough |
-| Registry | Supported profiles, adapters, datasets, or snapshots need discovery | A static mapping or directory is sufficient |
-| State Machine | Lifecycle transitions, retries, or authorization need enforcement | The workflow is linear and stateless |
-| Immutable Artifacts / Content Addressing | Reproducibility, deduplication, or integrity needs stable identity | A mutable local working file is adequate and no replay is claimed |
-| Provenance / Lineage | Results must be traced to source and transformations | The workflow is ephemeral and no audit/reproduction claim is made |
-| Tenant Isolation | Multiple users/organizations share a process or storage boundary | The product is truly single-user; do not invent tenancy |
-
-For every selected pattern, name the concrete invariant it enforces and the test that proves it. Do not adopt a pattern merely because it appears in the table.
+The [Data Enablement Architecture RFC](../../docs/architecture/data-enablement.md) is the single source of truth for the logical layers, lifecycle states, domain profiles, and design-pattern guidance (sections 5, 7, 14, and 15). Apply those concepts as modules/functions/jobs/services only where the target requires them; do not duplicate the RFC here or turn logical layers into mandatory services. Preserve the target's actual adoption level, domain semantics, explicit lifecycle transitions, and evidence boundaries.
 
 ## Phase 17 — Execute the repository change, not only the architecture proposal
 
