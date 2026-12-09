@@ -25,14 +25,26 @@ Dataset readiness remains opt-in and advisory; it must never be added to the ord
 
 ## Using this repository as a template
 
-1. Select **Use this template → Create a new repository** on this repository.
-2. Choose a Personal or Organization destination; both are supported.
-3. Run `bash scripts/github-repository-bootstrap/initialize-template.sh --apply`. It sets the authenticated operator as the initial task-v1 actor, updates the destination repository identity, and clears source verification evidence.
-4. Review and commit `.github/agent-policy.json` and `bootstrap-manifest.json`.
-5. Enable Actions and review allowed actions/workflow permissions.
-6. Run `scripts/github-repository-bootstrap/bootstrap.sh owner/name` in audit mode. Apply settings only after the exact required check is successful on the PR head.
+This repository's GitHub template flag is enabled. Create destinations through **Use this template → Create a new repository**. Choose either a Personal account or an Organization; Personal-owned repositories are fully supported and no Organization is required.
 
-GitHub copies files, not repository administration state. The destination must separately configure rulesets, branch protections, Actions settings, secrets, variables, environments, App installations, collaborators, Projects, and any external CI services. No Organization is required; Organization-specific capabilities remain optional.
+After creation, clone the destination and run the initializer from its root:
+
+```bash
+gh repo clone OWNER/NEW-REPOSITORY
+cd NEW-REPOSITORY
+bash scripts/github-repository-bootstrap/initialize-template.sh
+bash scripts/github-repository-bootstrap/initialize-template.sh --apply
+```
+
+The first invocation previews the changes. The apply invocation discovers the destination repository, default branch, and authenticated numeric user ID; sets that ID as the initial task-v1 trusted actor; updates repository identity and template provenance; and clears copied source verification evidence. Review and commit the resulting changes to `.github/agent-policy.json` and `bootstrap-manifest.json`. This requires GitHub CLI authentication, Git, and Python 3; no third-party Python packages are installed.
+
+Then replace project-specific README content and review the copied instructions, tests, and workflows. Enable/review Actions, allowed actions, and workflow token permissions. Run `bash scripts/github-repository-bootstrap/bootstrap.sh OWNER/NEW-REPOSITORY` in audit mode; apply settings only after the required PR gate has succeeded on the exact current PR-head SHA.
+
+GitHub copies repository files, not repository administration state. Each destination must independently configure rulesets, branch protection, Actions settings, secrets, variables, environments, App installations, collaborators, Projects, and external CI services. These are destination setup tasks, not Organization prerequisites.
+
+### Optional integrations
+
+The baseline and target-local task-v1 workflow do not depend on Organization Projects or the central Gateway Issue Inbox. Organization Projects v2 (GH-018) is a separate, optional Gateway control-plane capability and is not installed or configured by this template. Central Gateway App-backed operations are also optional and require separate operator-owned configuration.
 
 ## Manifest state and migrations
 
