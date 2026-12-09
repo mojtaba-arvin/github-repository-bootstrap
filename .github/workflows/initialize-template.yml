@@ -17,27 +17,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  initialize:
-    name: Initialize destination
+  validate-preview:
+    name: Validate destination and preview
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
-      contents: write
-      issues: write
-      pull-requests: write
+      contents: read
+    outputs:
+      actor_id: ${{ steps.identity.outputs.actor_id }}
+      default_branch: ${{ steps.identity.outputs.default_branch }}
     steps:
-      - name: Check out destination default branch
+      - name: Check out exact workflow-dispatch commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: true
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
 
-      - name: Verify initiating human and destination
+      - name: Verify initiating human and exact destination revision
         id: identity
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,10 +46,16 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_ACTOR_ID: ${{ github.actor_id }}
           GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
           GITHUB_EVENT_PATH: ${{ github.event_path }}
         run: |
           set -euo pipefail
           default_branch="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
+          current_default_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$default_branch" --jq .object.sha)"
+          if [[ "$current_default_sha" != "$GITHUB_SHA" ]]; then
+            echo "The default branch advanced after dispatch. Rerun from its current tip." >&2
+            exit 1
+          fi
           actor_id="$(python scripts/github-repository-bootstrap/bootstrap_identity.py \
             --event-path "$GITHUB_EVENT_PATH" \
             --repository "$GITHUB_REPOSITORY" \
@@ -63,6 +70,7 @@ jobs:
             echo "### Destination identity verified"
             echo "- Repository: `$GITHUB_REPOSITORY`"
             echo "- Default branch: `$default_branch`"
+            echo "- Exact dispatch SHA: `$GITHUB_SHA`"
             echo "- Initiating human actor ID: `$actor_id`"
             echo "- Repository owner and non-fork checks: passed"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -80,37 +88,99 @@ jobs:
             --actor-id "$ACTOR_ID" \
             --root "$GITHUB_WORKSPACE"
 
-      - name: Create initialization pull request
+      - name: Summarize read-only preview
+        if: ${{ inputs.preview_only == true }}
+        run: |
+          {
+            echo "### Preview only"
+            echo "No repository files, Issues, branches, pull requests, or Git refs were changed."
+            echo "The write-enabled initialization job was not started."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  create-pr:
+    name: Create initialization pull request
+    needs: validate-preview
+    if: ${{ inputs.preview_only != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check out exact workflow-dispatch commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: true
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Revalidate owner and exact default-branch SHA
+        id: identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_ACTOR_ID: ${{ github.actor_id }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          EXPECTED_ACTOR_ID: ${{ needs.validate-preview.outputs.actor_id }}
+          EXPECTED_DEFAULT_BRANCH: ${{ needs.validate-preview.outputs.default_branch }}
+        run: |
+          set -euo pipefail
+          default_branch="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
+          current_default_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$default_branch" --jq .object.sha)"
+          if [[ "$default_branch" != "$EXPECTED_DEFAULT_BRANCH" || "$current_default_sha" != "$GITHUB_SHA" ]]; then
+            echo "Destination branch identity or SHA changed between preview and write job. Rerun from the current default branch." >&2
+            exit 1
+          fi
+          actor_id="$(python scripts/github-repository-bootstrap/bootstrap_identity.py \
+            --event-path "$GITHUB_EVENT_PATH" \
+            --repository "$GITHUB_REPOSITORY" \
+            --actor-login "$GITHUB_ACTOR" \
+            --actor-id "$GITHUB_ACTOR_ID" \
+            --ref "$GITHUB_REF" \
+            --default-branch "$default_branch" \
+            --permission admin)"
+          if [[ "$actor_id" != "$EXPECTED_ACTOR_ID" ]]; then
+            echo "Initiating actor identity changed between preview and write job." >&2
+            exit 1
+          fi
+          echo "actor_id=$actor_id" >> "$GITHUB_OUTPUT"
+          echo "default_branch=$default_branch" >> "$GITHUB_OUTPUT"
+
+      - name: Create or refresh issue-linked initialization PR
         id: create
-        if: ${{ inputs.preview_only != true }}
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_ID: ${{ github.run_id }}
-          DEFAULT_BRANCH: ${{ steps.identity.outputs.default_branch }}
-          ACTOR_ID: ${{ steps.identity.outputs.actor_id }}
+          GITHUB_SHA: ${{ github.sha }}
+          DEFAULT_BRANCH: ${{ needs.validate-preview.outputs.default_branch }}
+          ACTOR_ID: ${{ needs.validate-preview.outputs.actor_id }}
         run: bash scripts/github-repository-bootstrap/initialize-template-ci.sh
 
       - name: Publish workflow result
         if: always()
         env:
-          PREVIEW_ONLY: ${{ inputs.preview_only }}
           PR_URL: ${{ steps.create.outputs.pr_url }}
           ALREADY_INITIALIZED: ${{ steps.create.outputs.already_initialized }}
-          ACTOR_ID: ${{ steps.identity.outputs.actor_id }}
+          ACTOR_ID: ${{ needs.validate-preview.outputs.actor_id }}
         run: |
           {
             echo "### Template initialization result"
-            echo "- Preview only: `$PREVIEW_ONLY`"
             if [[ -n "$ACTOR_ID" ]]; then echo "- Verified actor ID: `$ACTOR_ID`"; fi
             if [[ -n "$PR_URL" ]]; then
               echo "- Pull request: $PR_URL"
               echo "- No changes were pushed to the default branch."
             elif [[ "$ALREADY_INITIALIZED" == "true" ]]; then
               echo "- Destination is already initialized; no new Issue, branch, or PR was needed."
-            elif [[ "$PREVIEW_ONLY" == "true" ]]; then
-              echo "- No repository files or Git refs were changed."
             else
-              echo "- Review the preceding step output for an existing initialization PR or an actionable permission error."
+              echo "- Review the preceding step output for an actionable permission or validation error."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
