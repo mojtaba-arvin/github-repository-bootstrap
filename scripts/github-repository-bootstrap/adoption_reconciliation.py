@@ -94,6 +94,13 @@ def three_way_merge(base: bytes, source: bytes, destination: bytes) -> dict[str,
     }
 
 
+def verify_destination_base(expected_sha: str, actual_sha: str) -> dict[str, Any]:
+    """Require exact destination identity before applying a previously previewed plan."""
+    if expected_sha != actual_sha:
+        return {"status": "STALE_DESTINATION", "expected_sha": expected_sha, "actual_sha": actual_sha}
+    return {"status": "CURRENT", "expected_sha": expected_sha, "actual_sha": actual_sha}
+
+
 def reconcile_file(
     *,
     path: str,
