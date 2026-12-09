@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 from typing import Any
 
 from adoption_contract import canonical_json_bytes
-from hash_validation import verification_metadata, verified_sha256
+from hash_validation import HASH_VALIDATION_VERSION, verification_metadata, verified_sha256
+
+PREVIEW_AUDIT_VERSION = "1.0.0"
+TOOL_FILES = ("adoption.py", "adoption_apply.py", "adoption_contract.py", "hash_validation.py", "preview_audit.py")
 
 
 def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
@@ -80,8 +84,15 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
     plan["file_decisions"] = decisions
 
     verifier = verification_metadata()
+    source_root = Path(__file__).resolve().parent
+    tool_file_digests = {
+        name: verified_sha256((source_root / name).read_bytes())
+        for name in TOOL_FILES
+    }
+    tool_sha = verified_sha256(canonical_json_bytes(tool_file_digests))
+    tool_identity = {"name": "github-repository-bootstrap", "version": PREVIEW_AUDIT_VERSION, "sha256": tool_sha}
     report_fields = {key: value for key, value in plan.items() if key not in ("plan_id", "preview_report")}
-    plan_id = verified_sha256(canonical_json_bytes({"plan": report_fields, "tool": verifier}))
+    plan_id = verified_sha256(canonical_json_bytes({"plan": report_fields, "tool": tool_identity, "verifier": verifier}))
     counts = {
         "match": sum(item["status"] == "MATCH" for item in decisions),
         "conflict": sum(item["status"] == "CONFLICT" for item in decisions),
@@ -97,13 +108,11 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
         "plan_id": plan_id,
         "source_commit": plan.get("source_commit"),
         "destination_base_sha": plan.get("destination_base_sha"),
-        "tool": {
-            "name": "github-repository-bootstrap",
-            "version": verifier["version"],
-            "sha256": verifier["sha256"],
-        },
+        "tool": tool_identity,
         "hash_verification": {
             "method": verifier["hash_method"],
+            "verifier_version": HASH_VALIDATION_VERSION,
+            "verifier_sha256": verifier["sha256"],
             "known_answer_test": verifier["known_answer_test"],
             "independent_implementations_agree": "PASS",
             "status": "PASS",
