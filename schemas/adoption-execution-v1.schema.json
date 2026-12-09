@@ -21,6 +21,13 @@
         "apply"
       ]
     },
+    "requested_outcome": {
+      "enum": [
+        "pr_only",
+        "merge_if_authorized"
+      ],
+      "default": "pr_only"
+    },
     "target": {
       "type": "object",
       "additionalProperties": false,
