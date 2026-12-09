@@ -123,6 +123,15 @@ def source_bundle(source_repository: str, source_commit: str, source_root: Path,
     return manifest, selected, schema, matrix, matrix_schema, files, modes
 
 
+def adoption_branch_name(issue_number: int, source_commit: str) -> str:
+    """Return a semantic feature branch compatible with common target policies."""
+    if type(issue_number) is not int or issue_number <= 0:
+        raise ValueError("adoption issue number must be a positive integer")
+    if not SHA_RE.fullmatch(source_commit):
+        raise ValueError("adoption source commit must be a full lowercase SHA")
+    return f"feat/issue-{issue_number}-bootstrap-adoption-{source_commit[:12]}"
+
+
 def build_adopted_manifest(
     *,
     source_manifest: dict[str, Any],
@@ -485,7 +494,7 @@ def create_adoption_pr(
         }
 
     issue_number = _open_adoption_issue(repository, source_commit, target_base_sha, profile, changed_paths)
-    branch_name = f"chore/issue-{issue_number}-bootstrap-adoption-{source_commit[:12]}"
+    branch_name = adoption_branch_name(issue_number, source_commit)
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     head_sha = None
 
