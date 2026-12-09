@@ -60,7 +60,7 @@ Apply accepts only a prior `READY` Preview and requires:
 
 The adapter must re-read the destination default branch immediately before the first write. Any changed default branch, manifest appearance, source reachability failure, or plan digest mismatch returns a stale/blocked result and performs no write.
 
-The plan digest is SHA-256 over canonical UTF-8 JSON (sorted object keys, compact separators, no NaN/Infinity) containing only the versioned plan identity and deterministic plan fields. It binds `requested_outcome`, per-path source and destination verification (expected/actual SHA-256 and Git mode), all Bootstrap and Gateway operations, ownership, conflicts, and immutable source identities. It excludes timestamps, transport metadata, actor display names, and volatile GitHub response fields.
+The plan digest is SHA-256 over canonical UTF-8 JSON (sorted object keys, compact separators, no NaN/Infinity) containing only the versioned plan identity and deterministic plan fields. It binds `requested_outcome`, per-path source and destination verification (expected/actual SHA-256 and Git mode), all Bootstrap and Gateway operations, ownership, conflicts, the pinned Gateway repository/commit/version, and immutable Bootstrap source identity. The normalized Gateway child plan must use the same canonical fields as the Bootstrap plan; `combine_composite_plan()` rejects any path overlap between the two ownership sets and merges their sorted operations/diagnostics before digesting. It excludes timestamps, transport metadata, actor display names, and volatile GitHub response fields.
 
 ### Branch admission
 
