@@ -124,14 +124,18 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         destination = copy.deepcopy(self.destination)
         destination["desired_state"]["managed_paths"]["README.md"] = {"owner": "repository-owned"}
         destination["desired_state"]["managed_paths"]["scripts/owner-policy.sh"] = {"owner": "owner-managed"}
+        destination["desired_state"]["managed_paths"][".github/agent-gateway.json"] = {"owner": "externally-managed"}
+        destination["desired_state"]["managed_paths"][".github/agent-gateway-skill.json"] = {"owner": "externally-managed"}
+        source["desired_state"]["managed_paths"][".github/agent-gateway.json"] = {"owner": "externally-managed"}
+        source["desired_state"]["managed_paths"][".github/agent-gateway-skill.json"] = {"owner": "externally-managed"}
         source["desired_state"]["managed_paths"]["scripts/owner-policy.sh"] = {
             "owner": "bootstrap-managed", "source_path": "scripts/owner-policy.sh", "sha256": digest(b"upstream policy")
         }
         result = plan_update(
             destination, source,
-            {self.path: self.old, "README.md": b"local readme", "scripts/owner-policy.sh": b"local policy"},
-            {self.path: self.new, "README.md": b"upstream", "scripts/owner-policy.sh": b"upstream policy"},
-            {self.path: "100644", "README.md": "100644", "scripts/owner-policy.sh": "100644"},
+            {self.path: self.old, "README.md": b"local readme", "scripts/owner-policy.sh": b"local policy", ".github/agent-gateway.json": b"consumer gateway config", ".github/agent-gateway-skill.json": b"consumer skill lock"},
+            {self.path: self.new, "README.md": b"upstream", "scripts/owner-policy.sh": b"upstream policy", ".github/agent-gateway.json": b"bootstrap must not replace", ".github/agent-gateway-skill.json": b"bootstrap must not replace lock"},
+            {self.path: "100644", "README.md": "100644", "scripts/owner-policy.sh": "100644", ".github/agent-gateway.json": "100644", ".github/agent-gateway-skill.json": "100644"},
             {self.path: "100644", "README.md": "100644", "scripts/owner-policy.sh": "100644"},
             **self.common,
         )
@@ -139,6 +143,8 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertEqual([item["path"] for item in result["operations"]], [self.path])
         self.assertEqual(result["updated_manifest"]["desired_state"]["managed_paths"]["README.md"], {"owner": "repository-owned"})
         self.assertEqual(result["updated_manifest"]["desired_state"]["managed_paths"]["scripts/owner-policy.sh"], {"owner": "owner-managed"})
+        self.assertEqual(result["updated_manifest"]["desired_state"]["managed_paths"][".github/agent-gateway.json"], {"owner": "externally-managed"})
+        self.assertEqual(result["updated_manifest"]["desired_state"]["managed_paths"][".github/agent-gateway-skill.json"], {"owner": "externally-managed"})
 
     def test_new_managed_file_is_created_only_when_destination_path_is_absent(self):
         source = copy.deepcopy(self.source)
