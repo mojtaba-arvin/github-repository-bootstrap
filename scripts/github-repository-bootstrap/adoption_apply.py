@@ -11,6 +11,9 @@ from typing import Any
 
 from adoption import (
     ADOPTION_EXCLUDED_PATHS,
+    attach_package_integrity,
+    load_package_contract,
+    validate_adoption_package,
     plan_adoption,
     plan_agents_guidance,
     path_ancestor_conflicts,
@@ -267,8 +270,9 @@ def create_adoption_pr(
         path for path, item in selected_manifest["desired_state"]["managed_paths"].items()
         if item.get("owner") == "bootstrap-managed"
     }
+    package_contract, package_paths = load_package_contract(source_root)
     _target_tree_sha, target_tree = tree_map(
-        repository, target_base_sha, managed_paths | {"bootstrap-manifest.json", "AGENTS.md"}
+        repository, target_base_sha, managed_paths | package_paths | {"bootstrap-manifest.json", "AGENTS.md"}
     )
     if target_tree.get("bootstrap-manifest.json") is not None:
         return {
@@ -295,6 +299,20 @@ def create_adoption_pr(
             destination_files[path] = b""
             destination_modes[path] = "UNREADABLE"
 
+    package_destination_files: dict[str, bytes] = {}
+    invalid_package_destination_paths: set[str] = set()
+    for path in sorted(package_paths):
+        entry = target_tree.get(path)
+        if entry is None:
+            continue
+        if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
+            invalid_package_destination_paths.add(path)
+            continue
+        try:
+            package_destination_files[path] = decode_blob(repository, entry, target_cache)
+        except ValueError:
+            invalid_package_destination_paths.add(path)
+
     plan = plan_adoption(
         repository=repository,
         source_commit=source_commit,
@@ -305,6 +323,14 @@ def create_adoption_pr(
         destination_files=destination_files,
         destination_modes=destination_modes,
     )
+    package_report = validate_adoption_package(
+        package_contract,
+        source_root,
+        package_destination_files,
+        {item["path"] for item in plan.get("operations", [])},
+        invalid_package_destination_paths,
+    )
+    attach_package_integrity(plan, package_report)
     plan["conflicts"].extend(path_ancestor_conflicts(managed_paths, target_tree))
     if plan["conflicts"]:
         plan["status"] = "BLOCKED"
@@ -342,7 +368,7 @@ def create_adoption_pr(
         "default_branch": target_default,
         "next_action": "Review this read-only plan. Apply creates one destination pull request; no default-branch write is performed.",
         "inspected_managed_paths": len(managed_paths),
-        "inventory_scope": "bounded Bootstrap-managed candidate paths plus AGENTS.md and manifest; unrelated application files are not enumerated",
+        "inventory_scope": "bounded Bootstrap-managed candidate paths, package dependency closure, AGENTS.md and manifest; unrelated application files are not enumerated",
     })
     plan = finalize_preview(plan)
     if plan.get("plan_id") != expected_plan_id:
