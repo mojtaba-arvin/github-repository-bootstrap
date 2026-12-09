@@ -109,7 +109,7 @@ class AdoptionPlanTests(unittest.TestCase):
             reconciliation_bases={self.path: base},
             reconciliation_rules={self.path: {
                 "version": 1,
-                "migration_id": "legacy-agent-policy-v1",
+                "migration_id": "generic-three-way-merge-v1",
                 "base_sha256": digest(base),
             }},
         )
@@ -180,6 +180,7 @@ class AdoptionPlanTests(unittest.TestCase):
             "status": "VERIFIED",
             "code": None,
             "mode": "100644",
+            "owner": "bootstrap-managed",
             "expected_sha256": digest(self.content),
             "actual_sha256": digest(self.content),
         }])
