@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from template_update import plan_update, resolve_commit  # noqa: E402
+from template_update import (  # noqa: E402\n    branch_content_matches_plan,\n    destination_head_is_current,\n    plan_update,\n    resolve_commit,\n)
 
 
 def digest(value: bytes) -> str:
@@ -162,6 +162,19 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "immutable full commit SHA"):
                 resolve_commit("owner/repository", "main")
             mocked.assert_not_called()
+
+    def test_destination_head_must_match_the_planned_immutable_sha(self):
+        self.assertTrue(destination_head_is_current("a" * 40, "a" * 40))
+        self.assertFalse(destination_head_is_current("a" * 40, "b" * 40))
+        self.assertFalse(destination_head_is_current("a" * 40, None))
+
+    def test_interrupted_branch_is_resumable_only_when_parent_and_content_match(self):
+        expected = {"bootstrap-manifest.json": b"manifest", self.path: self.new}
+        self.assertTrue(branch_content_matches_plan("b" * 40, "b" * 40, expected, dict(expected)))
+        self.assertFalse(branch_content_matches_plan("c" * 40, "b" * 40, expected, dict(expected)))
+        self.assertFalse(branch_content_matches_plan("b" * 40, "b" * 40, expected, {
+            "bootstrap-manifest.json": b"manifest", self.path: b"unexpected"
+        }))
 
     def test_exact_sha_resolution_must_return_the_same_sha(self):
         with patch("template_update.api", return_value={"sha": "c" * 40}):
