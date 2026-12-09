@@ -165,7 +165,7 @@ def combine_composite_plan(
     gateway_plan: dict[str, Any],
 ) -> dict[str, Any]:
     """Combine normalized Bootstrap and Gateway child plans with strict path ownership."""
-    required = set(PLAN_FIELDS)
+    required = set(PLAN_FIELDS) - {"reconciliation_evidence", "gateway_child_validation"}
     for label, candidate in (("Bootstrap", bootstrap_plan), ("Gateway", gateway_plan)):
         _require(candidate, isinstance(candidate, dict) and required.issubset(candidate), f"{label} child plan is missing canonical fields")
 
@@ -187,7 +187,7 @@ def combine_composite_plan(
         "source_commit": gateway_plan.get("source_commit"),
     })
     reconciliation_evidence = sorted(
-        bootstrap_plan["reconciliation_evidence"] + gateway_plan["reconciliation_evidence"],
+        bootstrap_plan.get("reconciliation_evidence", []) + gateway_plan.get("reconciliation_evidence", []),
         key=lambda item: (item.get("path", ""), item.get("kind", "")),
     )
     conflicts = list(bootstrap_plan["conflicts"]) + list(gateway_plan["conflicts"])
