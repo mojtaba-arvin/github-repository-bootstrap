@@ -427,27 +427,56 @@ def run_source_git(root: Path, *args: str, check: bool = True) -> subprocess.Com
     return result
 
 
-def verify_source_checkout(root: Path, source_repository: str, source_commit: str) -> Path:
+class SourceCheckoutError(ValueError):
+    """Stable, safe failure code for immutable Bootstrap source verification."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+def verify_source_checkout(
+    root: Path,
+    source_repository: str,
+    source_commit: str,
+    default_branch: str,
+) -> Path:
     if not SHA_RE.fullmatch(source_commit):
-        raise ValueError("source revision must be an immutable full commit SHA")
+        raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "source revision must be an immutable full commit SHA")
+    if not isinstance(default_branch, str) or not default_branch:
+        raise SourceCheckoutError("SOURCE_DEFAULT_BRANCH_REF_MISSING", "Bootstrap default branch name is unavailable")
     root = root.resolve()
-    top_level = run_source_git(root, "rev-parse", "--show-toplevel").stdout.decode().strip()
-    if Path(top_level).resolve() != root:
-        raise ValueError("source root must be the root of a Git checkout")
-    head = run_source_git(root, "rev-parse", "HEAD").stdout.decode().strip()
-    if head != source_commit:
-        raise ValueError("source checkout HEAD does not match the requested immutable source SHA")
-    origin = run_source_git(root, "remote", "get-url", "origin").stdout.decode().strip()
+    try:
+        top_level = run_source_git(root, "rev-parse", "--show-toplevel").stdout.decode().strip()
+        if Path(top_level).resolve() != root:
+            raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "source root must be the root of a Git checkout")
+        head = run_source_git(root, "rev-parse", "HEAD").stdout.decode().strip()
+        if head != source_commit:
+            raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "source checkout HEAD does not match the requested immutable source SHA")
+        origin = run_source_git(root, "remote", "get-url", "origin").stdout.decode().strip()
+    except SourceCheckoutError:
+        raise
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
+        raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "Bootstrap source checkout metadata could not be verified") from exc
     normalized_origin = origin.rstrip("/").removesuffix(".git")
     normalized_origin = normalized_origin.replace("git@github.com:", "https://github.com/")
     normalized_origin = normalized_origin.replace("ssh://git@github.com/", "https://github.com/")
     expected_origin = f"https://github.com/{source_repository}"
     if normalized_origin.lower() != expected_origin.lower():
-        raise ValueError("source checkout origin does not match the configured Bootstrap repository")
-    default_ref = run_source_git(root, "symbolic-ref", "refs/remotes/origin/HEAD").stdout.decode().strip()
+        raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "source checkout origin does not match the configured Bootstrap repository")
+
+    default_ref = f"refs/remotes/origin/{default_branch}"
+    ref_check = run_source_git(root, "check-ref-format", default_ref, check=False)
+    if ref_check.returncode != 0:
+        raise SourceCheckoutError("SOURCE_DEFAULT_BRANCH_REF_MISSING", "Bootstrap default branch does not resolve to a valid remote-tracking ref")
+    ref_commit = run_source_git(root, "rev-parse", "--verify", "--quiet", f"{default_ref}^{{commit}}", check=False)
+    if ref_commit.returncode != 0:
+        raise SourceCheckoutError("SOURCE_DEFAULT_BRANCH_REF_MISSING", "Bootstrap default branch remote-tracking ref is missing from the source checkout")
     ancestry = run_source_git(root, "merge-base", "--is-ancestor", source_commit, default_ref, check=False)
+    if ancestry.returncode == 1:
+        raise SourceCheckoutError("SOURCE_COMMIT_NOT_ANCESTOR", "source commit is not an ancestor of the Bootstrap default branch")
     if ancestry.returncode != 0:
-        raise ValueError("source commit is not verified as an ancestor of the Bootstrap default branch")
+        raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "Bootstrap source ancestry could not be verified")
     return root
 
 
@@ -532,7 +561,11 @@ def create_update_pr(
 
     if source_root is None:
         source_root = ROOT
-    source_root = verify_source_checkout(Path(source_root), source_repository, source_commit)
+    source_snapshot = repository_snapshot(source_repository)
+    source_default_branch = (source_snapshot.get("defaultBranchRef") or {}).get("name")
+    if not isinstance(source_default_branch, str) or not source_default_branch:
+        raise SourceCheckoutError("SOURCE_DEFAULT_BRANCH_REF_MISSING", "Bootstrap repository has no readable default branch")
+    source_root = verify_source_checkout(Path(source_root), source_repository, source_commit, source_default_branch)
     source_meta = {"html_url": f"https://github.com/{source_repository}"}
     source_tree_sha, source_tree = local_source_tree_map(source_root, source_commit)
     source_cache: dict[str, bytes] = {}
