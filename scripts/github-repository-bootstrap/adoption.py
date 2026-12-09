@@ -621,7 +621,12 @@ def inspect_adoption(
             raise AdoptionInspectionError("SOURCE_CONTRACT_INVALID", "required Bootstrap source contract file is invalid JSON") from exc
 
     source_manifest = source_json("bootstrap-manifest.json")
-    gateway_source, gateway_capability_base = load_gateway_source_contract(source_root, source_commit)
+    source_components = (source_manifest.get("desired_state") or {}).get("components", {})
+    gateway_required = isinstance(source_components, dict) and isinstance(source_components.get("github-agent-gateway"), dict)
+    if gateway_required:
+        gateway_source, gateway_capability_base = load_gateway_source_contract(source_root, source_commit)
+    else:
+        gateway_source, gateway_capability_base = {}, None
     source_schema = source_json("bootstrap-manifest.schema.json")
     matrix = source_json("component-compatibility.json")
     matrix_schema = source_json("component-compatibility.schema.json")
@@ -764,7 +769,12 @@ def inspect_adoption(
             destination_files[path] = b""
             destination_modes[path] = "UNREADABLE"
 
-    gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result)
+    gateway_routing_block = None
+    if gateway_required and gateway_child_result is not None:
+        try:
+            gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result)
+        except (ValueError, KeyError, TypeError):
+            gateway_routing_block = None
     gateway_destination_files: dict[str, bytes] = {}
     gateway_destination_modes: dict[str, str] = {}
     for child_path in GATEWAY_CHILD_PATHS:
@@ -784,13 +794,13 @@ def inspect_adoption(
 
     agents_entry = target_tree.get("AGENTS.md")
     if agents_entry is None:
-        agents_plan = plan_agents_guidance(None, gateway_routing_block=gateway_routing_block)
+        agents_plan = plan_agents_guidance(None, gateway_routing_block=gateway_routing_block, include_gateway_pointer=gateway_required)
     elif agents_entry.get("type") != "blob" or agents_entry.get("mode") not in ("100644", "100755"):
         agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_REGULAR_FILE"}
     else:
         try:
             agents_existing = decode_blob(repository, agents_entry, target_cache)
-            agents_plan = plan_agents_guidance(agents_existing, gateway_routing_block=gateway_routing_block)
+            agents_plan = plan_agents_guidance(agents_existing, gateway_routing_block=gateway_routing_block, include_gateway_pointer=gateway_required)
             agents_plan["before_sha256"] = sha256(agents_existing, "AGENTS.md")
         except ValueError:
             agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_READABLE"}
@@ -853,13 +863,30 @@ def inspect_adoption(
         "reason": "preserve all existing instructions and keep only compact pointers to the skill catalog and Gateway capability document",
     } if agents_plan["status"] == "READY" else {"status": "BLOCKED", "action": "conflict", "path": "AGENTS.md", "reason": agents_plan["reason"]}
     plan["agents_integration"] = agents_integration
-    if gateway_child_result is None:
-        plan["status"] = "BLOCKED"
-        plan["operations"] = []
-        plan["conflicts"].append({"path": "", "reason": "GATEWAY_CHILD_NOT_RUN"})
+    from adoption_contract import combine_composite_plan
+    if not gateway_required:
+        gateway_plan = {
+            "status": "READY", "operations": [], "source_verification": [],
+            "destination_verification": [], "adopt_identical": [], "reconciliation_evidence": [],
+            "preserved_destination_paths": [], "conflicts": [],
+            "summary": {"create": 0, "adopt_identical": 0, "preserved": 0, "conflicts": 0},
+            "gateway_child_validation": {"status": "NOT_REQUIRED", "mode": "NOT_REQUIRED", "source": None, "files": []},
+        }
+        plan = combine_composite_plan(plan, gateway_plan)
+        plan["package_integrity"] = package_report
+    elif gateway_child_result is None:
+        gateway_plan = {
+            "status": "BLOCKED", "operations": [], "source_verification": [],
+            "destination_verification": [], "adopt_identical": [], "reconciliation_evidence": [],
+            "preserved_destination_paths": [], "conflicts": [{"path": "", "reason": "GATEWAY_CHILD_NOT_RUN"}],
+            "summary": {"create": 0, "adopt_identical": 0, "preserved": 0, "conflicts": 1},
+            "gateway_child_validation": {"status": "NOT_RUN", "mode": "BOOTSTRAP_CHILD", "source": gateway_source, "files": []},
+        }
+        plan = combine_composite_plan(plan, gateway_plan)
+        plan["package_integrity"] = package_report
     else:
         try:
-            from adoption_contract import build_gateway_child_plan, combine_composite_plan
+            from adoption_contract import build_gateway_child_plan
             gateway_plan = build_gateway_child_plan(
                 child_result=gateway_child_result,
                 target_repository=repository,
@@ -870,13 +897,18 @@ def inspect_adoption(
                 destination_modes=gateway_destination_modes,
                 capability_base=gateway_capability_base,
             )
-            bootstrap_plan = plan
-            plan = combine_composite_plan(bootstrap_plan, gateway_plan)
+            plan = combine_composite_plan(plan, gateway_plan)
             plan["package_integrity"] = package_report
         except (ValueError, KeyError, TypeError) as exc:
-            plan["status"] = "BLOCKED"
-            plan["operations"] = []
-            plan["conflicts"].append({"path": "", "reason": "GATEWAY_CHILD_RESULT_INVALID", "detail": str(exc)})
+            gateway_plan = {
+                "status": "BLOCKED", "operations": [], "source_verification": [],
+                "destination_verification": [], "adopt_identical": [], "reconciliation_evidence": [],
+                "preserved_destination_paths": [], "conflicts": [{"path": "", "reason": "GATEWAY_CHILD_RESULT_INVALID", "detail": str(exc)}],
+                "summary": {"create": 0, "adopt_identical": 0, "preserved": 0, "conflicts": 1},
+                "gateway_child_validation": {"status": "BLOCKED", "mode": "BOOTSTRAP_CHILD", "source": gateway_source, "files": []},
+            }
+            plan = combine_composite_plan(plan, gateway_plan)
+            plan["package_integrity"] = package_report
     if agents_plan["status"] != "READY":
         plan["status"] = "BLOCKED"
         plan["operations"] = []
