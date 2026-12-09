@@ -360,11 +360,15 @@ def build_gateway_child_plan(
 
     locator = json.loads(decoded[".github/agent-gateway.json"][0].decode("utf-8"))
     lock = json.loads(decoded[".github/agent-gateway-skill.json"][0].decode("utf-8"))
-    _require(locator, isinstance(locator, dict) and locator.get("gateway_repository") == gateway_source["repository"]
+    _require(locator, isinstance(locator, dict) and locator.get("schema_version") == 1
+        and locator.get("gateway_repository") == gateway_source["repository"]
         and locator.get("gateway_ref") == gateway_source["commit"],
         "Gateway locator does not match the pinned source identity")
     lock_source = lock.get("source") if isinstance(lock, dict) else None
     _require(lock, isinstance(lock, dict) and isinstance(lock_source, dict)
+        and lock.get("schema_version") == 1
+        and lock.get("document_type") == "gateway_agent_skill_lock"
+        and lock.get("skill") == "github-agent-gateway"
         and lock_source.get("ref") == gateway_source["commit"]
         and lock.get("version") == gateway_source["version"]
         and lock_source.get("path") == "skills/github-agent-gateway/SKILL.md",
