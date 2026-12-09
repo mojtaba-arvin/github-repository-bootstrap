@@ -33,6 +33,9 @@ Every path is classified in the destination manifest:
 - **bootstrap-managed:** eligible for a proposed shared update after source pin, compatibility, digest, and destination checks.
 - **repository-owned:** owned by the adopting project; never automatically replaced.
 - **owner-managed:** maintained by the destination owner or through separately authorized administration; never modified by template-file synchronization.
+- **externally-managed:** owned by an independently versioned component such as Gateway; recorded for visibility only and never created, replaced, deleted, or normalized by Bootstrap.
+
+The updater's write allowlist remains exactly `owner == bootstrap-managed`. External component paths may be absent, modified, or present at a consumer; all are outside Bootstrap's update surface. See [independent component ownership](component-ownership.md).
 
 A file being present in the template does not by itself grant permission to overwrite it. Ownership must be explicit. A modified bootstrap-managed file is a conflict by default, not consent to discard local changes.
 
