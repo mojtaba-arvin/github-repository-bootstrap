@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = ROOT / "scripts/check_trusted_actor_policy.py"
@@ -25,22 +26,28 @@ def documents(base_ids=None, head_ids=None):
 def valid_bot_attestation():
     return {
         "author_login": "github-actions[bot]",
-        "body": "Initialization PR\n<!-- bootstrap-initialization-run-id:12345 actor-id:6056661 -->",
+        "body": (
+            "Initialization PR\n"
+            "<!-- bootstrap-initialization-run-id:12345 permission-issue:588 "
+            "dispatch-issue:600 request-id:gateway-20261209-init-01 "
+            "actor-login:mojtaba-arvin actor-id:6056661 -->"
+        ),
         "run": {
             "id": 12345,
             "event": "workflow_dispatch",
             "path": ".github/workflows/initialize-template.yml@refs/heads/main",
-            "actor": {"id": 6056661, "login": "maintainer"},
+            "actor": {"id": 987654, "login": "example-gateway[bot]"},
             "repository": {"full_name": "example/project"},
             "head_branch": "main",
-            "head_sha": "abc123",
+            "head_sha": "a" * 40,
             "status": "completed",
             "conclusion": "success",
         },
         "repository": "example/project",
-        "owner": {"id": 6056661, "login": "maintainer", "type": "User"},
+        "owner": {"id": 900, "login": "example-org", "type": "Organization"},
         "base_ref": "main",
-        "base_sha": "abc123",
+        "base_sha": "a" * 40,
+        "gateway_repository": "example/gateway",
     }
 
 
@@ -64,10 +71,10 @@ class TrustedActorPolicyChangeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "repository OWNER"):
                     checker.validate_actor_transition(*docs, self.paths, association)
 
-    def test_allows_only_a_separately_verified_initialization_bot_transition(self):
+    def test_allows_only_a_separately_verified_gateway_initialization_bot_transition(self):
         docs = documents([], [6056661])
         self.assertTrue(checker.validate_actor_transition(*docs, self.paths, "BOT", bot_authorized=True))
-        with self.assertRaisesRegex(ValueError, "OWNER or owner-dispatched"):
+        with self.assertRaisesRegex(ValueError, "OWNER or Gateway-attested"):
             checker.validate_actor_transition(*docs, self.paths, "BOT", bot_authorized=False)
 
     def test_requires_both_policy_and_manifest_to_change_together(self):
@@ -89,9 +96,20 @@ class TrustedActorPolicyChangeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unique"):
             checker.validate_actor_transition(*docs, self.paths, "OWNER")
 
-    def test_accepts_bot_pr_only_with_matching_successful_owner_dispatch_attestation(self):
+    def test_accepts_gateway_attested_initialization_for_organization_admin(self):
         args = valid_bot_attestation()
-        self.assertTrue(checker.validate_bot_initialization(**args))
+        with patch.object(checker, "verify_from_github", return_value=6056661) as verify:
+            self.assertTrue(checker.validate_bot_initialization(**args))
+        verify.assert_called_once()
+        kwargs = verify.call_args.kwargs
+        self.assertEqual(kwargs["permission_issue_number"], 588)
+        self.assertEqual(kwargs["dispatch_issue_number"], 600)
+        self.assertEqual(kwargs["actor_login"], "mojtaba-arvin")
+        self.assertEqual(kwargs["actor_id"], 6056661)
+        self.assertEqual(kwargs["workflow_actor"], "example-gateway[bot]")
+        self.assertEqual(kwargs["workflow_actor_id"], 987654)
+        self.assertEqual(kwargs["workflow_run_id"], 12345)
+        self.assertEqual(kwargs["workflow_sha"], "a" * 40)
 
     def test_rejects_bot_attestations_with_wrong_actor_event_path_or_sha(self):
         mutations = [
@@ -104,7 +122,7 @@ class TrustedActorPolicyChangeTests(unittest.TestCase):
         for key, value in mutations:
             args = valid_bot_attestation()
             args[key] = value
-            with self.subTest(key=key):
+            with self.subTest(key=key), patch.object(checker, "verify_from_github", return_value=6056661):
                 with self.assertRaises(ValueError):
                     checker.validate_bot_initialization(**args)
 
@@ -118,19 +136,15 @@ class TrustedActorPolicyChangeTests(unittest.TestCase):
         ]:
             args = valid_bot_attestation()
             args["run"][key] = value
-            with self.subTest(run_field=key):
+            with self.subTest(run_field=key), patch.object(checker, "verify_from_github", return_value=6056661):
                 with self.assertRaises(ValueError):
                     checker.validate_bot_initialization(**args)
 
-    def test_rejects_non_personal_owner_and_mismatched_run_actor(self):
+    def test_rejects_gateway_permission_or_dispatch_verification_failure(self):
         args = valid_bot_attestation()
-        args["owner"]["type"] = "Organization"
-        with self.assertRaisesRegex(ValueError, "Personal repository owner"):
-            checker.validate_bot_initialization(**args)
-        args = valid_bot_attestation()
-        args["run"]["actor"]["id"] = 777
-        with self.assertRaisesRegex(ValueError, "not initiated"):
-            checker.validate_bot_initialization(**args)
+        with patch.object(checker, "verify_from_github", side_effect=ValueError("not a Gateway App")):
+            with self.assertRaisesRegex(ValueError, "not a Gateway App"):
+                checker.validate_bot_initialization(**args)
 
 
 if __name__ == "__main__":
