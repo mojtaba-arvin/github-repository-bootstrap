@@ -466,6 +466,8 @@ def inspect_adoption(
     }
     source_files: dict[str, bytes] = {}
     source_modes: dict[str, str] = {}
+    reconciliation_bases: dict[str, bytes] = {}
+    reconciliation_rules: dict[str, dict[str, Any]] = {}
     for path in sorted(source_paths):
         item = selected_manifest["desired_state"]["managed_paths"][path]
         source_path = item.get("source_path", path)
@@ -474,6 +476,25 @@ def inspect_adoption(
             continue
         source_files[source_path] = decode_local_source_blob(source_root, entry, source_cache)
         source_modes[source_path] = entry.get("mode", "")
+        reconciliation = item.get("reconciliation")
+        if reconciliation is not None:
+            if not isinstance(reconciliation, dict):
+                raise ValueError(f"invalid reconciliation metadata for {path}")
+            base_source_path = reconciliation.get("base_source_path")
+            if not valid_relative_path(base_source_path):
+                raise ValueError(f"unsafe reconciliation base path for {path}")
+            base_entry = source_tree.get(base_source_path)
+            if base_entry is None or base_entry.get("mode") not in ("100644", "100755"):
+                raise ValueError(f"reconciliation base is missing or unsafe for {path}")
+            base_content = decode_local_source_blob(source_root, base_entry, source_cache)
+            if sha256(base_content, path) != reconciliation.get("base_sha256"):
+                raise ValueError(f"reconciliation base digest mismatch for {path}")
+            reconciliation_bases[path] = base_content
+            reconciliation_rules[path] = {
+                "version": reconciliation.get("version"),
+                "migration_id": reconciliation.get("migration_id"),
+                "base_sha256": reconciliation.get("base_sha256"),
+            }
 
     target_paths = set(source_paths) | package_paths | {"bootstrap-manifest.json", "AGENTS.md"}
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_paths)
@@ -588,6 +609,8 @@ def inspect_adoption(
         source_modes=source_modes,
         destination_files=destination_files,
         destination_modes=destination_modes,
+        reconciliation_bases=reconciliation_bases,
+        reconciliation_rules=reconciliation_rules,
     )
     package_report = validate_adoption_package(
         package_contract,
