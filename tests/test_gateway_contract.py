@@ -194,6 +194,8 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("issues: write", create_job)
         self.assertIn("pull-requests: write", create_job)
         self.assertIn("gateway_attestation.py", workflow)
+        self.assertNotIn("`admin`", workflow)
+        self.assertIn("Effective destination permission: admin", workflow)
         self.assertIn('manifest.get("gateway",{}).get("repository")', workflow)
         self.assertNotIn("gh auth", workflow)
         self.assertNotIn("git push origin main", workflow)
