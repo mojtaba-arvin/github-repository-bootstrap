@@ -272,7 +272,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             patch("adoption_apply.destination_head_is_current", return_value=not stale),
             patch("adoption_apply.graphql_open_issues", return_value=([{"number": 321}] if existing else [])),
             patch("adoption_apply.graphql_open_pulls", return_value=([{
-                "headRefName": "chore/issue-321-bootstrap-adoption-aaaaaaaaaaaa",
+                "headRefName": "feat/issue-321-bootstrap-adoption-aaaaaaaaaaaa",
                 "headRefOid": self.head_sha,
                 "baseRefName": "main",
                 "body": "Closes #321",
@@ -299,7 +299,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         def call(repository, ref):
             if ref == "refs/heads/main":
                 return {"target": {"oid": self.base_sha}}
-            if existing and ref == "refs/heads/chore/issue-321-bootstrap-adoption-aaaaaaaaaaaa":
+            if existing and ref == "refs/heads/feat/issue-321-bootstrap-adoption-aaaaaaaaaaaa":
                 return {"target": {"oid": self.head_sha}}
             return None
         return call

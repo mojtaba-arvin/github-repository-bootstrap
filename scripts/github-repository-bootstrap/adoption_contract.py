@@ -252,7 +252,7 @@ def combine_composite_plan(
         "adopt_identical": adopt_identical,
         "reconciliation_evidence": reconciliation_evidence,
         "gateway_child_validation": gateway_child_validation,
-        "agents_integration": bootstrap_plan.get("agents_integration", {"status": "NOT_RUN"}),
+        "agents_integration": bootstrap_plan.get("agents_integration", {"status": "MISSING"}),
         "ownership": {
             "bootstrap_paths": sorted(bootstrap_paths),
             "gateway_paths": sorted(gateway_paths),

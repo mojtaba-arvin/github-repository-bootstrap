@@ -46,6 +46,15 @@ from template_update import (
 )
 
 
+def adoption_branch_name(issue_number: int, source_commit: str) -> str:
+    """Return a deterministic semantic feature branch for an adoption Issue."""
+    if type(issue_number) is not int or issue_number <= 0:
+        raise ValueError("adoption issue number must be a positive integer")
+    if not SHA_RE.fullmatch(source_commit):
+        raise ValueError("adoption source commit must be a full lowercase SHA")
+    return f"feat/issue-{issue_number}-bootstrap-adoption-{source_commit[:12]}"
+
+
 def sha256(data: bytes, path: str | None = None) -> str:
     try:
         return verified_sha256(data)
@@ -312,7 +321,12 @@ def create_adoption_pr(
         gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
     elif gateway_child_result is not None:
         raise ValueError("GATEWAY_CHILD_NOT_CONFIGURED: child result supplied without a pinned Gateway component")
-    gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result) if gateway_child_required else None
+    if gateway_child_required and gateway_child_result is None:
+        return {"status": "BLOCKED", "reason": "GATEWAY_CHILD_RESULT_REQUIRED", "gateway_child_validation": {"status": "MISSING", "required": True}, "no_writes": True}
+    try:
+        gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result) if gateway_child_required else None
+    except (ValueError, TypeError, KeyError) as exc:
+        return {"status": "BLOCKED", "reason": "GATEWAY_CHILD_RESULT_INVALID", "gateway_child_validation": {"status": "BLOCKED", "required": True}, "message": str(exc), "no_writes": True}
     target = repository_snapshot(repository)
     default_ref = target.get("defaultBranchRef")
     if not isinstance(default_ref, dict):
@@ -466,8 +480,6 @@ def create_adoption_pr(
         "reason": "preserve all existing instructions and keep only compact pointers to the skill catalog and Gateway capability document",
     }
     if gateway_child_required:
-        if gateway_child_result is None:
-            return {"status": "BLOCKED", "reason": "GATEWAY_CHILD_NOT_RUN", "plan_id": preview["plan_id"]}
         capability_base, capability_base_commit = select_gateway_capability_base(
             gateway_source=gateway_source,
             destination_files=gateway_destination_files,
@@ -582,7 +594,7 @@ def create_adoption_pr(
         }
 
     issue_number = _open_adoption_issue(repository, source_commit, target_base_sha, profile, changed_paths)
-    branch_name = f"chore/issue-{issue_number}-bootstrap-adoption-{source_commit[:12]}"
+    branch_name = adoption_branch_name(issue_number, source_commit)
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     head_sha = None
 
