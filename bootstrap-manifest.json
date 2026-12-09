@@ -267,7 +267,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "04b7941f2c777118f31d01479aa7358f48571d9ad12ca7d0c4e40fce044d46e1"
+        "sha256": "bd0eeaba991081c0b87f265830b4ef7c412269250f496ba54830b4e212811da0"
       },
       ".agents/skills/actions-policy-blocker-remediation/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -277,7 +277,7 @@
       ".agents/skills/branch-lifecycle/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/SKILL.md",
-        "sha256": "7d133315926def838fc14bdb1980f0dfc55d64733a39e4fac8018b6aff0ef17c"
+        "sha256": "f2a5430154442fc2f222fa57a000825effbae12abf21fc4340454f9769a7d0b6"
       },
       ".agents/skills/branch-policy-implementation/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -413,7 +413,7 @@
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/bootstrap-adoption/SKILL.md",
-        "sha256": "34c2ffbd82c29bf4730864dc6790aca85959ef957bf255bc7590052dec03065d"
+        "sha256": "d87194aa98057f819923cc1ea9bd9e2c7ac9d1fad288365d8807e195092c3ab0"
       }
     }
   },
