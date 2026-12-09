@@ -14,6 +14,7 @@ from adoption import (
     AGENTS_GUIDANCE,
     plan_adoption,
     plan_agents_guidance,
+    path_ancestor_conflicts,
     route_existing_manifest,
     select_adoption_manifest,
     valid_relative_path,
@@ -168,6 +169,18 @@ class AdoptionProfileTests(unittest.TestCase):
             "bootstrap-managed",
         )
         self.assertEqual(source["desired_state"]["managed_paths"][next(iter(ADOPTION_EXCLUDED_PATHS))]["owner"], "bootstrap-managed")
+
+
+    def test_existing_file_or_symlink_ancestor_blocks_nested_adoption(self):
+        conflicts = path_ancestor_conflicts(
+            {".agents/skills/example/SKILL.md"},
+            {
+                ".agents": {"path": ".agents", "type": "blob", "mode": "120000"},
+            },
+        )
+        self.assertEqual(len(conflicts), 1)
+        self.assertEqual(conflicts[0]["reason"], "DESTINATION_PARENT_NOT_DIRECTORY")
+        self.assertEqual(conflicts[0]["ancestor"], ".agents")
 
     def test_agents_guidance_is_create_append_or_noop_and_never_overwrites(self):
         created = plan_agents_guidance(None)
