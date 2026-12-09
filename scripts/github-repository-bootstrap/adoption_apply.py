@@ -318,8 +318,9 @@ def create_adoption_pr(
         if item.get("owner") == "bootstrap-managed"
     }
     package_contract, package_paths = load_package_contract(source_root)
+    gateway_paths = set(GATEWAY_CHILD_PATHS) if gateway_child_required else set()
     _target_tree_sha, target_tree = tree_map(
-        repository, target_base_sha, managed_paths | package_paths | set(GATEWAY_CHILD_PATHS) | {"bootstrap-manifest.json", "AGENTS.md"}
+        repository, target_base_sha, managed_paths | package_paths | gateway_paths | {"bootstrap-manifest.json", "AGENTS.md"}
     )
     if target_tree.get("bootstrap-manifest.json") is not None:
         return {
@@ -410,7 +411,7 @@ def create_adoption_pr(
         invalid_package_destination_paths,
     )
     attach_package_integrity(plan, package_report)
-    plan["conflicts"].extend(path_ancestor_conflicts(managed_paths | set(GATEWAY_CHILD_PATHS), target_tree))
+    plan["conflicts"].extend(path_ancestor_conflicts(managed_paths | gateway_paths, target_tree))
     if plan["conflicts"]:
         plan["status"] = "BLOCKED"
         plan["operations"] = []
@@ -449,11 +450,14 @@ def create_adoption_pr(
         "limit": agents_plan.get("limit", 6500),
         "reason": "preserve all existing instructions and keep only compact pointers to the skill catalog and Gateway capability document",
     }
-    capability_base, capability_base_commit = select_gateway_capability_base(
-        gateway_source=gateway_source,
-        destination_files=gateway_destination_files,
-        capability_bases=gateway_capability_bases,
-    )
+    if gateway_child_required:
+        if gateway_child_result is None:
+            return {"status": "BLOCKED", "reason": "GATEWAY_CHILD_NOT_RUN", "plan_id": preview["plan_id"]}
+        capability_base, capability_base_commit = select_gateway_capability_base(
+            gateway_source=gateway_source,
+            destination_files=gateway_destination_files,
+            capability_bases=gateway_capability_bases,
+        )
         gateway_plan = build_gateway_child_plan(
             child_result=gateway_child_result,
             target_repository=repository,
@@ -466,19 +470,22 @@ def create_adoption_pr(
             capability_base_commit=capability_base_commit,
         )
         plan = combine_composite_plan(plan, gateway_plan)
+    else:
+        plan["gateway_child_validation"] = {"status": "NOT_REQUIRED"}
     plan["package_integrity"] = package_report
     if plan.get("status") != "READY":
         return plan
-    plan["composite_plan_digest"] = plan_digest(canonical_plan_document(
-        target_repository=repository,
-        default_branch=target_default,
-        destination_base_sha=target_base_sha,
-        source_repository=source_repository,
-        source_commit=source_commit,
-        gateway_source=gateway_source,
-        profile=profile,
-        plan=plan,
-    ))
+    if gateway_child_required:
+        plan["composite_plan_digest"] = plan_digest(canonical_plan_document(
+            target_repository=repository,
+            default_branch=target_default,
+            destination_base_sha=target_base_sha,
+            source_repository=source_repository,
+            source_commit=source_commit,
+            gateway_source=gateway_source,
+            profile=profile,
+            plan=plan,
+        ))
     plan.update({
         "adoption_profile": profile,
         "excluded_template_initialization_paths": sorted(ADOPTION_EXCLUDED_PATHS),
