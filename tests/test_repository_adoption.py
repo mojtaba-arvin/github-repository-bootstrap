@@ -431,7 +431,7 @@ class ManifestMigrationPreviewTests(unittest.TestCase):
         current["repository"] = self.repository
         current["default_branch"] = "trunk"
         result = self.run_preview(current, self.policy)
-        self.assertEqual(result["status"], "ALREADY_ADOPTED")
+        self.assertEqual(result["status"], "ALREADY_CURRENT")
 
 
 if __name__ == "__main__":
