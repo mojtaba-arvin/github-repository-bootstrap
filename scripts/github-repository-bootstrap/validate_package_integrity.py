@@ -34,8 +34,9 @@ def strip_code(text: str) -> str:
     fence_size = 0
     for line in text.splitlines():
         stripped = line.lstrip()
+        marker_char = BACKTICK if stripped.startswith(BACKTICK) else "~"
         if stripped.startswith(BACKTICK * 3) or stripped.startswith("~~~"):
-            marker = stripped[:len(stripped) - len(stripped.lstrip(BACKTICK if stripped.startswith(BACKTICK) else "~"))]
+            marker = stripped[:len(stripped) - len(stripped.lstrip(marker_char))]
             if fence_char is None:
                 fence_char, fence_size = marker[0], len(marker)
                 lines.append("")
@@ -45,18 +46,18 @@ def strip_code(text: str) -> str:
                 lines.append("")
                 continue
         if fence_char is None:
-            lines.append(re.sub(r"(?<!\\\\)" + BACKTICK + r"+.*?" + BACKTICK + r"+", "", line))
+            lines.append(re.sub(r"(?<!\\)" + BACKTICK + r"+.*?" + BACKTICK + r"+", "", line))
         else:
             lines.append("")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def heading_slug(text: str) -> str:
-    text = re.sub(r"\\[([^\\]]+)\\]\\([^)]*\\)", r"\\1", text)
-    text = re.sub(BACKTICK + r"([^" + BACKTICK + r"]+)" + BACKTICK, r"\\1", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    text = re.sub(BACKTICK + r"([^" + BACKTICK + r"]+)" + BACKTICK, r"\1", text)
     text = text.lower().strip()
-    text = re.sub(r"[^\\w\\- ]", "", text, flags=re.UNICODE)
-    return re.sub(r"\\s", "-", text)
+    text = re.sub(r"[^\w\- ]", "", text, flags=re.UNICODE)
+    return re.sub(r"\s", "-", text)
 
 
 def markdown_anchors(text: str) -> set[str]:
@@ -173,6 +174,7 @@ def validate_package(
     source_root: Path,
     destination_root: Path | None = None,
     selected_packages: list[str] | None = None,
+    install_paths: set[str] | None = None,
 ) -> dict[str, Any]:
     package_ids = selected_packages or [package["id"] for package in contract["packages"]]
     all_diagnostics: list[dict[str, Any]] = []
@@ -185,36 +187,32 @@ def validate_package(
             all_diagnostics.append(diagnostic("PACKAGE_SELECTION_INVALID", package_id, None, None, str(exc)))
             continue
         all_diagnostics.extend(resolution_diagnostics)
-        required_paths = set()
-        optional_paths = set()
-        visited = set()
+        visited: set[str] = set()
 
         def collect(current: str) -> None:
             if current in visited:
                 return
             visited.add(current)
             for dep in by_id[current]["dependencies"]:
-                if dep["kind"] == "path":
-                    (required_paths if dep["requirement"] == "required" else optional_paths).add(dep["path"])
-                else:
+                if dep["kind"] == "package":
                     collect(dep["package_id"])
 
         collect(package_id)
-        members = {member["path"] for member in by_id[package_id]["members"]}
-        for current in visited:
-            members.update(member["path"] for member in by_id[current]["members"])
+        members = {member["path"] for current in visited for member in by_id[current]["members"]}
+        optional_paths = {dep["path"] for current in visited for dep in by_id[current]["dependencies"] if dep["kind"] == "path" and dep["requirement"] == "optional"}
         available: dict[str, tuple[str, bytes]] = {}
         for path in sorted(included):
             source_file = source_root / path
             destination_file = destination_root / path if destination_root else None
-            if source_file.is_file():
+            source_is_installable = install_paths is None or path in members or path in install_paths
+            if source_is_installable and source_file.is_file():
                 available[path] = ("source", source_file.read_bytes())
             elif destination_file is not None and destination_file.is_file():
                 available[path] = ("destination", destination_file.read_bytes())
             elif path in optional_paths:
-                all_diagnostics.append(diagnostic("OPTIONAL_DEPENDENCY_MISSING", package_id, None, path, "optional dependency is absent from source and destination"))
+                all_diagnostics.append(diagnostic("OPTIONAL_DEPENDENCY_MISSING", package_id, None, path, "optional dependency is absent from the final package filesystem"))
             else:
-                all_diagnostics.append(diagnostic("PACKAGE_FILE_MISSING", package_id, None, path, "required package member/dependency is absent from both source and destination"))
+                all_diagnostics.append(diagnostic("PACKAGE_FILE_MISSING", package_id, None, path, "required package member/dependency is absent from the final package filesystem"))
 
         markdown_paths = [path for path in sorted(included) if path.lower().endswith((".md", ".markdown"))]
         for source_path in markdown_paths:
@@ -246,13 +244,10 @@ def validate_package(
                         all_diagnostics.append(diagnostic("EXTERNAL_LINK_MALFORMED", package_id, source_path, raw_target, "protocol-relative URL has no host"))
                     continue
                 raw_path = unquote(parsed.path)
-                if not raw_path:
-                    target_path = source_path
-                else:
-                    target_path = posixpath.normpath(posixpath.join(posixpath.dirname(source_path), raw_path))
-                    if target_path in ("..", ".") or target_path.startswith("../") or target_path.startswith("/"):
-                        all_diagnostics.append(diagnostic("LINK_PATH_ESCAPES_PACKAGE", package_id, source_path, raw_target, "relative link escapes repository/package root"))
-                        continue
+                target_path = source_path if not raw_path else posixpath.normpath(posixpath.join(posixpath.dirname(source_path), raw_path))
+                if target_path in ("..", ".") or target_path.startswith("../") or target_path.startswith("/"):
+                    all_diagnostics.append(diagnostic("LINK_PATH_ESCAPES_PACKAGE", package_id, source_path, raw_target, "relative link escapes repository/package root"))
+                    continue
                 if target_path not in included:
                     all_diagnostics.append(diagnostic("LINK_TARGET_NOT_DECLARED", package_id, source_path, target_path, "local link target is not a member or explicit dependency of the selected package closure"))
                     continue
