@@ -185,7 +185,6 @@ def combine_composite_plan(
                 values.add(item["path"])
         for path in candidate["preserved_destination_paths"]:
             _require(path, isinstance(path, str) and bool(path), "preserved paths must be non-empty strings")
-            values.add(path)
         return values
 
     bootstrap_paths = path_set(bootstrap_plan)
