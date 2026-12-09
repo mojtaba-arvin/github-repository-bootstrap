@@ -115,6 +115,30 @@ class PreviewAuditTests(unittest.TestCase):
         create_issue.assert_not_called()
         api.assert_not_called()
 
+    def test_apply_rechecks_second_recomputed_plan_before_any_write(self):
+        selected = {"desired_state": {"managed_paths": {}}}
+        with patch("adoption.inspect_adoption", return_value={
+            "status": "READY", "plan_id": "a" * 64, "destination_base_sha": "b" * 40,
+        }), patch.object(adoption_apply, "source_bundle", return_value=({}, selected, {}, {}, {}, {}, {})), \
+             patch.object(adoption_apply, "repository_snapshot", return_value={
+                 "defaultBranchRef": {"name": "main", "target": {"oid": "b" * 40}}
+             }), patch.object(adoption_apply, "tree_map", return_value=("t" * 40, {})), \
+             patch.object(adoption_apply, "plan_adoption", return_value={
+                 "status": "READY", "conflicts": [], "operations": [],
+                 "summary": {"conflicts": 0, "create": 0, "adopt_identical": 0},
+             }), patch.object(adoption_apply, "sha256", return_value="c" * 64), \
+             patch.object(adoption_apply, "finalize_preview", return_value={
+                 "plan_id": "z" * 64, "operations": [],
+             }), patch.object(adoption_apply, "api") as api, \
+             patch.object(adoption_apply, "_open_adoption_issue") as create_issue:
+            result = adoption_apply.create_adoption_pr(
+                "owner/project", "mojtaba-arvin/github-repository-bootstrap",
+                "c" * 40, ROOT, expected_plan_id="a" * 64,
+            )
+        self.assertEqual(result["status"], "STALE_PREVIEW")
+        api.assert_not_called()
+        create_issue.assert_not_called()
+
     def test_apply_without_preview_id_is_blocked_before_any_write(self):
         with patch("adoption.inspect_adoption") as inspect, \
              patch.object(adoption_apply, "api") as api:
