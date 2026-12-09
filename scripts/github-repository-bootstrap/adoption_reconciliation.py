@@ -258,6 +258,7 @@ def reconcile_file(
         if merged["status"] == "READY" and "content" in merged:
             return {
                 **merged,
+                "kind": merged.get("kind", "THREE_WAY_MERGE"),
                 "path": path, "mode": source_mode,
                 "before_mode": destination_mode, "after_mode": source_mode,
                 "migration_id": migration_id, "reconciliation_version": RECONCILIATION_VERSION,
