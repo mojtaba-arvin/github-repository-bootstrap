@@ -14,7 +14,7 @@ The engineering goal is that many independent repositories can adopt the templat
 
 A template is copied once, but its shared baseline can become stale. A one-time initializer is not enough for long-term maintenance. At the same time, a central fleet manager would introduce operational dependencies and complexity that are not required to solve the actual problem.
 
-The repository already has a useful foundation: Gateway-backed initialization, manifest schema v2, explicit path ownership, immutable observation, deterministic audit/plan, and local create-only materialization. The missing core capability is a safe, reviewable update path for existing adopters.
+The repository has Gateway-backed initialization, manifest schema v2, explicit path ownership, immutable observation, deterministic audit/plan, and local create-only materialization. The shared baseline updater now implements the missing reviewable update path without adding a hosted service.
 
 ## Boundaries and responsibilities
 
@@ -50,7 +50,18 @@ The intended update flow is:
 
 No update writes directly to the destination default branch, bypasses branch protection, force-pushes, resolves conflicts by discarding user changes, or merges automatically. If safe PR creation or exact-head verification is unavailable, the operation must stop with a deterministic plan and actionable diagnostics.
 
-Current implementation status is deliberately narrower than the target contract: `observe`, `audit`, and `plan` are read-only; local `apply` creates only missing managed files and never overwrites existing content. The remote PR-oriented update capability is tracked in [#107](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/107); it must not be described as available until merged and tested.
+Implemented by `scripts/github-repository-bootstrap/template_update.py`: the updater reads the destination manifest and managed files at one immutable default-branch SHA, reads source files at one exact Bootstrap commit, plans all changes before mutation, and creates a single Git tree/commit on a dedicated issue-linked branch. It updates the destination manifest digests in that same commit, opens a PR, and verifies the exact PR head and every changed file by read-back. The local `apply` command remains create-only and local; it is not the remote update mechanism.
+
+
+## Operating the updater
+
+Run `make template-update TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_SHA` or invoke the Python script directly. The source SHA must be a full lowercase 40-character commit that resolves exactly and is already reachable from the source default branch. Both source and destination manifests must validate as schema v2; the source manifest and compatibility matrix must agree, and the destination component combination must be supported before mutation.
+
+The updater uses the GitHub API through the authenticated `gh` CLI. The caller needs source read access and destination Contents:write, Issues:write, and Pull requests:write. No Gateway App, destination secret, local destination checkout, or third-party Python package is required.
+
+Planning is all-or-nothing. For a tracked path, current content equal to the old manifest digest permits replacement; content already equal to the new source digest is a no-op; any third digest is a conflict. New managed paths are created only when absent, or adopted when already byte-for-byte identical to source. Existing untracked content is never overwritten. Source paths removed from the managed set are not deleted automatically and block the update for explicit review.
+
+The updater creates a destination tracking Issue because this template's branch policy requires an open linked Issue. The deterministic branch name includes that Issue number and source SHA. On retry, an existing branch is reused only if its first parent is the exact current destination base and its content matches the plan; an existing PR is reused only after the same checks. A partial branch with different content is never force-updated. The default branch is rechecked before branch creation and PR creation. A race after the final check can still make a PR require an update/re-run; the destination branch is never written directly.
 
 ## Compatibility and migration
 
