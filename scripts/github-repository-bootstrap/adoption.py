@@ -2,7 +2,7 @@
 """Deterministic preview and routing for adopting legacy repositories into Bootstrap."""
 from __future__ import annotations
 
-from hash_validation import verified_sha256
+from hash_validation import HashValidationError, verified_sha256
 import json
 import re
 import subprocess
@@ -518,6 +518,9 @@ def main() -> int:
             "READY", "ALREADY_ADOPTED", "MIGRATION_REQUIRED", "NOT_REQUIRED",
             "ALREADY_CURRENT", "PULL_REQUEST_CREATED", "EXISTING_PR",
         ) else 0
+    except HashValidationError as exc:
+        print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc)}, sort_keys=True))
+        return 4
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"BOOTSTRAP_ADOPTION_ERROR: {exc}", file=sys.stderr)
         return 2
