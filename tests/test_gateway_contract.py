@@ -120,6 +120,17 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("Refusing to initialize the source template repository itself", source)
         self.assertIn("initialize_template.py", script.read_text(encoding="utf-8"))
 
+    def test_local_initializer_requires_human_admin_and_rejects_forks(self):
+        script = (ROOT / "scripts/github-repository-bootstrap/initialize-template.sh").read_text(encoding="utf-8")
+        self.assertIn('gh api "users/$actor_login"', script)
+        self.assertIn('collaborators/$actor_login/permission', script)
+        self.assertIn('[[ "$is_fork" != "false"', script)
+        self.assertIn('[[ "$actor_type" != "User"', script)
+        self.assertIn('[[ "$permission" != "admin"', script)
+        identity = (ROOT / "scripts/github-repository-bootstrap/bootstrap_identity.py").read_text(encoding="utf-8")
+        for contract in ('sender.get("type") != "User"', 'sender["id"] != numeric_id', 'target.get("fork") is not False', 'permission != "admin"'):
+            self.assertIn(contract, identity)
+
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
         architecture = (ROOT / "docs/ecosystem-architecture.md").read_text(encoding="utf-8")
         capabilities = (ROOT / ".github/agent-capabilities.md").read_text(encoding="utf-8")
