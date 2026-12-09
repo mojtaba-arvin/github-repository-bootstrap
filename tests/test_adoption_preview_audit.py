@@ -135,7 +135,7 @@ class PreviewAuditTests(unittest.TestCase):
 
     def test_apply_requires_exact_plan_id_before_any_write(self):
         with patch("adoption.inspect_adoption", return_value={
-            "status": "READY", "plan_id": "a" * 64, "destination_base_sha": "b" * 40,
+            "status": "READY", "plan_id": "a" * 64, "default_branch": "main", "destination_base_sha": "b" * 40,
         }), patch.object(adoption_apply, "source_bundle") as source_bundle, \
              patch.object(adoption_apply, "_open_adoption_issue") as create_issue, \
              patch.object(adoption_apply, "api") as api:
