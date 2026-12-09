@@ -63,7 +63,7 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
             "after_sha256": source.get("actual_sha256") if decision == "ADD" else destination.get("planned_sha256") if decision == "UPDATE" else destination.get("actual_sha256") if decision in ("NOOP", "PRESERVE") else None,
             "source_mode": source.get("mode"),
             "before_mode": destination.get("mode"),
-            "after_mode": destination.get("planned_mode") if decision in ("ADD", "UPDATE") else destination.get("mode"),
+            "after_mode": (destination.get("planned_mode") or source.get("mode")) if decision in ("ADD", "UPDATE") else destination.get("mode"),
             "reason": source.get("code") or destination.get("code"),
         })
 
