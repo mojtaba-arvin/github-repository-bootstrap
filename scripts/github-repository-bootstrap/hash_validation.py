@@ -18,6 +18,10 @@ HASH_VALIDATION_VERSION = "1.0.0"
 class HashValidationError(RuntimeError):
     """Raised when SHA-256 implementations cannot independently agree."""
 
+    def __init__(self, message: str, *, path: str | None = None):
+        super().__init__(message)
+        self.path = path
+
 def _primary_sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
