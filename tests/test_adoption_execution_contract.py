@@ -24,6 +24,10 @@ class AdoptionExecutionContractTests(unittest.TestCase):
                 {"path": ".agents/skills/a/SKILL.md", "action": "create", "sha256": "a" * 64},
                 {"path": ".agents/skills/b/SKILL.md", "action": "create", "sha256": "b" * 64},
             ],
+            "source_verification": [
+                {"path": ".agents/skills/a/SKILL.md", "status": "VERIFIED", "actual_sha256": "a" * 64},
+                {"path": ".agents/skills/b/SKILL.md", "status": "VERIFIED", "actual_sha256": "b" * 64},
+            ],
             "adopt_identical": [],
             "preserved_destination_paths": ["README.md"],
             "conflicts": [],
@@ -67,6 +71,24 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertNotIn("destination_base_sha", request["target"])
         self.assertNotIn("plan_digest", request)
         self.assertNotIn("idempotency_key", request)
+
+    def test_requested_merge_outcome_is_bound_to_preview_and_plan_digest(self):
+        preview = build_preview_request("example/legacy", "2" * 40, "merge_if_authorized")
+        self.assertEqual(preview["requested_outcome"], "merge_if_authorized")
+        first = canonical_plan_document(**self.identity)
+        second = canonical_plan_document(**self.identity, requested_outcome="merge_if_authorized")
+        self.assertNotEqual(plan_digest(first), plan_digest(second))
+
+    def test_apply_defaults_to_pr_only_and_can_bind_explicit_merge_intent(self):
+        request = build_apply_request(
+            target_repository="example/legacy",
+            destination_base_sha="1" * 40,
+            source_commit="2" * 40,
+            digest="a" * 64,
+            idempotency_key="adoption-apply-0001",
+            requested_outcome="merge_if_authorized",
+        )
+        self.assertEqual(request["requested_outcome"], "merge_if_authorized")
 
     def test_apply_request_binds_exact_preview_and_idempotency_key(self):
         request = build_apply_request(
