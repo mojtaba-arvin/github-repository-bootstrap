@@ -108,6 +108,10 @@ GATEWAY_CAPABILITIES_BASE_COMMIT = "1e7789d9948655adafc62615d00926d4049377cb"
 GATEWAY_CAPABILITIES_BASE_SHA256 = "6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8"
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
 GATEWAY_ROUTING_END = "<!-- github-agent-gateway:required-operation-routing:end -->"
+KNOWN_LEGACY_GATEWAY_REFS = {
+    "5341146785be34cdf140892a7c965c1099321fc3",
+    "354fb3ceb133764a8842abcb1f9d8f0879bf51f9",
+}
 
 
 def _valid_actor_ids(value: Any) -> bool:
@@ -133,8 +137,8 @@ def _reconcile_legacy_policy(base: bytes, source: bytes, destination: bytes) -> 
     if not isinstance(base_doc.get("gateway_ref"), str) or not re.fullmatch(r"[0-9a-f]{40}", base_doc["gateway_ref"]):
         return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "POLICY_BASE_GATEWAY_PIN_INVALID"}
     legacy_pin = destination_doc.get("gateway_ref")
-    if legacy_pin is not None and (not isinstance(legacy_pin, str) or not re.fullmatch(r"[0-9a-f]{40}", legacy_pin)):
-        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "POLICY_DESTINATION_GATEWAY_PIN_INVALID"}
+    if legacy_pin is not None and (not isinstance(legacy_pin, str) or legacy_pin not in KNOWN_LEGACY_GATEWAY_REFS):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "POLICY_DESTINATION_GATEWAY_PIN_UNRECOGNIZED"}
     allowed_tasks = {"inspect", "test", "build"}
     source_tasks = source_doc.get("enabled_task_types")
     destination_tasks = destination_doc.get("enabled_task_types")
