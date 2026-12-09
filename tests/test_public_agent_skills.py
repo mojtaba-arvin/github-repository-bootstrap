@@ -9,6 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS_DIR = ROOT / "skills"
 CATALOG = (SKILLS_DIR / "README.md").read_text(encoding="utf-8")
+AGENTS = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
 MANIFEST = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
 
 EXPECTED = {
@@ -44,6 +45,19 @@ class PublicAgentSkillTests(unittest.TestCase):
         routing = (ROOT / EXPECTED["github-operation-routing"]).read_text(encoding="utf-8")
         self.assertIn("Prefer lightweight authenticated GraphQL queries", routing)
         self.assertIn("Do not use REST as the default read path", routing)
+
+    def test_agent_guidance_discovers_skills_and_invokes_them_conditionally(self):
+        self.assertIn("skills/README.md", AGENTS)
+        self.assertIn("Before any GitHub read, write", AGENTS)
+        self.assertIn("Load only the Skills relevant", AGENTS)
+        self.assertIn("do not load it merely because", CATALOG.lower())
+        for name in EXPECTED:
+            self.assertIn(f"{name}/SKILL.md", AGENTS)
+
+    def test_catalog_defines_snapshot_pinning_and_conditional_invocation(self):
+        self.assertIn("full lowercase 40-character Bootstrap commit SHA", CATALOG)
+        self.assertIn("not as independently floating documents", CATALOG)
+        self.assertIn("Routing is an action precondition", CATALOG)
 
     def test_all_skill_sources_are_bootstrap_managed_and_digest_locked(self):
         managed = MANIFEST["desired_state"]["managed_paths"]
