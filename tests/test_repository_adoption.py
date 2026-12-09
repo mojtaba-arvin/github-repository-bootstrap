@@ -95,6 +95,27 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["reconciliation_evidence"][0]["kind"], "MODE_ONLY_DRIFT")
         self.assertEqual(result["summary"]["reconciled"], 1)
 
+    def test_verified_three_way_rule_merges_non_overlapping_destination_customization(self):
+        base = b"# Agent policy\\ntrusted_actor_ids: []\\ntasks: inspect\\n"
+        source = b"# Agent policy\\ntrusted_actor_ids: []\\ntasks: inspect,test\\n"
+        destination = b"# Agent policy\\ntrusted_actor_ids: [6056661]\\ntasks: inspect\\n"
+        result = self.plan(
+            destination_files={self.path: destination},
+            destination_modes={self.path: "100644"},
+            reconciliation_bases={self.path: base},
+            reconciliation_rules={self.path: {
+                "version": 1,
+                "migration_id": "legacy-agent-policy-v1",
+                "base_sha256": digest(base),
+            }},
+        )
+        self.assertEqual(result["status"], "READY")
+        operation = result["operations"][0]
+        merged = __import__("base64").b64decode(operation["content_base64"])
+        self.assertIn(b"trusted_actor_ids: [6056661]", merged)
+        self.assertIn(b"tasks: inspect,test", merged)
+        self.assertEqual(result["reconciliation_evidence"][0]["kind"], "THREE_WAY_MERGE")
+
     def test_different_existing_file_blocks_all_operations(self):
         result = self.plan(
             destination_files={self.path: b"local custom skill"},
