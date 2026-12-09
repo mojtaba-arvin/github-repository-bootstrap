@@ -21,7 +21,6 @@ class GatewayInstallContractTests(unittest.TestCase):
         policy = json.loads((ROOT / ".github/agent-policy.json").read_text(encoding="utf-8"))
         self.assertEqual(policy, {
             "schema_version": 1,
-            "gateway_ref": GATEWAY_SHA,
             "trusted_actor_ids": [],
             "enabled_task_types": ["inspect", "test", "build"],
         })
@@ -55,6 +54,8 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["template_distribution"]["repository_template_setting"], "ENABLED")
         self.assertEqual(manifest["identity"]["trusted_actor_ids"], [])
         self.assertEqual(manifest["gateway"]["commit"], GATEWAY_SHA)
+        self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-gateway.json"]["owner"], "externally-managed")
+        self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-gateway-skill.json"]["owner"], "externally-managed")
         self.assertEqual(manifest["gateway"]["initialization_protocol"]["version"], 1)
         self.assertIn(".github/workflows/agent-task.yml", manifest["desired_state"]["managed_paths"])
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["sha256"], INITIALIZER_SHA256)
