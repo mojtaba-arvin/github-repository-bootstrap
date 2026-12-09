@@ -115,6 +115,8 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn('manifest["repository"] = repository', core)
         self.assertIn('"NOT_APPLICABLE_TO_DESTINATION"', core)
         self.assertIn("--apply", initializer)
+        self.assertIn("actor_id: int | None = None", core)
+        self.assertIn("if actor_id is not None", core)
 
     def test_template_initializer_has_valid_shell_and_safe_help_mode(self):
         script = ROOT / "scripts/github-repository-bootstrap/initialize-template.sh"
@@ -134,9 +136,22 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn('[[ "$is_fork" != "false"', script)
         self.assertIn('"$actor_type" != "User"', script)
         self.assertIn('"$permission" != "ADMIN"', script)
+        self.assertIn('owner_type="$(gh api "repos/$repository" --jq .owner.type)"', script)
+        self.assertIn('owner_id="$(gh api "repos/$repository" --jq .owner.id)"', script)
+        self.assertIn('if [[ "$owner_type" == "User" && "$owner_id" == "$actor_id" ]]', script)
+        self.assertIn("Trusted actor enrollment skipped", script)
         identity = (ROOT / "scripts/github-repository-bootstrap/bootstrap_identity.py").read_text(encoding="utf-8")
         for contract in ('sender.get("type") != "User"', 'sender["id"] != numeric_id', 'target.get("fork") is not False', 'owner["id"] != numeric_id'):
             self.assertIn(contract, identity)
+
+    def test_organization_admin_local_setup_does_not_enroll_unverified_actor(self):
+        script = (ROOT / "scripts/github-repository-bootstrap/initialize-template.sh").read_text(encoding="utf-8")
+        self.assertIn('if [[ "$owner_type" == "User" && "$owner_id" == "$actor_id" ]]', script)
+        self.assertIn('actor_args=()', script)
+        self.assertIn("The existing allowlist is preserved", script)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Organization-specific admin attestation capability is not currently implemented", readme)
+        self.assertIn("Task-v1 remains disabled", readme)
 
     def test_policy_gate_requires_admin_for_trusted_actor_allowlist_changes(self):
         workflow = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
