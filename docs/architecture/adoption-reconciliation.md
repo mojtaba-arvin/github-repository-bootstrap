@@ -43,3 +43,6 @@ The manifest pins historical file blobs by source commit and SHA-256. The migrat
 - `gateway-capabilities-v1`: Gateway commit `1e7789d9948655adafc62615d00926d4049377cb`, `templates/agent-capabilities.md`, SHA-256 `6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8`. Only the exact Required operation routing section is appended to a customized capability document; partial or conflicting managed sections block.
 
 The policy migration is gated by a verified Gateway `BOOTSTRAP_CHILD` result in the same composite plan. Unknown task types, invalid actor IDs, unsupported policy shapes, stale bases, binary files, partial routing markers, and overlapping edits fail closed. No migration base is inferred from a destination file.
+
+
+The current Gateway pin is `1ec808f9ff1a3d5ab6ba7c7aa848b502148bdef6` (`0.1.0-dev.9`). Its capability document is registered as `gateway-capabilities-v2` at `migration-bases/gateway-capabilities-v2.md`, SHA-256 `fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e`. The v1 snapshot remains immutable for historical reference; the child plan uses v2 only.
