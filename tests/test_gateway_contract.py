@@ -75,6 +75,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-gateway-skill.json"]["owner"], "externally-managed")
         self.assertEqual(manifest["gateway"]["initialization_protocol"]["version"], 1)
         self.assertIn(".github/workflows/agent-task.yml", manifest["desired_state"]["managed_paths"])
+        self.assertEqual(hashlib.sha256((ROOT / ".github/workflows/agent-task.yml").read_bytes()).hexdigest(), manifest["desired_state"]["managed_paths"][".github/workflows/agent-task.yml"]["sha256"])
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["sha256"], INITIALIZER_SHA256)
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["owner"], "bootstrap-managed")
         self.assertEqual(manifest["desired_state"]["managed_paths"]["scripts/github-repository-bootstrap/initialize-template-ci.sh"]["sha256"], "749a192e8ab634a54297806397f38b4a2cf40726de0de460fd719b5eb3875092")
