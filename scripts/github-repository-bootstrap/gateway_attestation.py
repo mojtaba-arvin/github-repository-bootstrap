@@ -42,9 +42,9 @@ def _json_request(url: str) -> tuple[dict[str, Any] | list[Any], dict[str, str]]
         raise ValueError(f"Unable to verify public Gateway evidence: {type(exc).__name__}") from exc
 
 
-def _issue_author(issue: dict[str, Any], actor_login: str, actor_id: int) -> None:
-    if "pull_request" in issue or issue.get("state") != "closed":
-        raise ValueError("Gateway source must be a closed successful Issue, not a pull request")
+def _issue_author(issue: dict[str, Any], actor_login: str, actor_id: int, expected_state: str) -> None:
+    if "pull_request" in issue or issue.get("state") != expected_state:
+        raise ValueError(f"Gateway source Issue must be {expected_state}, not a pull request")
     author = issue.get("user") or {}
     if (author.get("type") != "User" or not isinstance(author.get("login"), str)
             or author["login"].casefold() != actor_login.casefold()
@@ -180,8 +180,10 @@ def validate_attestation(
     if actor_id not in trusted:
         raise ValueError("Initiating human is not currently trusted by Gateway")
 
-    _issue_author(permission_issue, actor_login, actor_id)
-    _issue_author(dispatch_issue, actor_login, actor_id)
+    if permission_issue.get("number") != permission_issue_number or dispatch_issue.get("number") != dispatch_issue_number:
+        raise ValueError("Gateway Issue number does not match the requested source")
+    _issue_author(permission_issue, actor_login, actor_id, "closed")
+    _issue_author(dispatch_issue, actor_login, actor_id, "open")
     permission_envelope = _parse_envelope(permission_issue, gateway_repository, target_repository)
     dispatch_envelope = _parse_envelope(dispatch_issue, gateway_repository, target_repository)
     permission_request_id = permission_envelope.get("request_id")
@@ -259,14 +261,14 @@ def validate_attestation(
 
 
 def _wait_for_issue_result(gateway_repository: str, issue_number: int, request_id: str,
-                           actor_id: int, expected_status: str) -> tuple[dict[str, Any], list[dict[str, Any]], int]:
+                           actor_id: int, expected_status: str, *, require_closed: bool) -> tuple[dict[str, Any], list[dict[str, Any]], int]:
     api = "https://api.github.com"
     for attempt in range(30):
         issue, _ = _json_request(f"{api}/repos/{gateway_repository}/issues/{issue_number}")
         comments, _ = _json_request(f"{api}/repos/{gateway_repository}/issues/{issue_number}/comments?per_page=100")
         try:
             _, run_id, _ = _result_comment(comments, gateway_repository, request_id, actor_id, expected_status)
-            if issue.get("state") == "closed":
+            if not require_closed or issue.get("state") == "closed":
                 return issue, comments, run_id
         except ValueError:
             pass
@@ -296,17 +298,16 @@ def verify_from_github(
         raise ValueError("gateway_repository must be OWNER/REPOSITORY")
     api = "https://api.github.com"
     gateway_repo, _ = _json_request(f"{api}/repos/{gateway_repository}")
-    permission_issue, permission_comments, permission_apply_id = _wait_for_issue_result(
-        gateway_repository, permission_issue_number, "", actor_id, "ok"
-    )
+    permission_issue, _ = _json_request(f"{api}/repos/{gateway_repository}/issues/{permission_issue_number}")
     permission_envelope = _parse_envelope(permission_issue, gateway_repository, target_repository)
     permission_request_id = permission_envelope.get("request_id")
-    # Re-read with the exact request ID; the initial wait only establishes a bounded terminal comment.
     permission_issue, permission_comments, permission_apply_id = _wait_for_issue_result(
-        gateway_repository, permission_issue_number, permission_request_id, actor_id, "ok"
+        gateway_repository, permission_issue_number, permission_request_id, actor_id, "ok",
+        require_closed=True,
     )
     dispatch_issue, dispatch_comments, dispatch_apply_id = _wait_for_issue_result(
-        gateway_repository, dispatch_issue_number, workflow_request_id, actor_id, "dispatched"
+        gateway_repository, dispatch_issue_number, workflow_request_id, actor_id, "dispatched",
+        require_closed=False,
     )
     policy_url = f"https://raw.githubusercontent.com/{gateway_repository}/{gateway_repo.get('default_branch','main')}/.github/control-plane-policy.json"
     policy_request = urllib.request.Request(policy_url, headers={"User-Agent":"github-repository-bootstrap"})
