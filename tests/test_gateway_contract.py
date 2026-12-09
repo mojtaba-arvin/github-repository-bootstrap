@@ -82,7 +82,7 @@ class GatewayInstallContractTests(unittest.TestCase):
     def test_policy_workflow_rechecks_title_edits_and_aggregates_all_jobs(self):
         workflow = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
         self.assertIn("edited", workflow)
-        self.assertIn("needs: [policy-tests, branch-name, commit-messages]", workflow)
+        self.assertIn("needs: [policy-tests, branch-name, commit-messages, trusted-actor-policy]", workflow)
         self.assertIn("name: PR gate", workflow)
 
     def test_template_defaults_to_fail_closed_identity_and_operator_agnostic_setup(self):
@@ -123,12 +123,12 @@ class GatewayInstallContractTests(unittest.TestCase):
     def test_local_initializer_requires_human_admin_and_rejects_forks(self):
         script = (ROOT / "scripts/github-repository-bootstrap/initialize-template.sh").read_text(encoding="utf-8")
         self.assertIn('gh api "users/$actor_login"', script)
-        self.assertIn('collaborators/$actor_login/permission', script)
+        self.assertIn("viewerPermission", script)
         self.assertIn('[[ "$is_fork" != "false"', script)
         self.assertIn('[[ "$actor_type" != "User"', script)
-        self.assertIn('[[ "$permission" != "admin"', script)
+        self.assertIn('[[ "$permission" != "ADMIN"', script)
         identity = (ROOT / "scripts/github-repository-bootstrap/bootstrap_identity.py").read_text(encoding="utf-8")
-        for contract in ('sender.get("type") != "User"', 'sender["id"] != numeric_id', 'target.get("fork") is not False', 'permission != "admin"'):
+        for contract in ('sender.get("type") != "User"', 'sender["id"] != numeric_id', 'target.get("fork") is not False', 'owner["id"] != numeric_id'):
             self.assertIn(contract, identity)
 
     def test_policy_gate_requires_admin_for_trusted_actor_allowlist_changes(self):
