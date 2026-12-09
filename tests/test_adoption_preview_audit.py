@@ -67,14 +67,20 @@ class PreviewAuditTests(unittest.TestCase):
         self.assertNotEqual(first["plan_id"], second["plan_id"])
 
     def test_broken_hasher_aborts_preview_as_validation_error(self):
+        path = ".agents/skills/x/SKILL.md"
+        data = b"valid source bytes"
+        manifest = {"schema_version": 2, "desired_state": {"managed_paths": {
+            path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(data)}
+        }}}
         with patch.object(adoption, "sha256", side_effect=HashValidationError("injected digest failure")):
             with self.assertRaises(HashValidationError):
                 adoption.plan_adoption(
                     repository="owner/project",
                     source_commit="a" * 40,
                     destination_base_sha="b" * 40,
-                    source_manifest={"schema_version": 2, "desired_state": {"managed_paths": {}}},
-                    source_files={}, source_modes={}, destination_files={}, destination_modes={},
+                    source_manifest=manifest,
+                    source_files={path: data}, source_modes={path: "100644"},
+                    destination_files={}, destination_modes={},
                 )
 
     def test_cli_reports_validation_error_without_write_intent(self):
