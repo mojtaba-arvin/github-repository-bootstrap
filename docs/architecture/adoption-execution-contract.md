@@ -135,3 +135,17 @@ Conformance fixtures must prove byte-for-byte plan parity between the CLI and ad
 Gateway tests additionally prove actor derivation, privacy preflight, exact target installation/permissions, replay behavior, sanitized results, and ambiguous post-write recovery.
 
 Unit tests and mocked API responses prove implementation behavior only. Live Gateway acceptance requires a configured Gateway fork, positively verified target eligibility, App installation/permissions, an actual Preview with no side effects, an actual Apply PR, exact head/base verification, and destination read-back. Until that is completed, Gateway adoption remains **not live-verified**.
+
+
+## Auditable Preview and exact-plan Apply
+
+The CLI Preview emits a stable `plan_id` and a `preview_report` conforming to `schemas/adoption-preview-report-v1.schema.json`. The report binds the immutable source commit and destination base SHA, the verifier version and SHA-256 of its implementation, the independent hash method, known-answer-test result, per-file before/after SHA-256 values, and deterministic decision counts. The plan ID is calculated from canonical JSON of the complete deterministic Preview plan and verifier identity; timestamps and transport-only metadata are excluded.
+
+Each file decision has:
+- a verification status: `MATCH`, `CONFLICT`, or `VALIDATION_ERROR`;
+- an operation decision: `ADD`, `NOOP`, `CONFLICT`, or `PRESERVE`;
+- source, destination, before, and after SHA-256 values where available.
+
+An unavailable, malformed, or disagreeing hash implementation aborts Preview as `VALIDATION_ERROR`; it is never converted into a file conflict. The result explicitly reports `no_writes: true`, an empty operations list, and an empty conflict list.
+
+CLI Apply requires the exact `plan_id` returned by a prior READY Preview through `--expected-plan-id`. It recomputes Preview, compares the plan ID, re-reads the source and destination, recomputes the plan again, and compares the plan ID before the first Issue, branch, blob, tree, commit, ref, or PR write. Any plan or destination-base change returns `STALE_PREVIEW` / `STALE_DESTINATION` without proceeding. Existing `AGENTS.md` content remains additive: catalog guidance may be appended, but local instructions are not replaced.
