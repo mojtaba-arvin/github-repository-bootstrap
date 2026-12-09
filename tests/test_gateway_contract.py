@@ -49,7 +49,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(lock["source"]["repository_config"], ".github/agent-gateway.json")
         self.assertEqual(lock["source"]["ref_field"], "gateway_ref")
         self.assertEqual(lock["source"]["ref"], config["gateway_ref"])
-        self.assertEqual(lock["version"], "0.1.0-dev.5")
+        self.assertEqual(lock["version"], "0.1.0-dev.6")
         self.assertNotIn("gateway_ref", policy)
 
     def test_fixed_scripts_match_recorded_sha256_digests(self):
