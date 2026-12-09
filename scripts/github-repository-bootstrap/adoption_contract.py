@@ -373,6 +373,7 @@ def build_gateway_child_plan(
         and locator.get("gateway_repository") == gateway_source["repository"]
         and locator.get("gateway_ref") == gateway_source["commit"]
         and locator.get("gateway_repository_id") == gateway_source["repository_id"]
+        and "gateway_app_id" in locator
         and locator.get("gateway_app_id") == gateway_source["app_id"]
         and locator.get("gateway_visibility") == gateway_source["visibility"]
         and locator.get("gateway_skill_version") == gateway_source["version"],
