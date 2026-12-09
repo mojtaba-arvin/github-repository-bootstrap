@@ -843,7 +843,7 @@ def create_update_pr(
             "status": "STALE_DESTINATION",
             "repository": repository,
             "expected_base_sha": target_base_sha,
-            "actual_base_sha": latest_target.get("sha"),
+            "actual_base_sha": latest_target_sha,
             "message": "Destination default branch moved before pull request creation; the update branch was left intact for safe inspection.",
         }
 
