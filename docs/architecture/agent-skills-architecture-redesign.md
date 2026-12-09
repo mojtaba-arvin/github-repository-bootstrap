@@ -72,6 +72,20 @@ The following primary sources inform the design. Re-check them during implementa
 - [GitHub Copilot: Adding agent skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) — skill activation based on descriptions and distinction from always-applicable custom instructions.
 - [VS Code Agent Skills](https://code.visualstudio.com/docs/agent-customization/agent-skills) — distinction between task-scoped Skills and always-applied or path-scoped instructions.
 
+## Early audit observations
+
+These findings are hypotheses to validate in the detailed inventory, not final architecture decisions:
+
+- The source repository stores Skills under `skills/<name>/`, while the open format deliberately leaves installation/discovery locations to each host. Official VS Code documentation currently identifies distinct project locations for Copilot (`.github/skills/`), Claude (`.claude/skills/`), and Codex (`.agents/skills/`); it also documents an experimental Codex integration that can discover `.github/skills/`. Therefore, canonical source storage must not be confused with native consumer discovery. The consumer installation contract must be tested per supported host.
+- `AGENTS.md` requires loading GitHub Operation Routing before every GitHub action, making it a universal GitHub-operation precondition rather than a fully conditional task Skill. Decide whether this is best expressed as compact durable guidance plus a narrowly scoped routing reference/Skill.
+- `engineering-standards` and `engineering-evidence` are cross-cutting contracts, while `apply-engineering-standards` and several policy Skills contain overlapping quality, verification, and evidence rules. Establish one canonical owner for each rule and load it only at the relevant decision/execution stage.
+- Several large Skills bundle multiple phases or specialist concerns. Their size alone is not proof they should split; co-invocation patterns and task boundaries must determine whether detail moves to references or becomes a separate capability.
+
+Host discovery references:
+- [VS Code Agent Skills reference](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference)
+- [GitHub Copilot Skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills)
+- [OpenAI Build Skills](https://learn.chatgpt.com/docs/build-skills)
+
 ## Explicit non-decisions
 
 This ADR does not yet freeze:
