@@ -22,6 +22,7 @@ PLAN_FIELDS = (
     "source_verification",
     "destination_verification",
     "adopt_identical",
+    "reconciliation_evidence",
     "preserved_destination_paths",
     "conflicts",
     "summary",
@@ -180,6 +181,10 @@ def combine_composite_plan(
     bootstrap_paths = path_set(bootstrap_plan)
     gateway_paths = path_set(gateway_plan)
     overlaps = sorted(bootstrap_paths & gateway_paths)
+    reconciliation_evidence = sorted(
+        bootstrap_plan["reconciliation_evidence"] + gateway_plan["reconciliation_evidence"],
+        key=lambda item: (item.get("path", ""), item.get("kind", "")),
+    )
     conflicts = list(bootstrap_plan["conflicts"]) + list(gateway_plan["conflicts"])
     if bootstrap_plan.get("status") != "READY" and not bootstrap_plan["conflicts"]:
         conflicts.append({"path": "", "reason": "BOOTSTRAP_CHILD_PLAN_BLOCKED"})
@@ -226,6 +231,7 @@ def combine_composite_plan(
         "source_verification": source_checks,
         "destination_verification": destination_checks,
         "adopt_identical": adopt_identical,
+        "reconciliation_evidence": reconciliation_evidence,
         "preserved_destination_paths": preserved,
         "conflicts": conflicts,
         "summary": {
