@@ -120,3 +120,34 @@ Record expected selection, actual selection, relevant references loaded, actions
 The current 13 Skills contain useful domain knowledge and safety procedures, but the architecture mixes at least four distinct concerns: task workflows, universal execution contracts, policy references, and host/distribution mechanics. The highest-risk issue is not character count; it is that the current catalog and source layout may describe a portable Skill system without ensuring native discovery in each target harness.
 
 Do not rewrite the Skills until the discovery/install contract and responsibility taxonomy are selected. Do not preserve the current boundaries by default.
+
+## 7. First-pass behavioral evaluation fixtures
+
+These fixtures define expected routing for the current catalog. They are a starting test set, not proof that any model currently selects the Skills correctly. Run them against each supported harness after the discovery/install contract is established.
+
+| Capability under test | Positive prompt (should activate) | Near-negative prompt (should not activate) |
+|---|---|---|
+| github-operation-routing | "The GitHub connector cannot delete this protected ref. Determine the authorized route and complete the deletion through the configured Gateway." | "Explain the difference between Git branches and tags conceptually; do not inspect or change a repository." |
+| engineering-standards | "Define testable acceptance criteria and security/provenance constraints for this non-trivial architecture change." | "Fix a spelling mistake in one Markdown heading." |
+| engineering-evidence | "Verify this PR is complete using its exact head SHA, required checks, merge commit, and linked Issue evidence." | "Explain what a Git commit is without making a completion claim." |
+| issue-creation-decision | "Review these proposed backlog items and decide which deserve Issues, which are duplicates, and which are owner-only follow-ups." | "Add a thank-you comment to an existing Issue; do not change backlog disposition." |
+| dataset-readiness | "Assess whether this named public dataset is fit for a specified forecasting task, including rights, representativeness, and quality." | "Design a product's general data ingestion API without evaluating a particular dataset." |
+| data-enablement | "Design a self-hosted product workflow for users to bring, qualify, version, and evaluate their own data." | "Assess the suitability of one named dataset only; do not design product ingestion." |
+| cli-data-efficiency | "Fix the CLI dashboard's paginated API loading, N+1 calls, stale cache behavior, and terminal table width." | "Optimize CPU usage in a backend request handler that does not retrieve or render remote data." |
+| prebuilt-image-external-acceptance | "Deliver a digest-pinned OCI image that runs on a separate host without host-side project dependencies and prove the external runtime contract." | "Fix a Docker Compose developer environment that is tested only in local CI." |
+| actions-policy-blocker-remediation | "The workflow is rejected before jobs are created; exact run evidence points to an Actions event policy. Diagnose and remediate without weakening security." | "A pytest step starts and fails with an assertion error." |
+| commit-message-audit | "Audit all PR commit subjects and titles, identify safe unmerged violations, and implement target-specific enforcement." | "Suggest a Conventional Commit subject for one new feature commit." |
+| branch-policy-implementation | "Define and implement a target-specific branch naming policy, validator, tests, and PR CI gate while preserving legacy work." | "Delete one already-merged stale branch without changing branch naming policy." |
+| repository-governance-repair | "Audit an existing repository's rulesets, permissions, contribution controls, and agent operability, then repair verified gaps." | "Adopt the portable engineering baseline in a repository that has no baseline today." |
+| apply-engineering-standards | "Assess an existing repository against the portable engineering baseline and implement the justified missing controls." | "Repair only a verified Actions event-policy startup blocker." |
+
+### Composition scenarios
+
+1. **Branch-policy rollout:** `branch-policy-implementation` owns the domain workflow; engineering standards applies only where it contributes requirements; evidence rules apply when verifying exact-head checks and reporting completion. Routing is needed for actual GitHub operations, not for a purely conceptual explanation.
+2. **Dataset-backed product capability:** `dataset-readiness` is selected only when a named dataset's suitability is in scope; `data-enablement` is selected when the product's user-owned-data intake/qualification/lifecycle architecture is also in scope. Neither should be activated solely because the word "data" appears.
+3. **External OCI delivery:** `prebuilt-image-external-acceptance` owns image and external-host acceptance; evidence rules apply to claims about CI, digest, host execution, and acceptance. Registry incident diagnostics should load only if the relevant failure occurs.
+4. **Repository-wide baseline repair:** distinguish `repository-governance-repair` from `apply-engineering-standards` using the user's requested outcome and actual gap map. If both activate for the same undifferentiated request, the trigger taxonomy is not sufficiently discriminative.
+
+For every fixture, record: expected Skill set, actual Skill set, whether an unnecessary Skill body was loaded, whether a required reference was loaded at the right stage, whether instructions conflicted, whether the task completed, and whether evidence supports the final claim. Track false positives and false negatives separately.
+
+Model-based evaluations must record host, model/version, date, prompt, context, selected Skills, and result. Keep them separate from deterministic CI; do not turn one successful sample into a universal guarantee.
