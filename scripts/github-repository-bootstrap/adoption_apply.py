@@ -221,13 +221,25 @@ def create_adoption_pr(
     source_commit: str,
     source_root: Path,
     profile: str = "standard-agent",
+    expected_plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Apply a safe adoption plan to one issue-linked branch and verify its PR."""
+    """Apply only the exact previously previewed plan to one issue-linked branch."""
     from adoption import inspect_adoption
 
+    if not expected_plan_id:
+        return {"status": "BLOCKED_PREVIEW_ID_REQUIRED", "repository": repository, "message": "Apply requires the plan_id from a prior READY Preview; no writes were performed."}
     preview = inspect_adoption(repository, source_repository, source_commit, source_root, profile)
     if preview.get("status") != "READY":
         return preview
+    if preview.get("plan_id") != expected_plan_id:
+        return {
+            "status": "STALE_PREVIEW",
+            "repository": repository,
+            "expected_plan_id": expected_plan_id,
+            "actual_plan_id": preview.get("plan_id"),
+            "destination_base_sha": preview.get("destination_base_sha"),
+            "message": "The recomputed Preview differs from the supplied plan_id; no destination writes were performed.",
+        }
 
     source_manifest, selected_manifest, schema, matrix, matrix_schema, source_files, source_modes = source_bundle(
         source_repository, source_commit, source_root, profile
