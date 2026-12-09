@@ -104,10 +104,11 @@ def build_adopted_manifest(
         "adoption_profile": profile,
     }
     manifest["bootstrap"] = {}
-    # Gateway remains optional. The required Gateway component metadata stays
-    # in desired_state for compatibility validation, but no operator locator,
-    # trust context, or credentials are enabled by adoption.
-    manifest["gateway"] = {}
+    # Preserve the pinned, non-secret Gateway runtime contract from the
+    # immutable Bootstrap source. Adoption does not provision App installs,
+    # credentials, or trusted actors, but clearing this object would make the
+    # generated consumer manifest contradict the required Gateway child bundle.
+    manifest["gateway"] = copy.deepcopy(source_manifest.get("gateway", {}))
     manifest["identity"] = {"trusted_actor_ids": []}
     manifest["verification"] = {
         "last_verified_at": None,
