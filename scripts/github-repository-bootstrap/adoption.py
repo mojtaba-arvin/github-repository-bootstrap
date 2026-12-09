@@ -560,7 +560,7 @@ def plan_adoption(
         "adopt_identical": adopt,
         "reconciliation_evidence": sorted(reconciliation_evidence, key=lambda item: item["path"]),
         "gateway_child_validation": {"status": "MISSING", "mode": "BOOTSTRAP_CHILD", "required": True},
-        "agents_integration": {"status": "NOT_RUN"},
+        "agents_integration": {"status": "MISSING"},
         "preserved_destination_paths": preserved,
         "conflicts": conflicts,
         "summary": {
