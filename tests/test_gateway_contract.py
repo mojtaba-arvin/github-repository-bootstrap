@@ -144,6 +144,15 @@ class GatewayInstallContractTests(unittest.TestCase):
         for contract in ('sender.get("type") != "User"', 'sender["id"] != numeric_id', 'target.get("fork") is not False', 'owner["id"] != numeric_id'):
             self.assertIn(contract, identity)
 
+    def test_organization_admin_local_setup_does_not_enroll_unverified_actor(self):
+        script = (ROOT / "scripts/github-repository-bootstrap/initialize-template.sh").read_text(encoding="utf-8")
+        self.assertIn('if [[ "$owner_type" == "User" && "$owner_id" == "$actor_id" ]]', script)
+        self.assertIn('actor_args=()', script)
+        self.assertIn("The existing allowlist is preserved", script)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Organization-specific admin attestation capability is not currently implemented", readme)
+        self.assertIn("Task-v1 remains disabled", readme)
+
     def test_policy_gate_requires_admin_for_trusted_actor_allowlist_changes(self):
         workflow = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
         self.assertIn("name: Trusted actor policy", workflow)
