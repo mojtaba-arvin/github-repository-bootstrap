@@ -84,7 +84,7 @@ class PublicAgentSkillTests(unittest.TestCase):
                      "issue-creation-decision", "repository-governance-repair"):
             with self.subTest(skill=name):
                 content = (ROOT / f"skills/{name}/SKILL.md").read_text(encoding="utf-8")
-                section = content.split("## Mandatory operation routing", 1)[1].split("\\n## ", 1)[0]
+                section = content.split("## Mandatory operation routing", 1)[1].split("\n## ", 1)[0]
                 self.assertIn("github-operation-routing/SKILL.md", section)
                 self.assertIn("single source of truth", section)
 
