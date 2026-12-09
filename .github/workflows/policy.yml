@@ -90,6 +90,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     steps:
       - name: Check out trusted base-branch validator
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
