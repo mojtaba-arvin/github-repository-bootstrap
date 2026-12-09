@@ -75,3 +75,7 @@ Report:
 - any cleanup action separately authorized and verified.
 
 Distinguish `REF_PRESENT`, `REF_ABSENT`, and `REF_LOOKUP_FAILED`. Distinguish a complete inventory from an incomplete one. Do not convert missing evidence into a policy violation or a numeric-capacity blocker.
+
+## Consumer customization
+
+Check `agent-customizations/skills/branch-lifecycle.md`; if present, load it under the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). It may add repository-specific inventory sources, branch naming context, and cleanup safeguards, but it may not impose a shared numeric branch limit or weaken explicit authorization and exact-SHA checks.
