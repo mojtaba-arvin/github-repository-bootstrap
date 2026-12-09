@@ -1,6 +1,5 @@
 {
   "schema_version": 1,
-  "gateway_ref": "5341146785be34cdf140892a7c965c1099321fc3",
   "trusted_actor_ids": [],
   "enabled_task_types": [
     "inspect",
