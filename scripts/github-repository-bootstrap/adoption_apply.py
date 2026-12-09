@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import base64
 import copy
-import base64
-from hash_validation import HashValidationError, verified_sha256
 import json
 import re
 from pathlib import Path
 from typing import Any
+
+from hash_validation import HashValidationError, verified_sha256
 
 from adoption import (
     ADOPTION_EXCLUDED_PATHS,
