@@ -71,7 +71,7 @@ manifest["template_provenance"] = {
 }
 manifest["template_distribution"] = {
     "source": "mojtaba-arvin/github-repository-bootstrap",
-    "repository_template_setting": "NOT_ENABLED",
+    "repository_template_setting": "NOT_APPLICABLE_TO_DESTINATION",
 }
 manifest["desired_state"]["managed_paths"][".github/agent-policy.json"]["sha256"] = policy_digest
 manifest["observed_state"] = {
