@@ -63,8 +63,22 @@ jobs:
           mkdir -p "$source_dir"
           git -C "$source_dir" init
           git -C "$source_dir" remote add origin https://github.com/mojtaba-arvin/github-repository-bootstrap.git
-          git -C "$source_dir" fetch --no-tags --depth=1 origin "$SOURCE_SHA"
-          git -C "$source_dir" checkout --detach FETCH_HEAD
+          default_ref="$(git ls-remote --symref origin HEAD | awk '$1 == "ref:" && $3 == "HEAD" { print $2; exit }')"
+          if [[ ! "$default_ref" =~ ^refs/heads/[A-Za-z0-9._/-]+$ ]]; then
+            echo "Could not resolve the Bootstrap default branch." >&2
+            exit 2
+          fi
+          git -C "$source_dir" fetch --filter=blob:none --no-tags origin "$default_ref:refs/remotes/origin/bootstrap-default"
+          git -C "$source_dir" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/bootstrap-default
+          if ! git -C "$source_dir" cat-file -e "$SOURCE_SHA^{commit}" 2>/dev/null; then
+            echo "Requested Bootstrap commit is not reachable from the source default branch." >&2
+            exit 2
+          fi
+          if ! git -C "$source_dir" merge-base --is-ancestor "$SOURCE_SHA" refs/remotes/origin/HEAD; then
+            echo "Requested Bootstrap commit is not an ancestor of the source default branch." >&2
+            exit 2
+          fi
+          git -C "$source_dir" checkout --detach "$SOURCE_SHA"
           actual_sha="$(git -C "$source_dir" rev-parse HEAD)"
           if [[ "$actual_sha" != "$SOURCE_SHA" ]]; then
             echo "Fetched Bootstrap commit does not match the requested source SHA." >&2
@@ -87,7 +101,8 @@ jobs:
           set +e
           python "$source_dir/scripts/github-repository-bootstrap/template_update.py" \
             --target-repository "$TARGET_REPOSITORY" \
-            --source-sha "$SOURCE_SHA" >"$result_file" 2>"$error_file"
+            --source-sha "$SOURCE_SHA" \
+            --source-root "$source_dir" >"$result_file" 2>"$error_file"
           exit_code=$?
           set -e
 
