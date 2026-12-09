@@ -111,7 +111,17 @@
         },
         {
           "kind": "path",
+          "path": "docs/architecture/component-ownership.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
           "path": "docs/architecture/data-enablement.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": "docs/architecture/repository-engineering-lifecycle.md",
           "requirement": "required"
         },
         {
