@@ -152,6 +152,7 @@ def plan_adoption(
     adopt: list[dict[str, str]] = []
     conflicts: list[dict[str, str | None]] = []
     source_verification: list[dict[str, str | None]] = []
+    destination_verification: list[dict[str, str | None]] = []
     preserved: list[str] = []
 
     for path, entry in sorted(managed.items()):
@@ -207,12 +208,30 @@ def plan_adoption(
         existing = destination_files.get(path)
         existing_mode = destination_modes.get(path)
         if existing is None:
+            destination_verification.append({
+                "path": path, "status": "ABSENT", "code": None,
+                "expected_sha256": source_digest, "actual_sha256": None, "mode": None,
+            })
             create.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest})
         elif not isinstance(existing, bytes) or existing_mode not in ("100644", "100755"):
+            destination_verification.append({
+                "path": path, "status": "BLOCKED", "code": "DESTINATION_NOT_REGULAR_FILE",
+                "expected_sha256": source_digest,
+                "actual_sha256": sha256(existing) if isinstance(existing, bytes) else None,
+                "mode": existing_mode,
+            })
             conflicts.append({"path": path, "reason": "DESTINATION_NOT_REGULAR_FILE", "source_sha256": source_digest, "destination_sha256": None})
         elif sha256(existing) == source_digest and existing_mode == mode:
+            destination_verification.append({
+                "path": path, "status": "VERIFIED_IDENTICAL", "code": None,
+                "expected_sha256": source_digest, "actual_sha256": sha256(existing), "mode": existing_mode,
+            })
             adopt.append({"path": path, "source_path": source_path, "mode": mode, "sha256": source_digest})
         else:
+            destination_verification.append({
+                "path": path, "status": "BLOCKED", "code": "DESTINATION_PATH_COLLISION",
+                "expected_sha256": source_digest, "actual_sha256": sha256(existing), "mode": existing_mode,
+            })
             conflicts.append({
                 "path": path,
                 "reason": "DESTINATION_PATH_COLLISION",
@@ -244,6 +263,7 @@ def plan_adoption(
         "manifest_schema_version": 2,
         "operations": operations,
         "source_verification": source_verification,
+        "destination_verification": destination_verification,
         "adopt_identical": adopt,
         "preserved_destination_paths": preserved,
         "conflicts": conflicts,
