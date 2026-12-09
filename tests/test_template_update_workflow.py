@@ -39,7 +39,8 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
 
     def test_workflow_uses_target_scoped_least_privilege_token_and_pinned_action(self):
         workflow = (ROOT / self.workflow_path).read_text(encoding="utf-8")
-        self.assertIn("permissions:\\n  contents: read", workflow)
+        self.assertRegex(workflow, r"(?m)^permissions:$")
+        self.assertRegex(workflow, r"(?m)^  contents: read$")
         self.assertIn("      contents: write", workflow)
         self.assertIn("      issues: write", workflow)
         self.assertIn("      pull-requests: write", workflow)
