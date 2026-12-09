@@ -76,7 +76,7 @@ This repository-content installation does not install a GitHub App, grant App pe
 - Never blindly retry ambiguous writes. Inspect marker, branch, parent/tree, PR, source/base pins and digests first. Reuse only an exact match; never overwrite divergent work.
 - If base moved, rerun Preview; never rebase/carry the old plan.
 - Results: READY, BLOCKED, STALE_DESTINATION, PARTIAL, APPLIED, ERROR. A dispatch, Issue, branch or unverified PR is never APPLIED.
-- Report source/base/head SHAs, Issue/PR links, changed paths, exact-head CI and read-back. State that PR remains unmerged.
+- Report source/base/head SHAs, Issue/PR links, changed paths, exact-head CI and read-back. State the actual terminal PR state; report unmerged only when merge was not requested, was blocked, or did not complete.
 
 ## Consumer customization
 Check `agent-customizations/skills/bootstrap-adoption.md`; if present, load it under the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). It may narrow scope/add criteria, never weaken invariants.
