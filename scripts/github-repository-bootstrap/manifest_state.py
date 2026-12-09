@@ -163,6 +163,13 @@ def migrate_v1_to_v2(document: dict[str, Any], matrix: dict[str, Any]) -> dict[s
         "status": "NOT_RECORDED",
         "operations": [],
     }
+    # v1 snapshots may contain evidence from the source template repository.
+    # A schema migration is not fresh proof about the destination.
+    migrated["verification"] = {
+        "last_verified_at": None,
+        "state": "NOT_VERIFIED",
+        "evidence": {},
+    }
     migrated["migration_state"] = {
         "history": [{
             "id": "manifest-v1-to-v2",
