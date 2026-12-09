@@ -170,3 +170,10 @@ For the legacy consumer AGENTS layout, the exact known Gateway operations pointe
 
 
 Gateway-backed adoption must complete GH-022 (`gateway.instance.qualify`) before GH-021 Preview. The qualification attestation is `GATEWAY_INSTANCE_QUALIFIED`; the `required_permissions` evidence must match the requested operation. A missing or stale qualification blocks execution.
+
+
+## BOOTSTRAP_CHILD result contract
+
+The Gateway adapter must return a schema-versioned wrapper with `mode: BOOTSTRAP_CHILD` and `status: READY` only after GH-022 qualification succeeds and all child files are validated. Include the sanitized `qualification` object with `status: GATEWAY_INSTANCE_QUALIFIED`, exact Gateway and target repository identities, verified App ID and installation ID, granted permissions, and `required_permissions: {"contents":"read"}`. Also include matching `source_qualification`, `target_scope` (including target repository ID, visibility, installation ID, and the Preview's exact destination SHA), `target` (default branch and destination SHA), and the pinned `source` identity.
+
+The `files` array must contain exactly the three `bootstrap_child_files` destinations from the pinned Gateway manifest. Each entry carries the exact source path, destination path, parent-manifest ownership (`externally-managed`), Git mode, SHA-256, and base64-encoded bytes. The result also includes an `execution` object proving that it created no Issue, branch, commit, PR, workflow run, or merge. Bootstrap independently validates this contract and includes the qualification evidence, file digests, migration-base choice, and complete AGENTS routing integration in the composite digest. Any missing field, permission mismatch, target mismatch, or write-capable child execution blocks Preview and Apply.
