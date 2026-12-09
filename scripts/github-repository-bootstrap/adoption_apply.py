@@ -301,8 +301,18 @@ def create_adoption_pr(
     source_manifest, selected_manifest, schema, matrix, matrix_schema, source_files, source_modes = source_bundle(
         source_repository, source_commit, source_root, profile
     )
-    gateway_source, gateway_capability_base = load_gateway_source_contract(source_root, source_commit)
-    gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result)
+    source_components = (selected_manifest.get("desired_state") or {}).get("components", {})
+    gateway_required = isinstance(source_components, dict) and isinstance(source_components.get("github-agent-gateway"), dict)
+    if gateway_required:
+        gateway_source, gateway_capability_base = load_gateway_source_contract(source_root, source_commit)
+        gateway_routing_block = None
+        if gateway_child_result is not None:
+            try:
+                gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result)
+            except (ValueError, KeyError, TypeError):
+                gateway_routing_block = None
+    else:
+        gateway_source, gateway_capability_base, gateway_routing_block = {}, None, None
     target = repository_snapshot(repository)
     default_ref = target.get("defaultBranchRef")
     if not isinstance(default_ref, dict):
@@ -436,7 +446,7 @@ def create_adoption_pr(
             agents_existing = decode_blob(repository, agents_entry, target_cache)
         except ValueError:
             return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": "AGENTS_NOT_READABLE"}]}
-    agents_plan = plan_agents_guidance(agents_existing, gateway_routing_block=gateway_routing_block)
+    agents_plan = plan_agents_guidance(agents_existing, gateway_routing_block=gateway_routing_block, include_gateway_pointer=gateway_required)
     if agents_plan["status"] != "READY":
         return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": agents_plan["reason"]}]}
     agents_plan["before_sha256"] = sha256(agents_existing, "AGENTS.md") if agents_existing is not None else None
@@ -454,16 +464,42 @@ def create_adoption_pr(
         "limit": agents_plan.get("limit", 6500),
         "reason": "preserve all existing instructions and keep only compact pointers to the skill catalog and Gateway capability document",
     }
-    gateway_plan = build_gateway_child_plan(
-        child_result=gateway_child_result,
-        target_repository=repository,
-        default_branch=target_default,
-        destination_base_sha=target_base_sha,
-        gateway_source=gateway_source,
-        destination_files=gateway_destination_files,
-        destination_modes=gateway_destination_modes,
-        capability_base=gateway_capability_base,
-    )
+    if not gateway_required:
+        gateway_plan = {
+            "status": "READY", "operations": [], "source_verification": [],
+            "destination_verification": [], "adopt_identical": [], "reconciliation_evidence": [],
+            "preserved_destination_paths": [], "conflicts": [],
+            "summary": {"create": 0, "adopt_identical": 0, "preserved": 0, "conflicts": 0},
+            "gateway_child_validation": {"status": "NOT_REQUIRED", "mode": "NOT_REQUIRED", "source": None, "files": []},
+        }
+    elif gateway_child_result is None:
+        gateway_plan = {
+            "status": "BLOCKED", "operations": [], "source_verification": [],
+            "destination_verification": [], "adopt_identical": [], "reconciliation_evidence": [],
+            "preserved_destination_paths": [], "conflicts": [{"path": "", "reason": "GATEWAY_CHILD_NOT_RUN"}],
+            "summary": {"create": 0, "adopt_identical": 0, "preserved": 0, "conflicts": 1},
+            "gateway_child_validation": {"status": "NOT_RUN", "mode": "BOOTSTRAP_CHILD", "source": gateway_source, "files": []},
+        }
+    else:
+        try:
+            gateway_plan = build_gateway_child_plan(
+                child_result=gateway_child_result,
+                target_repository=repository,
+                default_branch=target_default,
+                destination_base_sha=target_base_sha,
+                gateway_source=gateway_source,
+                destination_files=gateway_destination_files,
+                destination_modes=gateway_destination_modes,
+                capability_base=gateway_capability_base,
+            )
+        except (ValueError, KeyError, TypeError) as exc:
+            gateway_plan = {
+                "status": "BLOCKED", "operations": [], "source_verification": [],
+                "destination_verification": [], "adopt_identical": [], "reconciliation_evidence": [],
+                "preserved_destination_paths": [], "conflicts": [{"path": "", "reason": "GATEWAY_CHILD_RESULT_INVALID", "detail": str(exc)}],
+                "summary": {"create": 0, "adopt_identical": 0, "preserved": 0, "conflicts": 1},
+                "gateway_child_validation": {"status": "BLOCKED", "mode": "BOOTSTRAP_CHILD", "source": gateway_source, "files": []},
+            }
     plan = combine_composite_plan(plan, gateway_plan)
     plan["package_integrity"] = package_report
     if plan.get("status") != "READY":
