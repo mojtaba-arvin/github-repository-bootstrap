@@ -154,5 +154,30 @@ class PublicAgentSkillTests(unittest.TestCase):
                 self.assertNotIn("mojtaba-arvin/commands", content)
                 self.assertNotIn("private commands repository", content)
 
+
+    def test_routing_evaluation_fixtures_are_well_formed_and_reference_known_skills(self):
+        fixture = json.loads((ROOT / "tests/fixtures/agent-skill-routing.json").read_text(encoding="utf-8"))
+        self.assertEqual(fixture["schema_version"], 1)
+        self.assertIn("not proof of actual model selection", fixture["purpose"])
+        known = set(skill_dirs())
+        ids = [case["id"] for case in fixture["cases"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for case in fixture["cases"]:
+            with self.subTest(case=case["id"]):
+                self.assertIn(case["kind"], {"positive", "negative", "ambiguous", "composition"})
+                self.assertTrue(case["prompt"].strip())
+                self.assertTrue(set(case["expected_skills"]).issubset(known))
+                if case["kind"] == "negative":
+                    self.assertEqual(case["expected_skills"], [])
+                    self.assertEqual(case["expected_action"], "no-skill")
+                if case["kind"] == "ambiguous":
+                    self.assertEqual(case["expected_skills"], [])
+                    self.assertEqual(case["expected_action"], "inspect-or-ask")
+                if case["kind"] == "composition":
+                    self.assertGreaterEqual(len(case["expected_skills"]), 2)
+                    self.assertEqual(case["expected_action"], "compose")
+        kinds = {case["kind"] for case in fixture["cases"]}
+        self.assertEqual(kinds, {"positive", "negative", "ambiguous", "composition"})
+
 if __name__ == "__main__":
     unittest.main()
