@@ -35,7 +35,7 @@ Repair or complete governance in an **existing** GitHub repository so it is safe
 3. Classify each setting/file as `MATCH`, `MISSING`, `MODIFIED`, `WEAKER`, `STRONGER`, `CONFLICT`, or `UNVERIFIED`.
 4. Add missing guidance/templates only when no equivalent exists. Reconcile modified files with diff-based review; preserve project-owned content. Never make checks optional, lower thresholds, or add bypass.
 5. Keep hardware/device, production, customer, signing, external-host, and owner-only acceptance separate from ordinary PR checks unless explicitly required.
-6. For engineering baseline installation/assessment, delegate to [Apply Engineering Standards](../apply-engineering-standards/SKILL.md).
+6. For engineering baseline installation or assessment, use the sibling [baseline adoption workflow](./baseline-adoption.md) and share the same repository inventory and gap map.
 7. The canonical Gateway Skill at [github-agent-gateway](https://github.com/mojtaba-arvin/github-agent-gateway/blob/a36c1570cf01dac73a0c80cfc3dca5d82a08376d/skills/github-agent-gateway/SKILL.md) owns task-v1 qualification, installation, upgrade, audit/repair, central capability registry, privacy rules, and smoke tests. Invoke it when required; do not duplicate it or claim readiness from file presence alone.
 8. Use normal issue-linked branch/PR for file changes. Execute supported direct GitHub Integration actions directly. Route privileged actions only through registered Gateway capabilities and verify request correlation, terminal result, and target read-back.
 9. If neither direct integration nor Gateway supports a required operation, report the exact missing capability and stop that mutation; do not generate raw `gh api` as a default substitute.

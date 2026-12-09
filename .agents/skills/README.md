@@ -1,6 +1,6 @@
 # Public Agent Skills
 
-This catalog is the discovery index for the portable Skills maintained by GitHub Repository Bootstrap. The canonical packages live in .agents/skills/<skill-id>/, using the open Agent Skills folder format. This path is natively discovered by OpenAI Codex and is supported by documented Copilot surfaces. Host-specific paths and limitations are in the host compatibility guide.
+This catalog is the discovery index for the portable Skills maintained by GitHub Repository Bootstrap. The canonical packages live in .agents/skills/<skill-id>/, using the open Agent Skills folder format. This path is natively discovered by OpenAI Codex and is supported by documented Copilot surfaces. Host-specific paths and limitations are in [the host compatibility guide](../../docs/architecture/agent-skill-host-compatibility.md).
 
 A catalog entry is a selection aid, not a request to execute every Skill. Load only a matching Skill. Each Skill is independently invocable and defines its trigger, non-trigger, authority, inputs, outputs, workflow, verification, failure behavior, and owner-action boundary.
 

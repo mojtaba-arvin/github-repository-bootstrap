@@ -267,7 +267,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "709a68c5755af79f2a4d4c9bd79e017c41ac3f67ce724b986d4e43ca7e36f4c6"
+        "sha256": "fced344fc37584f280923780e9d961530425074eb710de425d97764ce1f64e07"
       },
       ".agents/skills/actions-policy-blocker-remediation/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -317,7 +317,7 @@
       ".agents/skills/data-enablement/references/new-repository-onboarding.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/data-enablement/references/new-repository-onboarding.md",
-        "sha256": "9e5cc7110fc2eaadfa691a62d667e9f8c2c785180124497d322bd55ac5bd7765"
+        "sha256": "3c2dda1d3110d4ffa55eeb55d1555a7b65ee56ab01f07ce21d4e3d8f73385488"
       },
       ".agents/skills/dataset-readiness/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -397,7 +397,7 @@
       ".agents/skills/repository-engineering-governance/references/governance-repair.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/repository-engineering-governance/references/governance-repair.md",
-        "sha256": "5c5a2ef11e0b9083d8bd2611ac8de3108093f4a5452f3c1f0014ae082720ae88"
+        "sha256": "22a785c9132aedf485ffdec6896f17ceba842e2050a4fbaff103c3789a60f6bc"
       }
     }
   },

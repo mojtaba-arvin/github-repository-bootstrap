@@ -4,7 +4,7 @@ Load this reference only when applying Data Enablement during new-repository onb
 
 ## Phase 18 — New-repository onboarding procedure
 
-When the target is a new repository or a new product whose data architecture has not yet been established, run this sequence in order. Use the companion [adoption-plan template](./ADOPTION-PLAN-TEMPLATE.md) when a persistent plan is justified; do not create one for a small change that is already clear from the target's ADR and Issues:
+When the target is a new repository or a new product whose data architecture has not yet been established, run this sequence in order. Use the companion [adoption-plan template](../ADOPTION-PLAN-TEMPLATE.md) when a persistent plan is justified; do not create one for a small change that is already clear from the target's ADR and Issues:
 
 1. **Product and data dependency statement:** identify the user, workflow, data modality, operational context, and why the product needs data. State the smallest useful workflow that can work with user-owned data.
 2. **Repository reconnaissance:** read AGENTS/README, project structure, architecture, build/runtime, security policy, deployment files, tests, and CI. If the repository is new, record which foundations are absent rather than assuming them.
