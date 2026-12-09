@@ -14,6 +14,20 @@ from typing import Any
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+ADOPTION_EXCLUDED_PATHS = frozenset({
+    ".github/workflows/initialize-template.yml",
+    "scripts/github-repository-bootstrap/initialize-template-ci.sh",
+    "scripts/github-repository-bootstrap/initialize_template.py",
+    "scripts/github-repository-bootstrap/gateway_attestation.py",
+    "scripts/check_trusted_actor_policy.py",
+})
+AGENTS_MARKER_START = "<!-- github-repository-bootstrap:skill-catalog:start -->"
+AGENTS_MARKER_END = "<!-- github-repository-bootstrap:skill-catalog:end -->"
+AGENTS_GUIDANCE = """<!-- github-repository-bootstrap:skill-catalog:start -->
+## Bootstrap Agent Skills
+
+The public Bootstrap Agent Skills catalog is at `.agents/skills/README.md`. Load only Skills whose explicit triggers match the current task. This catalog is additive guidance: repository-local instructions, security requirements, privacy rules, and stronger governance always take precedence. Shared Bootstrap updates arrive through reviewed pull requests; never overwrite local customizations.
+<!-- github-repository-bootstrap:skill-catalog:end -->"""
 
 
 def valid_relative_path(value: str) -> bool:
@@ -232,7 +246,7 @@ def inspect_adoption(
         source_modes[source_path] = entry.get("mode", "")
 
     # Read only manifest presence plus paths explicitly managed by the pinned source.
-    target_paths = set(source_paths) | {"bootstrap-manifest.json"}
+    target_paths = set(source_paths) | {"bootstrap-manifest.json", "AGENTS.md"}
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_paths)
     target_cache: dict[str, bytes] = {}
     target_manifest_entry = target_tree.get("bootstrap-manifest.json")
@@ -342,7 +356,7 @@ def main() -> int:
     parser.add_argument("--target-repository", required=True, help="Destination repository in owner/name form")
     parser.add_argument("--source-repository", default="mojtaba-arvin/github-repository-bootstrap")
     parser.add_argument("--source-sha", required=True, help="Full immutable Bootstrap source commit SHA")
-    parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[2])\n    parser.add_argument("--profile", choices=["standard-agent"], default="standard-agent")\n    parser.add_argument("--apply", action="store_true", help="Create a reviewed adoption pull request (requires adoption write support)")
     args = parser.parse_args()
     try:
         if not REPOSITORY_RE.fullmatch(args.target_repository):
