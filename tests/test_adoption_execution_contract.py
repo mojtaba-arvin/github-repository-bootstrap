@@ -54,7 +54,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "gateway_source": {
                 "repository": "mojtaba-arvin/github-agent-gateway",
                 "commit": "3" * 40,
-                "repository_id": 1485549376, "app_id": None, "visibility": "public", "version": "0.1.0-dev.9",
+                "repository_id": 1485549376, "app_id": 6081322, "visibility": "public", "version": "0.1.0-dev.9",
             },
             "profile": "standard-agent",
             "plan": self.plan,
@@ -149,6 +149,9 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "action": "create",
             "sha256": "c" * 64,
         }]
+        gateway["preserved_destination_paths"] = []
+        gateway["adopt_identical"] = []
+        gateway["conflicts"] = []
         gateway["source_verification"] = [{
             "path": ".github/agent-gateway.json",
             "status": "VERIFIED",
@@ -185,6 +188,10 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "action": "create",
             "sha256": "c" * 64,
         }]
+        gateway["preserved_destination_paths"] = []
+        gateway["adopt_identical"] = []
+        gateway["conflicts"] = []
+        gateway["gateway_child_validation"]["files"] = []
         gateway["source_verification"] = []
         gateway["destination_verification"] = []
         result = combine_composite_plan(bootstrap, gateway)
