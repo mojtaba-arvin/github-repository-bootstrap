@@ -174,8 +174,19 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("gh pr create", script_text)
         self.assertIn("git push --set-upstream origin", script_text)
         self.assertIn("NO_CHANGES", script_text)
+        self.assertIn("existing_initialization_pr", script_text)
+        self.assertIn("unexpected file changes", script_text)
         self.assertIn("GITHUB_RUN_ID", script_text)
         self.assertNotIn("--force", script_text)
+
+    def test_manifest_state_cli_accepts_the_current_template_manifest(self):
+        result = subprocess.run(
+            ["python", "scripts/github-repository-bootstrap/manifest_state.py", "validate"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_gateway_docs_separate_target_local_and_central_visibility(self):
         architecture = (ROOT / "docs/ecosystem-architecture.md").read_text(encoding="utf-8")
