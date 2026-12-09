@@ -81,4 +81,4 @@ See [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), [repository gove
 
 ## Template source status
 
-<badge>Template enabled</badge> The GitHub repository-template setting is enabled on this source repository (`is_template=true`). Use **Use this template** to create a new project. This setting is GitHub repository metadata; it is not an Organization capability and does not change the files copied to destinations.
+**Template enabled.** The GitHub repository-template setting is enabled on this source repository (`is_template=true`). Use **Use this template** to create a new project. This setting is GitHub repository metadata; it is not an Organization capability and does not change the files copied to destinations.
