@@ -1,0 +1,513 @@
+#!/usr/bin/env python3
+"""Create a reviewable, idempotent PR for a planned legacy repository adoption."""
+from __future__ import annotations
+
+import base64
+import copy
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+from adoption import (
+    ADOPTION_EXCLUDED_PATHS,
+    plan_adoption,
+    plan_agents_guidance,
+    select_adoption_manifest,
+)
+from template_update import (
+    SHA_RE,
+    api,
+    branch_content_matches_plan,
+    decode_blob,
+    decode_local_source_blob,
+    destination_head_is_current,
+    graphql,
+    graphql_commit,
+    graphql_open_issues,
+    graphql_open_pulls,
+    graphql_pull,
+    graphql_ref,
+    local_source_tree_map,
+    repository_snapshot,
+    resolve_commit,
+    tree_map,
+    validate_contract,
+    verify_source_checkout,
+)
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def source_bundle(source_repository: str, source_commit: str, source_root: Path, profile: str):
+    """Load and validate source contracts and selected files from the exact checkout commit."""
+    verify_source_checkout(source_root, source_repository, source_commit)
+    resolve_commit(source_repository, source_commit)
+    _tree_sha, entries = local_source_tree_map(source_root, source_commit)
+    cache: dict[str, bytes] = {}
+
+    def read_json(path: str) -> dict[str, Any]:
+        entry = entries.get(path)
+        if entry is None:
+            raise ValueError(f"required Bootstrap source contract file is missing: {path}")
+        try:
+            return json.loads(decode_local_source_blob(source_root, entry, cache))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Bootstrap source contract file is invalid JSON: {path}") from exc
+
+    manifest = read_json("bootstrap-manifest.json")
+    schema = read_json("bootstrap-manifest.schema.json")
+    matrix = read_json("component-compatibility.json")
+    matrix_schema = read_json("component-compatibility.schema.json")
+    validate_contract(manifest, schema, matrix, matrix_schema, source_repository)
+    selected = select_adoption_manifest(manifest, profile)
+
+    files: dict[str, bytes] = {}
+    modes: dict[str, str] = {}
+    for path, item in sorted(selected["desired_state"]["managed_paths"].items()):
+        if item.get("owner") != "bootstrap-managed":
+            continue
+        source_path = item.get("source_path", path)
+        entry = entries.get(source_path)
+        if entry is None:
+            continue
+        files[source_path] = decode_local_source_blob(source_root, entry, cache)
+        modes[source_path] = entry.get("mode", "")
+    return manifest, selected, schema, matrix, matrix_schema, files, modes
+
+
+def build_adopted_manifest(
+    *,
+    source_manifest: dict[str, Any],
+    selected_manifest: dict[str, Any],
+    schema: dict[str, Any],
+    matrix: dict[str, Any],
+    matrix_schema: dict[str, Any],
+    repository: str,
+    default_branch: str,
+    source_repository: str,
+    source_commit: str,
+    destination_base_sha: str,
+    applied_files: list[dict[str, Any]],
+    profile: str = "standard-agent",
+) -> dict[str, Any]:
+    """Create a destination-specific manifest without copying source-owner evidence."""
+    manifest = copy.deepcopy(source_manifest)
+    manifest["repository"] = repository
+    manifest["default_branch"] = default_branch
+    manifest["profile"] = profile
+    manifest["creation"] = {
+        "method": "adopted-existing-repository",
+        "adoption_profile": profile,
+    }
+    manifest["bootstrap"] = {}
+    # Gateway remains optional. The required Gateway component metadata stays
+    # in desired_state for compatibility validation, but no operator locator,
+    # trust context, or credentials are enabled by adoption.
+    manifest["gateway"] = {}
+    manifest["identity"] = {"trusted_actor_ids": []}
+    manifest["verification"] = {
+        "last_verified_at": None,
+        "state": "NOT_VERIFIED",
+        "evidence": {},
+    }
+    manifest["template_provenance"] = {
+        "used": True,
+        "status": "ADOPTED_EXISTING_REPOSITORY",
+        "source_repository": source_repository,
+        "source_commit": source_commit,
+        "destination_base_sha": destination_base_sha,
+    }
+    manifest["template_distribution"] = {
+        "source": "existing-repository-adoption",
+        "repository_template_setting": "NOT_APPLICABLE",
+        "copy_model": "reviewed adoption PR; destination Git history is preserved",
+    }
+    manifest["observed_state"] = {
+        "status": "NOT_OBSERVED",
+        "observed_at": None,
+        "repository": {},
+        "managed_paths": {},
+    }
+    manifest["applied_state"] = {
+        "status": "APPLIED",
+        "source_repository": source_repository,
+        "source_commit": source_commit,
+        "destination_base_sha": destination_base_sha,
+        "operations": [
+            {
+                "path": item["path"],
+                "action": item["action"],
+                "status": "applied",
+                "expected_sha256": sha256(item["content"]),
+            }
+            for item in sorted(applied_files, key=lambda value: value["path"])
+        ],
+    }
+    manifest["migration_state"] = {"history": []}
+
+    managed_paths: dict[str, dict[str, str]] = {}
+    for path, entry in sorted(selected_manifest["desired_state"]["managed_paths"].items()):
+        owner = entry.get("owner")
+        if owner == "bootstrap-managed":
+            managed_paths[path] = {
+                "owner": "bootstrap-managed",
+                "sha256": entry["sha256"],
+                "source_path": entry.get("source_path", path),
+            }
+        elif owner in ("repository-owned", "owner-managed"):
+            # Never carry a source-repository digest into the destination.
+            managed_paths[path] = {"owner": owner}
+    managed_paths["AGENTS.md"] = {"owner": "repository-owned"}
+    manifest["desired_state"] = {
+        "profile": profile,
+        "components": copy.deepcopy(source_manifest["desired_state"]["components"]),
+        "managed_paths": managed_paths,
+    }
+
+    validate_contract(manifest, schema, matrix, matrix_schema, repository)
+    return manifest
+
+
+def _open_adoption_issue(repository: str, source_commit: str, destination_sha: str, profile: str, paths: list[str]) -> int:
+    marker = f"bootstrap-adoption-source:{source_commit}:destination:{destination_sha}:profile:{profile}"
+    existing = graphql_open_issues(repository, marker)
+    if existing:
+        return int(existing[0]["number"])
+    snapshot = repository_snapshot(repository)
+    body = (
+        "This Issue tracks the one-time adoption of Bootstrap-managed capabilities.\n\n"
+        f"- Source repository: mojtaba-arvin/github-repository-bootstrap\n"
+        f"- Immutable Bootstrap source commit: `{source_commit}`\n"
+        f"- Destination base SHA: `{destination_sha}`\n"
+        f"- Adoption profile: `{profile}`\n"
+        f"- Proposed paths: {len(paths)}\n"
+        f"- Paths: " + ", ".join(f"`{path}`" for path in paths) + "\n\n"
+        f"Machine correlation marker: `{marker}`\n"
+        "The adoption is delivered only through a pull request. No default-branch write is performed."
+    )
+    result = graphql(
+        "mutation($input:CreateIssueInput!){createIssue(input:$input){issue{number url}}}",
+        {"input": {
+            "repositoryId": snapshot["id"],
+            "title": f"[Bootstrap adoption] Add shared baseline ({source_commit[:12]})",
+            "body": body,
+        }},
+    )
+    issue = (result.get("createIssue") or {}).get("issue") or {}
+    number = issue.get("number")
+    if type(number) is not int:
+        raise ValueError("GitHub GraphQL did not return the adoption tracking Issue number")
+    return number
+
+
+def create_adoption_pr(
+    repository: str,
+    source_repository: str,
+    source_commit: str,
+    source_root: Path,
+    profile: str = "standard-agent",
+) -> dict[str, Any]:
+    """Apply a safe adoption plan to one issue-linked branch and verify its PR."""
+    from adoption import inspect_adoption
+
+    preview = inspect_adoption(repository, source_repository, source_commit, source_root, profile)
+    if preview.get("status") != "READY":
+        return preview
+
+    source_manifest, selected_manifest, schema, matrix, matrix_schema, source_files, source_modes = source_bundle(
+        source_repository, source_commit, source_root, profile
+    )
+    target = repository_snapshot(repository)
+    default_ref = target.get("defaultBranchRef")
+    if not isinstance(default_ref, dict):
+        raise ValueError("destination default branch is unavailable")
+    target_default = default_ref.get("name")
+    target_base_sha = ((default_ref.get("target") or {}).get("oid"))
+    if target_default != preview.get("default_branch") or target_base_sha != preview.get("destination_base_sha"):
+        return {
+            "status": "STALE_DESTINATION",
+            "repository": repository,
+            "message": "Destination default branch moved after the adoption preview; rerun preview before applying.",
+        }
+    if not isinstance(target_base_sha, str) or not SHA_RE.fullmatch(target_base_sha):
+        raise ValueError("destination base SHA is invalid")
+
+    managed_paths = {
+        path for path, item in selected_manifest["desired_state"]["managed_paths"].items()
+        if item.get("owner") == "bootstrap-managed"
+    }
+    _target_tree_sha, target_tree = tree_map(
+        repository, target_base_sha, managed_paths | {"bootstrap-manifest.json", "AGENTS.md"}
+    )
+    if target_tree.get("bootstrap-manifest.json") is not None:
+        return {
+            "status": "STALE_DESTINATION",
+            "repository": repository,
+            "message": "A destination manifest appeared after preview; no adoption write was performed.",
+        }
+
+    destination_files: dict[str, bytes] = {}
+    destination_modes: dict[str, str] = {}
+    target_cache: dict[str, bytes] = {}
+    for path in sorted(managed_paths):
+        entry = target_tree.get(path)
+        if entry is None:
+            continue
+        mode = entry.get("mode", "")
+        destination_modes[path] = mode
+        if entry.get("type") != "blob" or mode not in ("100644", "100755"):
+            destination_files[path] = b""
+            continue
+        try:
+            destination_files[path] = decode_blob(repository, entry, target_cache)
+        except ValueError:
+            destination_files[path] = b""
+            destination_modes[path] = "UNREADABLE"
+
+    plan = plan_adoption(
+        repository=repository,
+        source_commit=source_commit,
+        destination_base_sha=target_base_sha,
+        source_manifest=selected_manifest,
+        source_files=source_files,
+        source_modes=source_modes,
+        destination_files=destination_files,
+        destination_modes=destination_modes,
+    )
+    if plan["status"] != "READY":
+        return plan
+
+    agents_entry = target_tree.get("AGENTS.md")
+    agents_mode = "100644"
+    agents_existing = None
+    if agents_entry is not None:
+        agents_mode = agents_entry.get("mode", "")
+        if agents_entry.get("type") != "blob" or agents_mode not in ("100644", "100755"):
+            return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": "AGENTS_NOT_REGULAR_FILE"}]}
+        try:
+            agents_existing = decode_blob(repository, agents_entry, target_cache)
+        except ValueError:
+            return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": "AGENTS_NOT_READABLE"}]}
+    agents_plan = plan_agents_guidance(agents_existing)
+    if agents_plan["status"] != "READY":
+        return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": agents_plan["reason"]}]}
+
+    applied_files: list[dict[str, Any]] = []
+    for operation in plan["operations"]:
+        source_path = operation["source_path"]
+        applied_files.append({
+            "path": operation["path"],
+            "content": source_files[source_path],
+            "mode": operation["mode"],
+            "action": "create",
+        })
+    if agents_plan["action"] != "noop":
+        applied_files.append({
+            "path": "AGENTS.md",
+            "content": agents_plan["content"],
+            "mode": agents_mode,
+            "action": "create" if agents_plan["action"] == "create" else "replace",
+        })
+
+    manifest = build_adopted_manifest(
+        source_manifest=source_manifest,
+        selected_manifest=selected_manifest,
+        schema=schema,
+        matrix=matrix,
+        matrix_schema=matrix_schema,
+        repository=repository,
+        default_branch=target_default,
+        source_repository=source_repository,
+        source_commit=source_commit,
+        destination_base_sha=target_base_sha,
+        applied_files=applied_files,
+        profile=profile,
+    )
+    manifest_bytes = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    files_to_write = list(applied_files) + [{
+        "path": "bootstrap-manifest.json",
+        "content": manifest_bytes,
+        "mode": "100644",
+        "action": "create",
+    }]
+    expected_files = {item["path"]: item["content"] for item in files_to_write}
+    changed_paths = sorted(expected_files)
+
+    latest_ref = graphql_ref(repository, f"refs/heads/{target_default}")
+    latest_sha = ((latest_ref or {}).get("target") or {}).get("oid")
+    if not destination_head_is_current(target_base_sha, latest_sha):
+        return {
+            "status": "STALE_DESTINATION",
+            "repository": repository,
+            "expected_base_sha": target_base_sha,
+            "actual_base_sha": latest_sha,
+            "message": "Destination default branch moved during adoption planning; no branch or PR was created.",
+        }
+
+    issue_number = _open_adoption_issue(repository, source_commit, target_base_sha, profile, changed_paths)
+    branch_name = f"chore/issue-{issue_number}-bootstrap-adoption-{source_commit[:12]}"
+    existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
+    head_sha = None
+
+    if existing_ref is not None:
+        head_sha = (existing_ref.get("target") or {}).get("oid")
+        if not isinstance(head_sha, str) or not SHA_RE.fullmatch(head_sha):
+            raise ValueError("existing adoption branch has no valid commit SHA")
+        existing_commit = graphql_commit(repository, head_sha)
+        parents = (existing_commit.get("parents") or {}).get("nodes", [])
+        parent_sha = parents[0].get("oid") if parents else None
+        if parent_sha != target_base_sha:
+            return {
+                "status": "STALE_DESTINATION",
+                "repository": repository,
+                "message": "Existing adoption branch has a different destination parent; it was not changed.",
+            }
+        _tree_sha, existing_tree = tree_map(repository, head_sha, set(changed_paths))
+        actual_files = {}
+        for path in changed_paths:
+            entry = existing_tree.get(path)
+            if entry is not None:
+                actual_files[path] = decode_blob(repository, entry, {})
+        if not branch_content_matches_plan(parent_sha, target_base_sha, expected_files, actual_files):
+            raise ValueError("existing adoption branch content differs from the deterministic adoption plan")
+        pulls = graphql_open_pulls(repository, branch_name, target_default)
+        for pull in pulls:
+            if pull.get("headRefName") != branch_name:
+                continue
+            if (
+                pull.get("headRefOid") != head_sha
+                or pull.get("baseRefName") != target_default
+                or f"Closes #{issue_number}" not in pull.get("body", "")
+            ):
+                raise ValueError("existing adoption PR does not match the verified branch and base")
+            verified = graphql_pull(repository, int(pull["number"]))
+            return {
+                "status": "EXISTING_PR",
+                "repository": repository,
+                "issue_number": issue_number,
+                "pull_request_number": verified["number"],
+                "pull_request_url": verified.get("url"),
+                "source_commit": source_commit,
+                "destination_base_sha": target_base_sha,
+                "head_sha": head_sha,
+                "verified_paths": changed_paths,
+            }
+    else:
+        base_commit = graphql_commit(repository, target_base_sha)
+        base_tree_sha = (base_commit.get("tree") or {}).get("oid")
+        if not isinstance(base_tree_sha, str) or not SHA_RE.fullmatch(base_tree_sha):
+            raise ValueError("destination commit has no valid tree SHA")
+        tree_entries = []
+        for item in files_to_write:
+            blob = api("POST", f"repos/{repository}/git/blobs", {
+                "content": base64.b64encode(item["content"]).decode("ascii"),
+                "encoding": "base64",
+            })
+            blob_sha = blob.get("sha")
+            if not isinstance(blob_sha, str) or not SHA_RE.fullmatch(blob_sha):
+                raise ValueError("GitHub did not return a valid adoption blob SHA")
+            tree_entries.append({
+                "path": item["path"],
+                "mode": item["mode"],
+                "type": "blob",
+                "sha": blob_sha,
+            })
+        new_tree = api("POST", f"repos/{repository}/git/trees", {
+            "base_tree": base_tree_sha,
+            "tree": tree_entries,
+        })
+        tree_sha = new_tree.get("sha")
+        if not isinstance(tree_sha, str) or not SHA_RE.fullmatch(tree_sha):
+            raise ValueError("GitHub did not return a valid adoption tree SHA")
+        new_commit = api("POST", f"repos/{repository}/git/commits", {
+            "message": f"chore(bootstrap): adopt baseline from {source_commit[:12]}",
+            "tree": tree_sha,
+            "parents": [target_base_sha],
+        })
+        head_sha = new_commit.get("sha")
+        if not isinstance(head_sha, str) or not SHA_RE.fullmatch(head_sha):
+            raise ValueError("GitHub did not return a valid adoption commit SHA")
+        latest_ref = graphql_ref(repository, f"refs/heads/{target_default}")
+        latest_sha = ((latest_ref or {}).get("target") or {}).get("oid")
+        if latest_sha != target_base_sha:
+            return {
+                "status": "STALE_DESTINATION",
+                "repository": repository,
+                "expected_base_sha": target_base_sha,
+                "actual_base_sha": latest_sha,
+                "message": "Destination default branch moved before adoption branch creation; no destination ref or PR was created.",
+            }
+        api("POST", f"repos/{repository}/git/refs", {
+            "ref": f"refs/heads/{branch_name}",
+            "sha": head_sha,
+        })
+
+    latest_ref = graphql_ref(repository, f"refs/heads/{target_default}")
+    latest_sha = ((latest_ref or {}).get("target") or {}).get("oid")
+    if latest_sha != target_base_sha:
+        return {
+            "status": "STALE_DESTINATION",
+            "repository": repository,
+            "expected_base_sha": target_base_sha,
+            "actual_base_sha": latest_sha,
+            "message": "Destination default branch moved before PR creation; adoption branch was left intact for inspection.",
+        }
+
+    pr_body = (
+        "## Summary\nPropose adoption of the Bootstrap standard-agent capabilities.\n\n"
+        f"- Source repository: {source_repository}\n"
+        f"- Immutable source commit: `{source_commit}`\n"
+        f"- Destination base SHA: `{target_base_sha}`\n"
+        f"- Adoption profile: `{profile}`\n"
+        "- Existing project-owned files and settings are preserved.\n"
+        "- Template-initialization-only workflows and owner administration scripts are excluded.\n"
+        "- The Task-v1 actor allowlist remains empty until the destination owner opts in through a separate reviewed change.\n"
+        "- No repository settings, secrets, rulesets, branch protections, collaborators, or App installations are changed.\n"
+        "- No default-branch write or automatic merge is performed.\n\n"
+        "Review the changed files and run the destination's required checks before merging.\n\n"
+        f"Closes #{issue_number}"
+    )
+    pr_result = graphql(
+        "mutation($input:CreatePullRequestInput!){createPullRequest(input:$input){pullRequest{number url headRefOid baseRefName}}}",
+        {"input": {
+            "repositoryId": repository_snapshot(repository)["id"],
+            "title": f"chore(bootstrap): adopt shared baseline ({source_commit[:12]})",
+            "headRefName": branch_name,
+            "baseRefName": target_default,
+            "body": pr_body,
+        }},
+    )
+    pull = (pr_result.get("createPullRequest") or {}).get("pullRequest") or {}
+    number = pull.get("number")
+    if type(number) is not int:
+        raise ValueError("adoption branch was created but GitHub did not return a pull request number")
+
+    verified_pr = graphql_pull(repository, number)
+    if verified_pr.get("headRefOid") != head_sha or verified_pr.get("baseRefName") != target_default:
+        raise ValueError("adoption pull request head or base changed before verification")
+    _verified_tree_sha, verified_tree = tree_map(repository, head_sha, set(changed_paths))
+    for path, expected in expected_files.items():
+        entry = verified_tree.get(path)
+        if entry is None:
+            raise ValueError(f"adoption PR read-back is missing {path}")
+        readback = decode_blob(repository, entry, {})
+        if sha256(readback) != sha256(expected):
+            raise ValueError(f"adoption PR read-back digest mismatch for {path}")
+
+    return {
+        "status": "PULL_REQUEST_CREATED",
+        "repository": repository,
+        "issue_number": issue_number,
+        "pull_request_number": number,
+        "pull_request_url": verified_pr.get("url"),
+        "source_repository": source_repository,
+        "source_commit": source_commit,
+        "destination_base_sha": target_base_sha,
+        "head_sha": head_sha,
+        "adoption_profile": profile,
+        "verified_paths": changed_paths,
+        "excluded_template_initialization_paths": sorted(ADOPTION_EXCLUDED_PATHS),
+    }
