@@ -160,7 +160,15 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("pull-requests: write", workflow)
         self.assertIn("actions/checkout@11d5960a326750d5838078e36cf38b85af677262", workflow)
         self.assertIn("actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065", workflow)
-        self.assertIn("github.event.repository.default_branch", workflow)
+        self.assertIn("ref: ${{ github.sha }}", workflow)
+        self.assertIn("current_default_sha", workflow)
+        validate_job = workflow.split("validate-preview:", 1)[1].split("create-pr:", 1)[0]
+        self.assertNotIn("issues: write", validate_job)
+        self.assertNotIn("pull-requests: write", validate_job)
+        create_job = workflow.split("create-pr:", 1)[1]
+        self.assertIn("contents: write", create_job)
+        self.assertIn("issues: write", create_job)
+        self.assertIn("pull-requests: write", create_job)
         self.assertIn("initialize_template.py", workflow)
         self.assertIn("initialize-template-ci.sh", workflow)
         self.assertNotIn("github-agent-gateway", workflow)
@@ -177,6 +185,9 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("existing_initialization_pr", script_text)
         self.assertIn("unexpected file changes", script_text)
         self.assertIn("GITHUB_RUN_ID", script_text)
+        self.assertIn("GITHUB_SHA", script_text)
+        self.assertIn("current_default_sha", script_text)
+        self.assertIn("gh pr edit", script_text)
         self.assertNotIn("--force", script_text)
 
     def test_manifest_state_cli_accepts_the_current_template_manifest(self):
