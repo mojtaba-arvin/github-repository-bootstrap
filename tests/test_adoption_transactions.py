@@ -295,6 +295,26 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         graphql_mock.assert_not_called()
         api_mock.assert_not_called()
 
+
+    def test_interrupted_branch_without_pr_is_reused_and_pr_created(self):
+        patches = self.patch_apply(existing=True)
+        patches[3] = patch("adoption_apply.tree_map", side_effect=[
+            ("e" * 40, {}),
+            ("e" * 40, self.verified_tree),
+            ("e" * 40, self.verified_tree),
+        ])
+        patches[9] = patch("adoption_apply.graphql_open_pulls", return_value=[])
+        with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12] as graphql_mock, patches[13] as api_mock, patches[14], patches[15]:
+            result = adoption_apply.create_adoption_pr(
+                self.repository, self.source_repository, self.source_sha, ROOT
+            )
+        self.assertEqual(result["status"], "PULL_REQUEST_CREATED")
+        self.assertEqual(tree_map_mock.call_count, 3)
+        api_mock.assert_not_called()
+        mutations = [call.args[0] for call in graphql_mock.call_args_list]
+        self.assertEqual(len(mutations), 1)
+        self.assertIn("createPullRequest", mutations[0])
+
     def test_exact_existing_branch_and_pr_are_reused_without_writes(self):
         patches = self.patch_apply(existing=True)
         with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as api_mock, patches[14], patches[15]:
