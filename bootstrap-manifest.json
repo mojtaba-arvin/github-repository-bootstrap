@@ -238,7 +238,7 @@
       },
       "policies/engineering-baseline/v1/engineering-policy.json": {
         "owner": "bootstrap-managed",
-        "sha256": "6c94299b2794ea4783505fda055eb32586d21d0a1b17a68878c4ddcddfe51cb8",
+        "sha256": "1c190e5a39b453bd3b4ad2ac62082ab5d6a56fa83d41046ac94f32beb234ad72",
         "source_path": "policies/engineering-baseline/v1/engineering-policy.json"
       },
       "policies/engineering-baseline/v1/engineering-policy.schema.json": {
