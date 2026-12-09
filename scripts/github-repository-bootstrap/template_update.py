@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import base64
 import copy
-import hashlib
+from hash_validation import HashValidationError, verified_sha256
 import json
 import re
 import subprocess
@@ -164,7 +164,7 @@ def valid_relative_path(value: str) -> bool:
 
 
 def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+    return verified_sha256(data)
 
 
 def destination_head_is_current(expected_sha: str, actual_sha: str | None) -> bool:
@@ -812,6 +812,9 @@ def main() -> int:
         result = create_update_pr(args.target_repository, args.source_repository, args.source_sha, args.source_root)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 3 if result.get("status") in ("BLOCKED", "STALE_DESTINATION") else 0
+    except HashValidationError as exc:
+        print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc)}, sort_keys=True))
+        return 4
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"TEMPLATE_UPDATE_ERROR: {exc}", file=sys.stderr)
         return 2
