@@ -35,7 +35,10 @@ def _external_sha256(data: bytes, runner: Callable = subprocess.run) -> str:
         raise HashValidationError("independent SHA-256 verifier could not execute") from exc
     if result.returncode != 0:
         raise HashValidationError("independent SHA-256 verifier failed")
-    fields = result.stdout.decode("ascii", errors="strict").split()
+    try:
+        fields = result.stdout.decode("ascii", errors="strict").split()
+    except UnicodeDecodeError as exc:
+        raise HashValidationError("independent SHA-256 verifier returned non-ASCII output") from exc
     if not fields or len(fields[0]) != 64:
         raise HashValidationError("independent SHA-256 verifier returned malformed output")
     digest = fields[0].lower()
