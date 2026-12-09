@@ -84,6 +84,17 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["destination_verification"][0]["status"], "VERIFIED_IDENTICAL")
         self.assertEqual(result["destination_verification"][0]["actual_sha256"], digest(self.content))
 
+    def test_identical_content_with_mode_only_drift_plans_a_mode_reconciliation(self):
+        result = self.plan(
+            destination_files={self.path: self.content},
+            destination_modes={self.path: "100755"},
+        )
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["operations"][0]["path"], self.path)
+        self.assertEqual(result["operations"][0]["mode"], "100644")
+        self.assertEqual(result["reconciliation_evidence"][0]["kind"], "MODE_ONLY_DRIFT")
+        self.assertEqual(result["summary"]["reconciled"], 1)
+
     def test_different_existing_file_blocks_all_operations(self):
         result = self.plan(
             destination_files={self.path: b"local custom skill"},
