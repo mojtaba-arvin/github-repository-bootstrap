@@ -336,10 +336,17 @@ def create_update_pr(repository: str, source_repository: str, source_commit: str
 
     destination_files: dict[str, bytes] = {}
     destination_modes: dict[str, str] = {}
-    paths_to_read = set(target_manifest["desired_state"]["managed_paths"])
+    paths_to_read = {
+        path for path, item in target_manifest["desired_state"]["managed_paths"].items()
+        if item.get("owner") == "bootstrap-managed"
+    }
     paths_to_read.update(
         path for path, item in source_manifest["desired_state"]["managed_paths"].items()
         if item.get("owner") == "bootstrap-managed"
+        and (
+            path not in target_manifest["desired_state"]["managed_paths"]
+            or target_manifest["desired_state"]["managed_paths"][path].get("owner") == "bootstrap-managed"
+        )
     )
     for path in paths_to_read:
         entry = target_tree.get(path)
@@ -432,8 +439,12 @@ def create_update_pr(repository: str, source_repository: str, source_commit: str
         for pull in pulls if isinstance(pulls, list) else []:
             if pull.get("head", {}).get("ref") != branch_name:
                 continue
-            if pull.get("head", {}).get("sha") != new_commit_sha or source_commit not in pull.get("body", ""):
-                raise ValueError("existing update PR does not match the verified branch and source revision")
+            if (
+                pull.get("head", {}).get("sha") != new_commit_sha
+                or pull.get("base", {}).get("ref") != target_default
+                or source_commit not in pull.get("body", "")
+            ):
+                raise ValueError("existing update PR does not match the verified branch, base, and source revision")
             return {
                 "status": "EXISTING_PR",
                 "repository": repository,
