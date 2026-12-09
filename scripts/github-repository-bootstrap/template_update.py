@@ -44,23 +44,91 @@ def api(method: str, endpoint: str, payload: dict | None = None):
 
 
 
+def safe_cli_diagnostic(stdout: str, stderr: str) -> str:
+    """Return bounded CLI diagnostics without echoing credentials or request data."""
+    try:
+        payload = json.loads(stdout) if stdout.strip() else {}
+    except json.JSONDecodeError:
+        payload = {}
+    errors = payload.get("errors") if isinstance(payload, dict) else None
+    if isinstance(errors, list) and errors:
+        detail = "; ".join(
+            str(item.get("message", "GraphQL error"))
+            for item in errors if isinstance(item, dict)
+        )
+    else:
+        detail = " ".join(part.strip() for part in (stderr, stdout) if part.strip())
+    detail = re.sub(r"(?i)(authorization\s*:\s*bearer\s+)\S+", r"\1[REDACTED]", detail)
+    detail = re.sub(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b", "[REDACTED]", detail)
+    detail = re.sub(r"(?i)\b(token|password|secret)(\s*[=:]\s*)[^\s,;]+", r"\1\2[REDACTED]", detail)
+    return detail[:1200] or "GitHub CLI returned no diagnostic"
+
+
 def graphql(query: str, variables: dict) -> dict:
     """Execute a bounded GitHub GraphQL operation through the authenticated CLI."""
     payload = json.dumps({"query": query, "variables": variables}, separators=(",", ":"))
     result = subprocess.run(["gh", "api", "graphql", "--input", "-"], input=payload, capture_output=True, text=True, check=False)
     if result.returncode:
-        raise GitHubAPIError("GitHub GraphQL request failed; no success is assumed")
+        detail = safe_cli_diagnostic(result.stdout, result.stderr)
+        raise GitHubAPIError(f"GitHub GraphQL request failed (exit {result.returncode}): {detail}")
     try:
         response = json.loads(result.stdout)
     except json.JSONDecodeError as exc:
         raise GitHubAPIError("GitHub GraphQL returned invalid JSON") from exc
     if response.get("errors"):
-        messages = "; ".join(str(item.get("message", "GraphQL error")) for item in response["errors"])
-        raise GitHubAPIError(f"GitHub GraphQL rejected the operation: {messages}")
+        detail = safe_cli_diagnostic(result.stdout, result.stderr)
+        raise GitHubAPIError(f"GitHub GraphQL rejected the operation: {detail}")
     data = response.get("data")
     if not isinstance(data, dict):
         raise GitHubAPIError("GitHub GraphQL response has no data object")
     return data
+
+
+def create_pull_request_rest(
+    repository: str,
+    *,
+    title: str,
+    body: str,
+    head: str,
+    base: str,
+) -> dict:
+    """Create a PR through the dedicated REST endpoint and validate its identity."""
+    if not valid_repository(repository):
+        raise ValueError("repository must use owner/name form")
+    payload = json.dumps(
+        {"title": title, "body": body, "head": head, "base": base},
+        separators=(",", ":"),
+    )
+    result = subprocess.run(
+        ["gh", "api", f"repos/{repository}/pulls", "--method", "POST", "--input", "-"],
+        input=payload,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode:
+        detail = safe_cli_diagnostic(result.stdout, result.stderr)
+        raise GitHubAPIError(
+            f"GitHub REST pull-request creation failed (exit {result.returncode}): {detail}"
+        )
+    try:
+        response = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise GitHubAPIError("GitHub REST pull-request creation returned invalid JSON") from exc
+    if not isinstance(response, dict):
+        raise GitHubAPIError("GitHub REST pull-request creation returned no object")
+    number = response.get("number")
+    html_url = response.get("html_url")
+    head_ref = (response.get("head") or {}).get("ref")
+    base_ref = (response.get("base") or {}).get("ref")
+    if (
+        type(number) is not int
+        or not isinstance(html_url, str)
+        or head_ref != head
+        or base_ref != base
+    ):
+        raise GitHubAPIError("GitHub REST pull-request response did not match the requested head/base")
+    return response
 
 
 def repository_snapshot(repository: str) -> dict:
@@ -760,7 +828,7 @@ def create_update_pr(
                 "status": "STALE_DESTINATION",
                 "repository": repository,
                 "expected_base_sha": target_base_sha,
-                "actual_base_sha": latest_target.get("sha"),
+                "actual_base_sha": latest_target_sha,
                 "message": "Destination default branch moved before branch creation; no destination ref or pull request was created.",
             }
         api("POST", f"repos/{repository}/git/refs", {
@@ -790,25 +858,21 @@ def create_update_pr(
         "Review the changed files and destination CI before merging.\n\n"
         f"Closes #{issue_number}"
     )
-    pr_result = graphql(
-        "mutation($input:CreatePullRequestInput!){createPullRequest(input:$input){pullRequest{number url headRefOid baseRefName}}}",
-        {"input": {
-            "repositoryId": repository_snapshot(repository)["id"],
-            "title": f"chore(template): update managed baseline ({source_commit[:12]})",
-            "headRefName": branch_name,
-            "baseRefName": target_default,
-            "body": pr_body,
-        }},
+    pr = create_pull_request_rest(
+        repository,
+        title=f"chore(template): update managed baseline ({source_commit[:12]})",
+        body=pr_body,
+        head=branch_name,
+        base=target_default,
     )
-    pr = (pr_result.get("createPullRequest") or {}).get("pullRequest") or {}
-    pr_number = pr.get("number")
-    if type(pr_number) is not int:
-        raise ValueError("update branch was created but GitHub did not return a pull request number")
+    pr_number = pr["number"]
 
     verified_pr = graphql_pull(repository, pr_number)
     if verified_pr.get("headRefOid") != new_commit_sha:
         raise ValueError("pull request head changed before verification")
-    verified_tree_sha, verified_tree = tree_map(repository, new_commit_sha)
+    verified_tree_sha, verified_tree = tree_map(
+        repository, new_commit_sha, {item["path"] for item in blobs_to_write}
+    )
     try:
         for item in blobs_to_write:
             entry = verified_tree.get(item["path"])
