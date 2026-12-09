@@ -313,7 +313,7 @@ def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple
     if gateway_source["commit"] != GATEWAY_CAPABILITIES_BASE_COMMIT:
         raise ValueError("Gateway capability migration base must be refreshed under a new migration ID before changing the pinned source")
     capability_base = read("migration-bases/gateway-capabilities-v2.md")
-    if sha256(capability_base, "migration-bases/gateway-capabilities-v1.md") != GATEWAY_CAPABILITIES_BASE_SHA256:
+    if sha256(capability_base, "migration-bases/gateway-capabilities-v2.md") != GATEWAY_CAPABILITIES_BASE_SHA256:
         raise ValueError("pinned Gateway capability migration base digest mismatch")
     return gateway_source, capability_base
 
