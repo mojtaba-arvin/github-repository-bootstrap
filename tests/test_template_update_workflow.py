@@ -57,6 +57,8 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
         self.assertIn("--source-root \"$source_dir\"", workflow)
         self.assertIn('parser.add_argument(\n        "--source-root"', updater)
         self.assertIn("verify_source_checkout", updater)
+        policy = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
+        self.assertIn(".github/workflows/template-update.yml", policy)
 
     def test_local_make_target_remains_available_as_maintainer_fallback(self):
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
