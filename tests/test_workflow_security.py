@@ -39,6 +39,11 @@ class WorkflowSecurityTests(unittest.TestCase):
         self.assertNotIn("issues: write", content)
         self.assertNotIn("id-token: write", content)
 
+    def test_task_workflow_does_not_receive_repository_secrets(self):
+        content = (ROOT / ".github/workflows/agent-task.yml").read_text(encoding="utf-8")
+        self.assertNotIn("secrets.", content)
+        self.assertNotIn("pull_request_target", content)
+
     def test_only_initialization_write_job_has_repository_write_permissions(self):
         content = (ROOT / ".github/workflows/initialize-template.yml").read_text(encoding="utf-8")
         self.assertEqual(content.count("contents: write"), 1)
