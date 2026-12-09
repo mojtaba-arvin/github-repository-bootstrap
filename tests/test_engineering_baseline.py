@@ -68,7 +68,7 @@ class EngineeringBaselinePackageTests(unittest.TestCase):
         self.assertIn("## False-blocker audit and dependency hygiene", self.issue_policy)
         self.assertIn("## Preserve history and verify mutations", self.issue_policy)
         self.assertIn("private Skill", self.issue_policy)
-        self.assertIn("never create an Issue merely to request access", self.issue_policy.lower())
+        self.assertIn("never create an issue merely to request access", self.issue_policy.lower())
 
     def test_issue_lifecycle_policy_is_included_in_the_bootstrap_managed_set(self):
         manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
