@@ -105,7 +105,7 @@ class AdoptionPlanTests(unittest.TestCase):
             "schema_version": 2,
             "repository": "mojtaba-arvin/github-repository-bootstrap",
             "desired_state": {"managed_paths": {
-                path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(source)}
+                path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(source), "reconciliation": {"version": 1, "migration_id": "gateway-capabilities-v1", "base_source_path": "migration-bases/gateway-capabilities-v1.md", "base_sha256": digest(base)}}
             }},
         }
         result = plan_adoption(
@@ -431,7 +431,7 @@ class ManifestMigrationPreviewTests(unittest.TestCase):
         current["repository"] = self.repository
         current["default_branch"] = "trunk"
         result = self.run_preview(current, self.policy)
-        self.assertEqual(result["status"], "ALREADY_CURRENT")
+        self.assertEqual(result["status"], "ALREADY_ADOPTED")
 
 
 if __name__ == "__main__":
