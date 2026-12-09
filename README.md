@@ -61,6 +61,8 @@ A generated repository is a starting point, not a claim that its settings, CI, o
 
 ## Shared public Agent Skills
 
+The current Skills are undergoing a pre-adoption architecture redesign. See the [accepted redesign decision and audit plan](docs/architecture/agent-skills-architecture-redesign.md) and [tracking Issue #138](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/138). The current Skill catalog remains the implementation in effect until reviewed redesign changes are merged.
+
 This repository also maintains the canonical public Agent Skills for reusable GitHub operation routing, engineering standards, and engineering evidence. The destination `AGENTS.md` points agents to the [public Skill catalog](skills/README.md), which defines conditional invocation and immutable snapshot selection. These files are versioned together at a full Bootstrap commit SHA and digest-checked as Bootstrap-managed paths; a consumer adopts a new snapshot only through an explicit, reviewed update PR.
 
 The Skills define portable contracts; target repositories retain their own governance and stronger controls. Gateway-specific privileged-operation procedures remain owned by the [GitHub Agent Gateway](https://github.com/mojtaba-arvin/github-agent-gateway).
