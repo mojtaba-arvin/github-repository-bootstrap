@@ -58,6 +58,27 @@ Task-v1 installation and central Gateway availability are independent. Never inf
 - Never request PATs, App private keys, installation tokens, or secret values from the user.
 - Owner-run commands are exceptional: reserve them for genuine owner-local actions or an explicitly authorized fallback. Explain why the connected integration and Gateway cannot perform the operation; do not leave agent-owned preparation unfinished.
 
+## Shared Bootstrap template updates
+
+When the target repository contains an enabled `.github/workflows/template-update.yml` installed by GitHub Repository Bootstrap, agents MUST use the configured central Gateway to run a shared baseline update. Do not ask the user to clone Bootstrap or run its Make target.
+
+1. Complete the Gateway privacy preflight for the exact target. A public Gateway Inbox may receive only positively verified public target identifiers and metadata; use the operator's private Gateway for private targets.
+2. Verify that the exact target is installed in the configured Gateway App and that GH-001 `workflow.dispatch` and GH-002 `workflow.run.get` are available.
+3. Resolve the target default branch and a full lowercase 40-character Bootstrap source commit SHA. Do not dispatch a branch or tag as `source_sha`.
+4. Submit one Gateway request with:
+   - `operation: "workflow.dispatch"`
+   - `target.repository: "OWNER/REPOSITORY"`
+   - `params.workflow: "template-update.yml"`
+   - `params.ref: "<target default branch>"`
+   - `params.inputs.source_sha: "<full immutable Bootstrap SHA>"`
+   - `params.request_id_input: "gateway_request_id"`
+5. Wait for the correlated run ID returned by GH-001, then use GH-002 `workflow.run.get` until the run is terminal. Do not treat dispatch acceptance or a queued/running result as success.
+6. On success, verify the destination tracking Issue and PR, exact PR head, changed paths, and destination checks. The workflow must never write the default branch or merge the PR.
+
+The target workflow checks out the exact Bootstrap source commit and runs the canonical updater with a verified local source root. Its target-scoped `GITHUB_TOKEN` performs destination-only operations; it does not need access to the Bootstrap repository. The updater remains the single source of truth for ownership, digest, compatibility, conflict, idempotency, and PR read-back behavior.
+
+The local `make template-update` route is an optional maintainer/developer fallback only when a local Bootstrap checkout is intentionally available. It is not the normal agent route.
+
 ## Verification
 
 A successful API response is not completion. Read the target state back and verify the resulting resource.

@@ -273,6 +273,87 @@ def resolve_commit(repository: str, commit_sha: str) -> dict:
     return commit
 
 
+
+
+
+def run_source_git(root: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+    result = subprocess.run(
+        ["git", "-C", str(root), *args],
+        capture_output=True,
+        text=False,
+        check=False,
+    )
+    if check and result.returncode:
+        raise ValueError(f"Bootstrap source checkout git command failed: {args[0]}")
+    return result
+
+
+def verify_source_checkout(root: Path, source_repository: str, source_commit: str) -> Path:
+    if not SHA_RE.fullmatch(source_commit):
+        raise ValueError("source revision must be an immutable full commit SHA")
+    root = root.resolve()
+    top_level = run_source_git(root, "rev-parse", "--show-toplevel").stdout.decode().strip()
+    if Path(top_level).resolve() != root:
+        raise ValueError("source root must be the root of a Git checkout")
+    head = run_source_git(root, "rev-parse", "HEAD").stdout.decode().strip()
+    if head != source_commit:
+        raise ValueError("source checkout HEAD does not match the requested immutable source SHA")
+    origin = run_source_git(root, "remote", "get-url", "origin").stdout.decode().strip()
+    normalized_origin = origin.rstrip("/").removesuffix(".git")
+    normalized_origin = normalized_origin.replace("git@github.com:", "https://github.com/")
+    normalized_origin = normalized_origin.replace("ssh://git@github.com/", "https://github.com/")
+    expected_origin = f"https://github.com/{source_repository}"
+    if normalized_origin.lower() != expected_origin.lower():
+        raise ValueError("source checkout origin does not match the configured Bootstrap repository")
+    default_ref = run_source_git(root, "symbolic-ref", "refs/remotes/origin/HEAD").stdout.decode().strip()
+    ancestry = run_source_git(root, "merge-base", "--is-ancestor", source_commit, default_ref, check=False)
+    if ancestry.returncode != 0:
+        raise ValueError("source commit is not verified as an ancestor of the Bootstrap default branch")
+    return root
+
+
+def local_source_tree_map(root: Path, commit_sha: str) -> tuple[str, dict[str, dict]]:
+    tree_result = run_source_git(root, "rev-parse", f"{commit_sha}^{{tree}}")
+    tree_sha = tree_result.stdout.decode().strip()
+    if not SHA_RE.fullmatch(tree_sha):
+        raise ValueError("local Bootstrap source commit has no valid root tree")
+    listing = run_source_git(root, "ls-tree", "-r", "-z", "--full-tree", commit_sha).stdout
+    entries: dict[str, dict] = {}
+    for record in listing.split(b"\0"):
+        if not record:
+            continue
+        try:
+            metadata, raw_path = record.split(b"\t", 1)
+            mode, kind, object_sha = metadata.decode("ascii").split(" ")
+            path = raw_path.decode("utf-8")
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise ValueError("Bootstrap source tree contains an unsupported path entry") from exc
+        entries[path] = {"path": path, "mode": mode, "type": kind, "sha": object_sha}
+    return tree_sha, entries
+
+
+def decode_local_source_blob(root: Path, entry: dict, cache: dict[str, bytes]) -> bytes:
+    if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
+        raise ValueError("managed Bootstrap source entry is not a regular Git blob")
+    blob_sha = entry.get("sha")
+    if not isinstance(blob_sha, str) or not SHA_RE.fullmatch(blob_sha):
+        raise ValueError("local Bootstrap source tree returned an invalid blob SHA")
+    if blob_sha not in cache:
+        result = run_source_git(root, "cat-file", "blob", blob_sha)
+        cache[blob_sha] = result.stdout
+    return cache[blob_sha]
+
+
+def load_local_source_json(root: Path, entries: dict[str, dict], path: str, cache: dict[str, bytes]) -> dict:
+    entry = entries.get(path)
+    if entry is None:
+        raise ValueError(f"required Bootstrap source contract file is missing: {path}")
+    try:
+        return json.loads(decode_local_source_blob(root, entry, cache))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"required Bootstrap source contract file is invalid JSON: {path}") from exc
+
+
 def open_update_issue(repository: str, source_commit: str, files: list[str]) -> int:
     marker = f"template-update-source:{source_commit}"
     query = quote(f"repo:{repository} is:issue is:open \"{marker}\"", safe="")
@@ -299,20 +380,37 @@ def open_update_issue(repository: str, source_commit: str, files: list[str]) -> 
     return number
 
 
-def create_update_pr(repository: str, source_repository: str, source_commit: str) -> dict:
+def create_update_pr(
+    repository: str,
+    source_repository: str,
+    source_commit: str,
+    source_root: Path | None = None,
+) -> dict:
     if not valid_repository(repository) or not valid_repository(source_repository):
         raise ValueError("repositories must use owner/name form")
     if repository.lower() == source_repository.lower():
         raise ValueError("the template source repository cannot be its own update destination")
-    resolve_commit(source_repository, source_commit)
 
-    source_meta = api("GET", f"repos/{source_repository}")
-    source_default = source_meta.get("default_branch")
-    if not isinstance(source_default, str):
-        raise ValueError("source repository has no default branch")
-    comparison = api("GET", f"repos/{source_repository}/compare/{source_commit}...{quote(source_default, safe='')}")
-    if comparison.get("status") not in ("ahead", "identical"):
-        raise ValueError("source commit is not an ancestor of the source default branch")
+    if source_root is None:
+        resolve_commit(source_repository, source_commit)
+        source_meta = api("GET", f"repos/{source_repository}")
+        source_default = source_meta.get("default_branch")
+        if not isinstance(source_default, str):
+            raise ValueError("source repository has no default branch")
+        comparison = api("GET", f"repos/{source_repository}/compare/{source_commit}...{quote(source_default, safe='')}")
+        if comparison.get("status") not in ("ahead", "identical"):
+            raise ValueError("source commit is not an ancestor of the source default branch")
+        source_tree_sha, source_tree = tree_map(source_repository, source_commit)
+        source_cache: dict[str, bytes] = {}
+        source_json = lambda path: load_json_blob(source_repository, source_tree, path, source_cache)
+        source_bytes = lambda entry, _path: decode_blob(source_repository, entry, source_cache)
+    else:
+        source_root = verify_source_checkout(Path(source_root), source_repository, source_commit)
+        source_meta = {"html_url": f"https://github.com/{source_repository}"}
+        source_tree_sha, source_tree = local_source_tree_map(source_root, source_commit)
+        source_cache = {}
+        source_json = lambda path: load_local_source_json(source_root, source_tree, path, source_cache)
+        source_bytes = lambda entry, _path: decode_local_source_blob(source_root, entry, source_cache)
 
     target_meta = api("GET", f"repos/{repository}")
     if target_meta.get("archived") or target_meta.get("disabled"):
@@ -325,14 +423,12 @@ def create_update_pr(repository: str, source_repository: str, source_commit: str
     if not isinstance(target_base_sha, str) or not SHA_RE.fullmatch(target_base_sha):
         raise ValueError("destination default branch did not resolve to an immutable SHA")
 
-    source_tree_sha, source_tree = tree_map(source_repository, source_commit)
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha)
-    source_cache: dict[str, bytes] = {}
     target_cache: dict[str, bytes] = {}
-    source_manifest = load_json_blob(source_repository, source_tree, "bootstrap-manifest.json", source_cache)
-    source_schema = load_json_blob(source_repository, source_tree, "bootstrap-manifest.schema.json", source_cache)
-    source_matrix = load_json_blob(source_repository, source_tree, "component-compatibility.json", source_cache)
-    matrix_schema = load_json_blob(source_repository, source_tree, "component-compatibility.schema.json", source_cache)
+    source_manifest = source_json("bootstrap-manifest.json")
+    source_schema = source_json("bootstrap-manifest.schema.json")
+    source_matrix = source_json("component-compatibility.json")
+    matrix_schema = source_json("component-compatibility.schema.json")
     validate_contract(source_manifest, source_schema, source_matrix, matrix_schema, source_repository)
 
     target_manifest = load_json_blob(repository, target_tree, "bootstrap-manifest.json", target_cache)
@@ -349,7 +445,7 @@ def create_update_pr(repository: str, source_repository: str, source_commit: str
         tree_entry = source_tree.get(source_path)
         if tree_entry is None:
             continue
-        source_files[source_path] = decode_blob(source_repository, tree_entry, source_cache)
+        source_files[source_path] = source_bytes(tree_entry, source_path)
         source_modes[source_path] = tree_entry.get("mode", "")
 
     destination_files: dict[str, bytes] = {}
@@ -569,6 +665,11 @@ def main() -> int:
     parser.add_argument("--target-repository", required=True, help="Destination repository in owner/name form")
     parser.add_argument("--source-repository", default=SOURCE_REPOSITORY)
     parser.add_argument("--source-sha", required=True, help="Full immutable Bootstrap source commit SHA")
+    parser.add_argument(
+        "--source-root",
+        type=Path,
+        help="Verified local Bootstrap Git checkout at source-sha (avoids cross-repository API reads)",
+    )
     args = parser.parse_args()
     try:
         if not valid_repository(args.target_repository) or not valid_repository(args.source_repository):
@@ -576,7 +677,7 @@ def main() -> int:
         auth = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, check=False)
         if auth.returncode:
             raise ValueError("GitHub CLI is not authenticated")
-        result = create_update_pr(args.target_repository, args.source_repository, args.source_sha)
+        result = create_update_pr(args.target_repository, args.source_repository, args.source_sha, args.source_root)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 3 if result.get("status") in ("BLOCKED", "STALE_DESTINATION") else 0
     except (OSError, ValueError, KeyError, TypeError) as exc:
