@@ -690,7 +690,9 @@ def inspect_adoption(
                 "base_sha256": reconciliation.get("base_sha256"),
             }
 
-    target_paths = set(source_paths) | package_paths | set(GATEWAY_CHILD_PATHS) | {"bootstrap-manifest.json", "AGENTS.md"}
+    target_paths = set(source_paths) | package_paths | {"bootstrap-manifest.json", "AGENTS.md"}
+    if gateway_required:
+        target_paths |= set(GATEWAY_CHILD_PATHS)
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_paths)
     target_cache: dict[str, bytes] = {}
     target_manifest_entry = target_tree.get("bootstrap-manifest.json")
