@@ -104,10 +104,11 @@ def select_adoption_manifest(source_manifest: dict[str, Any], profile: str = "st
     return selected
 
 
-def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | None = None) -> dict[str, Any]:
+def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | None = None, include_gateway_pointer: bool = True) -> dict[str, Any]:
     """Plan a compact, lossless AGENTS pointer migration with a hard length ceiling."""
+    guidance = AGENTS_GUIDANCE if include_gateway_pointer else "\n\n## Agent capabilities\n- Skill catalog: `.agents/skills/README.md` (discover and load relevant Skills)."
     if existing is None:
-        updated = (AGENTS_GUIDANCE + "\n").encode("utf-8")
+        updated = (guidance + "\n").encode("utf-8")
         actual_chars = len(updated.decode("utf-8"))
         if actual_chars > MAX_AGENTS_CHARS:
             return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_LENGTH_LIMIT_EXCEEDED",
@@ -127,7 +128,7 @@ def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | No
         if not (has_start and has_end and AGENTS_GUIDANCE in text):
             return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_MARKER_CONFLICT"}
 
-    if gateway_routing_block is not None:
+    if include_gateway_pointer and gateway_routing_block is not None:
         if not isinstance(gateway_routing_block, str) or not gateway_routing_block.strip():
             return {"status": "BLOCKED", "action": "conflict", "reason": "GATEWAY_ROUTING_BLOCK_INVALID"}
         managed = GATEWAY_ROUTING_START + "\n" + gateway_routing_block + "\n" + GATEWAY_ROUTING_END
@@ -139,25 +140,25 @@ def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | No
             action = "replace"
         elif GATEWAY_ROUTING_START in text or GATEWAY_ROUTING_END in text or "## Required operation routing" in text:
             return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_GATEWAY_ROUTING_BOUNDARY_UNSAFE"}
-    elif GATEWAY_ROUTING_START in text or GATEWAY_ROUTING_END in text:
+    elif include_gateway_pointer and (GATEWAY_ROUTING_START in text or GATEWAY_ROUTING_END in text):
         return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_GATEWAY_ROUTING_MARKER_UNVERIFIED"}
 
-    if gateway_routing_block is not None and LEGACY_GATEWAY_POINTER_LINE in text:
+    if include_gateway_pointer and gateway_routing_block is not None and LEGACY_GATEWAY_POINTER_LINE in text:
         text = text.replace(LEGACY_GATEWAY_POINTER_LINE, COMPACT_GATEWAY_POINTER_LINE)
         action = "replace"
 
     catalog_present = ".agents/skills/README.md" in text or ".agents/skills/" in text
-    gateway_present = ".github/agent-capabilities.md" in text
+    gateway_present = (not include_gateway_pointer) or ".github/agent-capabilities.md" in text
     if has_start and has_end and AGENTS_GUIDANCE in text:
         catalog_present = True
 
     if not catalog_present and not gateway_present:
         if text:
             separator = "" if text.endswith("\n") else "\n"
-            updated_text = text + separator + "\n" + AGENTS_GUIDANCE + "\n"
+            updated_text = text + separator + "\n" + guidance + "\n"
             action = "append" if action == "noop" else action
         else:
-            updated_text = AGENTS_GUIDANCE + "\n"
+            updated_text = guidance + "\n"
             action = "create"
     elif catalog_present and not gateway_present:
         updated_text = text + ("" if text.endswith("\n") else "\n") + GATEWAY_AGENTS_POINTER + "\n"
