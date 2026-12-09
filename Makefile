@@ -1,4 +1,4 @@
-.PHONY: test manifest-validate manifest-migrate template-update template-adopt
+.PHONY: test manifest-validate manifest-migrate template-update template-adopt template-migrate
 
 test:
 	python3 -m unittest discover -s tests -v
@@ -23,3 +23,9 @@ template-adopt:
 	@test -n "$(TARGET_REPOSITORY)" || (echo "Set TARGET_REPOSITORY=OWNER/REPOSITORY" >&2; exit 2)
 	@test -n "$(SOURCE_SHA)" || (echo "Set SOURCE_SHA to a full immutable Bootstrap commit SHA" >&2; exit 2)
 	python3 scripts/github-repository-bootstrap/adoption.py --target-repository "$(TARGET_REPOSITORY)" --source-sha "$(SOURCE_SHA)" --profile "$(PROFILE)" $(if $(filter true,$(APPLY)),--apply,)
+
+# Explicit remote PR migration for an existing consumer manifest v1.
+template-migrate:
+	@test -n "$(TARGET_REPOSITORY)" || (echo "Set TARGET_REPOSITORY=OWNER/REPOSITORY" >&2; exit 2)
+	@test -n "$(SOURCE_SHA)" || (echo "Set SOURCE_SHA to a full immutable Bootstrap commit SHA" >&2; exit 2)
+	python3 scripts/github-repository-bootstrap/adoption.py --migrate --target-repository "$(TARGET_REPOSITORY)" --source-sha "$(SOURCE_SHA)" $(if $(filter true,$(APPLY)),--apply,)

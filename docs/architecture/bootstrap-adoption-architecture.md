@@ -99,7 +99,7 @@ Because a legacy destination does not yet contain the consumer update workflow, 
 
 ### Migration
 
-Manifest migration remains the responsibility of the existing ordered schema migration registry and compatibility contract. Adoption must not create an alternate schema versioning system. Partial Bootstrap snapshots that cannot be mapped unambiguously to the current ownership model require an explicit migration or fail closed; unknown future schemas are never downgraded.
+Manifest migration remains the responsibility of the existing ordered schema migration registry and compatibility contract. The supported v1-to-v2 remote migration is previewable and, when explicitly applied, creates an issue-linked PR that changes only bootstrap-manifest.json. It validates the legacy schema, destination identity, current component compatibility, and the trusted-actor allowlist against the existing agent policy; missing or inconsistent policy state fails closed. It clears old verification evidence because a schema migration is not fresh proof about the destination. After merge, the existing template-update workflow is used. Adoption must not create an alternate schema versioning system. Partial Bootstrap snapshots that cannot be mapped unambiguously to the current ownership model require an explicit migration or fail closed; unknown future schemas are never downgraded.
 
 ## Security and independence
 

@@ -5,6 +5,7 @@ import hashlib
 import json
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +22,7 @@ from adoption import (
     valid_relative_path,
 )  # noqa: E402
 from adoption_apply import build_adopted_manifest  # noqa: E402
+from adoption_migrate import prepare_manifest_migration  # noqa: E402
 
 
 def digest(value: bytes) -> str:
@@ -242,6 +244,115 @@ class AdoptionProfileTests(unittest.TestCase):
             self.assertEqual(result["desired_state"]["managed_paths"][path], {"owner": "repository-owned"})
         self.assertEqual(result["applied_state"]["operations"][0]["path"], "AGENTS.md")
         self.assertEqual(result["applied_state"]["operations"][0]["status"], "applied")
+
+
+
+class ManifestMigrationPreviewTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.repository = "example/legacy-project"
+        self.source_repository = "mojtaba-arvin/github-repository-bootstrap"
+        self.source_sha = "a" * 40
+        self.base_sha = "b" * 40
+        self.source_paths = (
+            "bootstrap-manifest.schema.json",
+            "bootstrap-manifest-v1.schema.json",
+            "component-compatibility.json",
+            "component-compatibility.schema.json",
+        )
+        self.source_bytes = {
+            path: (self.root / path).read_bytes()
+            for path in self.source_paths
+        }
+        self.policy = json.loads((self.root / ".github/agent-policy.json").read_text(encoding="utf-8"))
+
+    def run_preview(self, manifest, policy=None):
+        source_tree = {path: {"path": path} for path in self.source_paths}
+        destination_tree = {}
+        destination_bytes = {}
+        if manifest is not None:
+            destination_tree["bootstrap-manifest.json"] = {
+                "path": "bootstrap-manifest.json", "type": "blob", "mode": "100644"
+            }
+            destination_bytes["bootstrap-manifest.json"] = (
+                json.dumps(manifest, sort_keys=True).encode("utf-8")
+            )
+        if policy is not None:
+            destination_tree[".github/agent-policy.json"] = {
+                "path": ".github/agent-policy.json", "type": "blob", "mode": "100644"
+            }
+            destination_bytes[".github/agent-policy.json"] = (
+                json.dumps(policy, sort_keys=True).encode("utf-8")
+            )
+
+        with (
+            patch("adoption_migrate.verify_source_checkout"),
+            patch("adoption_migrate.resolve_commit"),
+            patch("adoption_migrate.local_source_tree_map", return_value=("c" * 40, source_tree)),
+            patch(
+                "adoption_migrate.decode_local_source_blob",
+                side_effect=lambda root, entry, cache: self.source_bytes[entry["path"]],
+            ),
+            patch(
+                "adoption_migrate.repository_snapshot",
+                return_value={
+                    "id": "R_legacy",
+                    "isArchived": False,
+                    "isDisabled": False,
+                    "defaultBranchRef": {"name": "trunk", "target": {"oid": self.base_sha}},
+                },
+            ),
+            patch("adoption_migrate.tree_map", return_value=("d" * 40, destination_tree)),
+            patch(
+                "adoption_migrate.decode_blob",
+                side_effect=lambda repo, entry, cache: destination_bytes[entry["path"]],
+            ),
+        ):
+            return prepare_manifest_migration(
+                self.repository, self.source_repository, self.source_sha, self.root
+            )
+
+    def test_v1_preview_proposes_only_manifest_migration_and_resets_evidence(self):
+        legacy = json.loads(
+            (self.root / "tests/fixtures/bootstrap-manifest-v1.json").read_text(encoding="utf-8")
+        )
+        legacy["repository"] = self.repository
+        result = self.run_preview(legacy, self.policy)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["from_version"], 1)
+        self.assertEqual(result["to_version"], 2)
+        self.assertEqual(result["changed_paths"], ["bootstrap-manifest.json"])
+        migrated = json.loads(result["manifest_bytes"])
+        self.assertEqual(migrated["repository"], self.repository)
+        self.assertEqual(migrated["default_branch"], "trunk")
+        self.assertEqual(migrated["verification"]["state"], "NOT_VERIFIED")
+        self.assertEqual(migrated["verification"]["evidence"], {})
+        self.assertEqual(migrated["migration_state"]["history"][0]["id"], "manifest-v1-to-v2")
+
+    def test_v1_policy_allowlist_mismatch_fails_closed(self):
+        legacy = json.loads(
+            (self.root / "tests/fixtures/bootstrap-manifest-v1.json").read_text(encoding="utf-8")
+        )
+        legacy["repository"] = self.repository
+        policy = dict(self.policy)
+        policy["trusted_actor_ids"] = ["123456"]
+        result = self.run_preview(legacy, policy)
+        self.assertEqual(result["status"], "BLOCKED_POLICY_MISMATCH")
+
+    def test_missing_manifest_routes_to_adoption(self):
+        result = self.run_preview(None)
+        self.assertEqual(result["status"], "NOT_REQUIRED")
+
+    def test_future_manifest_schema_is_not_downgraded(self):
+        result = self.run_preview({"schema_version": 3, "repository": self.repository})
+        self.assertEqual(result["status"], "BLOCKED_UNSUPPORTED_SCHEMA")
+
+    def test_current_v2_manifest_routes_to_existing_sync(self):
+        current = json.loads((self.root / "bootstrap-manifest.json").read_text(encoding="utf-8"))
+        current["repository"] = self.repository
+        current["default_branch"] = "trunk"
+        result = self.run_preview(current, self.policy)
+        self.assertEqual(result["status"], "ALREADY_CURRENT")
 
 
 if __name__ == "__main__":
