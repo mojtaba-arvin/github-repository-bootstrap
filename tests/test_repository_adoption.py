@@ -19,10 +19,7 @@ def digest(value: bytes) -> str:
 class AdoptionPlanTests(unittest.TestCase):
     def setUp(self):
         self.path = ".agents/skills/example/SKILL.md"
-        self.content = b"---
-name: example
----
-"
+        self.content = b"---\nname: example\n---\n"
         self.manifest = {
             "schema_version": 2,
             "repository": "mojtaba-arvin/github-repository-bootstrap",
