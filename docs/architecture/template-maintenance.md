@@ -14,13 +14,13 @@ The engineering goal is that many independent repositories can adopt the templat
 
 A template is copied once, but its shared baseline can become stale. A one-time initializer is not enough for long-term maintenance. At the same time, a central fleet manager would introduce operational dependencies and complexity that are not required to solve the actual problem.
 
-The repository has Gateway-backed initialization, manifest schema v2, explicit path ownership, immutable observation, deterministic audit/plan, and local create-only materialization. The shared baseline updater now implements the missing reviewable update path without adding a hosted service. Versioned public engineering policies—including the Issue Lifecycle Policy—are maintained here as canonical Bootstrap-managed artifacts. Downstream modernization/orchestration procedures consume these public contracts and must not fork their maintenance logic.
+The repository has Gateway-backed initialization, manifest schema v2, explicit path ownership, immutable observation, deterministic audit/plan, and local create-only materialization. The shared baseline updater now implements the missing reviewable update path without adding a hosted service. Versioned public engineering policies—including the Issue Lifecycle Policy—and reusable Agent Skills are maintained here as canonical Bootstrap-managed artifacts. Downstream orchestration procedures consume these public contracts and must not fork their maintenance logic.
 
 ## Boundaries and responsibilities
 
 | Part | Responsibility | Explicit boundary |
 |---|---|---|
-| Repository Bootstrap | Template files, initialization, manifest, ownership, compatibility, audit, update planning, and proposing shared changes | Does not own application behavior, project files, or destination administration |
+| Repository Bootstrap | Template files, initialization, manifest, ownership, compatibility, public policy and Agent Skill sources, audit, update planning, and proposing shared changes | Does not own application behavior, project files, or destination administration |
 | GitHub Agent Gateway | Optional, allowlisted orchestration and identity/permission verification for supported GitHub operations | Not a runtime dependency; no arbitrary shell, destination secrets, or general repository administration |
 | Adopting repository | Owns its code, docs, configuration, CI, settings, credentials, and final merge decisions | Remains independently usable if the template or Gateway is unavailable |
 
