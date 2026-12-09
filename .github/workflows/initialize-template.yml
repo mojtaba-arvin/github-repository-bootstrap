@@ -9,15 +9,19 @@ on:
         type: string
         required: true
       gateway_permission_issue_number:
-        description: "Closed Gateway Issue containing the verified admin-role result"
+        description: "Fresh closed Gateway Issue proving this human's effective admin role"
         type: string
         required: true
-      gateway_actor_login:
-        description: "Human actor login authenticated by Gateway"
+      gateway_source_issue_number:
+        description: "Reserved source Gateway Issue number injected by Gateway"
         type: string
         required: true
-      gateway_actor_id:
-        description: "Human actor numeric ID authenticated by Gateway"
+      gateway_requester_id:
+        description: "Reserved human actor ID injected by Gateway"
+        type: string
+        required: true
+      gateway_requester_login:
+        description: "Reserved human actor login injected by Gateway"
         type: string
         required: true
       preview_only:
@@ -55,7 +59,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Verify Gateway-issued admin attestation and exact destination revision
+      - name: Verify both Gateway Issues, admin permission, and exact dispatch
         id: identity
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,10 +67,14 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_ACTOR_ID: ${{ github.actor_id }}
           GITHUB_REF: ${{ github.ref }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
           GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
           GATEWAY_PERMISSION_ISSUE_NUMBER: ${{ inputs.gateway_permission_issue_number }}
-          GATEWAY_ACTOR_LOGIN: ${{ inputs.gateway_actor_login }}
-          GATEWAY_ACTOR_ID: ${{ inputs.gateway_actor_id }}
+          GATEWAY_SOURCE_ISSUE_NUMBER: ${{ inputs.gateway_source_issue_number }}
+          GATEWAY_REQUESTER_LOGIN: ${{ inputs.gateway_requester_login }}
+          GATEWAY_REQUESTER_ID: ${{ inputs.gateway_requester_id }}
+          GATEWAY_REQUEST_ID: ${{ inputs.gateway_request_id }}
         run: |
           set -euo pipefail
           default_branch="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
@@ -81,7 +89,7 @@ jobs:
           print(value)
           PY
           )"
-          actor_id="$(python scripts/github-repository-bootstrap/gateway_attestation.py             --gateway-repository "$gateway_repository"             --permission-issue-number "$GATEWAY_PERMISSION_ISSUE_NUMBER"             --target-repository "$GITHUB_REPOSITORY"             --default-branch "$default_branch"             --current-default-sha "$current_default_sha"             --ref "$GITHUB_REF"             --workflow-sha "$GITHUB_SHA"             --actor-login "$GATEWAY_ACTOR_LOGIN"             --actor-id "$GATEWAY_ACTOR_ID"             --workflow-actor "$GITHUB_ACTOR"             --workflow-actor-id "$GITHUB_ACTOR_ID")"
+          actor_id="$(python scripts/github-repository-bootstrap/gateway_attestation.py             --gateway-repository "$gateway_repository"             --permission-issue-number "$GATEWAY_PERMISSION_ISSUE_NUMBER"             --dispatch-issue-number "$GATEWAY_SOURCE_ISSUE_NUMBER"             --target-repository "$GITHUB_REPOSITORY"             --default-branch "$default_branch"             --current-default-sha "$current_default_sha"             --ref "$GITHUB_REF"             --workflow-sha "$GITHUB_SHA"             --workflow-request-id "$GATEWAY_REQUEST_ID"             --workflow-run-id "$GITHUB_RUN_ID"             --workflow-run-branch "$GITHUB_REF_NAME"             --actor-login "$GATEWAY_REQUESTER_LOGIN"             --actor-id "$GATEWAY_REQUESTER_ID"             --workflow-actor "$GITHUB_ACTOR"             --workflow-actor-id "$GITHUB_ACTOR_ID")"
           echo "actor_id=$actor_id" >> "$GITHUB_OUTPUT"
           echo "default_branch=$default_branch" >> "$GITHUB_OUTPUT"
           {
@@ -89,10 +97,10 @@ jobs:
             echo "- Destination: `$GITHUB_REPOSITORY`"
             echo "- Default branch: `$default_branch`"
             echo "- Exact dispatch SHA: `$GITHUB_SHA`"
-            echo "- Human actor: `$GATEWAY_ACTOR_LOGIN` (`$actor_id`)"
+            echo "- Human actor: `$GATEWAY_REQUESTER_LOGIN` (`$actor_id`)"
             echo "- Gateway App dispatcher: `$GITHUB_ACTOR`"
             echo "- Effective destination permission: `admin`"
-            echo "- Gateway Issue and Apply run: verified"
+            echo "- Permission Issue, dispatch Issue, and both Apply runs: verified"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Preview destination initialization
@@ -143,10 +151,14 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_ACTOR_ID: ${{ github.actor_id }}
           GITHUB_REF: ${{ github.ref }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
           GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
           GATEWAY_PERMISSION_ISSUE_NUMBER: ${{ inputs.gateway_permission_issue_number }}
-          GATEWAY_ACTOR_LOGIN: ${{ inputs.gateway_actor_login }}
-          GATEWAY_ACTOR_ID: ${{ inputs.gateway_actor_id }}
+          GATEWAY_SOURCE_ISSUE_NUMBER: ${{ inputs.gateway_source_issue_number }}
+          GATEWAY_REQUESTER_LOGIN: ${{ inputs.gateway_requester_login }}
+          GATEWAY_REQUESTER_ID: ${{ inputs.gateway_requester_id }}
+          GATEWAY_REQUEST_ID: ${{ inputs.gateway_request_id }}
           EXPECTED_ACTOR_ID: ${{ needs.validate-preview.outputs.actor_id }}
           EXPECTED_DEFAULT_BRANCH: ${{ needs.validate-preview.outputs.default_branch }}
         run: |
@@ -167,7 +179,7 @@ jobs:
           print(value)
           PY
           )"
-          actor_id="$(python scripts/github-repository-bootstrap/gateway_attestation.py             --gateway-repository "$gateway_repository"             --permission-issue-number "$GATEWAY_PERMISSION_ISSUE_NUMBER"             --target-repository "$GITHUB_REPOSITORY"             --default-branch "$default_branch"             --current-default-sha "$current_default_sha"             --ref "$GITHUB_REF"             --workflow-sha "$GITHUB_SHA"             --actor-login "$GATEWAY_ACTOR_LOGIN"             --actor-id "$GATEWAY_ACTOR_ID"             --workflow-actor "$GITHUB_ACTOR"             --workflow-actor-id "$GITHUB_ACTOR_ID")"
+          actor_id="$(python scripts/github-repository-bootstrap/gateway_attestation.py             --gateway-repository "$gateway_repository"             --permission-issue-number "$GATEWAY_PERMISSION_ISSUE_NUMBER"             --dispatch-issue-number "$GATEWAY_SOURCE_ISSUE_NUMBER"             --target-repository "$GITHUB_REPOSITORY"             --default-branch "$default_branch"             --current-default-sha "$current_default_sha"             --ref "$GITHUB_REF"             --workflow-sha "$GITHUB_SHA"             --workflow-request-id "$GATEWAY_REQUEST_ID"             --workflow-run-id "$GITHUB_RUN_ID"             --workflow-run-branch "$GITHUB_REF_NAME"             --actor-login "$GATEWAY_REQUESTER_LOGIN"             --actor-id "$GATEWAY_REQUESTER_ID"             --workflow-actor "$GITHUB_ACTOR"             --workflow-actor-id "$GITHUB_ACTOR_ID")"
           if [[ "$actor_id" != "$EXPECTED_ACTOR_ID" ]]; then
             echo "Verified human identity changed between preview and write job." >&2
             exit 1
@@ -184,6 +196,10 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
           DEFAULT_BRANCH: ${{ needs.validate-preview.outputs.default_branch }}
           ACTOR_ID: ${{ needs.validate-preview.outputs.actor_id }}
+          GATEWAY_PERMISSION_ISSUE_NUMBER: ${{ inputs.gateway_permission_issue_number }}
+          GATEWAY_SOURCE_ISSUE_NUMBER: ${{ inputs.gateway_source_issue_number }}
+          GATEWAY_REQUEST_ID: ${{ inputs.gateway_request_id }}
+          GATEWAY_ACTOR_LOGIN: ${{ inputs.gateway_requester_login }}
         run: bash scripts/github-repository-bootstrap/initialize-template-ci.sh
 
       - name: Publish workflow result
