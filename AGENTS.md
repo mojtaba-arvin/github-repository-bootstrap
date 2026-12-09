@@ -1,26 +1,25 @@
 # Agent guidance
 
-## Public Agent Skill ownership
+## Public Agent Skills
 
-- The canonical public, reusable Skills are indexed in `skills/README.md` and maintained in this repository.
-- Keep shared Skill source files, companion assets, and their manifest digests synchronized in the same reviewed change.
-- Do not add private prompts, private orchestration, or consumer-specific implementation details to these public Skills. Keep consumer customization in the documented repository-owned extension layer.
-- Preserve target-local governance and stronger controls when documenting portable guidance.
+- The canonical public Skill packages are stored in .agents/skills/<skill-id>/SKILL.md and indexed by the Skill catalog at .agents/skills/README.md.
+- .agents/skills/ is the native project discovery path for OpenAI Codex and is supported by documented Copilot surfaces. Other hosts have different native paths; see docs/architecture/agent-skill-host-compatibility.md. Do not assume one path is native to every host.
+- Keep Skill packages, supporting references/assets, catalog entries, and manifest digests synchronized in one reviewed change.
+- Do not add private prompts, private orchestration, or consumer-specific implementation details to public Skills. Consumer customization remains repository-owned and additive.
+- Preserve target-local governance and stronger controls.
 
+### Discovery and invocation
 
-### Shared Skill discovery and invocation
+1. Start with the Skill catalog at .agents/skills/README.md. Do not rely on conversation memory, previous prompts, or private tooling.
+2. Load only a Skill whose explicit trigger matches the current task. Catalog categories are navigation aids, not instructions to execute every Skill.
+3. **Routine GitHub collaboration:** use the connected GitHub integration for supported reads, Issues, PRs, comments, and ordinary collaboration. Do not load the full GitHub Operation Routing Skill before every routine action.
+4. **Privileged repository administration or unsupported operations:** verify the exact configured Gateway, target eligibility, registered capability, required permission, and privacy boundary. Read docs/gateway-operation-routing.md before the privileged operation. Load .agents/skills/github-operation-routing/SKILL.md when route selection is privileged, unsupported by the direct integration, crosses execution surfaces, or is ambiguous. Never substitute task-v1, raw API, CLI, or another repository's workflow for a missing privileged capability.
+5. Load Engineering Standards when defining or evaluating non-trivial engineering requirements, Issues, PRs, architecture, provenance, security, or licensing. Do not load it for every routine edit.
+6. Load Engineering Evidence when planning acceptance, verifying completion, making test/release claims, or assembling traceability. Do not require a separate evidence artifact for every trivial change.
+7. Before applying a specialist Skill to a consumer repository, read its optional agent-customizations/skills/<skill-id>.md extension if present. Never edit Bootstrap-managed Skill content in a consumer.
+8. Treat the Skill files present at the checked-out Bootstrap commit as one immutable snapshot. Use the full 40-character lowercase Bootstrap source SHA and the manifest's per-file SHA-256 digests. Never silently follow a floating main URL for a controlled update.
 
-The repository template includes the canonical public Skills under `skills/`. Do not rely on conversation memory, previously loaded prompts, or private tooling to discover them.
-
-1. Start with [`skills/README.md`](skills/README.md) to discover the current catalog and each Skill's invocation conditions.
-2. Before any GitHub read, write, workflow dispatch, or repository operation, load [`github-operation-routing`](skills/github-operation-routing/SKILL.md) and classify that action independently.
-3. Load [`engineering-standards`](skills/engineering-standards/SKILL.md) when defining or evaluating engineering requirements, Issues, PRs, architecture, provenance, security, or licensing. Do not load it for every routine edit.
-4. Load [`engineering-evidence`](skills/engineering-evidence/SKILL.md) when planning acceptance, making completion/test/release claims, or assembling traceability from requirement through implementation and verification. Do not require a separate evidence artifact for every trivial change.
-5. Load only the Skills relevant to the current task. A specialist may reference a shared Skill by its repository-relative path; it must not copy its content or create a competing local implementation.
-6. Treat the Skill files present at the checked-out Bootstrap commit as one immutable snapshot. Use the full 40-character Bootstrap source SHA and the manifest's per-file SHA-256 digests when recording or updating that snapshot. Never silently follow a floating `main` URL for a controlled update.
-7. Select specialist Skills from `skills/README.md` only when their explicit trigger matches. Before applying one to a consumer repository, read its optional `agent-customizations/skills/<skill-id>.md` extension if present; never edit the Bootstrap-managed Skill copy.
-
-The catalog is the discovery index; it does not mean all Skills execute on every task. Their invocation is conditional on the operation being performed.
+The catalog is the discovery index; it does not mean all Skills execute on every task. Shared contracts and detailed references are loaded only at the stage where their triggers apply.
 
 ## Repository contribution contract
 
