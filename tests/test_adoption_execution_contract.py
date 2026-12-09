@@ -29,6 +29,10 @@ class AdoptionExecutionContractTests(unittest.TestCase):
                 {"path": ".agents/skills/a/SKILL.md", "status": "VERIFIED", "actual_sha256": "a" * 64},
                 {"path": ".agents/skills/b/SKILL.md", "status": "VERIFIED", "actual_sha256": "b" * 64},
             ],
+            "destination_verification": [
+                {"path": ".agents/skills/a/SKILL.md", "status": "ABSENT", "actual_sha256": None},
+                {"path": ".agents/skills/b/SKILL.md", "status": "ABSENT", "actual_sha256": None},
+            ],
             "adopt_identical": [],
             "preserved_destination_paths": ["README.md"],
             "conflicts": [],
