@@ -59,6 +59,9 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["sha256"], INITIALIZER_SHA256)
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["owner"], "bootstrap-managed")
         self.assertEqual(manifest["desired_state"]["managed_paths"]["scripts/github-repository-bootstrap/initialize-template-ci.sh"]["sha256"], "4b406abea8df70daa432e6889e09c2468717bfad7c6fad49b1c96db9ab7f6131")
+        for path in (".github/workflows/initialize-template.yml", "scripts/github-repository-bootstrap/initialize-template-ci.sh"):
+            expected = manifest["desired_state"]["managed_paths"][path]["sha256"]
+            self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), expected, path)
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-tasks/test.sh"]["sha256"],
                          TASK_SHA256["test"])
         self.assertEqual(manifest["desired_state"]["managed_paths"]["Makefile"]["owner"], "repository-owned")
@@ -139,6 +142,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
         self.assertIn("name: Trusted actor policy", workflow)
         self.assertIn("pull-requests: read", workflow)
+        self.assertIn("actions: read", workflow)
         self.assertNotIn("administration: read", workflow)
         self.assertIn("ref: ${{ github.event.pull_request.base.sha }}", workflow)
         self.assertIn("needs: [policy-tests, branch-name, commit-messages, trusted-actor-policy]", workflow)
