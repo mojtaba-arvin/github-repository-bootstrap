@@ -220,6 +220,11 @@
         "owner": "bootstrap-managed",
         "sha256": "8718660cb83933cba0c838140c505f9d095da25d2d369ac32ea8febe32380aee",
         "source_path": "scripts/check_trusted_actor_policy.py"
+      },
+      "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md": {
+        "owner": "bootstrap-managed",
+        "sha256": "3af3f7b235b7daff352dfd97ce97d09cf5053d613f016ced8a6de6913465cdb2",
+        "source_path": "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md"
       }
     }
   },
