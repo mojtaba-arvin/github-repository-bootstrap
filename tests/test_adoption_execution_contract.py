@@ -12,6 +12,7 @@ from adoption_contract import (  # noqa: E402
     build_apply_request,
     build_preview_request,
     canonical_plan_document,
+    classify_branch_inventory,
     plan_digest,
 )
 
@@ -102,6 +103,53 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(request["target"]["destination_base_sha"], "1" * 40)
         self.assertEqual(request["plan_digest"], "a" * 64)
         self.assertEqual(request["idempotency_key"], "adoption-apply-0001")
+
+    def test_raw_branch_count_does_not_consume_active_capacity(self):
+        result = classify_branch_inventory(
+            branches=["main", "old/a", "old/b", "old/c", "active/d", "active/e"],
+            open_pr_heads=["active/d"],
+            active_workflow_heads=["active/e"],
+            documented_checkpoints=[],
+            active_limit=5,
+            inventory_complete=True,
+        )
+        self.assertEqual(result["raw_branch_count"], 5)
+        self.assertEqual(result["active_count"], 2)
+        self.assertEqual(result["historical"], ["old/a", "old/b", "old/c"])
+        self.assertEqual(result["capacity"], "AVAILABLE")
+
+    def test_incomplete_branch_inventory_is_unknown_only_when_capacity_could_be_exceeded(self):
+        safe = classify_branch_inventory(
+            branches=["main", "active/a", "unknown/b"],
+            open_pr_heads=["active/a"],
+            active_workflow_heads=[],
+            documented_checkpoints=[],
+            active_limit=5,
+            inventory_complete=False,
+        )
+        self.assertEqual(safe["capacity"], "AVAILABLE")
+        self.assertEqual(safe["unresolved"], ["unknown/b"])
+
+        uncertain = classify_branch_inventory(
+            branches=["main", "active/a", "u1", "u2", "u3", "u4"],
+            open_pr_heads=["active/a"],
+            active_workflow_heads=[],
+            documented_checkpoints=[],
+            active_limit=5,
+            inventory_complete=False,
+        )
+        self.assertEqual(uncertain["capacity"], "UNKNOWN")
+
+    def test_active_branch_limit_is_enforced_from_activity_evidence(self):
+        result = classify_branch_inventory(
+            branches=["main", "a", "b"],
+            open_pr_heads=["a"],
+            active_workflow_heads=["b"],
+            documented_checkpoints=[],
+            active_limit=2,
+            inventory_complete=True,
+        )
+        self.assertEqual(result["capacity"], "AT_CAPACITY")
 
     def test_invalid_or_mutable_pins_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "source commit"):
