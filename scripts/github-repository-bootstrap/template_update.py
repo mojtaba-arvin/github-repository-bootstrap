@@ -68,7 +68,7 @@ def graphql(query: str, variables: dict) -> dict:
 def repository_snapshot(repository: str) -> dict:
     owner, name = repository.split("/", 1)
     data = graphql(
-        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){id nameWithOwner isArchived defaultBranchRef{name target{oid}}}}",
+        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){id nameWithOwner isArchived isDisabled defaultBranchRef{name target{oid}}}}",
         {"owner": owner, "name": name},
     )
     snapshot = data.get("repository")
@@ -537,7 +537,7 @@ def create_update_pr(
     source_bytes = lambda entry, _path: decode_local_source_blob(source_root, entry, source_cache)
 
     target_meta = repository_snapshot(repository)
-    if target_meta.get("isArchived"):
+    if target_meta.get("isArchived") or target_meta.get("isDisabled"):
         raise ValueError("destination repository is archived or disabled")
     target_default = (target_meta.get("defaultBranchRef") or {}).get("name")
     if not isinstance(target_default, str) or not target_default:
