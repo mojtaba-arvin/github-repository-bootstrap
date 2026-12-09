@@ -247,6 +247,13 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
                 "mode": "100644",
                 "sha256": digest(self.skill),
             }],
+            "source_verification": [],
+            "destination_verification": [],
+            "adopt_identical": [],
+            "reconciliation_evidence": [],
+            "preserved_destination_paths": [],
+            "gateway_child_validation": {"status": "NOT_RUN", "mode": "BOOTSTRAP_CHILD", "files": []},
+            "agents_integration": {"status": "NOT_RUN"},
             "conflicts": [],
             "summary": {"create": 1, "adopt_identical": 0, "preserved": 0, "conflicts": 0},
         }
