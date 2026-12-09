@@ -14,7 +14,11 @@ The product is a **repository template with a safe maintenance path**, not a rep
 - Shared changes are pinned, reviewed in a destination pull request, and validated by that destination's own CI.
 - No central database, hosted service, fleet dashboard, background polling, or mandatory paid service is required.
 
-See [the accepted template maintenance architecture](docs/architecture/template-maintenance.md) and [program issue #19](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/19).
+See [the accepted template maintenance architecture](docs/architecture/template-maintenance.md), [existing-repository adoption architecture](docs/architecture/bootstrap-adoption-architecture.md), [adoption program #149](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/149), and [template maintenance issue #19](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/19).
+
+## Adopt an existing repository
+
+Repositories that were not created from this template can adopt Bootstrap without being recreated. Adoption inventories the destination at an exact commit, produces a read-only plan, and proposes compatible Bootstrap capabilities plus a destination-specific manifest through one reviewable PR. Existing project-owned files and stronger governance are preserved; conflicts are reported rather than overwritten. After the adoption PR is merged, future Skills and baseline updates use the same pinned, PR-oriented template updater described below. See the [adoption architecture](docs/architecture/bootstrap-adoption-architecture.md) and [tracking epic #149](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/149).
 
 ## Create a new repository
 
