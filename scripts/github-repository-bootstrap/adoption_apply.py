@@ -73,9 +73,19 @@ def source_bundle(source_repository: str, source_commit: str, source_root: Path,
         source_path = item.get("source_path", path)
         entry = entries.get(source_path)
         if entry is None:
-            continue
-        files[source_path] = decode_local_source_blob(source_root, entry, cache)
-        modes[source_path] = entry.get("mode", "")
+            raise ValueError(f"SOURCE_FILE_MISSING:{path}:source_path={source_path}")
+        mode = entry.get("mode", "")
+        if mode not in ("100644", "100755"):
+            raise ValueError(f"SOURCE_MODE_UNSAFE:{path}:source_path={source_path}:mode={mode}")
+        content = decode_local_source_blob(source_root, entry, cache)
+        actual_digest = sha256(content)
+        expected_digest = item.get("sha256")
+        if actual_digest != expected_digest:
+            raise ValueError(
+                f"SOURCE_DIGEST_MISMATCH:{path}:expected={expected_digest}:actual={actual_digest}"
+            )
+        files[source_path] = content
+        modes[source_path] = mode
     return manifest, selected, schema, matrix, matrix_schema, files, modes
 
 
