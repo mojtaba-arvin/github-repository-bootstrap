@@ -41,5 +41,5 @@ Use links to canonical GitHub resources. Avoid duplicating this map in a frequen
 
 ## Consumer customization
 
-Before applying this Skill, check for `agent-customizations/skills/engineering-evidence.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+Before applying this Skill, check for `agent-customizations/skills/engineering-evidence.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
 

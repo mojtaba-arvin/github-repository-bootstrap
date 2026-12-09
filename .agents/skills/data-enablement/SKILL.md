@@ -17,7 +17,7 @@ Make the target product useful with authorized data that its users or organizati
 
 This is an end-to-end architecture and implementation Skill. Depending on the user's request, it can assess, plan, implement, test, document, and prepare a mergeable change. Do not stop at an assessment or roadmap when implementation was requested. It is not permission to redesign an unrelated product, build a generic data lake, create a shared runtime dependency, or invent product scope. Use the user's explicit repository allowlist and lifecycle goal. The target repository owns its implementation and its source of truth.
 
-The detailed architecture baseline is [the Data Enablement Architecture RFC](../../docs/architecture/data-enablement.md).
+The detailed architecture baseline is [the Data Enablement Architecture RFC](../../../docs/architecture/data-enablement.md).
 
 ## Boundaries with other skills
 
@@ -351,7 +351,7 @@ Do not:
 
 ## Architecture reference
 
-The [Data Enablement Architecture RFC](../../docs/architecture/data-enablement.md) is the single source of truth for the logical layers, lifecycle states, domain profiles, and design-pattern guidance (sections 5, 7, 14, and 15). Apply those concepts as modules/functions/jobs/services only where the target requires them; do not duplicate the RFC here or turn logical layers into mandatory services. Preserve the target's actual adoption level, domain semantics, explicit lifecycle transitions, and evidence boundaries.
+The [Data Enablement Architecture RFC](../../../docs/architecture/data-enablement.md) is the single source of truth for the logical layers, lifecycle states, domain profiles, and design-pattern guidance (sections 5, 7, 14, and 15). Apply those concepts as modules/functions/jobs/services only where the target requires them; do not duplicate the RFC here or turn logical layers into mandatory services. Preserve the target's actual adoption level, domain semantics, explicit lifecycle transitions, and evidence boundaries.
 
 ## Phase 17 — Execute the repository change, not only the architecture proposal
 
@@ -430,5 +430,5 @@ Mark each item **not applicable** only with a short reason. Report the product's
 
 ## Consumer customization
 
-Before applying this Skill, check for `agent-customizations/skills/data-enablement.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+Before applying this Skill, check for `agent-customizations/skills/data-enablement.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
 

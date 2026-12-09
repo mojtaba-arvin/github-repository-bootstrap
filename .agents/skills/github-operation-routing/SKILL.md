@@ -1,13 +1,13 @@
 ---
 name: github-operation-routing
-description: Select an authorized GitHub execution path per action using verified integration, target-local task, or central Gateway capabilities.
+description: Choose an authorized GitHub execution path when an operation is privileged, unsupported by the connected integration, crosses execution surfaces, or its route is ambiguous; routine supported collaboration does not require this Skill.
 ---
 
 # GitHub Operation Routing
 
 ## Mission
 
-Choose the narrowest authorized execution path for each GitHub action. Routing is capability-based and action-specific; a workflow may use more than one path for different actions.
+Choose the narrowest authorized execution path when a GitHub operation needs route selection. Routing is capability-based and action-specific; routine operations already supported by the connected integration follow compact repository guidance and do not require loading this full procedure.
 
 ## Authority and boundaries
 
@@ -107,5 +107,5 @@ For PRs, verify the exact current head and required checks before merge. For Gat
 
 ## Consumer customization
 
-Before applying this Skill, check for `agent-customizations/skills/github-operation-routing.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+Before applying this Skill, check for `agent-customizations/skills/github-operation-routing.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
 

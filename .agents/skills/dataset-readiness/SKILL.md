@@ -58,5 +58,5 @@ Do not collapse these into one green badge. `AUTHORIZED_FOR_DEFINED_USE` applies
 
 ## Consumer customization
 
-Before applying this Skill, check for `agent-customizations/skills/dataset-readiness.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+Before applying this Skill, check for `agent-customizations/skills/dataset-readiness.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
 
