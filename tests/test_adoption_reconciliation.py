@@ -162,7 +162,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
     def test_06c_exact_legacy_agents_gateway_pointer_is_compacted_under_budget(self):
         from adoption import COMPACT_GATEWAY_POINTER_LINE, LEGACY_GATEWAY_POINTER_LINE
         prefix = "# Project instructions\\nCanonical skills: .agents/skills/\\n"
-        suffix = "\\n" + ("x" * (6473 - len(prefix) - len(LEGACY_GATEWAY_POINTER_LINE) - 1))
+        suffix = "\\n" + ("x" * (6472 - len(prefix) - len(LEGACY_GATEWAY_POINTER_LINE) - 1))
         existing = (prefix + LEGACY_GATEWAY_POINTER_LINE + suffix).encode()
         self.assertEqual(len(existing.decode("utf-8")), 6473)
         result = plan_agents_guidance(existing, gateway_routing_block="# verified child routing block")
