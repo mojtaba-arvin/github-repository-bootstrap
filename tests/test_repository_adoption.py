@@ -187,7 +187,7 @@ class AdoptionProfileTests(unittest.TestCase):
     def test_agents_partial_marker_and_non_utf8_are_conflicts(self):
         partial = (AGENTS_GUIDANCE.splitlines()[0] + "\nlocal change\n").encode()
         self.assertEqual(plan_agents_guidance(partial)["reason"], "AGENTS_MARKER_CONFLICT")
-        self.assertEqual(plan_agents_guidance(b"\\xff")["reason"], "AGENTS_NOT_UTF8")
+        self.assertEqual(plan_agents_guidance(b"\xff")["reason"], "AGENTS_NOT_UTF8")
 
     def test_adopted_manifest_is_destination_specific_and_does_not_copy_owner_evidence(self):
         root = Path(__file__).resolve().parents[1]
