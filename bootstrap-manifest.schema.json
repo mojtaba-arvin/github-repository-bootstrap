@@ -120,7 +120,8 @@
           "enum": [
             "bootstrap-managed",
             "repository-owned",
-            "owner-managed"
+            "owner-managed",
+            "externally-managed"
           ]
         },
         "sha256": {
