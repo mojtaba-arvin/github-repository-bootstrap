@@ -411,14 +411,35 @@ def create_update_pr(repository: str, source_repository: str, source_commit: str
     if existing_ref is not None:
         pulls = api("GET", f"repos/{repository}/pulls?state=open&head={quote(repository.split('/')[0] + ':' + branch_name, safe='')}")
         for pull in pulls if isinstance(pulls, list) else []:
-            if pull.get("head", {}).get("ref") == branch_name:
+            if pull.get("head", {}).get("ref") != branch_name:
+                continue
+            existing_head = pull.get("head", {}).get("sha")
+            if existing_head != existing_ref.get("object", {}).get("sha"):
+                raise ValueError("existing update PR head does not match its branch ref")
+            if source_commit not in pull.get("body", ""):
+                raise ValueError("existing update PR does not attest the requested source commit")
+            existing_commit = api("GET", f"repos/{repository}/git/commits/{existing_head}")
+            parents = existing_commit.get("parents", [])
+            if not parents or parents[0].get("sha") != target_base_sha:
                 return {
-                    "status": "EXISTING_PR",
+                    "status": "STALE_DESTINATION",
                     "repository": repository,
-                    "issue_number": issue_number,
                     "pull_request_url": pull.get("html_url"),
-                    "head_sha": pull.get("head", {}).get("sha"),
+                    "message": "Existing update PR was created from a different destination base SHA; review it instead of silently refreshing it.",
                 }
+            _existing_tree_sha, existing_tree = tree_map(repository, existing_head)
+            for item in blobs_to_write:
+                entry = existing_tree.get(item["path"])
+                if entry is None or sha256(decode_blob(repository, entry, {})) != sha256(item["content"]):
+                    raise ValueError("existing update PR content differs from the deterministic update plan")
+            return {
+                "status": "EXISTING_PR",
+                "repository": repository,
+                "issue_number": issue_number,
+                "pull_request_url": pull.get("html_url"),
+                "head_sha": existing_head,
+                "verified_paths": [item["path"] for item in blobs_to_write],
+            }
         raise ValueError("deterministic update branch already exists without an open PR; refusing to overwrite it")
 
     base_commit = api("GET", f"repos/{repository}/git/commits/{target_base_sha}")
