@@ -16,6 +16,7 @@ from adoption import (
     path_ancestor_conflicts,
     select_adoption_manifest,
 )
+from preview_audit import finalize_preview
 from template_update import (
     SHA_RE,
     api,
@@ -325,6 +326,31 @@ def create_adoption_pr(
     agents_plan = plan_agents_guidance(agents_existing)
     if agents_plan["status"] != "READY":
         return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": agents_plan["reason"]}]}
+    agents_plan["before_sha256"] = sha256(agents_existing) if agents_existing is not None else None
+    plan["agents_integration"] = {
+        "action": agents_plan["action"],
+        "path": "AGENTS.md",
+        "before_sha256": agents_plan.get("before_sha256"),
+        "expected_sha256": sha256(agents_plan["content"]),
+    }
+    plan.update({
+        "adoption_profile": profile,
+        "excluded_template_initialization_paths": sorted(ADOPTION_EXCLUDED_PATHS),
+        "default_branch": target_default,
+        "next_action": "Review this read-only plan. Apply creates one destination pull request; no default-branch write is performed.",
+        "inspected_managed_paths": len(managed_paths),
+        "inventory_scope": "bounded Bootstrap-managed candidate paths plus AGENTS.md and manifest; unrelated application files are not enumerated",
+    })
+    plan = finalize_preview(plan)
+    if plan.get("plan_id") != expected_plan_id:
+        return {
+            "status": "STALE_PREVIEW",
+            "repository": repository,
+            "expected_plan_id": expected_plan_id,
+            "actual_plan_id": plan.get("plan_id"),
+            "destination_base_sha": target_base_sha,
+            "message": "The second read of source and destination did not reproduce the exact Preview plan; no destination writes were performed.",
+        }
 
     applied_files: list[dict[str, Any]] = []
     for operation in plan["operations"]:
