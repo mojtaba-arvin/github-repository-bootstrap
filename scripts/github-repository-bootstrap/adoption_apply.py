@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import copy
-import base64
 from hash_validation import HashValidationError, verified_sha256
 import json
 from pathlib import Path
@@ -23,7 +22,7 @@ from adoption import (
     path_ancestor_conflicts,
     select_adoption_manifest,
 )
-from adoption_contract import build_gateway_child_plan, combine_composite_plan, canonical_plan_document, plan_digest
+from adoption_contract import build_gateway_child_plan, combine_composite_plan, canonical_plan_document, plan_digest, select_gateway_capability_base
 from preview_audit import finalize_preview
 from template_update import (
     SHA_RE,
@@ -276,7 +275,7 @@ def create_adoption_pr(
     source_manifest, selected_manifest, schema, matrix, matrix_schema, source_files, source_modes = source_bundle(
         source_repository, source_commit, source_root, profile
     )
-    gateway_source, gateway_capability_base = load_gateway_source_contract(source_root, source_commit)
+    gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
     gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result)
     target = repository_snapshot(repository)
     default_ref = target.get("defaultBranchRef")
@@ -429,6 +428,11 @@ def create_adoption_pr(
         "limit": agents_plan.get("limit", 6500),
         "reason": "preserve all existing instructions and keep only compact pointers to the skill catalog and Gateway capability document",
     }
+    capability_base, capability_base_commit = select_gateway_capability_base(
+        gateway_source=gateway_source,
+        destination_files=gateway_destination_files,
+        capability_bases=gateway_capability_bases,
+    )
     gateway_plan = build_gateway_child_plan(
         child_result=gateway_child_result,
         target_repository=repository,
@@ -437,7 +441,8 @@ def create_adoption_pr(
         gateway_source=gateway_source,
         destination_files=gateway_destination_files,
         destination_modes=gateway_destination_modes,
-        capability_base=gateway_capability_base,
+        capability_base=capability_base,
+        capability_base_commit=capability_base_commit,
     )
     plan = combine_composite_plan(plan, gateway_plan)
     plan["package_integrity"] = package_report
