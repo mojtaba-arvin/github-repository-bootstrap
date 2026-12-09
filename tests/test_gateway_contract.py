@@ -58,7 +58,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn(".github/workflows/agent-task.yml", manifest["desired_state"]["managed_paths"])
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["sha256"], INITIALIZER_SHA256)
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["owner"], "bootstrap-managed")
-        self.assertEqual(manifest["desired_state"]["managed_paths"]["scripts/github-repository-bootstrap/initialize-template-ci.sh"]["sha256"], "b81cf18b7cde21d6f694ceffbc5f79c9e6d1d719a0b79a5e0e0b0fdfd2f16f20")
+        self.assertEqual(manifest["desired_state"]["managed_paths"]["scripts/github-repository-bootstrap/initialize-template-ci.sh"]["sha256"], "b1d80b7d270a1c1b35f310cd92f9f8af7adbeaf7c87ca7a52fe5e08fc9a89f29")
         for path in (".github/workflows/initialize-template.yml", "scripts/github-repository-bootstrap/initialize-template-ci.sh"):
             expected = manifest["desired_state"]["managed_paths"][path]["sha256"]
             self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), expected, path)
@@ -182,7 +182,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("gh pr create", script_text)
         self.assertIn("git push --set-upstream origin", script_text)
         self.assertIn("NO_CHANGES", script_text)
-        self.assertIn("existing_initialization_pr", script_text)
+        self.assertIn("existing_pr_number", script_text)
         self.assertIn("unexpected file changes", script_text)
         self.assertIn("GITHUB_RUN_ID", script_text)
         self.assertIn("GITHUB_SHA", script_text)
