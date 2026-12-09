@@ -1,6 +1,9 @@
+import sys
 import unittest
+from pathlib import Path
 
-from scripts.github_repository_bootstrap.branch_reconciliation import reconcile_inventory
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "github-repository-bootstrap"))
+from branch_reconciliation import reconcile_inventory
 
 
 SHA_A = "a" * 40
