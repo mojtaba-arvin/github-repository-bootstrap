@@ -1,7 +1,7 @@
 {
   "$schema": "./component-compatibility.schema.json",
   "schema_version": 1,
-  "policy_version": "1.0.0",
+  "policy_version": "1.0.1",
   "components": {
     "github-repository-bootstrap": {
       "repository": "mojtaba-arvin/github-repository-bootstrap",
@@ -9,9 +9,7 @@
       "channel": "development",
       "commit": "5797f2dff92ec5e2155b47a2c9b6afa18fada778",
       "contracts": {
-        "manifest_schemas": [
-          1
-        ]
+        "manifest_schemas": [2]
       }
     },
     "github-agent-gateway": {
@@ -28,12 +26,12 @@
   },
   "supported_combinations": [
     {
-      "id": "development-baseline-20261208",
+      "id": "development-baseline-20261209",
       "components": {
         "github-repository-bootstrap": "0.1.0-dev.1",
         "github-agent-gateway": "0.1.0-dev.1"
       },
-      "manifest_schema": 1,
+      "manifest_schema": 2,
       "gateway_protocol": "gateway-request:v1",
       "task_contract": "task-v1"
     }
@@ -45,7 +43,7 @@
         "github-repository-bootstrap": "0.1.0-dev.1",
         "github-agent-gateway": "0.2.0-dev.1"
       },
-      "manifest_schema": 1,
+      "manifest_schema": 2,
       "gateway_protocol": "gateway-request:v2",
       "task_contract": "task-v1",
       "reason": "The current Bootstrap adapter implements gateway-request:v1 only; protocol v2 requires a reviewed adapter and migration."
