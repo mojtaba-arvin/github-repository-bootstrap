@@ -43,7 +43,7 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
     for path in sorted(set(source_checks) | set(destination_checks)):
         source = source_checks.get(path, {})
         destination = destination_checks.get(path, {})
-        if destination.get("status") == "PRESERVED":
+        if destination.get("status") in ("PRESERVED", "PRESERVED_CUSTOMIZATION"):
             state, decision = "MATCH", "PRESERVE"
         elif source.get("status") != "VERIFIED" or destination.get("status") == "BLOCKED":
             state, decision = "CONFLICT", "CONFLICT"
@@ -51,6 +51,8 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
             state, decision = "MATCH", "ADD"
         elif destination.get("status") == "VERIFIED_IDENTICAL":
             state, decision = "MATCH", "NOOP"
+        elif destination.get("status") in ("THREE_WAY_MERGED", "MODE_ONLY_DRIFT"):
+            state, decision = "MATCH", "UPDATE"
         else:
             state, decision = "CONFLICT", "CONFLICT"
         decisions.append({
@@ -58,7 +60,10 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
             "source_sha256": source.get("actual_sha256"),
             "destination_sha256": destination.get("actual_sha256"),
             "before_sha256": destination.get("actual_sha256"),
-            "after_sha256": source.get("actual_sha256") if decision == "ADD" else destination.get("actual_sha256") if decision in ("NOOP", "PRESERVE") else None,
+            "after_sha256": source.get("actual_sha256") if decision == "ADD" else destination.get("planned_sha256") if decision == "UPDATE" else destination.get("actual_sha256") if decision in ("NOOP", "PRESERVE") else None,
+            "source_mode": source.get("mode"),
+            "before_mode": destination.get("mode"),
+            "after_mode": (destination.get("planned_mode") or source.get("mode")) if decision in ("ADD", "UPDATE") else destination.get("mode"),
             "reason": source.get("code") or destination.get("code"),
         })
 
@@ -86,15 +91,19 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
     if isinstance(agents, dict) and agents.get("path") == "AGENTS.md":
         action = agents.get("action")
         decisions = [item for item in decisions if item["path"] != "AGENTS.md"]
-        if action in ("create", "append", "noop"):
+        if action in ("create", "append", "replace", "noop"):
             decisions.append({
                 "path": "AGENTS.md", "status": "MATCH",
-                "decision": "ADD" if action == "create" else "NOOP" if action == "noop" else "PRESERVE",
+                "decision": "ADD" if action == "create" else "NOOP" if action == "noop" else "UPDATE",
                 "source_sha256": None,
                 "destination_sha256": agents.get("before_sha256"),
                 "before_sha256": agents.get("before_sha256"),
-                "after_sha256": agents.get("expected_sha256"),
-                "reason": "ADDITIVE_SKILL_CATALOG_GUIDANCE",
+                "after_sha256": agents.get("expected_sha256") if action in ("create", "append", "replace") else agents.get("before_sha256"),
+                "before_mode": agents.get("before_mode"),
+                "after_mode": agents.get("after_mode"),
+                "actual_chars": agents.get("actual_chars"),
+                "limit": agents.get("limit"),
+                "reason": "COMPACT_GATEWAY_POINTER_MIGRATION",
             })
         else:
             decisions.append({
