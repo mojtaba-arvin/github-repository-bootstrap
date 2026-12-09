@@ -20,6 +20,7 @@ PLAN_FIELDS = (
     "status",
     "operations",
     "source_verification",
+    "destination_verification",
     "adopt_identical",
     "preserved_destination_paths",
     "conflicts",
