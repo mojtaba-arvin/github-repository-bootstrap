@@ -96,27 +96,38 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["summary"]["reconciled"], 1)
 
     def test_verified_three_way_rule_merges_non_overlapping_destination_customization(self):
-        base = b"---\nname: example\n---\n"
-        source = b"---\nname: updated\n---\n"
-        destination = b"---\nname: example\n---\n# local note\n"
-        manifest = copy.deepcopy(self.manifest)
-        manifest["desired_state"]["managed_paths"][self.path]["sha256"] = digest(source)
-        result = self.plan(
+        root = Path(__file__).resolve().parents[1]
+        path = ".github/agent-capabilities.md"
+        base = (root / "migration-bases/gateway-capabilities-v1.md").read_bytes()
+        source = (root / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        destination = base + b"\n\n# local note\n"
+        manifest = {
+            "schema_version": 2,
+            "repository": "mojtaba-arvin/github-repository-bootstrap",
+            "desired_state": {"managed_paths": {
+                path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(source), "reconciliation": {"version": 1, "migration_id": "gateway-capabilities-v1", "base_source_path": "migration-bases/gateway-capabilities-v1.md", "base_sha256": digest(base)}}
+            }},
+        }
+        result = plan_adoption(
+            repository="owner/legacy-project",
+            source_commit="a" * 40,
+            destination_base_sha="b" * 40,
             source_manifest=manifest,
-            source_files={self.path: source},
-            destination_files={self.path: destination},
-            destination_modes={self.path: "100644"},
-            reconciliation_bases={self.path: base},
-            reconciliation_rules={self.path: {
+            source_files={path: source},
+            source_modes={path: "100644"},
+            destination_files={path: destination},
+            destination_modes={path: "100644"},
+            reconciliation_bases={path: base},
+            reconciliation_rules={path: {
                 "version": 1,
-                "migration_id": "legacy-agent-policy-v1",
+                "migration_id": "gateway-capabilities-v1",
                 "base_sha256": digest(base),
             }},
         )
         self.assertEqual(result["status"], "READY")
         operation = result["operations"][0]
         merged = __import__("base64").b64decode(operation["content_base64"])
-        self.assertIn(b"name: updated", merged)
+        self.assertIn(b"## Required operation routing", merged)
         self.assertIn(b"# local note", merged)
         self.assertEqual(result["reconciliation_evidence"][0]["kind"], "THREE_WAY_MERGE")
 
@@ -177,6 +188,7 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["source_verification"], [{
             "path": self.path,
             "source_path": self.path,
+            "owner": "bootstrap-managed",
             "status": "VERIFIED",
             "code": None,
             "mode": "100644",
@@ -263,7 +275,7 @@ class AdoptionProfileTests(unittest.TestCase):
         self.assertTrue(appended["content"].startswith(existing))
         self.assertIn(AGENTS_GUIDANCE.encode(), appended["content"])
 
-        already_linked = b"# Local instructions\nSee .agents/skills/README.md\n"
+        already_linked = b"# Local instructions\nSee .agents/skills/README.md\nSee .github/agent-capabilities.md\n"
         self.assertEqual(plan_agents_guidance(already_linked)["action"], "noop")
         self.assertEqual(plan_agents_guidance(already_linked)["content"], already_linked)
 
