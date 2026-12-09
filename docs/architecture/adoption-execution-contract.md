@@ -13,7 +13,7 @@ The Bootstrap planner remains authoritative for source selection, manifest routi
 
 ## Required Gateway dependency and child Skill
 
-The standard-agent Bootstrap adoption entry point includes Gateway installation; it is not an optional, separately invoked user step. At the pinned Bootstrap source commit, the adapter reads `.github/agent-gateway.json` and `.github/agent-gateway-skill.json`, verifies the repository/ref/lock fields, and fetches `skills/github-agent-gateway/SKILL.md` plus `VERSION` from that exact Gateway commit. The Skill version must equal the lock version. The agent loads that immutable canonical Skill and delegates Gateway bundle qualification and installation to it. It must not copy the Skill markdown into the consumer or maintain a second Gateway installer.
+The standard-agent Bootstrap adoption entry point includes Gateway installation; it is not an optional, separately invoked user step. The required child invocation mode is `BOOTSTRAP_CHILD`, not standalone `INSTALL`. At the pinned Bootstrap source commit, the adapter reads `.github/agent-gateway.json` and `.github/agent-gateway-skill.json`, verifies the repository/ref/lock fields, and fetches `skills/github-agent-gateway/SKILL.md` plus `VERSION` from that exact Gateway commit. The Skill version must equal the lock version. The agent loads that immutable canonical Skill and delegates Gateway bundle qualification and installation to it. The child returns a read-only file plan and must not create its own Issue, branch, commit, PR, workflow run, or merge. It must not copy the Skill markdown into the consumer or maintain a second Gateway installer.
 
 The combined Preview includes Bootstrap-owned paths plus the Gateway child's qualified target bundle, config, and lock. All Gateway-owned consumer files are marked `externally-managed`; the Bootstrap updater must never overwrite them. The generated consumer lock points to the exact Gateway repository/ref. The same issue-linked adoption PR carries the non-conflicting Bootstrap and Gateway file changes. The Gateway App, credentials, permissions, Actions enablement, and trusted actor authorization are not repository files and are never provisioned by adoption.
 
@@ -22,10 +22,11 @@ The configured Gateway repository is resolved from the pinned Bootstrap configur
 ## Routing
 
 1. **Direct GitHub Connector:** use when the connected identity can perform the required repository reads and PR-scoped writes. The agent calls the supported GitHub operations directly. This is an agent-side adapter, not a Bootstrap-hosted service.
-2. **Gateway Issue Inbox:** use when the user explicitly requests Gateway, or when the operator's GitHub App identity/permission boundary is required. Resolve the exact operator-configured Gateway repository; never guess or silently use upstream. Check the live Gateway registry before submission.
-3. **CLI:** retain as an optional local maintainer adapter. It is not a prerequisite for Connector or Gateway use.
+2. **Gateway child Skill:** always use for the standard-agent Gateway installation bundle. Resolve its repository/ref from the pinned Bootstrap source config/lock and invoke `BOOTSTRAP_CHILD`; do not ask for a second repository argument. This is separate from central Gateway API operations.
+3. **Gateway Issue Inbox:** use for privileged API operations only when the user explicitly requests Gateway, or when the operator's GitHub App identity/permission boundary is required. Resolve the exact configured Gateway repository; never guess or silently use upstream. Check the live Gateway registry before submission.
+4. **CLI:** retain as an optional local maintainer adapter for Bootstrap-only adoption until it implements composite Gateway child planning. It is not a prerequisite for the agent-side Connector path.
 
-A direct Connector path must not silently replace an explicitly requested Gateway operation. Gateway is not mandatory when the direct integration is sufficient and the user has not required Gateway.
+A direct Connector path must not silently replace an explicitly requested central Gateway API operation. The Gateway child Skill remains mandatory for standard-agent repository installation even when the connected identity can perform ordinary GitHub reads and PR writes.
 
 ## Request contract
 
@@ -42,7 +43,7 @@ Required inputs:
 - full lowercase 40-character `source.commit`
 - supported `profile` (initially `standard-agent`)
 
-The adapter resolves the destination default branch and its exact head SHA once. The plan is bound to the target repository identity, default branch, destination base SHA, source repository/commit, profile, sorted operations, ownership decisions, and conflicts.
+The adapter resolves the destination default branch and its exact head SHA once. The composite plan is bound to the target repository identity, default branch, destination base SHA, Bootstrap source SHA, Gateway source SHA/version, profile, sorted operations from both plans, ownership decisions, and conflicts.
 
 Preview is strictly read-only. It creates no Issue, branch, ref, commit, PR, workflow run, or repository setting change.
 
@@ -79,14 +80,14 @@ The agent-side Connector adapter follows this order:
 1. Read destination repository metadata and exact default-branch head.
 2. Read the pinned Bootstrap source manifest, schemas, compatibility contract, Gateway locator and Skill lock at the exact Bootstrap source SHA. Fetch the canonical Gateway Skill, `VERSION`, and qualified installation bundle from the exact locked Gateway commit.
 3. Read the bounded destination tree and required destination blobs at the exact base SHA.
-4. Run the canonical Bootstrap planning rules and the Gateway child Skill's install planner; combine both path sets, ownership decisions, and conflicts into one versioned Preview plus plan digest.
+4. Run the canonical Bootstrap planning rules and the Gateway child Skill's `BOOTSTRAP_CHILD` planner; combine both path sets, ownership decisions, AGENTS routing additions, and conflicts into one versioned Preview plus plan digest.
 5. For Apply, re-read destination metadata and verify the exact base SHA and plan digest.
 6. Create/reuse the tracking Issue and deterministic issue-linked branch only after the complete plan is READY.
 7. Create the proposed Git tree and one commit with the preview base as its parent; create the branch ref without force and open the PR against the observed default branch.
 8. Read back the PR, base/head SHAs, parent, changed paths, modes, manifest, Gateway config/lock, Gateway bundle parity against the pinned Gateway commit, and every changed-file digest.
 9. Return `APPLIED` only after all read-back checks pass.
 
-The adapter must reconcile retries by exact plan digest, source SHA, base SHA, issue correlation, branch, commit tree, and PR. A divergent partial branch is never overwritten. The destination default branch is never updated.
+The adapter must reconcile retries by exact composite plan digest, both source SHAs, base SHA, issue correlation, branch, commit tree, and PR. A divergent partial branch is never overwritten. The destination default branch is never updated.
 
 ## Gateway adapter
 
