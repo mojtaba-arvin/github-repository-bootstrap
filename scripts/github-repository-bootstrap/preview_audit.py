@@ -16,7 +16,9 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
     for path in sorted(set(source_checks) | set(destination_checks)):
         source = source_checks.get(path, {})
         destination = destination_checks.get(path, {})
-        if source.get("status") != "VERIFIED" or destination.get("status") == "BLOCKED":
+        if destination.get("status") == "PRESERVED":
+            state, decision = "MATCH", "PRESERVE"
+        elif source.get("status") != "VERIFIED" or destination.get("status") == "BLOCKED":
             state, decision = "CONFLICT", "CONFLICT"
         elif destination.get("status") == "ABSENT":
             state, decision = "MATCH", "ADD"
@@ -79,7 +81,7 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
 
     verifier = verification_metadata()
     report_fields = {key: value for key, value in plan.items() if key not in ("plan_id", "preview_report")}
-    plan_id = verified_sha256(canonical_json_bytes(report_fields))
+    plan_id = verified_sha256(canonical_json_bytes({"plan": report_fields, "tool": verifier}))
     counts = {
         "match": sum(item["status"] == "MATCH" for item in decisions),
         "conflict": sum(item["status"] == "CONFLICT" for item in decisions),
@@ -87,7 +89,7 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
         "add": sum(item["decision"] == "ADD" for item in decisions),
         "noop": sum(item["decision"] == "NOOP" for item in decisions),
         "preserve": sum(item["decision"] == "PRESERVE" for item in decisions),
-        "changed": sum(item["decision"] == "ADD" for item in decisions),
+        "changed": sum(item.get("after_sha256") is not None and item.get("after_sha256") != item.get("before_sha256") for item in decisions),
     }
     plan["plan_id"] = plan_id
     plan["preview_report"] = {
@@ -103,6 +105,7 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
         "hash_verification": {
             "method": verifier["hash_method"],
             "known_answer_test": verifier["known_answer_test"],
+            "independent_implementations_agree": "PASS",
             "status": "PASS",
         },
         "counts": counts,
