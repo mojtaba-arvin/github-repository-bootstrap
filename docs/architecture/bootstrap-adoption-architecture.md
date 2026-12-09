@@ -46,11 +46,11 @@ Every path proposed by adoption receives an explicit destination ownership class
 
 A file is never considered Bootstrap-owned merely because its path matches a template path. Adoption must not silently take ownership of customized content. A local change to an already-managed file is a conflict, consistent with the existing updater.
 
-AGENTS.md is repository-owned. If it is absent, the adoption PR creates a minimal additive entry point. If it exists and does not already point to the Skill catalog, the PR appends one deterministic, clearly delimited discovery block. Existing content is preserved byte-for-byte; an existing or altered marker, unsafe encoding, non-regular file, or ambiguous structure is a conflict. If it already references the catalog, no change is needed. The file remains repository-owned after adoption and is never updated by the Bootstrap updater.
+AGENTS.md is repository-owned. If it is absent, the adoption PR creates an additive entry point. If it exists, the PR appends only the missing deterministic Bootstrap catalog pointer and the complete Gateway Required operation routing block, each with separate markers. Existing content is preserved byte-for-byte; partial/conflicting markers or unreadable content block the plan. Existing content is preserved byte-for-byte; an existing or altered marker, unsafe encoding, non-regular file, or ambiguous structure is a conflict. If it already references the catalog, no change is needed. The file remains repository-owned after adoption and is never updated by the Bootstrap updater.
 
 ### Default adoption profile
 
-The first supported profile is `standard-agent`. It adopts the public Skill catalog and packages, engineering policy contracts, Skill customization references, the optional read-only Task-v1 workflow/scripts, and the shared template-update workflow. It does not copy every file from the template repository.
+The first supported profile is `standard-agent`. It adopts the public Skill catalog and packages, engineering policy contracts, Skill customization references, the read-only Task-v1 workflow/scripts, the shared template-update workflow, and the Gateway-owned installation bundle. It does not copy every file from the template repository.
 
 The following template-creation and source-owner administration paths are explicitly excluded from the adopted baseline:
 
@@ -130,7 +130,7 @@ Existing repositories can gain shared Bootstrap capabilities without being recre
 
 The canonical request/result contract is versioned independently from any transport. [Adoption execution contract v1](adoption-execution-contract.md) defines Preview, Apply, plan digest, idempotency, result statuses, Connector sequencing, Gateway security requirements, and conformance. The JSON Schema is [schemas/adoption-execution-v1.schema.json](../../schemas/adoption-execution-v1.schema.json).
 
-The direct GitHub Connector is an agent-side adapter: the agent performs supported reads and Git data/Issue/PR operations under its connected identity. Gateway is a dedicated registered capability using the existing Gateway Protocol v1 Issue Inbox; it is not implemented by chaining arbitrary generic REST/GraphQL requests. Both adapters must consume the same canonical plan and preserve the same issue-linked branch/one-commit/PR and read-back invariants. CLI remains an optional local adapter. Gateway remains optional and must not be used for a public Inbox unless both Gateway and target visibility are independently verified and the target is public.
+The direct GitHub Connector is an agent-side adapter: the agent performs supported reads and Git data/Issue/PR operations under its connected identity. Gateway is a dedicated registered capability using the existing Gateway Protocol v1 Issue Inbox; it is not implemented by chaining arbitrary generic REST/GraphQL requests. The agent adapter must combine the Bootstrap plan and Gateway child plan into one canonical digest and preserve the same issue-linked branch/one-commit/PR and read-back invariants. CLI remains optional and Bootstrap-only until composite parity is implemented. Central Gateway API adoption remains optional and must not use a public Inbox unless both Gateway and target visibility are independently verified and the target is public.
 
 ## Required Gateway dependency
 
@@ -140,10 +140,11 @@ A successful adoption PR proves only that the repository files and source lock w
 
 ## Explicit non-goals
 
+- A dedicated central Gateway API adoption operation; the required Gateway child Skill is invoked by the Bootstrap agent adapter.
 - Fleet management, continuous monitoring, automatic rollout, hosted control plane, dashboard, or database.
 - Automatic rewriting of existing project files or repository settings.
 - Generic reset-to-template, destructive conflict resolution, or automatic ownership transfer.
-- Making Gateway mandatory or adding a new Gateway protocol.
+- Adding a new Gateway protocol.
 
 ## Supersession
 
