@@ -245,6 +245,26 @@
         "owner": "bootstrap-managed",
         "sha256": "9b12d8195b3ce355db4b107b53ff944129f0419da141027f49b050d5fc5e817f",
         "source_path": "policies/engineering-baseline/v1/engineering-policy.schema.json"
+      },
+      "skills/README.md": {
+        "owner": "bootstrap-managed",
+        "sha256": "5756713fa7099ce5f380c6dd8d063e55ab6e81969c9303c5399d615521034f79",
+        "source_path": "skills/README.md"
+      },
+      "skills/github-operation-routing/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "sha256": "2d5896b1ee7f665841e816335dbd0be1ae4bd3f30c905ffc677a2649e58f9d81",
+        "source_path": "skills/github-operation-routing/SKILL.md"
+      },
+      "skills/engineering-standards/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "sha256": "ad1ce59d0e4ff5911f02849264bc8c5452ed3ddfb8a818727301e6ea8b279f77",
+        "source_path": "skills/engineering-standards/SKILL.md"
+      },
+      "skills/engineering-evidence/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "sha256": "065ac3255daaac9ed4d5d32e1235c3c2f77f45e96ca63336ec658ce99349209e",
+        "source_path": "skills/engineering-evidence/SKILL.md"
       }
     }
   },
