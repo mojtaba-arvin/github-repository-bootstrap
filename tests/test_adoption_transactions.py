@@ -259,7 +259,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
 
     def test_apply_creates_issue_linked_pr_and_verifies_exact_contents(self):
         patches = self.patch_apply()
-        with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12] as graphql_mock, patches[13] as api_mock, patches[14], patches[15], patches[16]:
+        with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12] as graphql_mock, patches[13] as api_mock, patches[14], patches[15]:
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT
             )
@@ -275,7 +275,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
 
     def test_stale_destination_stops_before_issue_branch_or_pr_writes(self):
         patches = self.patch_apply(stale=True)
-        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12] as graphql_mock, patches[13] as api_mock, patches[14], patches[15], patches[16]:
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12] as graphql_mock, patches[13] as api_mock, patches[14], patches[15]:
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT
             )
@@ -285,7 +285,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
 
     def test_exact_existing_branch_and_pr_are_reused_without_writes(self):
         patches = self.patch_apply(existing=True)
-        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as api_mock, patches[14], patches[15], patches[16]:
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as api_mock, patches[14], patches[15]:
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT
             )
