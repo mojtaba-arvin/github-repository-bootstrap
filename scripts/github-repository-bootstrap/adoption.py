@@ -247,6 +247,15 @@ def plan_adoption(
     for path in sorted(destination_files):
         if path not in managed_paths:
             preserved.append(path)
+            content = destination_files[path]
+            destination_verification.append({
+                "path": path,
+                "status": "PRESERVED",
+                "code": None,
+                "expected_sha256": None,
+                "actual_sha256": sha256(content) if isinstance(content, bytes) else None,
+                "mode": destination_modes.get(path),
+            })
 
     if conflicts:
         status = "BLOCKED"
