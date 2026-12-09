@@ -17,6 +17,7 @@ from template_update import (  # noqa: E402
     plan_update,
     resolve_commit,
     validate_contract,
+    tree_map,
 )
 
 
@@ -245,6 +246,42 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertIn("isDisabled", source)
         self.assertIn('target_meta.get("isDisabled")', source)
         self.assertIn("tree_map requires an explicit bounded set of paths", source)
+
+    def test_tree_map_normalizes_graphql_integer_modes_and_enum_types(self):
+        graphql_entries = [
+            [
+                {"name": "AGENTS.md", "mode": 33188, "type": "BLOB", "oid": "b" * 40},
+                {"name": "nested", "mode": 16384, "type": "TREE", "oid": "c" * 40},
+            ],
+            [
+                {"name": "file.txt", "mode": 33261, "type": "BLOB", "oid": "d" * 40},
+            ],
+        ]
+        with (
+            patch("template_update.graphql_commit", return_value={"tree": {"oid": "a" * 40}}),
+            patch("template_update.graphql_tree_entries", side_effect=graphql_entries),
+        ):
+            _, entries = tree_map(
+                "owner/repository", "e" * 40, {"AGENTS.md", "nested/file.txt"}
+            )
+
+        self.assertEqual(entries["AGENTS.md"]["type"], "blob")
+        self.assertEqual(entries["AGENTS.md"]["mode"], "100644")
+        self.assertEqual(entries["nested"]["type"], "tree")
+        self.assertEqual(entries["nested"]["mode"], "40000")
+        self.assertEqual(entries["nested/file.txt"]["type"], "blob")
+        self.assertEqual(entries["nested/file.txt"]["mode"], "100755")
+
+    def test_tree_map_preserves_already_canonical_string_modes(self):
+        with (
+            patch("template_update.graphql_commit", return_value={"tree": {"oid": "a" * 40}}),
+            patch("template_update.graphql_tree_entries", return_value=[
+                {"name": "AGENTS.md", "mode": "100644", "type": "BLOB", "oid": "b" * 40},
+            ]),
+        ):
+            _, entries = tree_map("owner/repository", "e" * 40, {"AGENTS.md"})
+        self.assertEqual(entries["AGENTS.md"]["mode"], "100644")
+        self.assertEqual(entries["AGENTS.md"]["type"], "blob")
 
     def test_destination_head_must_match_the_planned_immutable_sha(self):
         self.assertTrue(destination_head_is_current("a" * 40, "a" * 40))
