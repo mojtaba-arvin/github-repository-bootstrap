@@ -621,7 +621,10 @@ def inspect_adoption(
             raise AdoptionInspectionError("SOURCE_CONTRACT_INVALID", "required Bootstrap source contract file is invalid JSON") from exc
 
     source_manifest = source_json("bootstrap-manifest.json")
-    gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
+    components = (source_manifest.get("desired_state") or {}).get("components", {})
+    gateway_child_required = isinstance(components, dict) and isinstance(components.get("github-agent-gateway"), dict)
+    gateway_source = None
+    gateway_capability_bases: dict[str, bytes] = {}
     source_schema = source_json("bootstrap-manifest.schema.json")
     matrix = source_json("component-compatibility.json")
     matrix_schema = source_json("component-compatibility.schema.json")
@@ -685,7 +688,8 @@ def inspect_adoption(
                 "base_sha256": reconciliation.get("base_sha256"),
             }
 
-    target_paths = set(source_paths) | package_paths | set(GATEWAY_CHILD_PATHS) | {"bootstrap-manifest.json", "AGENTS.md"}
+    gateway_paths = set(GATEWAY_CHILD_PATHS) if gateway_child_required else set()
+    target_paths = set(source_paths) | package_paths | gateway_paths | {"bootstrap-manifest.json", "AGENTS.md"}
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_paths)
     target_cache: dict[str, bytes] = {}
     target_manifest_entry = target_tree.get("bootstrap-manifest.json")
@@ -723,7 +727,7 @@ def inspect_adoption(
                     "message": f"Existing schema-v2 manifest failed validation: {exc}",
                 }
             return {
-                "status": "ALREADY_ADOPTED",
+                "status": "ALREADY_CURRENT",
                 "next_action": "Use the existing pinned template-update workflow; do not run adoption.",
                 "repository": repository,
                 "default_branch": target_default,
@@ -747,6 +751,11 @@ def inspect_adoption(
             "message": "Existing manifest is invalid or uses an unsupported future schema; adoption is refused.",
         }
 
+    if gateway_child_required:
+        gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
+    elif gateway_child_result is not None:
+        raise AdoptionInspectionError("GATEWAY_CHILD_NOT_CONFIGURED", "a Gateway child result was supplied but the pinned Bootstrap source has no Gateway component")
+
     destination_files: dict[str, bytes] = {}
     destination_modes: dict[str, str] = {}
     for path in sorted(source_paths):
@@ -764,10 +773,10 @@ def inspect_adoption(
             destination_files[path] = b""
             destination_modes[path] = "UNREADABLE"
 
-    gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result)
+    gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result) if gateway_child_required else None
     gateway_destination_files: dict[str, bytes] = {}
     gateway_destination_modes: dict[str, str] = {}
-    for child_path in GATEWAY_CHILD_PATHS:
+    for child_path in gateway_paths:
         child_entry = target_tree.get(child_path)
         if child_entry is None:
             continue
@@ -829,7 +838,7 @@ def inspect_adoption(
         invalid_package_destination_paths,
     )
     attach_package_integrity(plan, package_report)
-    plan["conflicts"].extend(path_ancestor_conflicts(set(source_paths) | set(GATEWAY_CHILD_PATHS), target_tree))
+    plan["conflicts"].extend(path_ancestor_conflicts(set(source_paths) | gateway_paths, target_tree))
     if agents_plan["status"] != "READY":
         plan["conflicts"].append({"path": "AGENTS.md", "reason": agents_plan["reason"]})
     if plan["conflicts"]:
@@ -853,11 +862,12 @@ def inspect_adoption(
         "reason": "preserve all existing instructions and keep only compact pointers to the skill catalog and Gateway capability document",
     } if agents_plan["status"] == "READY" else {"status": "BLOCKED", "action": "conflict", "path": "AGENTS.md", "reason": agents_plan["reason"]}
     plan["agents_integration"] = agents_integration
-    if gateway_child_result is None:
+    if gateway_child_required and gateway_child_result is None:
         plan["status"] = "BLOCKED"
         plan["operations"] = []
+        plan["gateway_child_validation"] = {"status": "NOT_RUN", "mode": "BOOTSTRAP_CHILD"}
         plan["conflicts"].append({"path": "", "reason": "GATEWAY_CHILD_NOT_RUN"})
-    else:
+    elif gateway_child_required:
         try:
             from adoption_contract import build_gateway_child_plan, combine_composite_plan, select_gateway_capability_base
             capability_base, capability_base_commit = select_gateway_capability_base(
@@ -882,7 +892,10 @@ def inspect_adoption(
         except (ValueError, KeyError, TypeError) as exc:
             plan["status"] = "BLOCKED"
             plan["operations"] = []
+            plan["gateway_child_validation"] = {"status": "BLOCKED", "mode": "BOOTSTRAP_CHILD"}
             plan["conflicts"].append({"path": "", "reason": "GATEWAY_CHILD_RESULT_INVALID", "detail": str(exc)})
+    else:
+        plan["gateway_child_validation"] = {"status": "NOT_REQUIRED"}
     if agents_plan["status"] != "READY":
         plan["status"] = "BLOCKED"
         plan["operations"] = []
@@ -910,9 +923,9 @@ def inspect_adoption(
             else "Resolve the listed conflicts or unsupported conditions, then rerun preview."
         ),
         "inspected_managed_paths": len(source_paths),
-        "inventory_scope": "bounded Bootstrap-managed paths, the three Gateway child destinations, package dependency closure, AGENTS.md and manifest; unrelated application files are not enumerated",
+        "inventory_scope": "bounded Bootstrap-managed paths, " + ("the three Gateway child destinations, " if gateway_child_required else "") + "package dependency closure, AGENTS.md and manifest; unrelated application files are not enumerated",
     })
-    if plan.get("status") == "READY":
+    if plan.get("status") == "READY" and gateway_child_required:
         from adoption_contract import canonical_plan_document, plan_digest
         canonical = canonical_plan_document(
             target_repository=repository,
