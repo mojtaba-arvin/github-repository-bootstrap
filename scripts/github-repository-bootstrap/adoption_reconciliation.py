@@ -110,6 +110,20 @@ GATEWAY_CAPABILITIES_BASE_SHA256 = "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cd
 GATEWAY_CAPABILITIES_MIGRATION_ID = "gateway-capabilities-v2"
 GATEWAY_CAPABILITIES_V1_BASE_COMMIT = "1e7789d9948655adafc62615d00926d4049377cb"
 GATEWAY_CAPABILITIES_V1_BASE_SHA256 = "6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8"
+GATEWAY_CAPABILITY_BASES = {
+    GATEWAY_CAPABILITIES_V1_BASE_COMMIT: {
+        "migration_id": "gateway-capabilities-v1",
+        "sha256": GATEWAY_CAPABILITIES_V1_BASE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-v1.md",
+        "version": "0.1.0-dev.7",
+    },
+    GATEWAY_CAPABILITIES_BASE_COMMIT: {
+        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-v2.md",
+        "version": "0.1.0-dev.9",
+    },
+}
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
 GATEWAY_ROUTING_END = "<!-- github-agent-gateway:required-operation-routing:end -->"
 KNOWN_LEGACY_GATEWAY_REFS = {
