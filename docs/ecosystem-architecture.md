@@ -2,7 +2,7 @@
 
 ## Bootstrap independence and optional Organization capabilities
 
-The Bootstrap template is Personal-first and does not require, install, or call Organization Projects. Its repository baseline, local governance, settings script, and optional target-local task-v1 workflow work with Personal-owned repositories. An Organization may be selected as the destination owner, but that is a hosting choice rather than an architectural dependency. GH-018 Organization Projects v2 belongs exclusively to the separately operated Gateway control plane and is opt-in; its acceptance or availability has no bearing on whether Bootstrap can be used as a template.
+The Bootstrap template is Personal-first and does not require, install, or call Organization Projects. Its repository baseline, local governance, settings script, destination-owned initialization workflow, and optional target-local task-v1 workflow work with Personal-owned repositories. An Organization may be selected as the destination owner, but that is a hosting choice rather than an architectural dependency. GH-018 Organization Projects v2 belongs exclusively to the separately operated Gateway control plane and is opt-in; its acceptance or availability has no bearing on whether Bootstrap can be used as a template.
 
 ## Component responsibilities
 
@@ -10,7 +10,7 @@ The Bootstrap template is Personal-first and does not require, install, or call 
 |---|---|---|
 | This repository | Reusable repository baseline, bootstrap implementation, canonical portable policy source, validators, tests, manifest, and operator documentation | Not a general administrator API or central execution service |
 | `github-agent-gateway` | Public task-v1 parser and immutable target-workflow template; optional central Issue Inbox and App-backed operations | Not an arbitrary shell/API proxy, token broker, or cross-repository runner; Organization capabilities are optional |
-| Each target repository | Owns its policy configuration, optional task workflow, task scripts, Issues/comments, Actions runs, and logs | Repository-local task jobs run in the target's own Actions with read-only permissions and no secrets |
+| Each target repository | Owns its policy configuration, optional task workflow, initialization workflow, task scripts, Issues/comments, Actions runs, and logs | Repository-local workflows run in the target's own Actions context |
 | GitHub Rulesets | Enforce PR-only changes, required checks, and branch safety on the default branch | Not a substitute for Gateway task authorization |
 | Repository manifest | Records immutable pins, ownership, digests, and observed state | Contains no secrets and grants no permissions |
 
@@ -19,7 +19,7 @@ The Bootstrap template is Personal-first and does not require, install, or call 
 - This repository is the canonical public source for versioned, target-agnostic engineering policy artifacts under `policies/engineering-baseline/<version>/`.
 - This repository itself is the reusable GitHub template source. Use the GitHub Use this template flow; do not generate or maintain a second template repository.
 - New repositories receive the root repository contents with a fresh Git history. GitHub does not copy Issues, PRs, Projects, releases, rulesets, Actions secrets/variables, App installations, collaborators, or external service connections.
-- The template defaults the task-v1 trusted actor list to empty. Each new repository owner must explicitly configure their own numeric actor IDs before task requests can execute.
+- The template defaults the task-v1 trusted actor list to empty. The destination-owned initialization workflow enrolls only the verified Personal repository owner; Organization-owned destinations use the local initializer with a verified admin.
 - Organization membership and Organization Projects are optional. An operator may configure Organization-specific capabilities later; the template neither installs them automatically nor forbids their later use.
 - Existing repositories are assessed and migrated by an owner-invoked migration workflow. It inspects target-local governance and creates additive issue-linked PRs; it never copies operator-only instructions into targets.
 - A target's local policy configuration is distinct from the shared baseline. Stronger controls remain in force; unreadable or conflicting policy state fails closed.
@@ -29,17 +29,19 @@ The Bootstrap template is Personal-first and does not require, install, or call 
 ## Task-v1 trusted actor boundary
 
 - `.github/agent-policy.json` stores a unique list of numeric GitHub user IDs. The list authorizes Task-v1 execution only; it is not a general agent allowlist and does not gate ordinary repository reads, PR-based development, or merges.
-- For the no-secret Actions path, initial enrollment accepts only the Personal repository owner after matching the event sender ID/login to the workflow actor context, verifying the non-fork destination, and requiring dispatch from the default branch. The Actions token does not expose an Administration permission scope for arbitrary admin lookups. Organization-owned destinations use the local initializer, which checks the authenticated account's `ADMIN` viewer permission.
-- Missing, denied, malformed, ambiguous, bot, fork, mismatched, or non-admin identity fails closed. The Actions runtime token identity is never enrolled as the human initiator.
-- Subsequent additions/removals are policy changes: update the policy and manifest allowlists together in an issue-linked PR. The PR author must have GitHub's `OWNER` association; GitHub permissions and active rulesets govern merging. Keep actor IDs unique and numeric.
+- The no-secret initialization workflow matches the workflow event sender ID/login to the workflow actor context, verifies the exact non-fork destination and default branch, and requires the human sender to be the Personal repository owner. Organization-owned destinations use the local initializer, which checks the authenticated account's `ADMIN` viewer permission.
+- Missing, denied, malformed, ambiguous, bot, fork, mismatched, or non-owner Actions identity fails closed. The Actions runtime token identity is never enrolled as the human initiator.
+- The initialization workflow's bot-authored PR carries a run/actor marker. The trusted policy validator verifies the matching workflow-dispatch run, successful conclusion, repository owner actor, workflow path, base branch, and exact base SHA before accepting that bot PR's actor-list change.
+- Subsequent additions/removals are policy changes: update the policy and manifest allowlists together in an issue-linked PR. The PR author must have GitHub's `OWNER` association or the verified initialization-bot attestation. Keep actor IDs unique and numeric.
 - GitHub repository permissions and active rulesets continue to govern ordinary collaboration and PR merging; trusted actor membership is only an additional Task-v1 execution check.
 
 ## Operation routing
 
 1. **GitHub API operations** (supported Issues, comments, files, branches, commits, and PR operations) use the connected GitHub integration directly when it already provides the required capability.
-2. **Repository-local execution** (inspect, test, build, and shell-based checks) may use task-v1 in the target repository's own Actions workflow. The request is a strict typed envelope; the workflow validates the numeric actor, request, immutable target SHA, and ancestry before executing one fixed repository-owned script.
-3. **Repository settings administration** is separate. The owner runs the versioned bootstrap script using an already-authenticated local `gh` session. The task workflow never receives Administration permissions, PATs, App keys, or write credentials.
-4. **Privileged Gateway operations** remain limited to the fixed operations implemented in the operator's Gateway control plane. Organization Projects v2 (GH-018) is a central, optional Organization-only capability, not a Bootstrap-installed target workflow. It requires an Organization-level Projects App grant and a target repository owned by the same Organization as the Project. Do not infer repository creation, general metadata writes, or releases from task-v1.
+2. **Destination initialization:** a newly created template repository uses its own `.github/workflows/initialize-template.yml` via `workflow_dispatch`. The workflow runs on the destination's Actions runner, validates the Personal owner, previews the shared initializer core, and opens a dedicated issue-linked PR. It does not call the central Gateway and does not push to the default branch. The optional `preview_only` input performs validation without creating repository objects.
+3. **Repository-local execution** (inspect, test, build, and shell-based checks) may use task-v1 in the target repository's own Actions workflow. The request is a strict typed envelope; the workflow validates the numeric actor, request, immutable target SHA, and ancestry before executing one fixed repository-owned script.
+4. **Repository settings administration** is separate. The owner runs the versioned bootstrap script using an already-authenticated local `gh` session. The task workflow never receives Administration permissions, PATs, App keys, or write credentials.
+5. **Privileged Gateway operations** remain limited to the fixed operations implemented in the operator's Gateway control plane. Organization Projects v2 (GH-018) is a central, optional Organization-only capability, not a Bootstrap-installed target workflow. It requires an Organization-level Projects App grant and a target repository owned by the same Organization as the Project. Do not infer repository creation, general metadata writes, or releases from task-v1.
 
 ## Gateway integration modes and ownership
 
@@ -55,18 +57,21 @@ The target-local task-v1 workflow and the central Gateway Issue Inbox are differ
 
 - The target-local Gateway workflow template is sourced from immutable Gateway commit `5341146785be34cdf140892a7c965c1099321fc3`; its parser pin is recorded in `.github/agent-policy.json`.
 - Generic inspect/test/build scripts are integrity-checked against the SHA-256 digests recorded in [bootstrap-manifest.json](../bootstrap-manifest.json).
-- `.github/agent-policy.json`, `.github/workflows/agent-task.yml`, and `.github/agent-tasks/{inspect,test,build}.sh` are bootstrap-managed.
+- `.github/agent-policy.json`, `.github/workflows/agent-task.yml`, `.github/workflows/initialize-template.yml`, and `.github/agent-tasks/{inspect,test,build}.sh` are bootstrap-managed.
 - `AGENTS.md`, `Makefile`, project documentation, policy validators, tests, and the owner settings script are repository-owned unless explicitly listed otherwise in the manifest.
 - This repository is itself the template source. New repositories record their own creation provenance and replace source-repository-specific manifest values during onboarding.
 - Upgrades are reviewed against immutable source commits and applied through issue-linked PRs. Stronger existing controls are preserved; conflicting or unreadable state is reported, not weakened.
 
 ## Runtime security
 
+- The initialization workflow runs only on explicit `workflow_dispatch`, requires the verified Personal repository owner, and receives only the write permissions needed to create one Issue, one branch, and one PR.
+- The initialization workflow never pushes to the default branch, never runs arbitrary user-supplied commands, and never needs a PAT, App key, Gateway installation, or local workstation authentication.
+- The initialization workflow serializes runs, previews before writes, reuses an existing open initialization Issue/PR on retry, and refuses unexpected branch file changes.
 - Gateway task jobs use `contents: read` and no secrets.
-- The target workflow checks the requested SHA is an ancestor of the protected default branch before running code.
+- The target task workflow checks the requested SHA is an ancestor of the protected default branch before running code.
 - Task scripts are fixed by task type; requests cannot supply shell commands, paths, URLs, credentials, or arbitrary API calls.
 - Task scripts must be idempotent because workflow reruns may repeat execution.
-- If target Actions are disabled, repository-local execution is unavailable. Do not relay execution through another repository.
+- If target Actions are disabled or token permissions are restricted, repository-local execution is unavailable. Do not relay execution through another repository.
 - The manifest is evidence, not an authorization source. GitHub permissions and active rulesets remain the enforcement boundary.
 
 ## Current implementation gaps
