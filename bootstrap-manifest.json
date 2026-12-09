@@ -12,7 +12,7 @@
   },
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "05f320f18152351b6c99419df56ac3d06e99b65d",
+    "commit": "bf0f9a8904b66ce827e7790f3b22be2c32b8b141",
     "enabled_task_types": [
       "inspect",
       "test",
@@ -32,7 +32,11 @@
         "gateway_requester_login"
       ],
       "permission_freshness_seconds": 900
-    }
+    },
+    "repository_id": 1485549376,
+    "app_id": 6081322,
+    "visibility": "public",
+    "skill_version": "0.1.0-dev.9"
   },
   "identity": {
     "trusted_actor_ids": []

@@ -7,7 +7,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-GATEWAY_SHA = "05f320f18152351b6c99419df56ac3d06e99b65d"
+GATEWAY_SHA = "bf0f9a8904b66ce827e7790f3b22be2c32b8b141"
 TASK_SHA256 = {
     "inspect": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619",
     "test": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",
@@ -46,11 +46,25 @@ class GatewayInstallContractTests(unittest.TestCase):
         lock = json.loads((ROOT / ".github/agent-gateway-skill.json").read_text(encoding="utf-8"))
         policy = json.loads((ROOT / ".github/agent-policy.json").read_text(encoding="utf-8"))
         self.assertEqual(config["gateway_repository"], "mojtaba-arvin/github-agent-gateway")
+        self.assertEqual(config["gateway_repository_id"], 1485549376)
+        self.assertEqual(config["gateway_app_id"], 6081322)
+        self.assertEqual(config["gateway_visibility"], "public")
+        self.assertEqual(config["gateway_skill_version"], "0.1.0-dev.9")
+        self.assertEqual(config["gateway_ref"], GATEWAY_SHA)
         self.assertEqual(lock["source"]["repository_config"], ".github/agent-gateway.json")
         self.assertEqual(lock["source"]["ref_field"], "gateway_ref")
         self.assertEqual(lock["source"]["ref"], config["gateway_ref"])
-        self.assertEqual(lock["version"], "0.1.0-dev.7")
+        self.assertEqual(lock["version"], "0.1.0-dev.9")
         self.assertNotIn("gateway_ref", policy)
+
+    def test_bootstrap_adoption_requires_live_gateway_instance_qualification(self):
+        skill = (ROOT / ".agents/skills/bootstrap-adoption/SKILL.md").read_text(encoding="utf-8")
+        contract = (ROOT / "docs/architecture/adoption-execution-contract.md").read_text(encoding="utf-8")
+        self.assertIn("gateway.instance.qualify", skill)
+        self.assertIn("GATEWAY_INSTANCE_QUALIFIED", skill)
+        self.assertIn("required_permissions", skill)
+        self.assertIn("GH-022", contract)
+        self.assertIn("GH-022", skill)
 
     def test_fixed_scripts_match_recorded_sha256_digests(self):
         for task, expected in TASK_SHA256.items():
@@ -71,6 +85,13 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["template_distribution"]["repository_template_setting"], "ENABLED")
         self.assertEqual(manifest["identity"]["trusted_actor_ids"], [])
         self.assertEqual(manifest["gateway"]["commit"], GATEWAY_SHA)
+        self.assertEqual(manifest["gateway"]["repository_id"], 1485549376)
+        self.assertEqual(manifest["gateway"]["app_id"], 6081322)
+        self.assertEqual(manifest["gateway"]["visibility"], "public")
+        self.assertEqual(manifest["gateway"]["skill_version"], "0.1.0-dev.9")
+        capabilities = (ROOT / ".github/agent-capabilities.md").read_text(encoding="utf-8")
+        self.assertIn("GH-022", capabilities)
+        self.assertIn("gateway.instance.qualify", capabilities)
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-gateway.json"]["owner"], "externally-managed")
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/agent-gateway-skill.json"]["owner"], "externally-managed")
         self.assertEqual(manifest["gateway"]["initialization_protocol"]["version"], 1)
