@@ -621,7 +621,7 @@ def inspect_adoption(
             raise AdoptionInspectionError("SOURCE_CONTRACT_INVALID", "required Bootstrap source contract file is invalid JSON") from exc
 
     source_manifest = source_json("bootstrap-manifest.json")
-    gateway_source, gateway_capability_base = load_gateway_source_contract(source_root, source_commit)
+    gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
     source_schema = source_json("bootstrap-manifest.schema.json")
     matrix = source_json("component-compatibility.json")
     matrix_schema = source_json("component-compatibility.schema.json")
@@ -859,7 +859,12 @@ def inspect_adoption(
         plan["conflicts"].append({"path": "", "reason": "GATEWAY_CHILD_NOT_RUN"})
     else:
         try:
-            from adoption_contract import build_gateway_child_plan, combine_composite_plan
+            from adoption_contract import build_gateway_child_plan, combine_composite_plan, select_gateway_capability_base
+            capability_base, capability_base_commit = select_gateway_capability_base(
+                gateway_source=gateway_source,
+                destination_files=gateway_destination_files,
+                capability_bases=gateway_capability_bases,
+            )
             gateway_plan = build_gateway_child_plan(
                 child_result=gateway_child_result,
                 target_repository=repository,
@@ -868,7 +873,8 @@ def inspect_adoption(
                 gateway_source=gateway_source,
                 destination_files=gateway_destination_files,
                 destination_modes=gateway_destination_modes,
-                capability_base=gateway_capability_base,
+                capability_base=capability_base,
+                capability_base_commit=capability_base_commit,
             )
             bootstrap_plan = plan
             plan = combine_composite_plan(bootstrap_plan, gateway_plan)
