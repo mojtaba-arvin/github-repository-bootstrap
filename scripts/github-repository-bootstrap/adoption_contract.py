@@ -72,22 +72,37 @@ def canonical_plan_document(
     _require(destination_base_sha, isinstance(destination_base_sha, str) and SHA_RE.fullmatch(destination_base_sha), "destination base SHA must be a full lowercase 40-character SHA")
     _require(source_repository, source_repository == SOURCE_REPOSITORY, "source repository is not the canonical Bootstrap repository")
     _require(source_commit, isinstance(source_commit, str) and SHA_RE.fullmatch(source_commit), "source commit must be a full lowercase 40-character SHA")
-    _require(
-        gateway_source,
-        isinstance(gateway_source, dict)
-        and isinstance(gateway_source.get("repository"), str)
-        and REPOSITORY_RE.fullmatch(gateway_source["repository"])
-        and isinstance(gateway_source.get("commit"), str)
-        and SHA_RE.fullmatch(gateway_source["commit"])
-        and isinstance(gateway_source.get("version"), str)
-        and bool(gateway_source["version"]),
-        "Gateway source identity requires repository, immutable commit SHA, and version",
-    )
     _require(profile, profile == PROFILE, "unsupported adoption profile")
     _require(requested_outcome, requested_outcome in ("pr_only", "merge_if_authorized"), "unsupported requested outcome")
     _require(plan, isinstance(plan, dict) and all(field in plan for field in PLAN_FIELDS), "plan is missing canonical fields")
     child_validation = plan.get("gateway_child_validation")
-    _require(child_validation, isinstance(child_validation, dict) and child_validation.get("status") == "READY" and child_validation.get("mode") == "BOOTSTRAP_CHILD", "a verified Gateway BOOTSTRAP_CHILD result is required before digesting the plan")
+    _require(child_validation, isinstance(child_validation, dict), "Gateway child validation evidence is required")
+    if child_validation.get("mode") == "BOOTSTRAP_CHILD":
+        _require(child_validation.get("status"), child_validation.get("status") == "READY", "a verified Gateway BOOTSTRAP_CHILD result is required before digesting the plan")
+        _require(
+            gateway_source,
+            isinstance(gateway_source, dict)
+            and isinstance(gateway_source.get("repository"), str)
+            and REPOSITORY_RE.fullmatch(gateway_source["repository"])
+            and isinstance(gateway_source.get("commit"), str)
+            and SHA_RE.fullmatch(gateway_source["commit"])
+            and type(gateway_source.get("repository_id")) is int and gateway_source["repository_id"] > 0
+            and gateway_source.get("visibility") in ("public", "private")
+            and (gateway_source.get("app_id") is None or (type(gateway_source.get("app_id")) is int and gateway_source["app_id"] > 0))
+            and isinstance(gateway_source.get("version"), str) and bool(gateway_source["version"]),
+            "Gateway source identity requires repository, repository ID, App ID, visibility, immutable commit SHA, and version",
+        )
+        gateway_source_document = {
+            "repository": gateway_source["repository"], "commit": gateway_source["commit"],
+            "repository_id": gateway_source["repository_id"], "app_id": gateway_source["app_id"],
+            "visibility": gateway_source["visibility"], "version": gateway_source["version"],
+        }
+    elif child_validation.get("mode") == "NOT_REQUIRED":
+        _require(child_validation.get("status"), child_validation.get("status") == "NOT_REQUIRED", "legacy source must explicitly mark Gateway child as NOT_REQUIRED")
+        _require(gateway_source, gateway_source in (None, {}), "Gateway source identity must be empty when Gateway is not declared")
+        gateway_source_document = {"status": "NOT_REQUIRED"}
+    else:
+        raise ValueError("unsupported Gateway child validation mode")
     agents_integration = plan.get("agents_integration")
     _require(agents_integration, isinstance(agents_integration, dict) and agents_integration.get("status") == "READY", "verified AGENTS.md integration evidence is required before digesting the plan")
     _require(plan.get("ownership"), isinstance(plan.get("ownership"), dict), "composite ownership evidence is required before digesting the plan")
@@ -109,11 +124,7 @@ def canonical_plan_document(
             "repository": source_repository,
             "commit": source_commit,
         },
-        "gateway_source": {
-            "repository": gateway_source["repository"],
-            "commit": gateway_source["commit"],
-            "version": gateway_source["version"],
-        },
+        "gateway_source": gateway_source_document,
         "profile": profile,
         "requested_outcome": requested_outcome,
         "plan": {field: plan[field] for field in PLAN_FIELDS},
@@ -192,7 +203,9 @@ def combine_composite_plan(
     bootstrap_paths = path_set(bootstrap_plan)
     gateway_paths = path_set(gateway_plan)
     gateway_child_validation = gateway_plan.get("gateway_child_validation")
-    _require(gateway_child_validation, isinstance(gateway_child_validation, dict) and gateway_child_validation.get("mode") == "BOOTSTRAP_CHILD", "Gateway child plan must carry a BOOTSTRAP_CHILD result")
+    _require(gateway_child_validation, isinstance(gateway_child_validation, dict) and gateway_child_validation.get("mode") in ("BOOTSTRAP_CHILD", "NOT_REQUIRED"), "Gateway child plan must carry a verified child result or explicit NOT_REQUIRED marker")
+    if gateway_child_validation.get("mode") == "NOT_REQUIRED":
+        _require(gateway_child_validation.get("status") == "NOT_REQUIRED" and not gateway_child_validation.get("files") and not gateway_plan["operations"] and not gateway_plan["adopt_identical"] and not gateway_plan["preserved_destination_paths"], "NOT_REQUIRED Gateway plan must not claim child files or ownership")
     for child_file in gateway_child_validation.get("files", []):
         if isinstance(child_file, dict) and isinstance(child_file.get("path"), str):
             gateway_paths.add(child_file["path"])
@@ -206,7 +219,7 @@ def combine_composite_plan(
         conflicts.append({"path": "", "reason": "BOOTSTRAP_CHILD_PLAN_BLOCKED"})
     if gateway_plan.get("status") != "READY" and not gateway_plan["conflicts"]:
         conflicts.append({"path": "", "reason": "GATEWAY_CHILD_PLAN_BLOCKED"})
-    if gateway_child_validation.get("status") != "READY":
+    if gateway_child_validation.get("mode") == "BOOTSTRAP_CHILD" and gateway_child_validation.get("status") != "READY":
         conflicts.append({"path": "", "reason": "GATEWAY_CHILD_RESULT_NOT_VERIFIED"})
     conflicts.extend({
         "path": path,
