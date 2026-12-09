@@ -301,7 +301,7 @@ def create_adoption_pr(
     source_manifest, selected_manifest, schema, matrix, matrix_schema, source_files, source_modes = source_bundle(
         source_repository, source_commit, source_root, profile
     )
-    source_components = (selected_manifest.get("desired_state") or {}).get("components", {})
+    source_components = (source_manifest.get("desired_state") or {}).get("components", {})
     gateway_required = isinstance(source_components, dict) and isinstance(source_components.get("github-agent-gateway"), dict)
     if gateway_required:
         gateway_source, gateway_capability_base = load_gateway_source_contract(source_root, source_commit)
