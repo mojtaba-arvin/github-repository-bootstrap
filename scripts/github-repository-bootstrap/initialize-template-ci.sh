@@ -45,8 +45,7 @@ if [[ -n "$existing_initialization_pr" ]]; then
   exit 0
 fi
 
-issue_number="$(gh issue list --state open --json number,body --limit 100 \
-  --jq '.[] | select((.body // "") | contains("<!-- bootstrap-template-initialization -->")) | .number' | head -n 1)"
+issue_number="$(gh issue list --state open --json number,body --limit 100 --jq '.[] | select((.body // "") | contains("<!-- bootstrap-template-initialization -->")) | .number' | head -n 1)"
 if [[ -z "$issue_number" ]]; then
   issue_body="$(cat <<'EOF'
 This Issue tracks the one-time initialization PR for a repository created from the Bootstrap template.
@@ -108,43 +107,18 @@ python "$CORE" \
   --apply
 
 git add "$POLICY" "$MANIFEST"
-unexpected_paths="$(git diff --name-only "origin/$DEFAULT_BRANCH" | grep -Ev '^\.github/agent-policy\.json$|^bootstrap-manifest\.json
-  git config user.name "github-actions[bot]"
-  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-  git commit -m "chore: initialize destination template identity"
-  if ! git push --set-upstream origin "$branch"; then
-    echo "Unable to push the initialization branch. Verify that the workflow token has contents:write and that repository Actions policies permit branch pushes." >&2
-    exit 1
-  fi
-fi
-
-if [[ "$(git rev-list --count "origin/$DEFAULT_BRANCH..HEAD")" -eq 0 ]]; then
-  echo "The initialization branch contains no changes relative to the default branch; no PR is necessary."
-  exit 0
-fi
-
-pr_body="$(cat <<EOF
-## Summary
-- Set destination repository identity and template provenance.
-- Enroll the verified repository owner as the initial Task-v1 trusted actor.
-- Clear copied source-repository verification evidence.
-
-Closes #$issue_number
-
-<!-- bootstrap-initialization-run-id:$GITHUB_RUN_ID actor-id:$ACTOR_ID -->
-EOF
-)"
-if ! pr_url="$(gh pr create --title "chore: initialize template destination" --body "$pr_body" --base "$DEFAULT_BRANCH" --head "$branch" 2>&1)"; then
-  echo "Unable to create the initialization PR. In repository Settings → Actions → General, allow GitHub Actions to create pull requests; also verify pull-requests:write. The branch and Issue are retained for a safe retry. GitHub response: $pr_url" >&2
-  exit 1
-fi
-echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"
-echo "Created initialization PR: $pr_url"
- || true)"
+unexpected_paths=""
+while IFS= read -r changed_path; do
+  case "$changed_path" in
+    "$POLICY"|"$MANIFEST"|"") ;;
+    *) unexpected_paths+="$changed_path"$'\n' ;;
+  esac
+done < <(git diff --name-only "origin/$DEFAULT_BRANCH")
 if [[ -n "$unexpected_paths" ]]; then
   echo "The initialization branch contains unexpected file changes; refusing to create a PR: $unexpected_paths" >&2
   exit 1
 fi
+
 if ! git diff --cached --quiet; then
   git config user.name "github-actions[bot]"
   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
