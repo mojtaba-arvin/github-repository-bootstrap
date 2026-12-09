@@ -1,0 +1,170 @@
+from __future__ import annotations
+
+import copy
+import hashlib
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
+
+from template_update import plan_update, resolve_commit  # noqa: E402
+
+
+def digest(value: bytes) -> str:
+    return hashlib.sha256(value).hexdigest()
+
+
+class TemplateUpdatePlanTests(unittest.TestCase):
+    def setUp(self):
+        self.old = b"previous baseline\n"
+        self.new = b"updated baseline\n"
+        self.path = ".github/agent-tasks/test.sh"
+        self.source = {
+            "schema_version": 2,
+            "desired_state": {
+                "managed_paths": {
+                    self.path: {
+                        "owner": "bootstrap-managed",
+                        "source_path": self.path,
+                        "sha256": digest(self.new),
+                    }
+                }
+            },
+        }
+        self.destination = {
+            "schema_version": 2,
+            "desired_state": {
+                "managed_paths": {
+                    self.path: {
+                        "owner": "bootstrap-managed",
+                        "source_path": self.path,
+                        "sha256": digest(self.old),
+                    },
+                    "README.md": {"owner": "repository-owned"},
+                }
+            },
+            "applied_state": {"status": "NOT_RECORDED", "operations": []},
+        }
+        self.common = {
+            "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+            "source_commit": "a" * 40,
+            "target_base_sha": "b" * 40,
+        }
+
+    def plan(self, destination_files=None, destination_modes=None, source_files=None):
+        return plan_update(
+            copy.deepcopy(self.destination),
+            copy.deepcopy(self.source),
+            destination_files if destination_files is not None else {self.path: self.old},
+            source_files if source_files is not None else {self.path: self.new},
+            destination_modes if destination_modes is not None else {self.path: "100644"},
+            {self.path: "100644"},
+            **self.common,
+        )
+
+    def test_clean_managed_file_is_replaced_and_manifest_baseline_advances(self):
+        result = self.plan()
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(len(result["operations"]), 1)
+        operation = result["operations"][0]
+        self.assertEqual(operation["action"], "replace")
+        self.assertEqual(operation["content"], self.new)
+        updated = result["updated_manifest"]
+        self.assertEqual(updated["desired_state"]["managed_paths"][self.path]["sha256"], digest(self.new))
+        self.assertEqual(updated["desired_state"]["managed_paths"]["README.md"]["owner"], "repository-owned")
+        self.assertEqual(updated["applied_state"]["status"], "APPLIED")
+
+    def test_already_current_file_is_noop(self):
+        destination = copy.deepcopy(self.destination)
+        destination["desired_state"]["managed_paths"][self.path]["sha256"] = digest(self.new)
+        result = plan_update(
+            destination, self.source, {self.path: self.new}, {self.path: self.new},
+            {self.path: "100644"}, {self.path: "100644"}, **self.common,
+        )
+        self.assertEqual(result["status"], "NOOP")
+        self.assertEqual(result["operations"], [])
+
+    def test_local_drift_blocks_the_entire_update(self):
+        result = self.plan(destination_files={self.path: b"local edit\n"})
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["operations"], [])
+        self.assertEqual(result["conflicts"], [{"path": self.path, "reason": "MANAGED_PATH_DRIFT"}])
+
+    def test_repository_owned_and_owner_managed_paths_are_never_replaced(self):
+        source = copy.deepcopy(self.source)
+        source["desired_state"]["managed_paths"]["README.md"] = {
+            "owner": "bootstrap-managed", "source_path": "README.md", "sha256": digest(b"upstream")
+        }
+        destination = copy.deepcopy(self.destination)
+        destination["desired_state"]["managed_paths"]["README.md"] = {"owner": "repository-owned"}
+        result = plan_update(
+            destination, source,
+            {self.path: self.old, "README.md": b"local readme"},
+            {self.path: self.new, "README.md": b"upstream"},
+            {self.path: "100644", "README.md": "100644"},
+            {self.path: "100644", "README.md": "100644"},
+            **self.common,
+        )
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual([item["path"] for item in result["operations"]], [self.path])
+        self.assertEqual(result["updated_manifest"]["desired_state"]["managed_paths"]["README.md"], {"owner": "repository-owned"})
+
+    def test_new_managed_file_is_created_only_when_destination_path_is_absent(self):
+        source = copy.deepcopy(self.source)
+        new_path = ".github/agent-tasks/new.sh"
+        source["desired_state"]["managed_paths"][new_path] = {
+            "owner": "bootstrap-managed", "source_path": new_path, "sha256": digest(b"new file")
+        }
+        result = plan_update(
+            self.destination, source, {self.path: self.old},
+            {self.path: self.new, new_path: b"new file"},
+            {self.path: "100644"},
+            {self.path: "100644", new_path: "100755"},
+            **self.common,
+        )
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual({item["action"] for item in result["operations"]}, {"replace", "create"})
+        self.assertEqual(result["updated_manifest"]["desired_state"]["managed_paths"][new_path]["sha256"], digest(b"new file"))
+
+    def test_untracked_existing_path_is_a_conflict_not_an_overwrite(self):
+        source = copy.deepcopy(self.source)
+        new_path = ".github/agent-tasks/new.sh"
+        source["desired_state"]["managed_paths"][new_path] = {
+            "owner": "bootstrap-managed", "source_path": new_path, "sha256": digest(b"upstream")
+        }
+        result = plan_update(
+            self.destination, source,
+            {self.path: self.old, new_path: b"owner file"},
+            {self.path: self.new, new_path: b"upstream"},
+            {self.path: "100644", new_path: "100644"},
+            {self.path: "100644", new_path: "100644"},
+            **self.common,
+        )
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn({"path": new_path, "reason": "UNTRACKED_DESTINATION_PATH"}, result["conflicts"])
+
+    def test_removed_source_managed_path_fails_closed_instead_of_deleting(self):
+        source = copy.deepcopy(self.source)
+        source["desired_state"]["managed_paths"] = {}
+        result = self.plan(source_files={})
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn({"path": self.path, "reason": "SOURCE_OWNERSHIP_RETIRED"}, result["conflicts"])
+
+    def test_moving_refs_are_rejected_before_github_api_access(self):
+        with patch("template_update.api") as mocked:
+            with self.assertRaisesRegex(ValueError, "immutable full commit SHA"):
+                resolve_commit("owner/repository", "main")
+            mocked.assert_not_called()
+
+    def test_exact_sha_resolution_must_return_the_same_sha(self):
+        with patch("template_update.api", return_value={"sha": "c" * 40}):
+            with self.assertRaisesRegex(ValueError, "exact requested source commit"):
+                resolve_commit("owner/repository", "a" * 40)
+
+
+if __name__ == "__main__":
+    unittest.main()
