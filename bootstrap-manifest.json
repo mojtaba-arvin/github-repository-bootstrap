@@ -90,7 +90,7 @@
   },
   "template_distribution": {
     "source": "repository-root",
-    "repository_template_setting": "PENDING_ENABLEMENT",
+    "repository_template_setting": "ENABLED",
     "copy_model": "GitHub template repository; new repository receives a fresh Git history"
   },
   "desired_state": {
