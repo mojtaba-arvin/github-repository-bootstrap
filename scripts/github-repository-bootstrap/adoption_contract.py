@@ -636,6 +636,9 @@ def build_gateway_child_plan(
         "source": dict(gateway_source),
         "files": validation_files,
         "routing_block_sha256": routing_block_sha,
+        "capability_base_commit": capability_base_commit,
+        "capability_base_sha256": base_metadata["sha256"] if base_metadata else None,
+        "capability_migration_id": base_metadata["migration_id"] if base_metadata else None,
     }
     return {
         "status": "BLOCKED" if blocked else "READY",
