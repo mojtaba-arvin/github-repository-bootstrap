@@ -96,6 +96,7 @@ jobs:
         env:
           PREVIEW_ONLY: ${{ inputs.preview_only }}
           PR_URL: ${{ steps.create.outputs.pr_url }}
+          ALREADY_INITIALIZED: ${{ steps.create.outputs.already_initialized }}
           ACTOR_ID: ${{ steps.identity.outputs.actor_id }}
         run: |
           {
@@ -105,6 +106,8 @@ jobs:
             if [[ -n "$PR_URL" ]]; then
               echo "- Pull request: $PR_URL"
               echo "- No changes were pushed to the default branch."
+            elif [[ "$ALREADY_INITIALIZED" == "true" ]]; then
+              echo "- Destination is already initialized; no new Issue, branch, or PR was needed."
             elif [[ "$PREVIEW_ONLY" == "true" ]]; then
               echo "- No repository files or Git refs were changed."
             else
