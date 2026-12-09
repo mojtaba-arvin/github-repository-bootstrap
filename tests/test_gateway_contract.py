@@ -51,7 +51,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertNotIn("template", manifest)
         self.assertFalse(manifest["template_provenance"]["used"])
         self.assertEqual(manifest["template_distribution"]["source"], "repository-root")
-        self.assertEqual(manifest["template_distribution"]["repository_template_setting"], "PENDING_ENABLEMENT")
+        self.assertEqual(manifest["template_distribution"]["repository_template_setting"], "ENABLED")
         self.assertEqual(manifest["identity"]["trusted_actor_ids"], [])
         self.assertEqual(manifest["gateway"]["commit"], GATEWAY_SHA)
         self.assertIn(".github/workflows/agent-task.yml", manifest["desired_state"]["managed_paths"])
@@ -94,6 +94,9 @@ class GatewayInstallContractTests(unittest.TestCase):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("Use this template", readme)
         self.assertIn("numeric GitHub user ID", readme)
+        self.assertIn("no Organization is required", readme)
+        self.assertIn("Template enabled", readme)
+        self.assertIn("Organization Projects v2 (GH-018)", readme)
 
     def test_template_initializer_discovers_destination_and_resets_copied_evidence(self):
         initializer = (ROOT / "scripts/github-repository-bootstrap/initialize-template.sh").read_text(encoding="utf-8")
@@ -101,6 +104,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("gh api user --jq .id", initializer)
         self.assertIn('manifest["verification"]', initializer)
         self.assertIn('manifest["repository"] = repository', initializer)
+        self.assertIn('"NOT_APPLICABLE_TO_DESTINATION"', initializer)
         self.assertIn("--apply", initializer)
 
     def test_template_initializer_has_valid_shell_and_safe_help_mode(self):
