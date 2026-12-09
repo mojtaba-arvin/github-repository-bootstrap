@@ -96,6 +96,11 @@
       "dependencies": [
         {
           "kind": "path",
+          "path": "docs/architecture/adoption-execution-contract.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
           "path": "docs/architecture/agent-skill-host-compatibility.md",
           "requirement": "required"
         },
@@ -106,7 +111,22 @@
         },
         {
           "kind": "path",
-          "path": "docs/architecture/adoption-execution-contract.md",
+          "path": "docs/architecture/data-enablement.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": "docs/architecture/skill-customization.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": "docs/architecture/template-maintenance.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": "schemas/adoption-execution-v1.schema.json",
           "requirement": "required"
         }
       ]
