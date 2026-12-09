@@ -33,6 +33,8 @@ bash scripts/github-repository-bootstrap/initialize-template.sh --apply
 
 This path requires an authenticated GitHub CLI session (`gh auth login`), Git, and Python 3. It uses only the standard library and verifies that the authenticated human is a `User`, the destination is not a fork, and GitHub reports `ADMIN` as the account's `viewerPermission`. No third-party Python packages are installed.
 
+The local initializer enrolls the authenticated actor only when the repository owner is a Personal `User` and the actor's numeric ID matches that owner ID. For an Organization-owned repository, or a Personal repository where the admin is not the owner, it initializes destination metadata and provenance but preserves the existing actor allowlist. If that list is empty, Task-v1 remains disabled. This is intentional: the standard Actions token and PR author association do not independently prove Organization-admin membership. An Organization-specific admin attestation capability is not currently implemented.
+
 ### Trusted actor security boundary
 
 The no-secret Actions path accepts only the Personal repository owner after matching the event sender ID/login to the workflow actor context, verifying the non-fork destination, and requiring dispatch from the default branch. The workflow never enrolls the Actions bot as the human actor. Its bot-authored PR includes a run attestation; the trusted-actor validator verifies that the exact successful workflow-dispatch run was initiated by the repository owner and matches the PR's base branch and SHA.
