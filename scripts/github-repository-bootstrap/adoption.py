@@ -777,7 +777,7 @@ def inspect_adoption(
             gateway_routing_block = None
     gateway_destination_files: dict[str, bytes] = {}
     gateway_destination_modes: dict[str, str] = {}
-    for child_path in GATEWAY_CHILD_PATHS:
+    for child_path in (GATEWAY_CHILD_PATHS if gateway_required else ()):
         child_entry = target_tree.get(child_path)
         if child_entry is None:
             continue
@@ -874,6 +874,7 @@ def inspect_adoption(
         }
         plan = combine_composite_plan(plan, gateway_plan)
         plan["package_integrity"] = package_report
+        plan["package_integrity_validation"] = package_report
     elif gateway_child_result is None:
         gateway_plan = {
             "status": "BLOCKED", "operations": [], "source_verification": [],
@@ -884,6 +885,7 @@ def inspect_adoption(
         }
         plan = combine_composite_plan(plan, gateway_plan)
         plan["package_integrity"] = package_report
+        plan["package_integrity_validation"] = package_report
     else:
         try:
             from adoption_contract import build_gateway_child_plan
@@ -899,6 +901,7 @@ def inspect_adoption(
             )
             plan = combine_composite_plan(plan, gateway_plan)
             plan["package_integrity"] = package_report
+            plan["package_integrity_validation"] = package_report
         except (ValueError, KeyError, TypeError) as exc:
             gateway_plan = {
                 "status": "BLOCKED", "operations": [], "source_verification": [],
