@@ -95,7 +95,7 @@ def graphql_ref(repository: str, qualified_name: str) -> dict | None:
         "query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){name target{oid ... on Commit{parents(first:1){nodes{oid}}}}}}}",
         {"owner": owner, "name": name, "ref": qualified_name},
     )
-    return (data.get("repository") or {}).get("ref)
+    return (data.get("repository") or {}).get("ref")
 
 
 def graphql_tree_entries(repository: str, tree_oid: str) -> list[dict]:
@@ -489,12 +489,12 @@ def open_update_issue(repository: str, source_commit: str, files: list[str]) -> 
     if existing:
         return int(existing[0]["number"])
     body = (
-        "This issue tracks a reviewed shared-template update.\\n\\n"
-        f"- Source repository: {SOURCE_REPOSITORY}\\n"
-        f"- Immutable source commit: `{source_commit}`\\n"
-        f"- Managed paths proposed: {len(files)}\\n"
-        f"- Paths: " + ", ".join(f"`{path}`" for path in files) + "\\n\\n"
-        f"Machine correlation marker: `{marker}`\\n"
+        "This issue tracks a reviewed shared-template update.\n\n"
+        f"- Source repository: {SOURCE_REPOSITORY}\n"
+        f"- Immutable source commit: `{source_commit}`\n"
+        f"- Managed paths proposed: {len(files)}\n"
+        f"- Paths: " + ", ".join(f"`{path}`" for path in files) + "\n\n"
+        f"Machine correlation marker: `{marker}`\n"
         "The update is delivered only through a pull request; no default-branch write is performed."
     )
     snapshot = repository_snapshot(repository)
