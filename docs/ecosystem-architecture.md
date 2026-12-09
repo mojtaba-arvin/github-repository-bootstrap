@@ -28,7 +28,7 @@ The Bootstrap template is Personal-first and does not require, install, or call 
 
 ## Shared public Agent Skills
 
-- The canonical portable Skills for GitHub operation routing, engineering standards, and engineering evidence are maintained in [`skills/README.md`](../skills/README.md).
+- The canonical portable Skills for GitHub operation routing, engineering standards, and engineering evidence are maintained in [`.agents/skills/README.md`](../.agents/skills/README.md).
 - Their source files are explicit `bootstrap-managed` paths with SHA-256 digests in the manifest. Shared changes follow the same immutable-source, destination-PR, and destination-CI process as other managed files.
 - Consumers reference the public canonical source; they do not maintain a second copy of the shared Skill logic.
 - The private or target-specific orchestration layer remains outside this repository. Gateway-specific capability registration and privileged-operation implementation remain owned by the GitHub Agent Gateway.

@@ -7,125 +7,200 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILLS_DIR = ROOT / "skills"
-CATALOG = (SKILLS_DIR / "README.md").read_text(encoding="utf-8")
+SKILLS_DIR = ROOT / ".agents" / "skills"
+CATALOG_PATH = SKILLS_DIR / "README.md"
+CATALOG = CATALOG_PATH.read_text(encoding="utf-8")
 AGENTS = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
 MANIFEST = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
 
 SHARED = {
-    "github-operation-routing": "skills/github-operation-routing/SKILL.md",
-    "engineering-standards": "skills/engineering-standards/SKILL.md",
-    "engineering-evidence": "skills/engineering-evidence/SKILL.md",
+    "github-operation-routing",
+    "engineering-standards",
+    "engineering-evidence",
 }
 SPECIALISTS = {
-    "issue-creation-decision": "Backlog & Issue Management",
-    "dataset-readiness": "Data Quality & Readiness",
-    "data-enablement": "Data Architecture & Product Enablement",
-    "cli-data-efficiency": "Developer Tooling & Data Access",
-    "prebuilt-image-external-acceptance": "Build, Packaging & External Acceptance",
-    "actions-policy-blocker-remediation": "GitHub Actions & CI Governance",
-    "commit-message-audit": "Git & Change Governance",
-    "branch-policy-implementation": "Git & Change Governance",
-    "repository-governance-repair": "Repository Governance & Agent Operability",
-    "apply-engineering-standards": "Engineering Quality & Standards",
+    "issue-creation-decision",
+    "dataset-readiness",
+    "data-enablement",
+    "cli-data-efficiency",
+    "prebuilt-image-external-acceptance",
+    "actions-policy-blocker-remediation",
+    "commit-message-audit",
+    "branch-policy-implementation",
+    "repository-engineering-governance",
 }
-SUPPORT = (
-    "skills/data-enablement/ADOPTION-PLAN-TEMPLATE.md",
-    "skills/prebuilt-image-external-acceptance/ACCEPTANCE-PLAN-TEMPLATE.md",
-    "docs/architecture/data-enablement.md",
-    "docs/architecture/skill-customization.md",
-    "skills/README.md",
-    *SHARED.values(),
-    *(f"skills/{name}/SKILL.md" for name in SPECIALISTS),
-)
+
+def skill_dirs() -> dict[str, Path]:
+    return {
+        p.name: p for p in SKILLS_DIR.iterdir()
+        if p.is_dir() and (p / "SKILL.md").is_file()
+    }
+
+def relative_links(path: Path, content: str) -> list[Path]:
+    links = []
+    for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", content):
+        if target.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        target = target.split("#", 1)[0]
+        if target:
+            links.append((path.parent / target).resolve())
+    return links
 
 class PublicAgentSkillTests(unittest.TestCase):
-    def test_catalog_lists_each_canonical_skill_once(self):
-        for name in (*SHARED, *SPECIALISTS):
+    def test_catalog_lists_every_canonical_skill_once(self):
+        actual = skill_dirs()
+        expected = SHARED | SPECIALISTS
+        self.assertEqual(set(actual), expected)
+        for name in expected:
             with self.subTest(skill=name):
                 self.assertEqual(CATALOG.count(f"]({name}/SKILL.md)"), 1)
-                self.assertTrue((ROOT / f"skills/{name}/SKILL.md").is_file())
 
-    def test_specialists_have_distinct_categories_and_triggers(self):
-        for name, category in SPECIALISTS.items():
+    def test_skill_metadata_and_directory_names_are_valid(self):
+        for name, directory in skill_dirs().items():
+            content = (directory / "SKILL.md").read_text(encoding="utf-8")
             with self.subTest(skill=name):
-                content = (ROOT / f"skills/{name}/SKILL.md").read_text(encoding="utf-8")
-                self.assertIn(f"**Category:** {category}", content)
-                self.assertIn("**Trigger:**", content)
-                self.assertIn("**Do not invoke:**", content)
-
-    def test_skill_metadata_and_customization_contract(self):
-        all_skills = {**SHARED, **{n: f"skills/{n}/SKILL.md" for n in SPECIALISTS}}
-        for name, path in all_skills.items():
-            with self.subTest(skill=name):
-                content = (ROOT / path).read_text(encoding="utf-8")
+                self.assertRegex(content, r"(?m)^---$")
                 self.assertRegex(content, rf"(?m)^name: {re.escape(name)}$")
+                match = re.search(r"(?m)^description: (.+)$", content)
+                self.assertIsNotNone(match)
+                self.assertGreater(len(match.group(1)), 40)
+                self.assertLessEqual(len(match.group(1)), 1024)
                 self.assertIn("## Consumer customization", content)
-                self.assertTrue(content.endswith("\n"))
-        for name, path in SHARED.items():
-            content = (ROOT / path).read_text(encoding="utf-8")
-            required = "## Acceptance" if name == "github-operation-routing" else ("## Review checklist" if name == "engineering-standards" else "## Output")
-            self.assertIn(required, content)
-
-    def test_consumer_customization_uses_one_canonical_contract(self):
-        contract = (ROOT / "docs/architecture/skill-customization.md").read_text(encoding="utf-8")
-        self.assertIn("composition/decorator pattern", contract)
-        for name, path in {**SHARED, **{n: f"skills/{n}/SKILL.md" for n in SPECIALISTS}}.items():
-            with self.subTest(skill=name):
-                content = (ROOT / path).read_text(encoding="utf-8")
                 self.assertIn(f"agent-customizations/skills/{name}.md", content)
-                self.assertIn("Consumer Skill Customization Contract", content)
-                section = content.split("## Consumer customization", 1)[1]
-                self.assertLess(len(section), 700)
+                self.assertTrue(content.endswith("\n"))
 
-    def test_specialist_routing_references_single_canonical_skill(self):
-        for name in ("actions-policy-blocker-remediation", "apply-engineering-standards",
-                     "branch-policy-implementation", "commit-message-audit",
-                     "issue-creation-decision", "repository-governance-repair"):
+    def test_specialists_define_trigger_and_non_trigger(self):
+        for name in SPECIALISTS:
+            content = (SKILLS_DIR / name / "SKILL.md").read_text(encoding="utf-8")
             with self.subTest(skill=name):
-                content = (ROOT / f"skills/{name}/SKILL.md").read_text(encoding="utf-8")
-                section = content.split("## Mandatory operation routing", 1)[1].split("\n## ", 1)[0]
-                self.assertIn("github-operation-routing/SKILL.md", section)
-                self.assertIn("single source of truth", section)
+                self.assertIn("Trigger", content)
+                self.assertRegex(content, r"(?i)do not (?:invoke|use|load)")
+                self.assertGreaterEqual(len(re.findall(r"(?m)^## ", content)), 3)
+
+    def test_all_relative_skill_and_reference_links_resolve(self):
+        for skill, directory in skill_dirs().items():
+            for path in directory.rglob("*.md"):
+                content = path.read_text(encoding="utf-8")
+                for target in relative_links(path, content):
+                    with self.subTest(skill=skill, source=str(path.relative_to(ROOT)), target=str(target)):
+                        self.assertTrue(target.is_file(), f"broken relative link: {target}")
+
+    def test_catalog_and_agent_guidance_point_to_canonical_native_path(self):
+        self.assertIn(".agents/skills/README.md", AGENTS)
+        self.assertIn(".agents/skills/README.md", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("Codex", CATALOG)
+        self.assertIn("host compatibility", CATALOG.lower())
+
+    def test_routing_is_not_a_universal_skill_load(self):
+        self.assertIn("Do not load the full GitHub Operation Routing Skill before every routine action.", AGENTS)
+        for name in SPECIALISTS:
+            content = (SKILLS_DIR / name / "SKILL.md").read_text(encoding="utf-8")
+            with self.subTest(skill=name):
+                self.assertNotIn("Before any GitHub action, load", content)
+        routing = (SKILLS_DIR / "github-operation-routing" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("routine supported", routing.lower())
+
+    def test_repository_governance_modes_have_one_entry_point(self):
+        self.assertTrue((SKILLS_DIR / "repository-engineering-governance" / "SKILL.md").is_file())
+        self.assertTrue((SKILLS_DIR / "repository-engineering-governance" / "references" / "baseline-adoption.md").is_file())
+        self.assertTrue((SKILLS_DIR / "repository-engineering-governance" / "references" / "governance-repair.md").is_file())
+        self.assertFalse((SKILLS_DIR / "repository-governance-repair").exists())
+        self.assertFalse((SKILLS_DIR / "apply-engineering-standards").exists())
+
+    def test_large_skills_use_phase_loaded_references(self):
+        expected = {
+            "issue-creation-decision": ["decision-model.md", "issue-authoring.md", "backlog-reconciliation.md"],
+            "data-enablement": ["new-repository-onboarding.md", "domain-adaptation.md"],
+            "prebuilt-image-external-acceptance": ["e-002-case-study.md", "registry-blob-diagnostics.md", "image-transfer-optimization.md"],
+            "commit-message-audit": ["conventional-commit-baseline.md", "ci-enforcement-contract.md"],
+        }
+        for skill, files in expected.items():
+            for name in files:
+                with self.subTest(skill=skill, reference=name):
+                    self.assertTrue((SKILLS_DIR / skill / "references" / name).is_file())
+
+    def test_every_skill_package_file_is_digest_locked(self):
+        managed = MANIFEST["desired_state"]["managed_paths"]
+        for directory in skill_dirs().values():
+            for path in directory.rglob("*"):
+                if not path.is_file():
+                    continue
+                relative = path.relative_to(ROOT).as_posix()
+                entry = managed.get(relative)
+                with self.subTest(path=relative):
+                    self.assertIsNotNone(entry)
+                    self.assertEqual(entry["owner"], "bootstrap-managed")
+                    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                    self.assertEqual(entry["sha256"], digest)
+
+    def test_manifest_has_no_retired_or_duplicate_skill_sources(self):
+        managed = MANIFEST["desired_state"]["managed_paths"]
+        paths = [p for p in managed if p.startswith(".agents/skills/")]
+        self.assertEqual(len(paths), len(set(paths)))
+        self.assertFalse(any(p.startswith("skills/") for p in managed))
+        self.assertFalse(any("repository-governance-repair" in p for p in paths))
+        self.assertFalse(any("apply-engineering-standards" in p for p in paths))
+
+    def test_host_matrix_documents_native_locations_and_preview_limits(self):
+        guide = (ROOT / "docs/architecture/agent-skill-host-compatibility.md").read_text(encoding="utf-8")
+        for value in (".agents/skills", ".claude/skills", ".github/skills", "public preview", "2.90.0"):
+            with self.subTest(value=value):
+                self.assertIn(value, guide)
 
     def test_no_private_consumer_dependency_in_public_skills(self):
-        for path in SUPPORT:
-            with self.subTest(path=path):
-                content = (ROOT / path).read_text(encoding="utf-8").lower()
+        for path in SKILLS_DIR.rglob("*.md"):
+            content = path.read_text(encoding="utf-8").lower()
+            with self.subTest(path=str(path.relative_to(ROOT))):
                 self.assertNotIn("mojtaba-arvin/commands", content)
                 self.assertNotIn("private commands repository", content)
 
-    def test_agent_guidance_discovers_skills_and_extensions(self):
-        self.assertIn("skills/README.md", AGENTS)
-        self.assertIn("Before any GitHub read, write", AGENTS)
-        self.assertIn("Load only the Skills relevant", AGENTS)
-        self.assertIn("agent-customizations/skills/<skill-id>.md", AGENTS)
-        for name in SHARED:
-            self.assertIn(f"{name}/SKILL.md", AGENTS)
 
-    def test_catalog_defines_snapshot_pinning_and_conditional_invocation(self):
-        self.assertIn("full lowercase 40-character Bootstrap commit SHA", CATALOG)
-        self.assertIn("one immutable Bootstrap snapshot", CATALOG)
-        self.assertIn("Load only the Skill(s)", CATALOG)
+    def test_routing_evaluation_fixtures_are_well_formed_and_reference_known_skills(self):
+        fixture = json.loads((ROOT / "tests/fixtures/agent-skill-routing.json").read_text(encoding="utf-8"))
+        self.assertEqual(fixture["schema_version"], 1)
+        self.assertIn("not proof of actual model selection", fixture["purpose"])
+        known = set(skill_dirs())
+        ids = [case["id"] for case in fixture["cases"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for case in fixture["cases"]:
+            with self.subTest(case=case["id"]):
+                self.assertIn(case["kind"], {"positive", "negative", "ambiguous", "composition"})
+                self.assertTrue(case["prompt"].strip())
+                self.assertTrue(set(case["expected_skills"]).issubset(known))
+                if case["kind"] == "negative":
+                    self.assertEqual(case["expected_skills"], [])
+                    self.assertEqual(case["expected_action"], "no-skill")
+                if case["kind"] == "ambiguous":
+                    self.assertEqual(case["expected_skills"], [])
+                    self.assertEqual(case["expected_action"], "inspect-or-ask")
+                if case["kind"] == "composition":
+                    self.assertGreaterEqual(len(case["expected_skills"]), 2)
+                    self.assertEqual(case["expected_action"], "compose")
+        kinds = {case["kind"] for case in fixture["cases"]}
+        self.assertEqual(kinds, {"positive", "negative", "ambiguous", "composition"})
 
-    def test_all_canonical_sources_and_assets_are_bootstrap_managed_and_digest_locked(self):
-        managed = MANIFEST["desired_state"]["managed_paths"]
-        for path in SUPPORT:
-            with self.subTest(path=path):
-                entry = managed[path]
-                self.assertEqual(entry["owner"], "bootstrap-managed")
-                self.assertEqual(entry["source_path"], path)
-                expected = hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
-                self.assertEqual(entry["sha256"], expected)
 
-    def test_consumer_customization_is_repository_owned(self):
-        entry = MANIFEST["desired_state"]["managed_paths"]["agent-customizations/README.md"]
-        self.assertEqual(entry["owner"], "repository-owned")
-        self.assertNotIn("sha256", entry)
-        doc = (ROOT / "docs/architecture/skill-customization.md").read_text(encoding="utf-8")
-        self.assertIn("composition/decorator pattern", doc)
-        self.assertIn("may not weaken", doc)
-        self.assertIn("template updates", doc.lower())
+    def test_on_demand_references_are_linked_from_skill_entrypoints(self):
+        expected = {
+            "issue-creation-decision": ["decision-model.md", "issue-authoring.md", "backlog-reconciliation.md"],
+            "data-enablement": ["new-repository-onboarding.md", "domain-adaptation.md"],
+            "prebuilt-image-external-acceptance": ["e-002-case-study.md", "registry-blob-diagnostics.md", "image-transfer-optimization.md"],
+            "commit-message-audit": ["conventional-commit-baseline.md", "ci-enforcement-contract.md"],
+            "repository-engineering-governance": ["baseline-adoption.md", "governance-repair.md"],
+        }
+        for skill, references in expected.items():
+            content = (SKILLS_DIR / skill / "SKILL.md").read_text(encoding="utf-8")
+            for reference in references:
+                with self.subTest(skill=skill, reference=reference):
+                    self.assertRegex(content, rf"\]\([^)]*{re.escape(reference)}[^)]*\)")
+
+
+    def test_commit_ci_enforcement_detail_is_loaded_on_demand(self):
+        skill = (SKILLS_DIR / "commit-message-audit" / "SKILL.md").read_text(encoding="utf-8")
+        reference = (SKILLS_DIR / "commit-message-audit" / "references" / "ci-enforcement-contract.md").read_text(encoding="utf-8")
+        self.assertIn("CI enforcement contract reference", skill)
+        self.assertNotIn("Validate both merge inputs", skill)
+        self.assertIn("Validate both merge inputs", reference)
 
 if __name__ == "__main__":
     unittest.main()

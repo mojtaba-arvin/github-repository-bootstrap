@@ -1,0 +1,269 @@
+{
+  "schema_version": 1,
+  "purpose": "Positive, negative, ambiguous, and composition prompts for external model/harness evaluation. These are fixtures, not proof of actual model selection. Deterministic CI validates fixture structure and Skill identifiers only.",
+  "cases": [
+    {
+      "id": "routing-positive",
+      "kind": "positive",
+      "prompt": "The GitHub connector cannot delete this protected ref. Determine the authorized route and complete deletion through the configured Gateway.",
+      "expected_skills": [
+        "github-operation-routing"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "routing-negative",
+      "kind": "negative",
+      "prompt": "Explain the difference between Git branches and tags conceptually; do not inspect or change a repository.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "standards-positive",
+      "kind": "positive",
+      "prompt": "Define testable acceptance criteria and security, provenance, and licensing constraints for this architecture change.",
+      "expected_skills": [
+        "engineering-standards"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "standards-negative",
+      "kind": "negative",
+      "prompt": "Fix a spelling mistake in one Markdown heading.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "evidence-positive",
+      "kind": "positive",
+      "prompt": "Verify this PR using its exact head SHA, required checks, merge commit, and linked Issue evidence.",
+      "expected_skills": [
+        "engineering-evidence"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "evidence-negative",
+      "kind": "negative",
+      "prompt": "Explain what a Git commit is without making a completion claim.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "issue-positive",
+      "kind": "positive",
+      "prompt": "Review these proposed backlog items and decide which deserve Issues, which are duplicates, and which are owner-only follow-ups.",
+      "expected_skills": [
+        "issue-creation-decision"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "issue-negative",
+      "kind": "negative",
+      "prompt": "Add a thank-you comment to an existing Issue; do not change backlog disposition.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "dataset-positive",
+      "kind": "positive",
+      "prompt": "Assess whether this named public dataset is fit for a forecasting task, including rights, representativeness, and quality.",
+      "expected_skills": [
+        "dataset-readiness"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "dataset-negative",
+      "kind": "negative",
+      "prompt": "Design a general data ingestion API without evaluating a particular dataset.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "data-enablement-positive",
+      "kind": "positive",
+      "prompt": "Design a self-hosted product workflow for users to bring, qualify, version, and evaluate their own data.",
+      "expected_skills": [
+        "data-enablement"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "data-enablement-negative",
+      "kind": "negative",
+      "prompt": "Assess the suitability of one named dataset only; do not design product ingestion.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "cli-positive",
+      "kind": "positive",
+      "prompt": "Fix the CLI dashboard's paginated API loading, N+1 calls, stale cache behavior, and terminal table width.",
+      "expected_skills": [
+        "cli-data-efficiency"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "cli-negative",
+      "kind": "negative",
+      "prompt": "Optimize CPU usage in a backend request handler that does not retrieve or render remote data.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "oci-positive",
+      "kind": "positive",
+      "prompt": "Deliver a digest-pinned OCI image that runs on a separate host without host-side project dependencies and prove the external runtime contract.",
+      "expected_skills": [
+        "prebuilt-image-external-acceptance"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "oci-negative",
+      "kind": "negative",
+      "prompt": "Fix a Docker Compose developer environment that is tested only in local CI.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "actions-positive",
+      "kind": "positive",
+      "prompt": "The workflow is rejected before jobs are created; exact run evidence points to an Actions event policy. Diagnose and remediate without weakening security.",
+      "expected_skills": [
+        "actions-policy-blocker-remediation"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "actions-negative",
+      "kind": "negative",
+      "prompt": "A pytest step starts and fails with an assertion error.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "commit-positive",
+      "kind": "positive",
+      "prompt": "Audit all PR commit subjects and titles, identify safe unmerged violations, and implement target-specific enforcement.",
+      "expected_skills": [
+        "commit-message-audit"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "commit-negative",
+      "kind": "negative",
+      "prompt": "Suggest a Conventional Commit subject for one new feature commit.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "branch-positive",
+      "kind": "positive",
+      "prompt": "Define and implement a target-specific branch naming policy, validator, tests, and PR CI gate while preserving legacy work.",
+      "expected_skills": [
+        "branch-policy-implementation"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "branch-negative",
+      "kind": "negative",
+      "prompt": "Delete one already-merged stale branch without changing branch naming policy.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "governance-baseline-positive",
+      "kind": "positive",
+      "prompt": "Assess this existing repository against the portable engineering baseline and implement justified missing controls.",
+      "expected_skills": [
+        "repository-engineering-governance"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "governance-repair-positive",
+      "kind": "positive",
+      "prompt": "Audit this repository's rulesets, permissions, contribution controls, and agent operability, then repair verified gaps.",
+      "expected_skills": [
+        "repository-engineering-governance"
+      ],
+      "expected_action": "select"
+    },
+    {
+      "id": "governance-negative",
+      "kind": "negative",
+      "prompt": "Initialize a brand-new repository from the Bootstrap template.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
+    },
+    {
+      "id": "ambiguous-data",
+      "kind": "ambiguous",
+      "prompt": "Can you help me with our data?",
+      "expected_skills": [],
+      "expected_action": "inspect-or-ask"
+    },
+    {
+      "id": "ambiguous-governance",
+      "kind": "ambiguous",
+      "prompt": "Make this repository more professional.",
+      "expected_skills": [],
+      "expected_action": "inspect-or-ask"
+    },
+    {
+      "id": "ambiguous-actions",
+      "kind": "ambiguous",
+      "prompt": "The workflow did not run. Fix it.",
+      "expected_skills": [],
+      "expected_action": "inspect-or-ask"
+    },
+    {
+      "id": "composition-branch-rollout",
+      "kind": "composition",
+      "prompt": "Retrofit branch naming policy, add its validator and CI gate, then prove the exact PR head passed.",
+      "expected_skills": [
+        "branch-policy-implementation",
+        "engineering-evidence"
+      ],
+      "expected_action": "compose"
+    },
+    {
+      "id": "composition-data-product",
+      "kind": "composition",
+      "prompt": "Assess this named dataset and design the product's user-owned data onboarding lifecycle around it.",
+      "expected_skills": [
+        "dataset-readiness",
+        "data-enablement"
+      ],
+      "expected_action": "compose"
+    },
+    {
+      "id": "composition-oci-delivery",
+      "kind": "composition",
+      "prompt": "Build a self-contained OCI image, prove it runs on an external host, and provide exact digest and acceptance evidence.",
+      "expected_skills": [
+        "prebuilt-image-external-acceptance",
+        "engineering-evidence"
+      ],
+      "expected_action": "compose"
+    },
+    {
+      "id": "composition-repo-governance",
+      "kind": "composition",
+      "prompt": "Adopt the engineering baseline and repair verified repository protection gaps in one shared audit without duplicate changes.",
+      "expected_skills": [
+        "repository-engineering-governance",
+        "engineering-standards",
+        "engineering-evidence"
+      ],
+      "expected_action": "compose"
+    }
+  ]
+}

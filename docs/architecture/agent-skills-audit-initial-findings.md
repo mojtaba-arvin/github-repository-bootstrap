@@ -29,18 +29,12 @@ The 13 current `SKILL.md` files contain 219,722 characters across 2,555 lines. T
 
 ### 2.1 Discovery path is not the same as source path
 
-The current canonical files live under `skills/<name>/SKILL.md`. The open Agent Skills format defines the package structure but does not define a universal project discovery directory. Current official host documentation describes different project locations:
-
-- GitHub Copilot: `.github/skills/`
-- Claude Code: `.claude/skills/`
-- OpenAI Codex: `.agents/skills/`
-
-VS Code's current documentation also describes an experimental Codex integration that can discover workspace skills in `.github/skills/`. This is a host integration detail, not a portable guarantee.
+The initial audit baseline used skills/<name>/SKILL.md; the implemented canonical source now lives under .agents/skills/<name>/SKILL.md. The open Agent Skills format defines the package structure but does not define a universal project discovery directory. Current official documentation describes host- and surface-specific locations: Codex uses .agents/skills; Claude Code uses .claude/skills; Copilot in VS Code uses .github/skills; other Copilot surfaces document support for .github/skills, .claude/skills, and .agents/skills. VS Code's experimental Codex integration also discovers .github/skills. See the maintained host matrix in agent-skill-host-compatibility.md.
 
 **Finding:** an `AGENTS.md` link to `skills/README.md` is useful repository guidance, but must not be treated as proof that a host natively discovers every Skill. The architecture must explicitly separate canonical source/catalog storage from consumer installation/discovery. Test supported host versions and locations before choosing generated copies, symlinks, installer output, or a single canonical path.
 
 Official references:
-- https://openagentskills.dev/docs/specification
+- https://agentskills.io/specification
 - https://code.visualstudio.com/docs/agents/reference/agent-skills-reference
 - https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills
 - https://learn.chatgpt.com/docs/build-skills
@@ -151,3 +145,28 @@ These fixtures define expected routing for the current catalog. They are a start
 For every fixture, record: expected Skill set, actual Skill set, whether an unnecessary Skill body was loaded, whether a required reference was loaded at the right stage, whether instructions conflicted, whether the task completed, and whether evidence supports the final claim. Track false positives and false negatives separately.
 
 Model-based evaluations must record host, model/version, date, prompt, context, selected Skills, and result. Keep them separate from deterministic CI; do not turn one successful sample into a universal guarantee.
+
+
+## 8. Final dispositions after architecture and package review
+
+| Previous Skill | Disposition | Evidence-based reason | Implemented location |
+|---|---|---|---|
+| github-operation-routing | Retain, narrow trigger | Route selection is distinct, but loading it before every routine GitHub action contradicted conditional activation and duplicated always-on guidance. | .agents/skills/github-operation-routing/SKILL.md |
+| engineering-standards | Retain | Small, independently useful cross-cutting contract with a distinct standards-decision trigger. | .agents/skills/engineering-standards/SKILL.md |
+| engineering-evidence | Retain | Small, independently useful evidence/verification contract; not a universal preamble. | .agents/skills/engineering-evidence/SKILL.md |
+| issue-creation-decision | Restructure with references | Its decision procedure remains one coherent backlog workflow; detailed capability preflight, decision model, authoring, and reconciliation are loaded by phase. | .agents/skills/issue-creation-decision/ |
+| dataset-readiness | Retain | Distinct named-dataset fitness assessment, not product architecture. | .agents/skills/dataset-readiness/SKILL.md |
+| data-enablement | Restructure with references | One end-to-end product capability; RFC is the architecture source of truth, while onboarding/domain adaptations are optional references. | .agents/skills/data-enablement/ |
+| cli-data-efficiency | Retain | Distinct remote-data retrieval, cache, snapshot, and terminal-rendering workflow. | .agents/skills/cli-data-efficiency/SKILL.md |
+| prebuilt-image-external-acceptance | Restructure with references | Core external acceptance remains coherent; registry diagnostics and transfer optimization are incident-only references. | .agents/skills/prebuilt-image-external-acceptance/ |
+| actions-policy-blocker-remediation | Retain | Narrow, evidence-triggered event-policy startup blocker with distinct security boundary. | .agents/skills/actions-policy-blocker-remediation/SKILL.md |
+| commit-message-audit | Restructure with references | Target-specific audit/enforcement is coherent; reusable baseline and detailed CI contract are on-demand. | .agents/skills/commit-message-audit/ |
+| branch-policy-implementation | Retain | Branch naming policy has a distinct target-specific rollout and migration contract. | .agents/skills/branch-policy-implementation/SKILL.md |
+| repository-governance-repair | Merge | Overlapped with baseline adoption as a repository-wide audit/repair entry point; unique procedure remains a mode reference. | .agents/skills/repository-engineering-governance/references/governance-repair.md |
+| apply-engineering-standards | Merge | Same repository-wide assessment lifecycle; unique baseline adoption procedure remains a mode reference. | .agents/skills/repository-engineering-governance/references/baseline-adoption.md |
+
+### Corrected host discovery facts
+
+The earlier audit's simplified statement that Copilot, Claude, and Codex each have one exclusive directory was incomplete. Current official documentation distinguishes VS Code harness-specific paths from broader Copilot CLI/app/cloud support. Codex also documents repository, user, admin, and system scopes and supports symlinked Skill folders. The implementation therefore chooses the Codex-native .agents/skills canonical path and documents optional host-specific installation instead of creating every possible mirror in every repository.
+
+The gh skill command is public preview (GitHub documents version 2.90.0 or later), supports install/update/pin and provenance metadata, and is optional. Bootstrap does not require it. Consumers using native .agents/skills receive canonical package updates through the existing reviewed Bootstrap template-update flow.

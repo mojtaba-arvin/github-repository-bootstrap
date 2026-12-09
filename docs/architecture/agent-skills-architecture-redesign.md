@@ -1,6 +1,6 @@
 # Agent Skills Architecture Redesign
 
-- **Status:** Accepted direction; detailed target design is pending the linked audit and architecture comparison.
+- **Status:** Accepted and implemented target architecture; implementation is tracked by #138–#144 and the redesign PR.
 - **Decision date:** 2026-12-09
 - **Tracking:** [#138](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/138), [#139](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/139), [#140](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/140), [#141](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/141), [#142](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/142), [#143](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/143), [#144](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/144)
 
@@ -47,7 +47,7 @@ These are categories for the audit, not a pre-approved directory layout or a com
 | Scripts and tools | Deterministic validation, transformations, and operations that are more reliable as executable code |
 | Evaluation | Structural conformance and behavioral tests for discovery, execution, composition, and failure handling |
 
-The audit must explicitly test whether current shared-contract Skills should remain Skills or move to another surface. It must also distinguish a shared precondition from a task workflow and avoid duplicating a canonical rule across multiple files.
+The audit retains the small, independently useful engineering standards/evidence contracts as Skills, narrows GitHub routing to non-routine route decisions, and moves deep task detail into package-local references. It distinguishes a shared precondition from a task workflow and assigns one canonical owner to each rule.
 
 ## Required design work
 
@@ -72,33 +72,69 @@ The following primary sources inform the design. Re-check them during implementa
 - [GitHub Copilot: Adding agent skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) — skill activation based on descriptions and distinction from always-applicable custom instructions.
 - [VS Code Agent Skills](https://code.visualstudio.com/docs/agent-customization/agent-skills) — distinction between task-scoped Skills and always-applied or path-scoped instructions.
 
-## Early audit observations
+## Implemented target architecture
 
-These findings are hypotheses to validate in the detailed inventory, not final architecture decisions:
+### Canonical source and host adapters
 
-- The source repository stores Skills under `skills/<name>/`, while the open format deliberately leaves installation/discovery locations to each host. Official VS Code documentation currently identifies distinct project locations for Copilot (`.github/skills/`), Claude (`.claude/skills/`), and Codex (`.agents/skills/`); it also documents an experimental Codex integration that can discover `.github/skills/`. Therefore, canonical source storage must not be confused with native consumer discovery. The consumer installation contract must be tested per supported host.
-- `AGENTS.md` requires loading GitHub Operation Routing before every GitHub action, making it a universal GitHub-operation precondition rather than a fully conditional task Skill. Decide whether this is best expressed as compact durable guidance plus a narrowly scoped routing reference/Skill.
-- `engineering-standards` and `engineering-evidence` are cross-cutting contracts, while `apply-engineering-standards` and several policy Skills contain overlapping quality, verification, and evidence rules. Establish one canonical owner for each rule and load it only at the relevant decision/execution stage.
-- Several large Skills bundle multiple phases or specialist concerns. Their size alone is not proof they should split; co-invocation patterns and task boundaries must determine whether detail moves to references or becomes a separate capability.
+- Canonical public packages live in .agents/skills/<skill-id>/, with one SKILL.md per package and optional package-local references/, assets/, and templates.
+- .agents/skills/ is the native Codex project discovery path and is supported by documented Copilot surfaces. Claude Code and Copilot VS Code have different native project paths; see Agent Skill Host Compatibility.
+- The repository does not copy every Skill into every possible host path by default. Host-specific installation is explicit; duplicate discovery is avoided.
+- The template updater treats the canonical package library as Bootstrap-managed content and carries updates through a reviewed consumer PR. The exact Bootstrap source SHA and manifest file digests remain the version/integrity contract.
+- Optional gh skill installation is documented as a public-preview convenience, not a runtime or update dependency.
 
-Host discovery references:
-- [VS Code Agent Skills reference](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference)
-- [GitHub Copilot Skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills)
-- [OpenAI Build Skills](https://learn.chatgpt.com/docs/build-skills)
+### Responsibility taxonomy
 
-The first-pass inventory and overlap analysis is recorded separately in [Initial Agent Skills Inventory and Architecture Audit](agent-skills-audit-initial-findings.md). It is deliberately provisional until the representative trigger/composition evaluation is complete.
+- Task Skills: focused workflows with clear triggers, inputs, outputs, authority, and verification.
+- Shared contracts: GitHub route selection, engineering standards, and engineering evidence remain independently loadable Skills because each has a distinct conditional trigger. They are not a universal preamble.
+- Repository guidance: AGENTS.md carries only minimal always-applicable discovery and GitHub routing invariants. Routine supported GitHub collaboration does not require loading the full routing Skill.
+- References: deep decision models, domain architecture, onboarding patterns, diagnostics, optimization procedures, and baseline profiles are loaded only when relevant.
+- Deterministic validation: schema, package structure, catalog integrity, reference links, and managed digests are checked by repository tests; model-based selection is not represented as a deterministic test.
 
-## Explicit non-decisions
+### Skill dispositions
 
-This ADR does not yet freeze:
-- the final number or names of Skills;
-- whether shared contracts remain Skills;
-- the final directory tree or catalog format;
-- whether any orchestration/custom-agent layer is needed;
-- independent Skill versioning versus one atomic snapshot;
-- the exact host-specific adapter set.
+| Previous Skill | Disposition | Result |
+|---|---|---|
+| github-operation-routing | Retain and narrow | Conditional route-selection Skill; minimal routing remains in AGENTS.md |
+| engineering-standards | Retain | Shared engineering contract |
+| engineering-evidence | Retain | Shared verification/evidence contract |
+| issue-creation-decision | Retain and restructure | Concise workflow with decision, authoring, and reconciliation references |
+| dataset-readiness | Retain | Focused dataset fitness assessment |
+| data-enablement | Retain and restructure | End-to-end workflow; architecture, onboarding, and domain details disclosed on demand |
+| cli-data-efficiency | Retain | Focused remote-data and terminal rendering workflow |
+| prebuilt-image-external-acceptance | Retain and restructure | Core acceptance workflow; incident diagnostics and optimization are on-demand references |
+| actions-policy-blocker-remediation | Retain | Narrow event-policy startup blocker workflow |
+| commit-message-audit | Retain and restructure | Target-specific audit/enforcement; baseline and CI details moved to references |
+| branch-policy-implementation | Retain | Target-specific branch-policy retrofit workflow |
+| repository-governance-repair | Merge | Governance repair mode under repository-engineering-governance |
+| apply-engineering-standards | Merge | Baseline adoption mode under repository-engineering-governance |
 
-Those decisions require the inventory, official host-behavior comparison, and representative invocation evaluations tracked by Issues #139–#144.
+The resulting catalog has 12 independently invocable Skills. The two repository-wide audit/repair entry points now share one Skill and choose a mode; their detailed workflows remain separate references so the relevant path can be loaded without loading the other.
+
+### Composition and precedence
+
+1. Target-local governance, law, security, privacy, and authorization remain authoritative.
+2. Repository guidance applies always; a task Skill activates only when its trigger matches.
+3. The domain Skill owns task execution. Shared contracts contribute only the relevant cross-cutting requirement.
+4. A Skill loads only the references needed for the current phase or failure condition.
+5. Consumer extensions add local context and may narrow scope; they cannot weaken canonical invariants or stronger target-local controls.
+6. If two Skills appear to own the same action, prefer the explicit domain owner and load the shared contract only for its distinct concern. Do not duplicate execution or Issue creation.
+
+### Versioning
+
+Keep one atomic Bootstrap snapshot. The current Skills form a small compatible library with shared cross-links, a shared catalog, and manifest integrity. Independent per-Skill releases would require dependency compatibility, mixed-version tests, and a more complex consumer update contract without a demonstrated benefit. Reconsider only when independent release cadence becomes a real consumer need.
+
+## Research and host evidence
+
+The open Agent Skills format defines the package, not one universal project discovery directory. Current official documentation identifies host-specific locations and surface differences. The compatibility matrix and links are maintained in Agent Skill Host Compatibility. Re-check those documents before changing the supported host matrix.
+
+Key sources:
+- Open Agent Skills specification: https://agentskills.io/specification
+- OpenAI Codex Build Skills: https://learn.chatgpt.com/docs/build-skills
+- VS Code Agent Skills reference: https://code.visualstudio.com/docs/agents/reference/agent-skills-reference
+- GitHub Copilot Agent Skills: https://docs.github.com/en/copilot/concepts/customizations/agent-skills
+- GitHub Copilot gh skill install/update: https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills
+- Claude Agent Skills overview: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
+- Anthropic Agent Skills guide: https://resources.anthropic.com/hubfs/The-Complete-Guide-to-Building-Skill-for-Claude.pdf
 
 ## Safety and execution constraints
 
