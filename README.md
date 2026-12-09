@@ -61,9 +61,9 @@ A generated repository is a starting point, not a claim that its settings, CI, o
 
 ## Shared public Agent Skills
 
-The current Skills are undergoing a pre-adoption architecture redesign. See the [accepted redesign decision and audit plan](docs/architecture/agent-skills-architecture-redesign.md) and [tracking Issue #138](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/138). The current Skill catalog remains the implementation in effect until reviewed redesign changes are merged.
+The public Agent Skills architecture has been redesigned before first consumer adoption. The canonical 12-Skill library is in [.agents/skills/](.agents/skills/), with a [discovery catalog](.agents/skills/README.md), [host compatibility guide](docs/architecture/agent-skill-host-compatibility.md), and [architecture decision](docs/architecture/agent-skills-architecture-redesign.md).
 
-This repository also maintains the canonical public Agent Skills for reusable GitHub operation routing, engineering standards, and engineering evidence. The destination `AGENTS.md` points agents to the [public Skill catalog](.agents/skills/README.md), which defines conditional invocation and immutable snapshot selection. These files are versioned together at a full Bootstrap commit SHA and digest-checked as Bootstrap-managed paths; a consumer adopts a new snapshot only through an explicit, reviewed update PR.
+This repository maintains 12 canonical public Agent Skills spanning GitHub operations, engineering standards/evidence, backlog management, data enablement, developer tooling, OCI acceptance, change governance, and repository engineering governance. The destination AGENTS.md points agents to the [public Skill catalog](.agents/skills/README.md), which defines conditional invocation and immutable snapshot selection. These files are versioned together at a full Bootstrap commit SHA and digest-checked as Bootstrap-managed paths; a consumer adopts a new snapshot only through an explicit, reviewed update PR.
 
 The Skills define portable contracts; target repositories retain their own governance and stronger controls. Gateway-specific privileged-operation procedures remain owned by the [GitHub Agent Gateway](https://github.com/mojtaba-arvin/github-agent-gateway).
 
