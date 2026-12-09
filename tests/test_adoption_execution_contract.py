@@ -63,6 +63,15 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         second = canonical_plan_document(**changed)
         self.assertEqual(plan_digest(first), plan_digest(second))
 
+    def test_digest_binds_gateway_source_commit_and_version(self):
+        first = canonical_plan_document(**self.identity)
+        changed = copy.deepcopy(self.identity)
+        changed["gateway_source"]["commit"] = "4" * 40
+        self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
+        changed = copy.deepcopy(self.identity)
+        changed["gateway_source"]["version"] = "0.1.0-dev.8"
+        self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
+
     def test_digest_binds_target_source_base_and_plan(self):
         first = canonical_plan_document(**self.identity)
         changed = dict(self.identity)
