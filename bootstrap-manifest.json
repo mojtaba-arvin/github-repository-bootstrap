@@ -274,6 +274,11 @@
         "source_path": ".agents/skills/actions-policy-blocker-remediation/SKILL.md",
         "sha256": "60ae1eac6f6db4428a66f1272d703086512129b1a754e868d5d55d48da617aa6"
       },
+      ".agents/skills/branch-lifecycle/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/branch-lifecycle/SKILL.md",
+        "sha256": "7d133315926def838fc14bdb1980f0dfc55d64733a39e4fac8018b6aff0ef17c"
+      },
       ".agents/skills/branch-policy-implementation/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-policy-implementation/SKILL.md",
