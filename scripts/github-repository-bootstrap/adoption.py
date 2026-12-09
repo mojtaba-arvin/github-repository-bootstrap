@@ -453,7 +453,7 @@ def inspect_adoption(
             raise AdoptionInspectionError("SOURCE_CONTRACT_MISSING", "required Bootstrap source contract file is missing")
         try:
             return json.loads(decode_local_source_blob(source_root, entry, source_cache))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
             raise AdoptionInspectionError("SOURCE_CONTRACT_INVALID", "required Bootstrap source contract file is invalid JSON") from exc
 
     source_manifest = source_json("bootstrap-manifest.json")
