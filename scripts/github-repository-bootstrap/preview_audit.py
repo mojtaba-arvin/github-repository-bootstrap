@@ -31,7 +31,7 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
             "source_sha256": source.get("actual_sha256"),
             "destination_sha256": destination.get("actual_sha256"),
             "before_sha256": destination.get("actual_sha256"),
-            "after_sha256": source.get("actual_sha256") if decision == "ADD" else destination.get("actual_sha256") if decision == "NOOP" else None,
+            "after_sha256": source.get("actual_sha256") if decision == "ADD" else destination.get("actual_sha256") if decision in ("NOOP", "PRESERVE") else None,
             "reason": source.get("code") or destination.get("code"),
         })
 
