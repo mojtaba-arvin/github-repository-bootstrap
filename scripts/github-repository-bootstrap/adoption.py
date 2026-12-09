@@ -24,6 +24,14 @@ ADOPTION_EXCLUDED_PATHS = frozenset({
 })
 AGENTS_MARKER_START = "<!-- github-repository-bootstrap:skill-catalog:start -->"
 AGENTS_MARKER_END = "<!-- github-repository-bootstrap:skill-catalog:end -->"
+class AdoptionInspectionError(ValueError):
+    """Stable failure code for Bootstrap adoption inspection stages."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
 AGENTS_GUIDANCE = """<!-- github-repository-bootstrap:skill-catalog:start -->
 ## Bootstrap Agent Skills
 
@@ -442,21 +450,30 @@ def inspect_adoption(
     def source_json(path: str) -> dict[str, Any]:
         entry = source_tree.get(path)
         if entry is None:
-            raise ValueError(f"required Bootstrap source contract file is missing: {path}")
+            raise AdoptionInspectionError("SOURCE_CONTRACT_MISSING", "required Bootstrap source contract file is missing")
         try:
             return json.loads(decode_local_source_blob(source_root, entry, source_cache))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ValueError(f"required Bootstrap source contract file is invalid JSON: {path}") from exc
+            raise AdoptionInspectionError("SOURCE_CONTRACT_INVALID", "required Bootstrap source contract file is invalid JSON") from exc
 
     source_manifest = source_json("bootstrap-manifest.json")
     source_schema = source_json("bootstrap-manifest.schema.json")
     matrix = source_json("component-compatibility.json")
     matrix_schema = source_json("component-compatibility.schema.json")
-    validate_contract(source_manifest, source_schema, matrix, matrix_schema, source_repository)
-    selected_manifest = select_adoption_manifest(source_manifest, profile)
-    package_contract, package_paths = load_package_contract(source_root)
+    try:
+        validate_contract(source_manifest, source_schema, matrix, matrix_schema, source_repository)
+        selected_manifest = select_adoption_manifest(source_manifest, profile)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise AdoptionInspectionError("SOURCE_CONTRACT_INVALID", "Bootstrap source contract validation failed") from exc
+    try:
+        package_contract, package_paths = load_package_contract(source_root)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise AdoptionInspectionError("PACKAGE_INTEGRITY_FAILED", "Bootstrap source package contract validation failed") from exc
 
-    target = repository_snapshot(repository)
+    try:
+        target = repository_snapshot(repository)
+    except Exception as exc:
+        raise AdoptionInspectionError("DESTINATION_UNAVAILABLE", "destination repository metadata could not be read") from exc
     if target.get("isArchived") or target.get("isDisabled"):
         raise ValueError("destination repository is archived or disabled")
     default_ref = target.get("defaultBranchRef")
@@ -511,6 +528,7 @@ def inspect_adoption(
         if target_manifest_entry.get("type") != "blob" or target_manifest_entry.get("mode") not in ("100644", "100755"):
             return {
                 "status": "BLOCKED_INVALID_MANIFEST",
+                "error_code": "DESTINATION_MANIFEST_INVALID",
                 "repository": repository,
                 "default_branch": target_default,
                 "destination_base_sha": target_base_sha,
@@ -533,6 +551,7 @@ def inspect_adoption(
             except ValueError as exc:
                 return {
                     "status": "BLOCKED_INVALID_MANIFEST",
+                    "error_code": "DESTINATION_MANIFEST_INVALID",
                     "repository": repository,
                     "default_branch": target_default,
                     "destination_base_sha": target_base_sha,
@@ -642,6 +661,13 @@ def inspect_adoption(
         "before_sha256": agents_plan.get("before_sha256"),
         "expected_sha256": sha256(agents_plan["content"], "AGENTS.md"),
     } if agents_plan["status"] == "READY" else {"action": "conflict", "path": "AGENTS.md"}
+    error_codes = []
+    if plan.get("conflicts"):
+        error_codes.append("DESTINATION_PATH_COLLISION")
+    if package_report.get("status") != "READY":
+        error_codes.append("PACKAGE_INTEGRITY_FAILED")
+    if error_codes:
+        plan["error_codes"] = sorted(set(error_codes))
     plan.update({
         "adoption_profile": profile,
         "excluded_template_initialization_paths": sorted(ADOPTION_EXCLUDED_PATHS),
