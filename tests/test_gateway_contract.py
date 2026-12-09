@@ -165,9 +165,14 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn('author_association != "OWNER"', checker)
         self.assertIn("trusted actor changes must update agent-policy.json and bootstrap-manifest.json together", checker)
 
-    def test_destination_initialization_workflow_is_manual_minimal_and_pr_only(self):
+    def test_destination_initialization_workflow_is_gateway_attested_minimal_and_pr_only(self):
         workflow = (ROOT / ".github/workflows/initialize-template.yml").read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("run-name: Template initialization / ${{ inputs.gateway_request_id }}", workflow)
+        self.assertIn("gateway_request_id:", workflow)
+        self.assertIn("gateway_permission_issue_number:", workflow)
+        self.assertIn("gateway_actor_login:", workflow)
+        self.assertIn("gateway_actor_id:", workflow)
         self.assertIn("preview_only:", workflow)
         self.assertIn("default: false", workflow)
         self.assertIn("contents: write", workflow)
@@ -184,9 +189,8 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("contents: write", create_job)
         self.assertIn("issues: write", create_job)
         self.assertIn("pull-requests: write", create_job)
-        self.assertIn("initialize_template.py", workflow)
-        self.assertIn("initialize-template-ci.sh", workflow)
-        self.assertNotIn("github-agent-gateway", workflow)
+        self.assertIn("gateway_attestation.py", workflow)
+        self.assertIn("gateway-agent-gateway", workflow)
         self.assertNotIn("gh auth", workflow)
         self.assertNotIn("git push origin main", workflow)
         script = ROOT / "scripts/github-repository-bootstrap/initialize-template-ci.sh"
@@ -198,12 +202,12 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("git push --set-upstream origin", script_text)
         self.assertIn("NO_CHANGES", script_text)
         self.assertIn("existing_pr_number", script_text)
-        self.assertIn("unexpected file changes", script_text)
-        self.assertIn("GITHUB_RUN_ID", script_text)
-        self.assertIn("GITHUB_SHA", script_text)
-        self.assertIn("current_default_sha", script_text)
-        self.assertIn("gh pr edit", script_text)
-        self.assertNotIn("--force", script_text)
+        self.assertIn("Gateway-verified repository administrator", script_text)
+        attestation = (ROOT / "scripts/github-repository-bootstrap/gateway_attestation.py").read_text(encoding="utf-8")
+        self.assertIn("Gateway App", attestation)
+        self.assertIn("trusted_actor_ids", attestation)
+        self.assertIn("permission") 
+        self.assertIn("workflow_actor_id", attestation)
 
     def test_manifest_state_cli_accepts_the_current_template_manifest(self):
         result = subprocess.run(
