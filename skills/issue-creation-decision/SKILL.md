@@ -29,11 +29,7 @@ The explicitly named repositories and tasks are the scope allowlist. Do not sile
 
 ## Mandatory operation routing
 
-Read `https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/skills/github-operation-routing/SKILL.md` before any GitHub mutation. Use the connected GitHub Integration directly for ordinary repository/Issue/PR reads and collaboration; use target-local Task-v1 only for fixed read-only `inspect`, `test`, and `build`; use central Gateway only for privileged operations registered in its live capability catalog. Task-v1 installation and central Gateway availability are independent.
-
-Do not route ordinary Issue/PR work through Gateway merely because it exists. Do not use Task-v1 or raw REST/`gh api` for privileged administration. Verify target visibility, exact operation, actor, permission, scope, and Inbox privacy before Gateway submission. A public Gateway Inbox must not receive private/internal/unknown target metadata. If a required Gateway capability is missing, extend Gateway when authorized or report the exact blocker; do not invent a manual workaround. Owner-run commands are exceptional and require a genuine owner-local action or explicit fallback authorization.
-
-Read back every mutation and verify exact-head PR/workflow evidence. Use the shared `AVAILABLE_VERIFIED`, `INSTALLED_UNVERIFIED`, `APPLIED_UNVERIFIED`, and `BLOCKED_*` capability states.
+Before any GitHub action, load [GitHub Operation Routing](../github-operation-routing/SKILL.md). It is the single source of truth for action-by-action capability selection, authorization, privacy, Gateway/Task-v1 boundaries, mutation routes, and read-back verification. Follow its current contract and the target repository's stronger rules; do not copy or locally redefine routing policy here. Continue with this Skill's domain-specific procedure only through an authorized route.
 
 ## Non-negotiable principles
 
@@ -253,23 +249,20 @@ When a proposal mentions hosting vendors, regional providers, cloud services, ex
 
 ## Phase 2A — Pre-creation completion-gate audit
 
-Run this audit for every proposed Issue, especially tasks named "physical acceptance", "production signing", "provider compatibility", "deployment readiness", "certification", "customer validation", or "release".
+Run before creating or retaining a completion-blocking Issue, especially for physical acceptance, signing, provider compatibility, deployment, certification, customer validation, or release work.
 
-1. Write down the agreed software/product Definition of Done from current user intent and target-local requirements. Do not invent a project-wide DoD when none exists; state the narrow scope being planned.
-2. List each proposed acceptance criterion and classify it as:
-   - required for software completion;
-   - required only for a specifically requested release/deployment;
-   - optional post-completion confidence/operations;
-   - hypothetical/future contingency; or
-   - UNKNOWN pending one genuine owner decision.
-3. For every criterion marked required, cite the exact authoritative source and explain why automated repository evidence cannot satisfy it (when proposing a manual/external gate).
-4. Confirm the actor who can perform the next action is available and authorized. If the only actor is an owner or third party, apply the OWNER_ONLY_ACTION / THIRD_PARTY_ACTION rules rather than assigning the task to the agent.
-5. Search for existing Issues and relationships that may accidentally make the optional task a blocker. Inspect milestone, labels, parent/child links, dependency links, project status, and roadmap references where accessible.
-6. If the criterion is optional, do not create an active development Issue by default. Use a release/operations checklist or a clearly non-blocking follow-up only when explicit tracking is requested or target governance requires it.
-7. If an existing Issue already represents an optional action, choose the correct non-completion disposition under Phase 4. A planning closure is not a test pass; do not leave it open solely to preserve visibility.
-8. Verify that every remaining active Issue has a concrete next action, responsible actor, observable outcome, and accurate lifecycle boundary.
+| Check | Required decision/evidence |
+|---|---|
+| Definition of Done | Use current user intent and target-local requirements; if none exists, state the narrow scope rather than inventing a global DoD. |
+| Criterion classification | Required for software; required only for a requested release; optional post-completion; hypothetical; or UNKNOWN pending one owner decision. |
+| Authority | Cite the exact source making each required criterion mandatory. Explain why repository automation cannot satisfy an external/manual gate. |
+| Actor | Identify the authorized actor and next action. Apply OWNER_ONLY_ACTION / THIRD_PARTY_ACTION when appropriate. |
+| Existing tracking | Check duplicate Issues and milestone, labels, parent/child, dependency, project, and roadmap relationships. |
+| Optional work | Do not create an active development Issue by default. Use a non-blocking release/operations checklist only when requested or required by governance. |
+| Existing optional Issue | Apply the correct Phase 4 disposition; do not keep it open merely for visibility. |
+| Remaining backlog | Every active Issue needs a concrete next action, responsible actor, observable outcome, and accurate lifecycle boundary. |
 
-**Stop condition:** do not create or retain a completion-blocking Issue when its mandatory status has no authoritative source. Preserve uncertainty explicitly rather than converting it into a roadmap gate.
+**Stop:** never create or retain a completion-blocking Issue without an authoritative requirement. Preserve uncertainty; do not turn it into a roadmap gate.
 
 ## Phase 2B — False-blocker audit and execution continuity
 
@@ -478,4 +471,5 @@ The final report is not a substitute for GitHub updates. Perform authorized muta
 
 ## Consumer customization
 
-Before applying this Skill to a target repository, check for `agent-customizations/skills/issue-creation-decision.md` at that target's repository root. If it exists, read it as an additive, target-specific extension. The canonical Bootstrap Skill remains the base contract. The extension may add product context, narrow scope, name local paths or commands, specify implementation preferences, and add acceptance criteria. It must not weaken canonical safety, privacy, security, authorization, evidence integrity, or target-local governance. On conflict, preserve the stronger control and report the conflict; do not edit the canonical Skill copy. Change this reusable procedure through a reviewed Bootstrap change; customize one consumer through its repository-owned extension file. Never put secrets in the extension.
+Before applying this Skill, check for `agent-customizations/skills/issue-creation-decision.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+
