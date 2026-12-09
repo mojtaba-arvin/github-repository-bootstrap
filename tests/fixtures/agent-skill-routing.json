@@ -264,6 +264,23 @@
         "engineering-evidence"
       ],
       "expected_action": "compose"
+    },
+    {
+      "id": "bootstrap-adoption-positive",
+      "kind": "positive",
+      "prompt": "Add Bootstrap-managed capabilities to this existing legacy repository, preview exact changes and create a reviewed adoption PR.",
+      "expected_skills": [
+        "bootstrap-adoption",
+        "engineering-evidence"
+      ],
+      "expected_action": "compose"
+    },
+    {
+      "id": "bootstrap-adoption-negative",
+      "kind": "negative",
+      "prompt": "Create a brand-new repository from the Bootstrap template.",
+      "expected_skills": [],
+      "expected_action": "no-skill"
     }
   ]
 }

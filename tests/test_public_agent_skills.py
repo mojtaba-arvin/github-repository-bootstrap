@@ -28,6 +28,7 @@ SPECIALISTS = {
     "commit-message-audit",
     "branch-policy-implementation",
     "repository-engineering-governance",
+    "bootstrap-adoption",
 }
 
 def skill_dirs() -> dict[str, Path]:

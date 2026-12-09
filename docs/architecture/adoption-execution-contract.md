@@ -1,6 +1,6 @@
 # Adoption execution contract v1
 
-- **Status:** Proposed shared adapter contract, tracked by [Bootstrap #172](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/172), [Bootstrap #173](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/173), and [Gateway #660](https://github.com/mojtaba-arvin/github-agent-gateway/issues/660).
+- **Status:** Connector/CLI contract implemented in Bootstrap; Gateway adapter remains pending implementation and live acceptance in [Gateway #660](https://github.com/mojtaba-arvin/github-agent-gateway/issues/660). Historical design work: [Bootstrap #172](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/172) and [Bootstrap #173](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/173).
 - **Canonical semantics:** `github-repository-bootstrap`.
 - **Transport protocol:** GitHub Agent Gateway Protocol v1 when Gateway is selected.
 - **Schema:** `schemas/adoption-execution-v1.schema.json`.
