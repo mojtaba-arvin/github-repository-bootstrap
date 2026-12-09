@@ -236,6 +236,8 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertIn('["gh", "api", "graphql", "--input", "-"]', source)
         self.assertNotIn('api("GET"', source)
         self.assertIn("REST fallback is restricted to Git Database writes", source)
+        self.assertIn("isDisabled", source)
+        self.assertIn('target_meta.get("isDisabled")', source)
         self.assertIn("tree_map requires an explicit bounded set of paths", source)
 
     def test_destination_head_must_match_the_planned_immutable_sha(self):
