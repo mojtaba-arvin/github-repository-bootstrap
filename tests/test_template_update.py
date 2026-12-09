@@ -5,6 +5,7 @@ import hashlib
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +14,8 @@ sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from template_update import (  # noqa: E402
     branch_content_matches_plan,
+    api,
+    GitHubAPIError,
     destination_head_is_current,
     plan_update,
     resolve_commit,
@@ -79,6 +82,12 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             {self.path: "100644"},
             **self.common,
         )
+
+    def test_git_database_api_failure_is_not_masked_by_undefined_flag(self):
+        failed = SimpleNamespace(returncode=1, stdout="", stderr="HTTP 403: Resource not accessible by integration")
+        with patch("template_update.subprocess.run", return_value=failed):
+            with self.assertRaises(GitHubAPIError):
+                api("POST", "repos/example/project/git/blobs", {"content": "eA==", "encoding": "base64"})
 
     def test_clean_managed_file_is_replaced_and_manifest_baseline_advances(self):
         result = self.plan()
