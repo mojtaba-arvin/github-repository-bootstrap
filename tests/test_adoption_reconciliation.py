@@ -84,32 +84,33 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["migration_id"], "legacy-agent-workflow-v1")
 
     def test_05_customized_gateway_capabilities_receive_only_pinned_routing_section(self):
-        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
-        source = base
-        destination = b"# Existing project capability contract\\n\\nKeep every local operation and note.\\n"
+        base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        destination = base + b"\n\nKeep every local operation and note.\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
-            rule=self.rule("gateway-capabilities-v2", base))
+            rule=self.rule("gateway-capabilities-v1", base))
         self.assertEqual(result["status"], "READY")
         self.assertIn(b"Keep every local operation and note.", result["content"])
         self.assertIn(b"## Required operation routing", result["content"])
         self.assertIn(b"<!-- github-agent-gateway:required-operation-routing:start -->", result["content"])
         again = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=result["content"], destination_mode="100644", base=base,
-            rule=self.rule("gateway-capabilities-v2", base))
+            rule=self.rule("gateway-capabilities-v1", base))
         self.assertEqual(again["status"], "READY")
         self.assertEqual(again["content"], result["content"])
         self.assertTrue(again["already_present"])
 
     def test_05b_historical_gateway_capabilities_v1_base_remains_verifiable(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
-        destination = b"# Existing historical consumer contract\\nPreserve this content.\\n"
-        result = reconcile_file(path=".github/agent-capabilities.md", source=base, source_mode="100644",
+        source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        destination = base + b"\n\nPreserve this historical consumer note.\n"
+        result = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule("gateway-capabilities-v1", base))
         self.assertEqual(result["status"], "READY")
-        self.assertIn(b"Preserve this content.", result["content"])
-        self.assertIn(b"Required operation routing", result["content"])
+        self.assertIn(b"Preserve this historical consumer note.", result["content"])
+        self.assertIn(b"## Required operation routing", result["content"])
 
     def test_06_agents_pointer_is_idempotent_at_6473_characters_and_never_truncates(self):
         prefix = "# Project instructions\\nCanonical skills live in root .agents/skills/.\\nGitHub operations: .github/agent-capabilities.md\\n"
