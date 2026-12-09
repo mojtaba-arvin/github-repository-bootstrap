@@ -151,7 +151,7 @@ if [[ -n "$existing_pr_number" ]]; then
   pr_url="$existing_pr_url"
 else
   if ! pr_url="$(gh pr create --title "chore: initialize template destination" --body "$pr_body" --base "$DEFAULT_BRANCH" --head "$branch" 2>&1)"; then
-    echo "Unable to create the initialization PR. In repository Settings → Actions → General, allow GitHub Actions to create pull requests; also verify pull-requests:write. The branch and Issue are retained for a safe retry. GitHub response: $pr_url" >&2
+    echo "Unable to create the initialization PR. In repository Settings > Actions > General, allow GitHub Actions to create pull requests; also verify pull-requests:write. The branch and Issue are retained for a safe retry. GitHub response: $pr_url" >&2
     exit 1
   fi
 fi
