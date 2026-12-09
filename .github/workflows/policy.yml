@@ -31,6 +31,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Validate component SemVer and compatibility matrix
         run: python scripts/validate_component_compatibility.py
+      - name: Validate distributable package integrity
+        run: python scripts/github-repository-bootstrap/validate_package_integrity.py --contract package-integrity.json --source-root .
       - name: Parse canonical workflow templates
         run: ruby -e "require 'yaml'; ARGV.each { |path| YAML.parse_file(path) }" .github/workflows/agent-task.yml .github/workflows/policy.yml .github/workflows/initialize-template.yml .github/workflows/template-update.yml
 
