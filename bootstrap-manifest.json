@@ -184,12 +184,12 @@
       },
       ".github/workflows/initialize-template.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "d59eb02bdd32b92004a5fe42065e888976b33f82d01bef81094c378c4eed0b63",
+        "sha256": "9ff35962d376dcf8f3d027391cff01ca77d34482c5102a278c9d9dec99833fb8",
         "source_path": ".github/workflows/initialize-template.yml"
       },
       "scripts/github-repository-bootstrap/initialize-template-ci.sh": {
         "owner": "bootstrap-managed",
-        "sha256": "2ffa64667cea677d8e68807100a8a87cf36c236795bdf9ca7ecffa407b361f73",
+        "sha256": "b81cf18b7cde21d6f694ceffbc5f79c9e6d1d719a0b79a5e0e0b0fdfd2f16f20",
         "source_path": "scripts/github-repository-bootstrap/initialize-template-ci.sh"
       }
     }
