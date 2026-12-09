@@ -88,9 +88,14 @@ if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
   git fetch origin "refs/heads/$branch:refs/remotes/origin/$branch"
   git switch --create "$branch" --track "origin/$branch"
   git fetch origin "refs/heads/$DEFAULT_BRANCH:refs/remotes/origin/$DEFAULT_BRANCH"
-  if ! git merge --no-edit "origin/$DEFAULT_BRANCH"; then
+  if ! git merge --squash "origin/$DEFAULT_BRANCH"; then
     echo "The existing initialization branch conflicts with the current default branch. Resolve or delete that stale branch, then rerun this workflow." >&2
     exit 1
+  fi
+  if ! git diff --cached --quiet; then
+    git config user.name "github-actions[bot]"
+    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+    git commit -m "chore: sync initialization branch with default"
   fi
 else
   git switch --create "$branch"
