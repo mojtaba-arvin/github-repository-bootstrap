@@ -31,6 +31,7 @@ PY
 )"
 if [[ "$check_result" == "NO_CHANGES" ]]; then
   echo "Destination is already initialized; no Issue, branch, or PR was created."
+  echo "already_initialized=true" >> "$GITHUB_OUTPUT"
   exit 0
 fi
 if [[ "$check_result" != "CHANGES_REQUIRED" ]]; then
@@ -71,6 +72,7 @@ if [[ -n "$existing_pr" ]]; then
   merged_at="$(jq -r '.mergedAt // empty' <<< "$existing_pr")"
   if [[ -n "$merged_at" ]]; then
     echo "Initialization PR was already merged: $pr_url"
+    echo "already_initialized=true" >> "$GITHUB_OUTPUT"
     exit 0
   fi
   if [[ "$pr_state" == "OPEN" ]]; then
@@ -131,6 +133,7 @@ fi
 
 if [[ "$(git rev-list --count "origin/$DEFAULT_BRANCH..HEAD")" -eq 0 ]]; then
   echo "The initialization branch contains no changes relative to the default branch; no PR is necessary."
+  echo "already_initialized=true" >> "$GITHUB_OUTPUT"
   exit 0
 fi
 
