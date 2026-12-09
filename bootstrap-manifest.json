@@ -123,9 +123,9 @@
       },
       "github-agent-gateway": {
         "repository": "mojtaba-arvin/github-agent-gateway",
-        "version": "0.1.0-dev.1",
+        "version": "0.1.0-dev.9",
         "channel": "development",
-        "commit": "8b5b5f6eb23ff5db7aa5f75d2f2a710732a5a722",
+        "commit": "1ec808f9ff1a3d5ab6ba7c7aa848b502148bdef6",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
@@ -463,7 +463,13 @@
         "sha256": "7e01ae57fec08c1241fced2c89fce397044dbd3e1a5c5042b7c205b57bd70e6a"
       },
       ".github/agent-capabilities.md": {
-        "owner": "externally-managed"
+        "owner": "externally-managed",
+        "reconciliation": {
+          "version": 1,
+          "migration_id": "gateway-capabilities-v2",
+          "base_source_path": "migration-bases/gateway-capabilities-v2.md",
+          "base_sha256": "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
+        }
       }
     }
   },
