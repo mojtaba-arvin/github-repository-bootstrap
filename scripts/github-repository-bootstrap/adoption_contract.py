@@ -187,7 +187,8 @@ def combine_composite_plan(
     """Combine normalized Bootstrap and Gateway child plans with strict path ownership."""
     required = set(PLAN_FIELDS) - {"reconciliation_evidence", "gateway_child_validation", "agents_integration", "ownership"}
     for label, candidate in (("Bootstrap", bootstrap_plan), ("Gateway", gateway_plan)):
-        _require(candidate, isinstance(candidate, dict) and required.issubset(candidate), f"{label} child plan is missing canonical fields")
+        missing = sorted(required - set(candidate)) if isinstance(candidate, dict) else sorted(required)
+        _require(candidate, isinstance(candidate, dict) and not missing, f"{label} child plan is missing canonical fields: {missing}")
 
     def path_set(candidate: dict[str, Any]) -> set[str]:
         values: set[str] = set()
