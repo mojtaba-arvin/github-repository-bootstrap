@@ -394,6 +394,7 @@ def plan_adoption(
         "summary": {
             "create": len(create) if not conflicts else 0,
             "adopt_identical": len(adopt) if not conflicts else 0,
+            "reconciled": len(reconciliation_evidence) if not conflicts else 0,
             "preserved": len(preserved),
             "conflicts": len(conflicts),
         },
