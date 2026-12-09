@@ -230,6 +230,21 @@
         "owner": "bootstrap-managed",
         "sha256": "2ed690eee02a6cfa9d8b071e962007e4db3eb69804a97d3c230ac3e699094ec7",
         "source_path": "policies/engineering-baseline/v1/README.md"
+      },
+      "policies/engineering-baseline/v1/STANDARD.md": {
+        "owner": "bootstrap-managed",
+        "sha256": "e91e33d5a9cc69ffa6eb2f71153c7e90ee102c6acd86f1e7897935ea9b0557b3",
+        "source_path": "policies/engineering-baseline/v1/STANDARD.md"
+      },
+      "policies/engineering-baseline/v1/engineering-policy.json": {
+        "owner": "bootstrap-managed",
+        "sha256": "6c94299b2794ea4783505fda055eb32586d21d0a1b17a68878c4ddcddfe51cb8",
+        "source_path": "policies/engineering-baseline/v1/engineering-policy.json"
+      },
+      "policies/engineering-baseline/v1/engineering-policy.schema.json": {
+        "owner": "bootstrap-managed",
+        "sha256": "9b12d8195b3ce355db4b107b53ff944129f0419da141027f49b050d5fc5e817f",
+        "source_path": "policies/engineering-baseline/v1/engineering-policy.schema.json"
       }
     }
   },
