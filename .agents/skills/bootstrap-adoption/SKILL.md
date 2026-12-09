@@ -84,3 +84,10 @@ This repository-content installation does not install a GitHub App, grant App pe
 
 ## Consumer customization
 Check `agent-customizations/skills/bootstrap-adoption.md`; if present, load it under the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). It may narrow scope/add criteria, never weaken invariants.
+
+
+## Gateway qualification and child execution
+
+Before a Gateway-backed adoption Preview or Apply, invoke `gateway.instance.qualify` (GH-022) for the exact target repository and required permissions. Require a `READY` qualification with the configured Gateway repository ID, immutable source commit and Skill version, operator-owned App ID, installation ID, target repository ID, visibility compatibility, allowlisted actor, and the required `contents:read` permission. A successful token mint alone is not a substitute for source and installation qualification.
+
+The parent and child must produce **one composite canonical plan document and digest**. Execute the pinned Gateway Child in `BOOTSTRAP_CHILD` mode as a read-only operation. Its result must bind the exact Gateway source commit, target repository and destination SHA, manifest-declared child files, file modes, owners, SHA-256 digests, and complete Gateway routing block. Bootstrap validates the result and includes all three Gateway-owned destinations, reconciliation evidence, and AGENTS routing integration in the composite digest. A missing, stale, malformed, `NOT_RUN`, or non-`READY` child result blocks Preview and Apply. Child mode must not create issues, branches, commits, pull requests, workflows, or merges.
