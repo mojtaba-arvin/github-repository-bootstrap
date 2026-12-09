@@ -36,6 +36,11 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
         self.assertRegex(workflow, r"(?m)^      gateway_request_id:$")
         self.assertRegex(workflow, r"(?m)^      source_sha:$")
         self.assertIn("request_id_input: \"gateway_request_id\"", (ROOT / "skills/github-operation-routing/SKILL.md").read_text(encoding="utf-8"))
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("gateway-request:v1", readme)
+        self.assertIn('"schema_version": 1', readme)
+        self.assertIn('"request_id": "agent-20261209-template-update-0001"', readme)
+        self.assertIn('"request_id_input": "gateway_request_id"', readme)
 
     def test_workflow_uses_target_scoped_least_privilege_token_and_pinned_action(self):
         workflow = (ROOT / self.workflow_path).read_text(encoding="utf-8")

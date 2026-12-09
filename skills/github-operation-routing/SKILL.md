@@ -65,13 +65,12 @@ When the target repository contains an enabled `.github/workflows/template-updat
 1. Complete the Gateway privacy preflight for the exact target. A public Gateway Inbox may receive only positively verified public target identifiers and metadata; use the operator's private Gateway for private targets.
 2. Verify that the exact target is installed in the configured Gateway App and that GH-001 `workflow.dispatch` and GH-002 `workflow.run.get` are available.
 3. Resolve the target default branch and a full lowercase 40-character Bootstrap source commit SHA. Do not dispatch a branch or tag as `source_sha`.
-4. Submit one Gateway request with:
-   - `operation: "workflow.dispatch"`
-   - `target.repository: "OWNER/REPOSITORY"`
-   - `params.workflow: "template-update.yml"`
-   - `params.ref: "<target default branch>"`
-   - `params.inputs.source_sha: "<full immutable Bootstrap SHA>"`
-   - `params.request_id_input: "gateway_request_id"`
+4. Create exactly one Issue in the configured Gateway Inbox:
+   - Title: `[Gateway Request] workflow.dispatch — OWNER/REPOSITORY`
+   - Body first line: `gateway-request:v1`; the next content is the complete JSON envelope, not a fenced code block.
+   - Include exactly `schema_version`, a unique top-level `request_id`, `operation`, `target`, and `params`.
+   - Set `operation: "workflow.dispatch"`, `target.repository: "OWNER/REPOSITORY"`, `params.workflow: "template-update.yml"`, `params.ref: "<target default branch>"`, `params.inputs.source_sha: "<full immutable Bootstrap SHA>"`, and `params.request_id_input: "gateway_request_id"`.
+   - Do not put the top-level `request_id` inside `inputs`; Gateway injects it into the reserved workflow input named by `request_id_input`.
 5. Wait for the correlated run ID returned by GH-001, then use GH-002 `workflow.run.get` until the run is terminal. Do not treat dispatch acceptance or a queued/running result as success.
 6. On success, verify the destination tracking Issue and PR, exact PR head, changed paths, and destination checks. The workflow must never write the default branch or merge the PR.
 

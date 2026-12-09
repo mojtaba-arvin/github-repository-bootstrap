@@ -95,12 +95,20 @@ Validate the current manifest with `python3 scripts/github-repository-bootstrap/
 
 ### Propose a shared baseline update
 
-**Preferred Agent path — dispatch through the configured Gateway.** Adopting repositories receive the Bootstrap-managed `.github/workflows/template-update.yml` workflow. An agent uses the existing Gateway `workflow.dispatch` operation (GH-001) against the destination repository:
+**Preferred Agent path — dispatch through the configured Gateway.** Adopting repositories receive the Bootstrap-managed `.github/workflows/template-update.yml` workflow. An agent creates exactly one Issue in the configured Gateway Inbox:
 
-```json
+- Title: `[Gateway Request] workflow.dispatch — OWNER/REPOSITORY`
+- Body: first line exactly `gateway-request:v1`; the next content is the complete JSON envelope (not a fenced code block):
+
+```text
+gateway-request:v1
 {
+  "schema_version": 1,
+  "request_id": "agent-20261209-template-update-0001",
   "operation": "workflow.dispatch",
-  "target": { "repository": "OWNER/REPOSITORY" },
+  "target": {
+    "repository": "OWNER/REPOSITORY"
+  },
   "params": {
     "workflow": "template-update.yml",
     "ref": "DEFAULT_BRANCH",
@@ -112,7 +120,9 @@ Validate the current manifest with `python3 scripts/github-repository-bootstrap/
 }
 ```
 
-The Gateway injects its request ID for exact run correlation. The agent then inspects the returned run with `workflow.run.get` (GH-002) and verifies its terminal conclusion and the resulting destination PR. Dispatch acceptance alone is not success. The configured Gateway App needs Actions:write and Contents:read on the destination; the destination workflow uses its own narrowly scoped `GITHUB_TOKEN` with Contents:write, Issues:write, and Pull requests:write. No Gateway token, PAT, or other credential is stored in the consumer.
+The top-level `request_id` must be unique for each Gateway request. Gateway injects that value into the workflow input named by `request_id_input`; it is not caller-supplied inside `inputs`. The workflow exposes `inputs.gateway_request_id` in its run name for exact correlation.
+
+The agent then inspects the returned run with `workflow.run.get` (GH-002) and verifies its terminal conclusion and the resulting destination PR. Dispatch acceptance alone is not success. The configured Gateway App needs Actions:write and Contents:read on the destination; the destination workflow uses its own narrowly scoped `GITHUB_TOKEN` with Contents:write, Issues:write, and Pull requests:write. No Gateway token, PAT, or other credential is stored in the consumer.
 
 The workflow accepts only a full lowercase 40-character source SHA, runs from the destination default branch, fetches and verifies that exact Bootstrap commit against the Bootstrap default branch, and executes the canonical updater from that checked-out source. It uses the target-scoped token only for destination operations; it does not depend on that token having access to the separate Bootstrap repository. The destination must allow GitHub Actions to create pull requests.
 
