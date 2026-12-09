@@ -150,7 +150,10 @@ class TemplateUpdatePlanTests(unittest.TestCase):
     def test_removed_source_managed_path_fails_closed_instead_of_deleting(self):
         source = copy.deepcopy(self.source)
         source["desired_state"]["managed_paths"] = {}
-        result = self.plan(source_files={})
+        result = plan_update(
+            copy.deepcopy(self.destination), source, {self.path: self.old}, {},
+            {self.path: "100644"}, {}, **self.common,
+        )
         self.assertEqual(result["status"], "BLOCKED")
         self.assertIn({"path": self.path, "reason": "SOURCE_OWNERSHIP_RETIRED"}, result["conflicts"])
 
