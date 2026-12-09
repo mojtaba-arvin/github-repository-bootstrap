@@ -265,7 +265,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "commit": GATEWAY_CAPABILITIES_BASE_COMMIT, "version": "0.1.0-dev.7"}
         contents = {
             ".github/agent-gateway.json": json.dumps({"gateway_repository": gateway_source["repository"], "gateway_ref": gateway_source["commit"]}).encode(),
-            ".github/agent-gateway-skill.json": json.dumps({"source": {"path": "skills/github-agent-gateway/SKILL.md", "ref": gateway_source["commit"]}, "version": gateway_source["version"]}).encode(),
+            ".github/agent-gateway-skill.json": json.dumps({"schema_version": 1, "document_type": "gateway_agent_skill_lock", "skill": "github-agent-gateway", "source": {"path": "skills/github-agent-gateway/SKILL.md", "ref": gateway_source["commit"]}, "version": gateway_source["version"]}).encode(),
             ".github/agent-capabilities.md": capability_base,
         }
         sources = {
