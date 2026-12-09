@@ -234,7 +234,7 @@ class AdoptionProfileTests(unittest.TestCase):
         self.assertEqual(result["repository"], "example/legacy-project")
         self.assertEqual(result["default_branch"], "trunk")
         self.assertEqual(result["creation"]["method"], "adopted-existing-repository")
-        self.assertEqual(result["gateway"], {})
+        self.assertEqual(result["gateway"], source_manifest["gateway"])
         self.assertEqual(result["identity"]["trusted_actor_ids"], [])
         self.assertEqual(result["verification"]["state"], "NOT_VERIFIED")
         self.assertEqual(result["verification"]["evidence"], {})
