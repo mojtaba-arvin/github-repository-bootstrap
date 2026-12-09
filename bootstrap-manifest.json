@@ -12,7 +12,7 @@
   },
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "5341146785be34cdf140892a7c965c1099321fc3",
+    "commit": "05f320f18152351b6c99419df56ac3d06e99b65d",
     "enabled_task_types": [
       "inspect",
       "test",
