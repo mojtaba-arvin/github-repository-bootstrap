@@ -9,7 +9,7 @@
 
 Adoption must have one product meaning regardless of whether an agent operates through the connected GitHub integration or the central Gateway. The adapters are transport/execution boundaries; they are not independent adoption engines.
 
-The Bootstrap planner remains authoritative for source selection, manifest routing, ownership, file modes/digests, AGENTS.md additive handling, conflict classification, and manifest generation. The CLI, direct Connector agent, and Gateway adapter must produce equivalent plans for identical immutable source and destination snapshots.
+The Bootstrap planner remains authoritative for source selection, manifest routing, ownership, file modes/digests, AGENTS.md additive handling, conflict classification, and manifest generation. The CLI, direct Connector agent, and Gateway adapter must produce equivalent plans for identical immutable source and destination snapshots. The standard-library helper at `scripts/github-repository-bootstrap/adoption_contract.py` provides canonical plan serialization, SHA-256 plan binding, and strict Preview/Apply request builders; adapters should reuse it rather than hand-roll these fields.
 
 ## Routing
 

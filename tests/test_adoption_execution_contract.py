@@ -1,0 +1,98 @@
+from __future__ import annotations
+
+import copy
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
+
+from adoption_contract import (  # noqa: E402
+    build_apply_request,
+    build_preview_request,
+    canonical_plan_document,
+    plan_digest,
+)
+
+
+class AdoptionExecutionContractTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = {
+            "status": "READY",
+            "operations": [
+                {"path": ".agents/skills/a/SKILL.md", "action": "create", "sha256": "a" * 64},
+                {"path": ".agents/skills/b/SKILL.md", "action": "create", "sha256": "b" * 64},
+            ],
+            "adopt_identical": [],
+            "preserved_destination_paths": ["README.md"],
+            "conflicts": [],
+            "summary": {"create": 2, "adopt_identical": 0, "conflicts": 0},
+        }
+        self.identity = {
+            "target_repository": "example/legacy",
+            "default_branch": "main",
+            "destination_base_sha": "1" * 40,
+            "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+            "source_commit": "2" * 40,
+            "profile": "standard-agent",
+            "plan": self.plan,
+        }
+
+    def test_digest_is_stable_for_equivalent_json_key_order(self):
+        first = canonical_plan_document(**self.identity)
+        changed = copy.deepcopy(self.identity)
+        changed["plan"]["summary"] = {
+            "conflicts": 0, "adopt_identical": 0, "create": 2
+        }
+        second = canonical_plan_document(**changed)
+        self.assertEqual(plan_digest(first), plan_digest(second))
+
+    def test_digest_binds_target_source_base_and_plan(self):
+        first = canonical_plan_document(**self.identity)
+        changed = dict(self.identity)
+        changed["destination_base_sha"] = "3" * 40
+        second = canonical_plan_document(**changed)
+        self.assertNotEqual(plan_digest(first), plan_digest(second))
+
+    def test_operation_order_must_be_deterministic(self):
+        changed = copy.deepcopy(self.identity)
+        changed["plan"]["operations"].reverse()
+        with self.assertRaisesRegex(ValueError, "sorted by path"):
+            canonical_plan_document(**changed)
+
+    def test_preview_request_is_read_only_and_minimal(self):
+        request = build_preview_request("example/legacy", "2" * 40)
+        self.assertEqual(request["operation"], "preview")
+        self.assertNotIn("destination_base_sha", request["target"])
+        self.assertNotIn("plan_digest", request)
+        self.assertNotIn("idempotency_key", request)
+
+    def test_apply_request_binds_exact_preview_and_idempotency_key(self):
+        request = build_apply_request(
+            target_repository="example/legacy",
+            destination_base_sha="1" * 40,
+            source_commit="2" * 40,
+            digest="a" * 64,
+            idempotency_key="adoption-apply-0001",
+        )
+        self.assertEqual(request["operation"], "apply")
+        self.assertEqual(request["target"]["destination_base_sha"], "1" * 40)
+        self.assertEqual(request["plan_digest"], "a" * 64)
+        self.assertEqual(request["idempotency_key"], "adoption-apply-0001")
+
+    def test_invalid_or_mutable_pins_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "source commit"):
+            build_preview_request("example/legacy", "main")
+        with self.assertRaisesRegex(ValueError, "destination base SHA"):
+            build_apply_request(
+                target_repository="example/legacy",
+                destination_base_sha="main",
+                source_commit="2" * 40,
+                digest="a" * 64,
+                idempotency_key="adoption-apply-0001",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
