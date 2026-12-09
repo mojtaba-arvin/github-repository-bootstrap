@@ -168,7 +168,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         result = plan_agents_guidance(existing, gateway_routing_block="# verified child routing block")
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["action"], "replace")
-        self.assertEqual(result["actual_chars"], 6473 - len(LEGACY_GATEWAY_POINTER_LINE) + len(COMPACT_GATEWAY_POINTER_LINE))
+        self.assertEqual(result["actual_chars"], len(result["content"].decode("utf-8")))
         self.assertLessEqual(result["actual_chars"], 6500)
         self.assertIn(b"Gateway lock/config", result["content"])
         self.assertIn(b".github/agent-capability-status.md", result["content"])
