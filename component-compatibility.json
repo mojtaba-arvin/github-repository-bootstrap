@@ -9,7 +9,9 @@
       "channel": "development",
       "commit": "5797f2dff92ec5e2155b47a2c9b6afa18fada778",
       "contracts": {
-        "manifest_schemas": [2]
+        "manifest_schemas": [
+          2
+        ]
       }
     },
     "github-agent-gateway": {
@@ -20,7 +22,7 @@
       "contracts": {
         "request_protocol": "gateway-request:v1",
         "task_contract": "task-v1",
-        "task_workflow_normalized_sha1": "a9a7bc2b4ae8892d5eb0563b28963e30825d0726"
+        "task_workflow_normalized_sha1": "c102b6f835ce15d8747ec642ebe453bcc27436b8"
       }
     }
   },
