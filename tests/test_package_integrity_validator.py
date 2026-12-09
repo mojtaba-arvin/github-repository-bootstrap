@@ -93,6 +93,20 @@ class PackageIntegrityValidatorTests(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED")
         self.assertIn("PACKAGE_FILE_MISSING", {item["code"] for item in result["diagnostics"]})
 
+    def test_non_regular_destination_dependency_fails_closed(self):
+        contract, source, destination = self.make_case({
+            "skills/SKILL.md": "[Architecture](../references/architecture.md)"
+        }, [{"kind": "path", "path": "references/architecture.md", "requirement": "required"}])
+        result = validate_package(
+            contract,
+            source,
+            destination,
+            install_paths={"skills/SKILL.md"},
+            invalid_destination_paths={"references/architecture.md"},
+        )
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("PACKAGE_FILE_UNSAFE", {item["code"] for item in result["diagnostics"]})
+
     def test_external_links_are_checked_structurally_without_network(self):
         contract, source, destination = self.make_case({
             "skills/SKILL.md": "[Good](https://example.com/docs) [Bad](https:///missing-host) [Mail](mailto:team@example.com)"
