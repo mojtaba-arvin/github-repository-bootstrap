@@ -35,6 +35,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
                 {"path": ".agents/skills/b/SKILL.md", "status": "ABSENT", "actual_sha256": None},
             ],
             "adopt_identical": [],
+            "reconciliation_evidence": [],
             "preserved_destination_paths": ["README.md"],
             "conflicts": [],
             "summary": {"create": 2, "adopt_identical": 0, "conflicts": 0},
@@ -67,6 +68,9 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         first = canonical_plan_document(**self.identity)
         changed = copy.deepcopy(self.identity)
         changed["gateway_source"]["commit"] = "4" * 40
+        self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
+        changed = copy.deepcopy(self.identity)
+        changed["plan"]["reconciliation_evidence"] = [{"path": "AGENTS.md", "kind": "THREE_WAY_MERGE", "version": 1}]
         self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
         changed = copy.deepcopy(self.identity)
         changed["gateway_source"]["version"] = "0.1.0-dev.8"
@@ -136,6 +140,12 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "status": "VERIFIED",
             "actual_sha256": "c" * 64,
         }]
+        gateway["reconciliation_evidence"] = [{
+            "path": ".github/agent-gateway.json", "kind": "MODE_ONLY_DRIFT", "version": 1,
+            "before_sha256": "c" * 64, "after_sha256": "c" * 64,
+            "before_mode": "100644", "after_mode": "100755", "owner": "gateway-managed",
+            "migration_id": "mode-only-drift-v1", "reason": "mode correction",
+        }]
         gateway["destination_verification"] = [{
             "path": ".github/agent-gateway.json",
             "status": "ABSENT",
@@ -149,6 +159,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             [".agents/skills/a/SKILL.md", ".agents/skills/b/SKILL.md", ".github/agent-gateway.json"],
         )
         self.assertEqual(result["summary"]["create"], 3)
+        self.assertEqual(result["reconciliation_evidence"][0]["kind"], "MODE_ONLY_DRIFT")
         self.assertEqual(result["ownership"]["overlaps"], [])
 
     def test_composite_plan_blocks_bootstrap_gateway_path_overlap(self):
