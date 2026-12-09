@@ -194,9 +194,15 @@ def build_adopted_manifest(
                 "source_path": entry.get("source_path", path),
             }
         elif owner in ("repository-owned", "owner-managed", "externally-managed"):
-            # Never carry a source-repository digest into the destination.
-            managed_paths[path] = {"owner": owner}
+            # Never carry a source-repository digest into the destination, but retain immutable migration metadata.
+            managed_entry = {"owner": owner}
+            if isinstance(entry.get("reconciliation"), dict):
+                managed_entry["reconciliation"] = entry["reconciliation"]
+            managed_paths[path] = managed_entry
+    capability_entry = selected_manifest["desired_state"]["managed_paths"].get(".github/agent-capabilities.md", {})
     managed_paths[".github/agent-capabilities.md"] = {"owner": "externally-managed"}
+    if isinstance(capability_entry.get("reconciliation"), dict):
+        managed_paths[".github/agent-capabilities.md"]["reconciliation"] = capability_entry["reconciliation"]
     managed_paths["AGENTS.md"] = {"owner": "repository-owned"}
     manifest["desired_state"] = {
         "profile": profile,
