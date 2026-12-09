@@ -41,6 +41,11 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
         self.assertIn('"schema_version": 1', readme)
         self.assertIn('"request_id": "agent-20261209-template-update-0001"', readme)
         self.assertIn('"request_id_input": "gateway_request_id"', readme)
+        self.assertIn("Existing-consumer upgrade", readme)
+        self.assertIn("does not need to be cloned", readme)
+        routing = (ROOT / "skills/github-operation-routing/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("workflow is absent because the consumer predates this feature", routing)
+        self.assertIn("After the workflow is present on the target default branch, use Gateway", routing)
 
     def test_workflow_uses_target_scoped_least_privilege_token_and_pinned_action(self):
         workflow = (ROOT / self.workflow_path).read_text(encoding="utf-8")
