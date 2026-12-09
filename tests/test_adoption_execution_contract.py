@@ -248,8 +248,16 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "source_qualification": {"status": "VERIFIED", "repository": gateway_source["repository"],
                 "commit": gateway_source["commit"], "repository_id": gateway_source["repository_id"],
                 "app_id": gateway_source["app_id"], "visibility": gateway_source["visibility"], "version": gateway_source["version"]},
-            "target_scope": {"status": "VERIFIED", "repository": "example/legacy", "destination_base_sha": "1" * 40},
-            "target": {"repository": "example/legacy", "default_branch": "main", "destination_base_sha": "1" * 40},
+            "qualification": {
+                "qualified": True, "status": "GATEWAY_INSTANCE_QUALIFIED",
+                "gateway": {"repository_id": gateway_source["repository_id"], "repository": gateway_source["repository"], "visibility": gateway_source["visibility"], "ref": gateway_source["commit"], "skill_version": gateway_source["version"]},
+                "target": {"repository_id": 12345, "repository": "example/legacy", "visibility": "public"},
+                "installation": {"verified": True, "app_id": gateway_source["app_id"], "installation_id": 98765, "permissions": {"contents": "read"}},
+                "required_permissions": {"contents": "read"},
+            },
+            "execution": {"creates_issue": False, "creates_branch": False, "creates_commit": False, "creates_pull_request": False, "starts_workflow": False, "merges": False},
+            "target_scope": {"status": "VERIFIED", "repository": "example/legacy", "repository_id": 12345, "visibility": "public", "installation_id": 98765, "destination_base_sha": "1" * 40},
+            "target": {"repository": "example/legacy", "repository_id": 12345, "visibility": "public", "default_branch": "main", "destination_base_sha": "1" * 40},
             "source": gateway_source, "files": files,
         }
         old_locator = dict(json.loads(locator))
@@ -309,8 +317,16 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "source_qualification": {"status": "VERIFIED", "repository": gateway_source["repository"],
                 "commit": gateway_source["commit"], "repository_id": gateway_source["repository_id"],
                 "app_id": gateway_source["app_id"], "visibility": gateway_source["visibility"], "version": gateway_source["version"]},
-            "target_scope": {"status": "VERIFIED", "repository": "example/legacy", "destination_base_sha": "1" * 40},
-            "target": {"repository": "example/legacy", "default_branch": "main", "destination_base_sha": "1" * 40},
+            "qualification": {
+                "qualified": True, "status": "GATEWAY_INSTANCE_QUALIFIED",
+                "gateway": {"repository_id": gateway_source["repository_id"], "repository": gateway_source["repository"], "visibility": gateway_source["visibility"], "ref": gateway_source["commit"], "skill_version": gateway_source["version"]},
+                "target": {"repository_id": 12345, "repository": "example/legacy", "visibility": "public"},
+                "installation": {"verified": True, "app_id": gateway_source["app_id"], "installation_id": 98765, "permissions": {"contents": "read"}},
+                "required_permissions": {"contents": "read"},
+            },
+            "execution": {"creates_issue": False, "creates_branch": False, "creates_commit": False, "creates_pull_request": False, "starts_workflow": False, "merges": False},
+            "target_scope": {"status": "VERIFIED", "repository": "example/legacy", "repository_id": 12345, "visibility": "public", "installation_id": 98765, "destination_base_sha": "1" * 40},
+            "target": {"repository": "example/legacy", "repository_id": 12345, "visibility": "public", "default_branch": "main", "destination_base_sha": "1" * 40},
             "source": gateway_source, "files": files}
         kwargs = dict(child_result=child, target_repository="example/legacy", default_branch="main",
             destination_base_sha="1" * 40, gateway_source=gateway_source, destination_files={},
@@ -323,6 +339,14 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         corrupt["files"][0]["sha256"] = "f" * 64
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             build_gateway_child_plan(**(kwargs | {"child_result": corrupt}))
+        missing_qualification = copy.deepcopy(child)
+        missing_qualification.pop("qualification")
+        with self.assertRaisesRegex(ValueError, "GH-022"):
+            build_gateway_child_plan(**(kwargs | {"child_result": missing_qualification}))
+        unsafe_execution = copy.deepcopy(child)
+        unsafe_execution["execution"]["creates_commit"] = True
+        with self.assertRaisesRegex(ValueError, "read-only"):
+            build_gateway_child_plan(**(kwargs | {"child_result": unsafe_execution}))
 
     def test_gateway_capability_base_is_selected_from_the_destination_lock(self):
         import json
