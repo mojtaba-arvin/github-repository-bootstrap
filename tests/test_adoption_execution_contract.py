@@ -152,6 +152,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         gateway["preserved_destination_paths"] = []
         gateway["adopt_identical"] = []
         gateway["conflicts"] = []
+        gateway["gateway_child_validation"] = {"status": "READY", "mode": "BOOTSTRAP_CHILD", "files": [{"path": ".github/agent-gateway.json"}]}
         gateway["source_verification"] = [{
             "path": ".github/agent-gateway.json",
             "status": "VERIFIED",
@@ -191,7 +192,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         gateway["preserved_destination_paths"] = []
         gateway["adopt_identical"] = []
         gateway["conflicts"] = []
-        gateway["gateway_child_validation"]["files"] = []
+        gateway["gateway_child_validation"] = {"status": "READY", "mode": "BOOTSTRAP_CHILD", "files": []}
         gateway["source_verification"] = []
         gateway["destination_verification"] = []
         result = combine_composite_plan(bootstrap, gateway)
