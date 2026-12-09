@@ -23,11 +23,7 @@ Repair or complete governance in an **existing** GitHub repository so it is safe
 
 ## Mandatory operation routing
 
-Before any read or mutation, read `https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/skills/github-operation-routing/SKILL.md` and classify the action. Use the connected GitHub Integration directly for ordinary repository/Issue/PR reads and collaboration; use target-local Task-v1 only for fixed read-only `inspect`, `test`, and `build`; use central Gateway only for privileged operations registered in its live capability catalog. Task-v1 installation and central Gateway availability are independent.
-
-Never route every action through Gateway. Never route privileged mutations through Task-v1 or raw REST/`gh api`. Verify target visibility, exact operation, actor, permission, scope, and Inbox privacy before Gateway submission. A public Gateway Inbox must not receive private/internal/unknown target metadata. If the required capability is missing, extend Gateway when authorized or report the precise blocker; do not invent a manual workaround. Owner-run commands are exceptional and only for genuine owner-local actions or explicitly authorized fallbacks.
-
-After execution, read target state back and verify exact-head workflow/PR evidence. Distinguish `AVAILABLE_VERIFIED`, `INSTALLED_UNVERIFIED`, `APPLIED_UNVERIFIED`, and applicable `BLOCKED_*` states.
+Before any GitHub action, load [GitHub Operation Routing](../github-operation-routing/SKILL.md). It is the single source of truth for action-by-action capability selection, authorization, privacy, Gateway/Task-v1 boundaries, mutation routes, and read-back verification. Follow its current contract and the target repository's stronger rules; do not copy or locally redefine routing policy here. Continue with this Skill's domain-specific procedure only through an authorized route.
 
 ## Authority and invariants
 
@@ -64,4 +60,5 @@ After execution, read target state back and verify exact-head workflow/PR eviden
 
 ## Consumer customization
 
-Before applying this Skill to a target repository, check for `agent-customizations/skills/repository-governance-repair.md` at that target's repository root. If it exists, read it as an additive, target-specific extension. The canonical Bootstrap Skill remains the base contract. The extension may add product context, narrow scope, name local paths or commands, specify implementation preferences, and add acceptance criteria. It must not weaken canonical safety, privacy, security, authorization, evidence integrity, or target-local governance. On conflict, preserve the stronger control and report the conflict; do not edit the canonical Skill copy. Change this reusable procedure through a reviewed Bootstrap change; customize one consumer through its repository-owned extension file. Never put secrets in the extension.
+Before applying this Skill, check for `agent-customizations/skills/repository-governance-repair.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+
