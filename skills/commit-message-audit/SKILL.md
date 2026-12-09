@@ -27,11 +27,7 @@ Resolve the requested outcome from the current user request. Do not silently tur
 
 ## Mandatory operation routing
 
-Read `https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/skills/github-operation-routing/SKILL.md` before any read or mutation. Use connected GitHub Integration directly for ordinary reads and Issue/PR collaboration; use target-local Task-v1 only for fixed read-only `inspect`, `test`, and `build`; use central Gateway only for privileged operations registered in its live capability catalog. Task-v1 installation and central Gateway availability are independent.
-
-Never route every action through Gateway. Never route privileged mutations through Task-v1, raw REST, or `gh api`. Verify target visibility, exact operation, actor, permission, scope, and Inbox privacy before Gateway submission. A public Gateway Inbox must not receive private/internal/unknown target metadata. If the required capability is missing, extend Gateway when authorized or report the precise blocker; do not invent a manual workaround. Owner-run commands are exceptional and only for genuine owner-local actions or explicitly authorized fallbacks.
-
-After execution, read target state back and verify exact-head workflow/PR evidence. Distinguish `AVAILABLE_VERIFIED`, `INSTALLED_UNVERIFIED`, `APPLIED_UNVERIFIED`, and applicable `BLOCKED_*` states.
+Before any GitHub action, load [GitHub Operation Routing](../github-operation-routing/SKILL.md). It is the single source of truth for action-by-action capability selection, authorization, privacy, Gateway/Task-v1 boundaries, mutation routes, and read-back verification. Follow its current contract and the target repository's stronger rules; do not copy or locally redefine routing policy here. Continue with this Skill's domain-specific procedure only through an authorized route.
 
 ## Non-negotiable safety and evidence rules
 
@@ -84,25 +80,9 @@ After execution, read target state back and verify exact-head workflow/PR eviden
    - already merged/public history (report only; do not rewrite);
    - unknown due to incomplete access/pagination.
 
-## Phase 3 — Reference implementation: django-api-versioning
+## Phase 3 — Reference implementation
 
-The following is a reference example, not a universal preset. In `mojtaba-arvin/django-api-versioning`, the canonical `docs/commit-message-policy.md` defines Conventional Commit subjects with:
-- `type(scope)!: lowercase imperative summary`;
-- optional lowercase scope and optional breaking `!` marker;
-- allowed types `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `perf`, `build`, `ci`, `chore`, and `revert`;
-- a maximum subject length of 100 characters;
-- lowercase summaries, with standard all-uppercase acronyms such as API/HTTP/CLI allowed;
-- no trailing period; and a non-empty, correctly separated `BREAKING CHANGE:` footer when used.
-
-Its enforcement layers include:
-- `scripts/check_commit_message.py` as the executable validator, supporting one message and a file of PR commit subjects;
-- positive/negative unit tests in `tests/test_commit_message.py`;
-- a local `commit-msg` pre-commit hook in `.pre-commit-config.yaml`;
-- an optional `.gitmessage` template;
-- PR CI validation of both the squash-merge PR title and every commit subject, using paginated GitHub API enumeration;
-- an aggregate PR gate whose result is intended to be required by branch protection.
-
-The target skill executor must inspect the live reference files before relying on them; this summary is explanatory context, not a substitute for current source. Do not import Django-specific code, author identity rules, allowed types, or exact constraints into another repository without target-local justification.
+`mojtaba-arvin/django-api-versioning` is a worked example of layered enforcement: canonical policy, executable validator, positive/negative tests, local hook, PR-title and commit CI checks, and an aggregate required gate. Inspect its live files before reuse. Its exact type list, 100-character limit, casing, scope grammar, footer rules, and implementation are target-specific—not defaults for another repository.
 
 ## Reusable baseline profile — Conventional Commits
 
@@ -276,4 +256,5 @@ Never report "fully enforced" when only documentation or a local hook exists. Ne
 
 ## Consumer customization
 
-Before applying this Skill to a target repository, check for `agent-customizations/skills/commit-message-audit.md` at that target's repository root. If it exists, read it as an additive, target-specific extension. The canonical Bootstrap Skill remains the base contract. The extension may add product context, narrow scope, name local paths or commands, specify implementation preferences, and add acceptance criteria. It must not weaken canonical safety, privacy, security, authorization, evidence integrity, or target-local governance. On conflict, preserve the stronger control and report the conflict; do not edit the canonical Skill copy. Change this reusable procedure through a reviewed Bootstrap change; customize one consumer through its repository-owned extension file. Never put secrets in the extension.
+Before applying this Skill, check for `agent-customizations/skills/commit-message-audit.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+
