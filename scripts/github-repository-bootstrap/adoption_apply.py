@@ -12,6 +12,9 @@ from typing import Any
 
 from adoption import (
     ADOPTION_EXCLUDED_PATHS,
+    GATEWAY_CHILD_PATHS,
+    load_gateway_source_contract,
+    gateway_routing_block_from_child_result,
     attach_package_integrity,
     load_package_contract,
     validate_adoption_package,
@@ -20,6 +23,7 @@ from adoption import (
     path_ancestor_conflicts,
     select_adoption_manifest,
 )
+from adoption_contract import build_gateway_child_plan, combine_composite_plan, canonical_plan_document, plan_digest
 from preview_audit import finalize_preview
 from template_update import (
     SHA_RE,
@@ -189,9 +193,10 @@ def build_adopted_manifest(
                 "sha256": entry["sha256"],
                 "source_path": entry.get("source_path", path),
             }
-        elif owner in ("repository-owned", "owner-managed"):
+        elif owner in ("repository-owned", "owner-managed", "externally-managed"):
             # Never carry a source-repository digest into the destination.
             managed_paths[path] = {"owner": owner}
+    managed_paths[".github/agent-capabilities.md"] = {"owner": "externally-managed"}
     managed_paths["AGENTS.md"] = {"owner": "repository-owned"}
     manifest["desired_state"] = {
         "profile": profile,
@@ -242,13 +247,14 @@ def create_adoption_pr(
     source_root: Path,
     profile: str = "standard-agent",
     expected_plan_id: str | None = None,
+    gateway_child_result: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Apply only the exact previously previewed plan to one issue-linked branch."""
     from adoption import inspect_adoption
 
     if not expected_plan_id:
         return {"status": "BLOCKED_PREVIEW_ID_REQUIRED", "repository": repository, "message": "Apply requires the plan_id from a prior READY Preview; no writes were performed."}
-    preview = inspect_adoption(repository, source_repository, source_commit, source_root, profile)
+    preview = inspect_adoption(repository, source_repository, source_commit, source_root, profile, gateway_child_result=gateway_child_result)
     if preview.get("status") != "READY":
         return preview
     if preview.get("plan_id") != expected_plan_id:
@@ -264,6 +270,8 @@ def create_adoption_pr(
     source_manifest, selected_manifest, schema, matrix, matrix_schema, source_files, source_modes = source_bundle(
         source_repository, source_commit, source_root, profile
     )
+    gateway_source, gateway_capability_base = load_gateway_source_contract(source_root, source_commit)
+    gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result)
     target = repository_snapshot(repository)
     default_ref = target.get("defaultBranchRef")
     if not isinstance(default_ref, dict):
@@ -285,7 +293,7 @@ def create_adoption_pr(
     }
     package_contract, package_paths = load_package_contract(source_root)
     _target_tree_sha, target_tree = tree_map(
-        repository, target_base_sha, managed_paths | package_paths | {"bootstrap-manifest.json", "AGENTS.md"}
+        repository, target_base_sha, managed_paths | package_paths | set(GATEWAY_CHILD_PATHS) | {"bootstrap-manifest.json", "AGENTS.md"}
     )
     if target_tree.get("bootstrap-manifest.json") is not None:
         return {
@@ -311,6 +319,23 @@ def create_adoption_pr(
         except ValueError:
             destination_files[path] = b""
             destination_modes[path] = "UNREADABLE"
+
+    gateway_destination_files: dict[str, bytes] = {}
+    gateway_destination_modes: dict[str, str] = {}
+    for child_path in GATEWAY_CHILD_PATHS:
+        child_entry = target_tree.get(child_path)
+        if child_entry is None:
+            continue
+        child_mode = child_entry.get("mode", "")
+        gateway_destination_modes[child_path] = child_mode
+        if child_entry.get("type") != "blob" or child_mode not in ("100644", "100755"):
+            gateway_destination_files[child_path] = b""
+            continue
+        try:
+            gateway_destination_files[child_path] = decode_blob(repository, child_entry, target_cache)
+        except ValueError:
+            gateway_destination_files[child_path] = b""
+            gateway_destination_modes[child_path] = "UNREADABLE"
 
     package_destination_files: dict[str, bytes] = {}
     invalid_package_destination_paths: set[str] = set()
@@ -359,7 +384,7 @@ def create_adoption_pr(
         invalid_package_destination_paths,
     )
     attach_package_integrity(plan, package_report)
-    plan["conflicts"].extend(path_ancestor_conflicts(managed_paths, target_tree))
+    plan["conflicts"].extend(path_ancestor_conflicts(managed_paths | set(GATEWAY_CHILD_PATHS), target_tree))
     if plan["conflicts"]:
         plan["status"] = "BLOCKED"
         plan["operations"] = []
@@ -380,23 +405,55 @@ def create_adoption_pr(
             agents_existing = decode_blob(repository, agents_entry, target_cache)
         except ValueError:
             return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": "AGENTS_NOT_READABLE"}]}
-    agents_plan = plan_agents_guidance(agents_existing)
+    agents_plan = plan_agents_guidance(agents_existing, gateway_routing_block=gateway_routing_block)
     if agents_plan["status"] != "READY":
         return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": agents_plan["reason"]}]}
     agents_plan["before_sha256"] = sha256(agents_existing, "AGENTS.md") if agents_existing is not None else None
     plan["agents_integration"] = {
+        "status": "READY",
         "action": agents_plan["action"],
         "path": "AGENTS.md",
         "before_sha256": agents_plan.get("before_sha256"),
         "expected_sha256": sha256(agents_plan["content"], "AGENTS.md"),
+        "before_mode": agents_mode if agents_existing is not None else None,
+        "after_mode": agents_mode,
+        "owner": "repository-owned",
+        "migration_id": "bootstrap-agents-pointer-v1",
+        "actual_chars": agents_plan.get("actual_chars", len(agents_plan["content"].decode("utf-8"))),
+        "limit": agents_plan.get("limit", 6500),
+        "reason": "preserve all existing instructions and keep only compact pointers to the skill catalog and Gateway capability document",
     }
+    gateway_plan = build_gateway_child_plan(
+        child_result=gateway_child_result,
+        target_repository=repository,
+        default_branch=target_default,
+        destination_base_sha=target_base_sha,
+        gateway_source=gateway_source,
+        destination_files=gateway_destination_files,
+        destination_modes=gateway_destination_modes,
+        capability_base=gateway_capability_base,
+    )
+    plan = combine_composite_plan(plan, gateway_plan)
+    plan["package_integrity"] = package_report
+    if plan.get("status") != "READY":
+        return plan
+    plan["composite_plan_digest"] = plan_digest(canonical_plan_document(
+        target_repository=repository,
+        default_branch=target_default,
+        destination_base_sha=target_base_sha,
+        source_repository=source_repository,
+        source_commit=source_commit,
+        gateway_source=gateway_source,
+        profile=profile,
+        plan=plan,
+    ))
     plan.update({
         "adoption_profile": profile,
         "excluded_template_initialization_paths": sorted(ADOPTION_EXCLUDED_PATHS),
         "default_branch": target_default,
         "next_action": "Review this read-only plan. Apply creates one destination pull request; no default-branch write is performed.",
         "inspected_managed_paths": len(managed_paths),
-        "inventory_scope": "bounded Bootstrap-managed candidate paths, package dependency closure, AGENTS.md and manifest; unrelated application files are not enumerated",
+        "inventory_scope": "bounded Bootstrap-managed paths, the three Gateway child destinations, package dependency closure, AGENTS.md and manifest; unrelated application files are not enumerated",
     })
     plan = finalize_preview(plan)
     if plan.get("plan_id") != expected_plan_id:
