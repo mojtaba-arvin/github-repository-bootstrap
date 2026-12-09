@@ -7,6 +7,10 @@ set -euo pipefail
 : "${GITHUB_SHA:?GITHUB_SHA is required}"
 : "${DEFAULT_BRANCH:?DEFAULT_BRANCH is required}"
 : "${ACTOR_ID:?ACTOR_ID is required}"
+: "${GATEWAY_PERMISSION_ISSUE_NUMBER:?GATEWAY_PERMISSION_ISSUE_NUMBER is required}"
+: "${GATEWAY_SOURCE_ISSUE_NUMBER:?GATEWAY_SOURCE_ISSUE_NUMBER is required}"
+: "${GATEWAY_REQUEST_ID:?GATEWAY_REQUEST_ID is required}"
+: "${GATEWAY_ACTOR_LOGIN:?GATEWAY_ACTOR_LOGIN is required}"
 
 CORE="scripts/github-repository-bootstrap/initialize_template.py"
 POLICY=".github/agent-policy.json"
@@ -50,7 +54,7 @@ if [[ -z "$issue_number" ]]; then
   issue_body="$(cat <<'EOF'
 This Issue tracks the one-time initialization PR for a repository created from the Bootstrap template.
 
-The initialization workflow validates the initiating human and prepares destination-specific identity and provenance. Review and merge the linked PR; no changes are pushed directly to the default branch.
+The Gateway-dispatched initialization workflow verifies the initiating human's effective admin role through a correlated Gateway permission attestation and prepares destination-specific identity and provenance. Review and merge the linked PR; no changes are pushed directly to the default branch.
 
 <!-- bootstrap-template-initialization -->
 EOF
@@ -140,12 +144,12 @@ fi
 pr_body="$(cat <<EOF
 ## Summary
 - Set destination repository identity and template provenance.
-- Enroll the verified repository owner as the initial Task-v1 trusted actor.
+- Enroll the Gateway-verified repository administrator as the initial Task-v1 trusted actor.
 - Clear copied source-repository verification evidence.
 
 Closes #$issue_number
 
-<!-- bootstrap-initialization-run-id:$GITHUB_RUN_ID actor-id:$ACTOR_ID -->
+<!-- bootstrap-initialization-run-id:$GITHUB_RUN_ID permission-issue:$GATEWAY_PERMISSION_ISSUE_NUMBER dispatch-issue:$GATEWAY_SOURCE_ISSUE_NUMBER request-id:$GATEWAY_REQUEST_ID actor-login:$GATEWAY_ACTOR_LOGIN actor-id:$ACTOR_ID -->
 EOF
 )"
 if [[ -n "$existing_pr_number" ]]; then

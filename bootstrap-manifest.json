@@ -18,7 +18,21 @@
       "test",
       "build"
     ],
-    "workflow_source": "templates/target-agent-task.yml"
+    "workflow_source": "templates/target-agent-task.yml",
+    "initialization_protocol": {
+      "version": 1,
+      "required_capabilities": [
+        "GH-001",
+        "GH-003"
+      ],
+      "required_result_attestation": "gateway-result:v1/app-identity",
+      "required_dispatch_context": [
+        "gateway_source_issue_number",
+        "gateway_requester_id",
+        "gateway_requester_login"
+      ],
+      "permission_freshness_seconds": 900
+    }
   },
   "identity": {
     "trusted_actor_ids": []
@@ -184,13 +198,28 @@
       },
       ".github/workflows/initialize-template.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "9ff35962d376dcf8f3d027391cff01ca77d34482c5102a278c9d9dec99833fb8",
+        "sha256": "6c843413202d00be54ac10332f08f3adebd4980e101630c19c3e8cda7b203e14",
         "source_path": ".github/workflows/initialize-template.yml"
       },
       "scripts/github-repository-bootstrap/initialize-template-ci.sh": {
         "owner": "bootstrap-managed",
-        "sha256": "b1d80b7d270a1c1b35f310cd92f9f8af7adbeaf7c87ca7a52fe5e08fc9a89f29",
+        "sha256": "749a192e8ab634a54297806397f38b4a2cf40726de0de460fd719b5eb3875092",
         "source_path": "scripts/github-repository-bootstrap/initialize-template-ci.sh"
+      },
+      "scripts/github-repository-bootstrap/initialize_template.py": {
+        "owner": "bootstrap-managed",
+        "sha256": "43b9b9556ddb9aadf62a508914d9d323a46b8395d532ca55d57777870e95b9bd",
+        "source_path": "scripts/github-repository-bootstrap/initialize_template.py"
+      },
+      "scripts/github-repository-bootstrap/gateway_attestation.py": {
+        "owner": "bootstrap-managed",
+        "sha256": "79a39eee8f21509911a89997095db7e53b5267eedfb77565f594e9c588b03c8a",
+        "source_path": "scripts/github-repository-bootstrap/gateway_attestation.py"
+      },
+      "scripts/check_trusted_actor_policy.py": {
+        "owner": "bootstrap-managed",
+        "sha256": "8718660cb83933cba0c838140c505f9d095da25d2d369ac32ea8febe32380aee",
+        "source_path": "scripts/check_trusted_actor_policy.py"
       }
     }
   },
