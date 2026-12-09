@@ -191,10 +191,10 @@ def plan_adoption(
             })
             conflicts.append({
                 "path": path, "reason": "SOURCE_MODE_UNSAFE",
-                "source_sha256": sha256(content), "destination_sha256": None,
+                "source_sha256": sha256(content, path), "destination_sha256": None,
             })
             continue
-        source_digest = sha256(content)
+        source_digest = sha256(content, path)
         if source_digest != expected_digest:
             source_verification.append({
                 "path": path, "source_path": source_path, "status": "BLOCKED",
@@ -225,7 +225,7 @@ def plan_adoption(
                 "mode": existing_mode,
             })
             conflicts.append({"path": path, "reason": "DESTINATION_NOT_REGULAR_FILE", "source_sha256": source_digest, "destination_sha256": None})
-        elif sha256(existing) == source_digest and existing_mode == mode:
+        elif sha256(existing, path) == source_digest and existing_mode == mode:
             destination_verification.append({
                 "path": path, "status": "VERIFIED_IDENTICAL", "code": None,
                 "expected_sha256": source_digest, "actual_sha256": sha256(existing), "mode": existing_mode,
@@ -256,7 +256,7 @@ def plan_adoption(
                 "status": "PRESERVED",
                 "code": None,
                 "expected_sha256": None,
-                "actual_sha256": sha256(content) if isinstance(content, bytes) else None,
+                "actual_sha256": sha256(content, path) if isinstance(content, bytes) else None,
                 "mode": destination_modes.get(path),
             })
 
