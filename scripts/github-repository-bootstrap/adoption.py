@@ -392,6 +392,7 @@ def inspect_adoption(
     matrix_schema = source_json("component-compatibility.schema.json")
     validate_contract(source_manifest, source_schema, matrix, matrix_schema, source_repository)
     selected_manifest = select_adoption_manifest(source_manifest, profile)
+    package_contract, package_paths = load_package_contract(source_root)
 
     target = repository_snapshot(repository)
     if target.get("isArchived") or target.get("isDisabled"):
@@ -419,7 +420,7 @@ def inspect_adoption(
         source_files[source_path] = decode_local_source_blob(source_root, entry, source_cache)
         source_modes[source_path] = entry.get("mode", "")
 
-    target_paths = set(source_paths) | {"bootstrap-manifest.json", "AGENTS.md"}
+    target_paths = set(source_paths) | package_paths | {"bootstrap-manifest.json", "AGENTS.md"}
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_paths)
     target_cache: dict[str, bytes] = {}
     target_manifest_entry = target_tree.get("bootstrap-manifest.json")
@@ -509,6 +510,20 @@ def inspect_adoption(
         except ValueError:
             agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_READABLE"}
 
+    package_destination_files: dict[str, bytes] = {}
+    invalid_package_destination_paths: set[str] = set()
+    for path in sorted(package_paths):
+        entry = target_tree.get(path)
+        if entry is None:
+            continue
+        if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
+            invalid_package_destination_paths.add(path)
+            continue
+        try:
+            package_destination_files[path] = decode_blob(repository, entry, target_cache)
+        except ValueError:
+            invalid_package_destination_paths.add(path)
+
     plan = plan_adoption(
         repository=repository,
         source_commit=source_commit,
@@ -519,6 +534,14 @@ def inspect_adoption(
         destination_files=destination_files,
         destination_modes=destination_modes,
     )
+    package_report = validate_adoption_package(
+        package_contract,
+        source_root,
+        package_destination_files,
+        {item["path"] for item in plan.get("operations", [])},
+        invalid_package_destination_paths,
+    )
+    attach_package_integrity(plan, package_report)
     plan["conflicts"].extend(path_ancestor_conflicts(source_paths, target_tree))
     if agents_plan["status"] != "READY":
         plan["conflicts"].append({"path": "AGENTS.md", "reason": agents_plan["reason"]})
@@ -544,7 +567,7 @@ def inspect_adoption(
             else "Resolve the listed conflicts or unsupported conditions, then rerun preview."
         ),
         "inspected_managed_paths": len(source_paths),
-        "inventory_scope": "bounded Bootstrap-managed candidate paths plus AGENTS.md and manifest; unrelated application files are not enumerated",
+        "inventory_scope": "bounded Bootstrap-managed candidate paths, package dependency closure, AGENTS.md and manifest; unrelated application files are not enumerated",
     })
     return finalize_preview(plan)
 
