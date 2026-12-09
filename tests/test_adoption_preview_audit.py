@@ -53,7 +53,7 @@ class PreviewAuditTests(unittest.TestCase):
         self.assertEqual(first["plan_id"], second["plan_id"])
         self.assertEqual(first["preview_report"]["plan_id"], first["plan_id"])
         self.assertEqual(first["preview_report"]["hash_verification"]["status"], "PASS")
-        self.assertEqual(first["preview_report"]["tool"]["version"], "1.0.0")
+        self.assertEqual(first["preview_report"]["tool"]["version"], (ROOT / "VERSION").read_text(encoding="utf-8").strip())
         self.assertEqual(len(first["preview_report"]["tool"]["sha256"]), 64)
         self.assertEqual(first["file_decisions"][0]["status"], "MATCH")
         self.assertEqual(first["file_decisions"][0]["decision"], "ADD")
