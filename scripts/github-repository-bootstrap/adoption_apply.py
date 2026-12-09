@@ -363,7 +363,7 @@ def create_adoption_pr(
 
     gateway_destination_files: dict[str, bytes] = {}
     gateway_destination_modes: dict[str, str] = {}
-    for child_path in GATEWAY_CHILD_PATHS:
+    for child_path in (GATEWAY_CHILD_PATHS if gateway_required else ()):
         child_entry = target_tree.get(child_path)
         if child_entry is None:
             continue
@@ -425,7 +425,8 @@ def create_adoption_pr(
         invalid_package_destination_paths,
     )
     attach_package_integrity(plan, package_report)
-    plan["conflicts"].extend(path_ancestor_conflicts(managed_paths | set(GATEWAY_CHILD_PATHS), target_tree))
+    managed_scope_paths = managed_paths | (set(GATEWAY_CHILD_PATHS) if gateway_required else set())
+    plan["conflicts"].extend(path_ancestor_conflicts(managed_scope_paths, target_tree))
     if plan["conflicts"]:
         plan["status"] = "BLOCKED"
         plan["operations"] = []
@@ -502,6 +503,7 @@ def create_adoption_pr(
             }
     plan = combine_composite_plan(plan, gateway_plan)
     plan["package_integrity"] = package_report
+    plan["package_integrity_validation"] = package_report
     if plan.get("status") != "READY":
         return plan
     plan["composite_plan_digest"] = plan_digest(canonical_plan_document(
