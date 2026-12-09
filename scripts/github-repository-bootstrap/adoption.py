@@ -248,7 +248,7 @@ def attach_package_integrity(plan: dict[str, Any], report: dict[str, Any]) -> di
 
 
 
-def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple[dict[str, str], bytes]:
+def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple[dict[str, Any], bytes]:
     """Load Gateway identity and capability migration base from the pinned Bootstrap tree."""
     helper_dir = str(source_root.resolve() / "scripts/github-repository-bootstrap")
     if helper_dir not in sys.path:
@@ -274,21 +274,34 @@ def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple
     gateway_source = {
         "repository": locator.get("gateway_repository") if isinstance(locator, dict) else None,
         "commit": locator.get("gateway_ref") if isinstance(locator, dict) else None,
+        "repository_id": locator.get("gateway_repository_id") if isinstance(locator, dict) else None,
+        "app_id": locator.get("gateway_app_id") if isinstance(locator, dict) else None,
+        "visibility": locator.get("gateway_visibility") if isinstance(locator, dict) else None,
         "version": lock.get("version") if isinstance(lock, dict) else None,
     }
+    app_id_valid = gateway_source["app_id"] is None or (type(gateway_source["app_id"]) is int and gateway_source["app_id"] > 0)
     if (
         gateway_source["repository"] != "mojtaba-arvin/github-agent-gateway"
         or not isinstance(gateway_source["commit"], str)
         or not SHA_RE.fullmatch(gateway_source["commit"])
+        or type(gateway_source["repository_id"]) is not int
+        or gateway_source["repository_id"] <= 0
+        or gateway_source["visibility"] not in ("public", "private")
+        or not app_id_valid
         or not isinstance(gateway_source["version"], str)
+        or locator.get("gateway_skill_version") != gateway_source["version"]
         or not isinstance(lock_source, dict)
         or lock_source.get("ref") != gateway_source["commit"]
         or lock_source.get("path") != "skills/github-agent-gateway/SKILL.md"
+        or lock_source.get("repository_config") != ".github/agent-gateway.json"
+        or lock_source.get("version_file") != "VERSION"
+        or lock.get("schema_version") != 1
+        or lock.get("document_type") != "gateway_agent_skill_lock"
     ):
         raise ValueError("pinned Gateway source config and Skill lock do not agree")
     if gateway_source["commit"] != GATEWAY_CAPABILITIES_BASE_COMMIT:
         raise ValueError("Gateway capability migration base must be refreshed under a new migration ID before changing the pinned source")
-    capability_base = read("migration-bases/gateway-capabilities-v1.md")
+    capability_base = read("migration-bases/gateway-capabilities-v2.md")
     if sha256(capability_base, "migration-bases/gateway-capabilities-v1.md") != GATEWAY_CAPABILITIES_BASE_SHA256:
         raise ValueError("pinned Gateway capability migration base digest mismatch")
     return gateway_source, capability_base
