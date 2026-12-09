@@ -60,7 +60,9 @@ Task-v1 installation and central Gateway availability are independent. Never inf
 
 ## Shared Bootstrap template updates
 
-When the target repository contains an enabled `.github/workflows/template-update.yml` installed by GitHub Repository Bootstrap, agents MUST use the configured central Gateway to run a shared baseline update. Do not ask the user to clone Bootstrap or run its Make target.
+When the target repository contains an enabled `.github/workflows/template-update.yml` installed by GitHub Repository Bootstrap, agents MUST use the configured central Gateway to run a shared baseline update. Do not ask the user to clone Bootstrap or run its Make target for routine updates.
+
+If the workflow is absent because the consumer predates this feature, do not dispatch it: GitHub cannot dispatch a workflow that is not present on the target default branch. Install it once by running the existing `make template-update` from a Bootstrap checkout and merging the resulting PR. The destination repository does not need to be cloned; the Bootstrap source checkout is required only for this one-time legacy installation. After the workflow is present on the target default branch, use Gateway for every subsequent update.
 
 1. Complete the Gateway privacy preflight for the exact target. A public Gateway Inbox may receive only positively verified public target identifiers and metadata; use the operator's private Gateway for private targets.
 2. Verify that the exact target is installed in the configured Gateway App and that GH-001 `workflow.dispatch` and GH-002 `workflow.run.get` are available.

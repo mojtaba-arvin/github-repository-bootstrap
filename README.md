@@ -124,9 +124,11 @@ The top-level `request_id` must be unique for each Gateway request. Gateway inje
 
 The agent then inspects the returned run with `workflow.run.get` (GH-002) and verifies its terminal conclusion and the resulting destination PR. Dispatch acceptance alone is not success. The configured Gateway App needs Actions:write and Contents:read on the destination; the destination workflow uses its own narrowly scoped `GITHUB_TOKEN` with Contents:write, Issues:write, and Pull requests:write. No Gateway token, PAT, or other credential is stored in the consumer.
 
+**Existing-consumer upgrade.** Repositories created from the current template receive this workflow automatically. A repository created before this workflow was added does not have it on its default branch, and GitHub cannot dispatch a workflow that is not present there. Install it once by running the local `make template-update` path from a Bootstrap checkout and merging the resulting PR. The destination repository does not need to be cloned; only the Bootstrap source checkout is needed for this one-time upgrade. After that PR is merged, all later agent-driven updates use Gateway dispatch without a local checkout.
+
 The workflow accepts only a full lowercase 40-character source SHA, runs from the destination default branch, fetches and verifies that exact Bootstrap commit against the Bootstrap default branch, and executes the canonical updater from that checked-out source. It uses the target-scoped token only for destination operations; it does not depend on that token having access to the separate Bootstrap repository. The destination must allow GitHub Actions to create pull requests.
 
-**Optional local maintainer path.** The Make target remains supported when the maintainer has a local checkout of this Bootstrap repository and an authenticated GitHub CLI identity with source read access plus **Contents: write, Issues: write, and Pull requests: write** on the destination. A local clone of the destination is not required:
+**Local maintainer and legacy-install path.** The Make target remains supported when the maintainer has a local checkout of this Bootstrap repository and an authenticated GitHub CLI identity with source read access plus **Contents: write, Issues: write, and Pull requests: write** on the destination. A local clone of the destination is not required:
 
 ```bash
 make template-update \
