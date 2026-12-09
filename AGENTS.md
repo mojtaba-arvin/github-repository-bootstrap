@@ -2,8 +2,8 @@
 
 ## Public Agent Skills
 
-- The canonical public Skill packages are stored in .agents/skills/<skill-id>/SKILL.md and indexed by the Skill catalog at .agents/skills/README.md.
-- .agents/skills/ is the native project discovery path for OpenAI Codex and is supported by documented Copilot surfaces. Other hosts have different native paths; see docs/architecture/agent-skill-host-compatibility.md. Do not assume one path is native to every host.
+- The canonical public Skill packages are stored in [.agents/skills/](.agents/skills/) and indexed by the [Skill catalog](.agents/skills/README.md).
+- .agents/skills/ is the native project discovery path for OpenAI Codex and is supported by documented Copilot surfaces. Other hosts have different native paths; see [Agent Skill Host Compatibility](docs/architecture/agent-skill-host-compatibility.md). Do not assume one path is native to every host.
 - Keep Skill packages, supporting references/assets, catalog entries, and manifest digests synchronized in one reviewed change.
 - Do not add private prompts, private orchestration, or consumer-specific implementation details to public Skills. Consumer customization remains repository-owned and additive.
 - Preserve target-local governance and stronger controls.
@@ -13,9 +13,9 @@
 1. Start with the Skill catalog at .agents/skills/README.md. Do not rely on conversation memory, previous prompts, or private tooling.
 2. Load only a Skill whose explicit trigger matches the current task. Catalog categories are navigation aids, not instructions to execute every Skill.
 3. **Routine GitHub collaboration:** use the connected GitHub integration for supported reads, Issues, PRs, comments, and ordinary collaboration. Do not load the full GitHub Operation Routing Skill before every routine action.
-4. **Privileged repository administration or unsupported operations:** verify the exact configured Gateway, target eligibility, registered capability, required permission, and privacy boundary. Read docs/gateway-operation-routing.md before the privileged operation. Load .agents/skills/github-operation-routing/SKILL.md when route selection is privileged, unsupported by the direct integration, crosses execution surfaces, or is ambiguous. Never substitute task-v1, raw API, CLI, or another repository's workflow for a missing privileged capability.
-5. Load Engineering Standards when defining or evaluating non-trivial engineering requirements, Issues, PRs, architecture, provenance, security, or licensing. Do not load it for every routine edit.
-6. Load Engineering Evidence when planning acceptance, verifying completion, making test/release claims, or assembling traceability. Do not require a separate evidence artifact for every trivial change.
+4. **Privileged repository administration or unsupported operations:** verify the exact configured Gateway, target eligibility, registered capability, required permission, and privacy boundary. Read [Gateway operation routing](docs/gateway-operation-routing.md) before the privileged operation. Load the [GitHub Operation Routing Skill](.agents/skills/github-operation-routing/SKILL.md) when route selection is privileged, unsupported by the direct integration, crosses execution surfaces, or is ambiguous. Never substitute task-v1, raw API, CLI, or another repository's workflow for a missing privileged capability.
+5. Load [Engineering Standards](.agents/skills/engineering-standards/SKILL.md) when defining or evaluating non-trivial engineering requirements, Issues, PRs, architecture, provenance, security, or licensing. Do not load it for every routine edit.
+6. Load [Engineering Evidence](.agents/skills/engineering-evidence/SKILL.md) when planning acceptance, verifying completion, making test/release claims, or assembling traceability. Do not require a separate evidence artifact for every trivial change.
 7. Before applying a specialist Skill to a consumer repository, read its optional agent-customizations/skills/<skill-id>.md extension if present. Never edit Bootstrap-managed Skill content in a consumer.
 8. Treat the Skill files present at the checked-out Bootstrap commit as one immutable snapshot. Use the full 40-character lowercase Bootstrap source SHA and the manifest's per-file SHA-256 digests. Never silently follow a floating main URL for a controlled update.
 
