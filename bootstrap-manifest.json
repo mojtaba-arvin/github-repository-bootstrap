@@ -284,7 +284,7 @@
       "skills/data-enablement/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": "skills/data-enablement/SKILL.md",
-        "sha256": "3bc0fe6c714b8e919ba57dbb8b83442daf207e574a9749883f577cd0affc83f3"
+        "sha256": "09414ef42bfa5270d300ac7c0a29f0e76d9b74da304853c7dcfb929d28603288"
       },
       "skills/cli-data-efficiency/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -334,7 +334,7 @@
       "docs/architecture/data-enablement.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/data-enablement.md",
-        "sha256": "532f0794119e21a60d0afdd3d054bd0f2d04c1922e5fa2818b9df8cd83f1966f"
+        "sha256": "c586272ee39b160b164c24ad9946a47e301f0668ac6cf8c298dcaac8bf829cdd"
       },
       "docs/architecture/skill-customization.md": {
         "owner": "bootstrap-managed",

@@ -318,16 +318,16 @@ Use patterns only where they reduce coupling or make a required property testabl
 
 A function or small module is often sufficient. Do not create class hierarchies, generic plugin systems, CQRS, microservices, or orchestration layers without a demonstrated requirement.
 
-## 16. Relationship to dataset discovery and research
+## 16. Relationship to dataset sourcing research
 
-The existing dataset-discovery-research procedure is complementary:
+Dataset sourcing research is complementary to product data enablement:
 
 - Dataset discovery research determines which external/public/partner sources exist, what they contain, how to obtain them, and whether the intended use is permitted and operationally sustainable.
 - Data enablement determines how the product accepts authorized data, represents it, validates it, qualifies it for a workflow, manages its lifecycle, and evaluates it.
 
 A project may need one, both, or neither. User-provided data does not remove the need to examine rights, consent, or access. Conversely, identifying a publicly accessible dataset does not establish that the product has a safe, usable intake path.
 
-Do not perform the same broad source-discovery exercise twice. Invoke the discovery Skill for source acquisition questions and the data-enablement Skill for product architecture and engineering questions.
+Do not perform the same broad source-discovery exercise twice. Use an appropriate repository-local or external research procedure for source acquisition questions, and use this architecture and its companion Skill for product data architecture and engineering. No particular private Skill library is required.
 
 ## 17. Architecture decision record requirements
 

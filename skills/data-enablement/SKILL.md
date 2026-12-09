@@ -22,7 +22,7 @@ The detailed architecture baseline is [the Data Enablement Architecture RFC](../
 ## Boundaries with other skills
 
 - Use this Skill for product architecture: intake, source adapters, quarantine, metadata/registry, technical validation, domain qualification, transformations, snapshots, lineage, evaluation and evidence.
-- Use \`dataset-discovery-research\` when the work is to find external datasets, verify publisher access, evaluate rights/terms, or prepare acquisition playbooks. That Skill does not substitute for product ingestion design.
+- Treat external dataset sourcing, publisher access, rights/terms, and acquisition planning as a separate workstream. This Skill focuses on product ingestion architecture and does not depend on a separate research Skill.
 - Use the target repository's roadmap-execution, issue-creation, branch, security, data-governance, and release procedures as applicable. Target-local governance always overrides generic examples here.
 - Do not create a new source-discovery report merely because a BYOD feature is being designed. Do not claim a data source is available or licensed without source-specific evidence.
 
@@ -246,7 +246,7 @@ Run only repository-declared tests that are relevant and available. Never claim 
 ## Phase 9 — Relationship to dataset sourcing research
 
 When a required external source is not identified or access is uncertain:
-- Invoke dataset-discovery-research for source discovery and acquisition feasibility.
+- Keep source discovery and acquisition feasibility as a separate workstream; do not make product enablement depend on a particular external research procedure.
 - Keep discoverability, technical retrieval, legal permission, and operational sustainability as separate gates.
 - Use user-provided data as a product capability only when the user can lawfully provide it and the target has a safe intake path.
 - Record public dataset or partner access as verified only after the actual source, sample/download/API and exact intended-use terms are inspected.
