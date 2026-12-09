@@ -41,7 +41,7 @@ GitHub copies repository files, not repository administration state. Each destin
 
 ## Optional integrations
 
-The baseline and target-local task-v1 workflow do not depend on Organization Projects or the central Gateway Issue Inbox. Organization Projects v2 (GH-018) is a separate, optional Gateway control-plane capability and is not installed or configured by this template. Central Gateway App-backed operations are also optional and require separate operator-owned configuration.
+The repository baseline and target-local task-v1 workflow do not depend on Organization Projects. Automatic no-touch destination initialization does require the configured central Gateway Issue Inbox and its App installation on the target. Organization Projects v2 (GH-018) remains a separate, optional Gateway control-plane capability and is not installed or configured by this template.
 
 ## Manifest state and migrations
 
