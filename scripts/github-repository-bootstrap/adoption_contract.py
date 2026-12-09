@@ -264,11 +264,6 @@ def combine_composite_plan(
             "preserved": len(preserved),
             "conflicts": len(conflicts),
         },
-        "ownership": {
-            "bootstrap_paths": sorted(bootstrap_paths),
-            "gateway_paths": sorted(gateway_paths),
-            "overlaps": overlaps,
-        },
     }
 
 
