@@ -770,13 +770,27 @@ def create_update_pr(
     if verified_pr.get("headRefOid") != new_commit_sha:
         raise ValueError("pull request head changed before verification")
     verified_tree_sha, verified_tree = tree_map(repository, new_commit_sha)
-    for item in blobs_to_write:
-        entry = verified_tree.get(item["path"])
-        if entry is None:
-            raise ValueError(f"PR read-back is missing {item['path']}")
-        readback = decode_blob(repository, entry, {})
-        if sha256(readback) != sha256(item["content"]):
-            raise ValueError(f"PR read-back digest mismatch for {item['path']}")
+    try:
+        for item in blobs_to_write:
+            entry = verified_tree.get(item["path"])
+            if entry is None:
+                raise ValueError(f"PR read-back is missing {item['path']}")
+            readback = decode_blob(repository, entry, {})
+            if sha256(readback) != sha256(item["content"]):
+                raise ValueError(f"PR read-back digest mismatch for {item['path']}")
+    except HashValidationError as exc:
+        return {
+            "status": "PARTIAL",
+            "repository": repository,
+            "issue_number": issue_number,
+            "pull_request_number": pr_number,
+            "pull_request_url": verified_pr.get("url"),
+            "head_sha": new_commit_sha,
+            "target_base_sha": target_base_sha,
+            "reason": "POST_WRITE_HASH_VALIDATION_ERROR",
+            "message": f"PR was created but read-back hash validation could not complete: {exc}",
+            "no_writes": False,
+        }
 
     return {
         "status": "PULL_REQUEST_CREATED",
