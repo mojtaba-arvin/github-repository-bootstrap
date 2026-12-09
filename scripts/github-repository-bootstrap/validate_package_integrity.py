@@ -46,7 +46,7 @@ def strip_code(text: str) -> str:
                 lines.append("")
                 continue
         if fence_char is None:
-            lines.append(re.sub(r"(?<!\)" + BACKTICK + r"+.*?" + BACKTICK + r"+", "", line))
+            lines.append(re.sub(r"(?<!\\)" + BACKTICK + r"+.*?" + BACKTICK + r"+", "", line))
         else:
             lines.append("")
     return "\n".join(lines)
