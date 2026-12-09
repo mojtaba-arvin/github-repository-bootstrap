@@ -158,6 +158,17 @@ def prepare_manifest_migration(
 
     policy_entry = destination_tree.get(".github/agent-policy.json")
     actor_ids = migrated.get("identity", {}).get("trusted_actor_ids", [])
+    policy_declared = (
+        legacy_manifest.get("managed_paths", {}).get(".github/agent-policy.json", {}).get("owner")
+        == "bootstrap-managed"
+    )
+    if policy_declared and policy_entry is None:
+        return {
+            "status": "BLOCKED_POLICY_MISMATCH",
+            "repository": repository,
+            "destination_base_sha": base_sha,
+            "message": "The legacy manifest declares a managed agent policy, but .github/agent-policy.json is missing.",
+        }
     if policy_entry is not None:
         if policy_entry.get("type") != "blob" or policy_entry.get("mode") not in ("100644", "100755"):
             return {
