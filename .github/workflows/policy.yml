@@ -42,6 +42,7 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
+      actions: read
     steps:
       - name: Check out trusted base-branch validators
         uses: actions/checkout@v4
