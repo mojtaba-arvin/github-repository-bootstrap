@@ -29,3 +29,17 @@ Use the operator's configured Gateway instance and App; never silently fall back
 Router and CircleCI are optional capacity paths; GitHub Actions remains the default. Do not introduce a mandatory standalone runtime or external hosted service. Do not create PATs, App credentials, write tokens, custom task scripts, project-specific workflow variants, or cross-repository execution paths for repository-local tasks. If a release is requested, do not submit it as task-v1 or run an interactive release command through a generic task. First verify the separate release capability, protected release policy/workflow, exact source SHA, approval requirements declared by that release workflow, tag protection, and read-back contract. If the canonical privileged release implementation is absent, report RELEASE_NOT_IMPLEMENTED and do not attempt a write.
 
 If Actions are disabled or unavailable, report that exact blocker; continue only connector-supported routine GitHub operations and central Gateway operations whose own protected Gateway workflows are available. Never execute repository code in another repository as a fallback.
+
+
+## Executable central Gateway routing
+
+For the complete ChatGPT/GitHub Connector procedure and GH-005 request contract, read [Gateway operation routing](docs/gateway-operation-routing.md) before any privileged operation. This is required agent guidance, not optional background reading.
+
+Important distinctions:
+- The installed target-local task-v1 workflow is only read-only inspect/test/build execution. It cannot delete refs or perform privileged administration.
+- The central Gateway Issue Inbox is a separate operator-owned repository and GitHub App. It is not automatically exposed as a ChatGPT tool/MCP server by the presence of these files.
+- Resolve the exact operator-configured `GATEWAY_REPOSITORY=OWNER/REPOSITORY`; never guess or silently select upstream. If no locator is available, stop before creating an Inbox Issue and ask for the locator.
+- Use the active GitHub integration to verify Gateway and target repository metadata, including actual visibility, before any Inbox write. A public Gateway may receive only positively verified public targets.
+- Confirm the exact operation in the configured Gateway's live capability catalog and `gateway/api_contract.py`. For guarded branch deletion the operation is `rest.refs.delete` (GH-005), not a direct connector call or task-v1 request.
+- Create one request Issue in the configured Gateway Inbox, then read the correlated preview/result comments and verify the target read-back. Issue creation or dispatch is never success evidence.
+- The Gateway App must be installed on the exact target with the operation's minimum permissions. App credentials remain only in the Gateway repository; never create target secrets or privileged target workflows.
