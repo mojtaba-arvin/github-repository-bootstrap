@@ -13,6 +13,7 @@ from adoption_contract import (  # noqa: E402
     build_preview_request,
     canonical_plan_document,
     classify_branch_inventory,
+    combine_composite_plan,
     plan_digest,
 )
 
@@ -44,6 +45,11 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "destination_base_sha": "1" * 40,
             "source_repository": "mojtaba-arvin/github-repository-bootstrap",
             "source_commit": "2" * 40,
+            "gateway_source": {
+                "repository": "mojtaba-arvin/github-agent-gateway",
+                "commit": "3" * 40,
+                "version": "0.1.0-dev.7",
+            },
             "profile": "standard-agent",
             "plan": self.plan,
         }
@@ -107,6 +113,50 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(request["target"]["destination_base_sha"], "1" * 40)
         self.assertEqual(request["plan_digest"], "a" * 64)
         self.assertEqual(request["idempotency_key"], "adoption-apply-0001")
+
+    def test_composite_plan_merges_disjoint_bootstrap_and_gateway_paths(self):
+        bootstrap = copy.deepcopy(self.plan)
+        gateway = copy.deepcopy(self.plan)
+        gateway["operations"] = [{
+            "path": ".github/agent-gateway.json",
+            "action": "create",
+            "sha256": "c" * 64,
+        }]
+        gateway["source_verification"] = [{
+            "path": ".github/agent-gateway.json",
+            "status": "VERIFIED",
+            "actual_sha256": "c" * 64,
+        }]
+        gateway["destination_verification"] = [{
+            "path": ".github/agent-gateway.json",
+            "status": "ABSENT",
+            "actual_sha256": None,
+        }]
+        gateway["summary"] = {"create": 1, "adopt_identical": 0, "preserved": 0, "conflicts": 0}
+        result = combine_composite_plan(bootstrap, gateway)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(
+            [item["path"] for item in result["operations"]],
+            [".agents/skills/a/SKILL.md", ".agents/skills/b/SKILL.md", ".github/agent-gateway.json"],
+        )
+        self.assertEqual(result["summary"]["create"], 3)
+        self.assertEqual(result["ownership"]["overlaps"], [])
+
+    def test_composite_plan_blocks_bootstrap_gateway_path_overlap(self):
+        bootstrap = copy.deepcopy(self.plan)
+        gateway = copy.deepcopy(self.plan)
+        gateway["operations"] = [{
+            "path": ".agents/skills/a/SKILL.md",
+            "action": "create",
+            "sha256": "c" * 64,
+        }]
+        gateway["source_verification"] = []
+        gateway["destination_verification"] = []
+        result = combine_composite_plan(bootstrap, gateway)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["operations"], [])
+        self.assertEqual(result["ownership"]["overlaps"], [".agents/skills/a/SKILL.md"])
+        self.assertIn("BOOTSTRAP_GATEWAY_OWNERSHIP_OVERLAP", [item["reason"] for item in result["conflicts"]])
 
     def test_raw_branch_count_does_not_consume_active_capacity(self):
         result = classify_branch_inventory(
