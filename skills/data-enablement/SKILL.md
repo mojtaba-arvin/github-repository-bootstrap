@@ -440,17 +440,19 @@ When the target is a new repository or a new product whose data architecture has
 
 The new-repository deliverables are not a mandatory set of files. Produce only what the target's governance and product complexity justify. At minimum, the repository must have an explicit supported input boundary, a useful data-consuming workflow, a way to understand validation/qualification outcomes, privacy/rights handling, reproducible result context where needed, and a tested self-hosted onboarding path appropriate to its maturity.
 
-## Phase 19 — Domain adaptation patterns from portfolio pilots
+## Phase 19 — Domain adaptation patterns
 
-Use the following as examples of boundary preservation, not as implementation templates to copy:
+Use these as boundary checks, not reusable schemas or deployment templates:
 
-- **Forecasting / business time series:** qualify sales history separately from inventory, stockout, purchase-order, supplier lead-time, and replenishment capabilities. Keep observed retail/inventory evidence and global calibration claims independent from a customer's ability to import data.
-- **Audio / speech:** keep local user corpora distinct from public benchmarks, human-gold annotations, and natural-conversation evidence. Keep raw audio/transcripts private and network/provider egress disabled by default unless explicitly opted in.
-- **Network / delivery measurements:** imported measurements may support descriptive baselines only. They do not prove retry semantics, idempotency, failover, durability, capacity, or production SLOs.
-- **Health-adjacent sensors:** apply the target's privacy, consent, ethics, and rights gates before human-subject data. Synthetic or non-human replay is software evidence only, not physiological, clinical, safety, HIL, or scientific validation.
-- **Enterprise analytics:** separate local catalog import and technical queryability from semantic correctness, decision evidence, authentication, browser-session security, tenant isolation, and multi-replica guarantees.
+| Domain | Keep these evidence boundaries separate |
+|---|---|
+| Forecasting / business time series | Sales history; inventory/stockouts; purchase orders; supplier lead times; replenishment; global calibration claims. |
+| Audio / speech | User corpora; public benchmarks; human-gold labels; natural-conversation evidence. Keep raw audio/transcripts private and provider egress opt-in. |
+| Network / delivery | Imported measurements support descriptive baselines, not retry, idempotency, failover, durability, capacity, or production-SLO claims. |
+| Health-adjacent sensors | Apply consent, privacy, ethics, and rights gates. Synthetic/non-human replay is software evidence, not physiological, clinical, safety, HIL, or scientific validation. |
+| Enterprise analytics | Separate catalog import/queryability from semantic correctness, decision evidence, authentication, browser security, tenant isolation, and multi-replica guarantees. |
 
-Never copy a pilot's schema, package format, database, or runtime into another product without a separate domain decision.
+Never transfer a pilot's schema, package format, database, or runtime to another product without a separate domain decision.
 
 ## Phase 20 — Operational completion gate
 
