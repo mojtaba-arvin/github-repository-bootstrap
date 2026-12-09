@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/schemas/adoption-preview-report-v1.schema.json",
+  "title": "Bootstrap adoption Preview audit report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_version",
+    "plan_id",
+    "source_commit",
+    "destination_base_sha",
+    "tool",
+    "hash_verification",
+    "counts",
+    "file_changes"
+  ],
+  "properties": {
+    "report_version": { "const": 1 },
+    "plan_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "source_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "destination_base_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "sha256"],
+      "properties": {
+        "name": { "const": "github-repository-bootstrap" },
+        "version": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "hash_verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "verifier_version", "verifier_sha256", "known_answer_test", "independent_implementations_agree", "status"],
+      "properties": {
+        "method": { "type": "string", "minLength": 1 },
+        "verifier_version": { "type": "string", "minLength": 1 },
+        "verifier_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "known_answer_test": { "const": "PASS" },
+        "independent_implementations_agree": { "const": "PASS" },
+        "status": { "const": "PASS" }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["match", "conflict", "validation_error", "add", "noop", "preserve", "changed"],
+      "properties": {
+        "match": { "type": "integer", "minimum": 0 },
+        "conflict": { "type": "integer", "minimum": 0 },
+        "validation_error": { "type": "integer", "minimum": 0 },
+        "add": { "type": "integer", "minimum": 0 },
+        "noop": { "type": "integer", "minimum": 0 },
+        "preserve": { "type": "integer", "minimum": 0 },
+        "changed": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "file_changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "status", "decision", "source_sha256", "destination_sha256", "before_sha256", "after_sha256", "reason"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["MATCH", "CONFLICT", "VALIDATION_ERROR"] },
+          "decision": { "enum": ["ADD", "NOOP", "CONFLICT", "PRESERVE"] },
+          "source_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+          "destination_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+          "before_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+          "after_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+          "reason": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

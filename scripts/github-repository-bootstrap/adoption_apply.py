@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
-from hash_validation import verified_sha256
+from hash_validation import HashValidationError, verified_sha256
 import json
 from pathlib import Path
 from typing import Any
@@ -16,6 +16,7 @@ from adoption import (
     path_ancestor_conflicts,
     select_adoption_manifest,
 )
+from preview_audit import finalize_preview
 from template_update import (
     SHA_RE,
     api,
@@ -38,8 +39,11 @@ from template_update import (
 )
 
 
-def sha256(data: bytes) -> str:
-    return verified_sha256(data)
+def sha256(data: bytes, path: str | None = None) -> str:
+    try:
+        return verified_sha256(data)
+    except HashValidationError as exc:
+        raise HashValidationError(str(exc), path=path) from exc
 
 
 def source_bundle(source_repository: str, source_commit: str, source_root: Path, profile: str):
@@ -78,7 +82,7 @@ def source_bundle(source_repository: str, source_commit: str, source_root: Path,
         if mode not in ("100644", "100755"):
             raise ValueError(f"SOURCE_MODE_UNSAFE:{path}:source_path={source_path}:mode={mode}")
         content = decode_local_source_blob(source_root, entry, cache)
-        actual_digest = sha256(content)
+        actual_digest = sha256(content, path)
         expected_digest = item.get("sha256")
         if actual_digest != expected_digest:
             raise ValueError(
@@ -153,7 +157,7 @@ def build_adopted_manifest(
                 "path": item["path"],
                 "action": item["action"],
                 "status": "applied",
-                "expected_sha256": sha256(item["content"]),
+                "expected_sha256": sha256(item["content"], item["path"]),
             }
             for item in sorted(applied_files, key=lambda value: value["path"])
         ],
@@ -221,13 +225,25 @@ def create_adoption_pr(
     source_commit: str,
     source_root: Path,
     profile: str = "standard-agent",
+    expected_plan_id: str | None = None,
 ) -> dict[str, Any]:
-    """Apply a safe adoption plan to one issue-linked branch and verify its PR."""
+    """Apply only the exact previously previewed plan to one issue-linked branch."""
     from adoption import inspect_adoption
 
+    if not expected_plan_id:
+        return {"status": "BLOCKED_PREVIEW_ID_REQUIRED", "repository": repository, "message": "Apply requires the plan_id from a prior READY Preview; no writes were performed."}
     preview = inspect_adoption(repository, source_repository, source_commit, source_root, profile)
     if preview.get("status") != "READY":
         return preview
+    if preview.get("plan_id") != expected_plan_id:
+        return {
+            "status": "STALE_PREVIEW",
+            "repository": repository,
+            "expected_plan_id": expected_plan_id,
+            "actual_plan_id": preview.get("plan_id"),
+            "destination_base_sha": preview.get("destination_base_sha"),
+            "message": "The recomputed Preview differs from the supplied plan_id; no destination writes were performed.",
+        }
 
     source_manifest, selected_manifest, schema, matrix, matrix_schema, source_files, source_modes = source_bundle(
         source_repository, source_commit, source_root, profile
@@ -313,6 +329,31 @@ def create_adoption_pr(
     agents_plan = plan_agents_guidance(agents_existing)
     if agents_plan["status"] != "READY":
         return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": agents_plan["reason"]}]}
+    agents_plan["before_sha256"] = sha256(agents_existing, "AGENTS.md") if agents_existing is not None else None
+    plan["agents_integration"] = {
+        "action": agents_plan["action"],
+        "path": "AGENTS.md",
+        "before_sha256": agents_plan.get("before_sha256"),
+        "expected_sha256": sha256(agents_plan["content"], "AGENTS.md"),
+    }
+    plan.update({
+        "adoption_profile": profile,
+        "excluded_template_initialization_paths": sorted(ADOPTION_EXCLUDED_PATHS),
+        "default_branch": target_default,
+        "next_action": "Review this read-only plan. Apply creates one destination pull request; no default-branch write is performed.",
+        "inspected_managed_paths": len(managed_paths),
+        "inventory_scope": "bounded Bootstrap-managed candidate paths plus AGENTS.md and manifest; unrelated application files are not enumerated",
+    })
+    plan = finalize_preview(plan)
+    if plan.get("plan_id") != expected_plan_id:
+        return {
+            "status": "STALE_PREVIEW",
+            "repository": repository,
+            "expected_plan_id": expected_plan_id,
+            "actual_plan_id": plan.get("plan_id"),
+            "destination_base_sha": target_base_sha,
+            "message": "The second read of source and destination did not reproduce the exact Preview plan; no destination writes were performed.",
+        }
 
     applied_files: list[dict[str, Any]] = []
     for operation in plan["operations"]:
@@ -512,16 +553,30 @@ def create_adoption_pr(
     if verified_pr.get("headRefOid") != head_sha or verified_pr.get("baseRefName") != target_default:
         raise ValueError("adoption pull request head or base changed before verification")
     _verified_tree_sha, verified_tree = tree_map(repository, head_sha, set(changed_paths))
-    for path, expected in expected_files.items():
-        entry = verified_tree.get(path)
-        if entry is None:
-            raise ValueError(f"adoption PR read-back is missing {path}")
-        readback = decode_blob(repository, entry, {})
-        expected_mode = next(item["mode"] for item in files_to_write if item["path"] == path)
-        if entry.get("type") != "blob" or entry.get("mode") != expected_mode:
-            raise ValueError(f"adoption PR read-back mode mismatch for {path}")
-        if sha256(readback) != sha256(expected):
-            raise ValueError(f"adoption PR read-back digest mismatch for {path}")
+    try:
+        for path, expected in expected_files.items():
+            entry = verified_tree.get(path)
+            if entry is None:
+                raise ValueError(f"adoption PR read-back is missing {path}")
+            readback = decode_blob(repository, entry, {})
+            expected_mode = next(item["mode"] for item in files_to_write if item["path"] == path)
+            if entry.get("type") != "blob" or entry.get("mode") != expected_mode:
+                raise ValueError(f"adoption PR read-back mode mismatch for {path}")
+            if sha256(readback, path) != sha256(expected, path):
+                raise ValueError(f"adoption PR read-back digest mismatch for {path}")
+    except HashValidationError as exc:
+        return {
+            "status": "PARTIAL",
+            "repository": repository,
+            "issue_number": issue_number,
+            "pull_request_number": number,
+            "pull_request_url": verified_pr.get("url"),
+            "head_sha": head_sha,
+            "destination_base_sha": target_base_sha,
+            "reason": "POST_WRITE_HASH_VALIDATION_ERROR",
+            "message": f"PR was created but read-back hash validation could not complete: {exc}",
+            "no_writes": False,
+        }
 
     return {
         "status": "PULL_REQUEST_CREATED",
