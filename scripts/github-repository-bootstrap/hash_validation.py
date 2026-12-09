@@ -11,6 +11,7 @@ import shutil
 import subprocess
 from pathlib import Path
 from collections.abc import Callable
+from functools import lru_cache
 
 HASH_VALIDATION_VERSION = "1.0.0"
 
@@ -67,6 +68,7 @@ def verified_sha256(data: bytes) -> str:
     return primary
 
 
+@lru_cache(maxsize=1)
 def verification_metadata() -> dict[str, str]:
     """Return reproducible verifier identity after independently passing the KAT."""
     expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
