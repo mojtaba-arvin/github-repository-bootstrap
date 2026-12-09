@@ -103,7 +103,7 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
             ], check=True)
 
             verified = verify_source_checkout(
-                root, "mojtaba-arvin/github-repository-bootstrap", source_sha
+                root, "mojtaba-arvin/github-repository-bootstrap", source_sha, "bootstrap-default"
             )
             _tree_sha, entries = local_source_tree_map(verified, source_sha)
             cache: dict[str, bytes] = {}
@@ -111,7 +111,7 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
             self.assertEqual(content, b"verified source\n")
 
             with self.assertRaisesRegex(ValueError, "origin"):
-                verify_source_checkout(root, "someone-else/bootstrap", source_sha)
+                verify_source_checkout(root, "someone-else/bootstrap", source_sha, "bootstrap-default")
 
 
 if __name__ == "__main__":
