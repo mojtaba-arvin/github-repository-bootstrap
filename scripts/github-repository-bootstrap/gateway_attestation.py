@@ -202,7 +202,7 @@ def validate_attestation(
         "preview_only": "false",
     }
     if (dispatch_params.get("workflow") != "initialize-template.yml"
-            or dispatch_params.get("ref") != workflow_sha
+            or dispatch_params.get("ref") != default_branch
             or dispatch_params.get("request_id_input") != "gateway_request_id"
             or dispatch_params.get("source_issue_number_input") != "gateway_source_issue_number"
             or dispatch_params.get("actor_id_input") != "gateway_requester_id"
