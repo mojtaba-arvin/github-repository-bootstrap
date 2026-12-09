@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import base64
 import copy
-import hashlib
+from hash_validation import verified_sha256
 import json
 import re
 import subprocess
@@ -164,7 +164,7 @@ def valid_relative_path(value: str) -> bool:
 
 
 def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+    return verified_sha256(data)
 
 
 def destination_head_is_current(expected_sha: str, actual_sha: str | None) -> bool:
