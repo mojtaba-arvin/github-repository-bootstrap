@@ -308,11 +308,18 @@ def plan_update(
         }
 
     manifest_changed = updated_paths != dest_paths
-    if not changes and not manifest_changed:
+    provenance = {
+        "source_repository": source_repository,
+        "source_commit": source_commit,
+        "destination_base_sha": target_base_sha,
+    }
+    prior_applied = updated.get("applied_state", {})
+    if not changes and not manifest_changed and all(prior_applied.get(key) == value for key, value in provenance.items()):
         return {"status": "NOOP", "operations": [], "conflicts": [], "updated_manifest": updated}
 
     updated["applied_state"] = {
         "status": "APPLIED",
+        **provenance,
         "operations": [
             {
                 "path": item["path"],

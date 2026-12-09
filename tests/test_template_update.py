@@ -91,10 +91,18 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertEqual(updated["desired_state"]["managed_paths"]["README.md"]["owner"], "repository-owned")
         self.assertEqual(updated["desired_state"]["managed_paths"]["scripts/owner-policy.sh"]["owner"], "owner-managed")
         self.assertEqual(updated["applied_state"]["status"], "APPLIED")
+        self.assertEqual(updated["applied_state"]["source_repository"], self.common["source_repository"])
+        self.assertEqual(updated["applied_state"]["source_commit"], self.common["source_commit"])
+        self.assertEqual(updated["applied_state"]["destination_base_sha"], self.common["target_base_sha"])
 
     def test_already_current_file_is_noop(self):
         destination = copy.deepcopy(self.destination)
         destination["desired_state"]["managed_paths"][self.path]["sha256"] = digest(self.new)
+        destination["applied_state"].update({
+            "source_repository": self.common["source_repository"],
+            "source_commit": self.common["source_commit"],
+            "destination_base_sha": self.common["target_base_sha"],
+        })
         result = plan_update(
             destination, self.source, {self.path: self.new}, {self.path: self.new},
             {self.path: "100644"}, {self.path: "100644"}, **self.common,

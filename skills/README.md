@@ -23,7 +23,7 @@ This catalog is the discovery index for the portable, reusable Skills maintained
 
 - The three Skills are versioned as one Bootstrap snapshot, not as independently floating documents.
 - A consumer selects an exact snapshot by pinning a full lowercase 40-character Bootstrap commit SHA. The same SHA identifies the catalog and all three Skill files.
-- `bootstrap-manifest.json` records a SHA-256 digest for every managed Skill file. Consumers can verify each file against the selected snapshot; the update PR records the source commit and updates those digests together.
+- `bootstrap-manifest.json` records a SHA-256 digest for every managed Skill file. After a successful update, `applied_state.source_repository`, `applied_state.source_commit`, and `applied_state.destination_base_sha` record the exact selected source snapshot and destination base; the same PR updates those fields and the per-file digests together.
 - Do not use a floating `main` URL as a production version pin. A newer snapshot is adopted only through an explicit template-update request and a reviewed destination PR.
 - Independent per-Skill semantic versions are intentionally not introduced: they would allow a mixed set of contracts without a demonstrated compatibility need. If independent release cadence becomes necessary, introduce a compatibility contract and migration policy first.
 
