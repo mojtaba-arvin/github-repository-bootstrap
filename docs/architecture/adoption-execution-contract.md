@@ -149,3 +149,18 @@ Each file decision has:
 An unavailable, malformed, or disagreeing hash implementation aborts Preview as `VALIDATION_ERROR`; it is never converted into a file conflict. The result explicitly reports `no_writes: true`, an empty operations list, and an empty conflict list.
 
 CLI Apply requires the exact `plan_id` returned by a prior READY Preview through `--expected-plan-id`. It recomputes Preview, compares the plan ID, re-reads the source and destination, recomputes the plan again, and compares the plan ID before the first Issue, branch, blob, tree, commit, ref, or PR write. Any plan or destination-base change returns `STALE_PREVIEW` / `STALE_DESTINATION` without proceeding. Existing `AGENTS.md` content remains additive: catalog guidance may be appended, but local instructions are not replaced.
+
+
+## Gateway child binding and composite digest
+
+The Gateway Skill runs in `BOOTSTRAP_CHILD` mode and is strictly read-only. Its response is accepted only when the parent verifies all of the following against the same Preview:
+
+- exact source repository, immutable commit and version from Bootstrap's pinned locator and Skill lock;
+- `source_qualification.status=VERIFIED` and `target_scope.status=VERIFIED`;
+- exact target repository, default branch and destination base SHA;
+- exactly three allowed Gateway-owned artifacts, with source paths, `externally-managed` ownership, regular-file modes, base64 content and SHA-256 digests;
+- locator/lock parity with the pinned Gateway source and the registered immutable capability-document base.
+
+`build_gateway_child_plan` validates the child response and plans only the three Gateway-owned paths. `combine_composite_plan` rejects path ownership overlap and binds both plans, reconciliation evidence, file owners, before/after hashes and modes, routing-section digest, and compact AGENTS evidence. `canonical_plan_document` refuses to produce a digest unless the child result and AGENTS integration are both READY. The digest is computed over canonical UTF-8 JSON with sorted keys and compact separators.
+
+Apply must receive the same child result and expected Preview ID. It rereads the destination default-branch SHA, rebuilds both child plans and the composite digest, and writes one reviewable PR only if the recomputed plan is identical. The child itself never creates a branch, issue, commit, PR, workflow run or merge.
