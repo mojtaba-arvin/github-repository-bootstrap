@@ -184,10 +184,11 @@ def _reconcile_legacy_policy(base: bytes, source: bytes, destination: bytes) -> 
 
 
 def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: bytes, expected_base_sha256: str) -> dict[str, Any]:
-    """Append only the pinned Gateway routing section to a customized capability document."""
+    """Replace only the exact pinned legacy routing section and preserve unrelated customization."""
     if content_sha256(base) != expected_base_sha256 or content_sha256(source) != GATEWAY_CAPABILITIES_BASE_SHA256:
         return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "reason": "GATEWAY_CAPABILITIES_BASE_NOT_PINNED"}
     try:
+        base_text = base.decode("utf-8")
         source_text = source.decode("utf-8")
         destination_text = destination.decode("utf-8")
     except UnicodeDecodeError:
@@ -195,11 +196,13 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
     if len(destination) > MAX_TEXT_BYTES or b"\x00" in destination:
         return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UNSUPPORTED_CONTENT"}
     heading = "## Required operation routing — do not stop at Connector capability gaps"
-    index = source_text.find(heading)
-    if index < 0:
+    base_index = base_text.find(heading)
+    source_index = source_text.find(heading)
+    if base_index < 0 or source_index < 0:
         return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "reason": "GATEWAY_ROUTING_SECTION_MISSING"}
-    section = source_text[index:].rstrip()
-    managed_block = GATEWAY_ROUTING_START + "\n" + section + "\n" + GATEWAY_ROUTING_END
+    old_section = base_text[base_index:].rstrip()
+    new_section = source_text[source_index:].rstrip()
+    managed_block = GATEWAY_ROUTING_START + "\n" + new_section + "\n" + GATEWAY_ROUTING_END
     has_start = GATEWAY_ROUTING_START in destination_text
     has_end = GATEWAY_ROUTING_END in destination_text
     if has_start or has_end:
@@ -213,14 +216,19 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
                     "after_sha256": content_sha256(destination), "base_sha256": content_sha256(base),
                     "preserved_destination_changes": True, "already_present": True}
         return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_MARKER_CONFLICT"}
-    if heading in destination_text:
-        if section in destination_text:
-            return {"status": "READY", "kind": "THREE_WAY_MERGE", "content": destination,
-                    "before_sha256": content_sha256(destination), "source_sha256": content_sha256(source),
-                    "after_sha256": content_sha256(destination), "base_sha256": content_sha256(base),
-                    "preserved_destination_changes": True, "already_present": True}
+    if new_section in destination_text:
+        return {"status": "READY", "kind": "THREE_WAY_MERGE", "content": destination,
+                "before_sha256": content_sha256(destination), "source_sha256": content_sha256(source),
+                "after_sha256": content_sha256(destination), "base_sha256": content_sha256(base),
+                "preserved_destination_changes": True, "already_present": True}
+    if old_section in destination_text:
+        if destination_text.count(old_section) != 1:
+            return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_SECTION_AMBIGUOUS"}
+        merged = destination_text.replace(old_section, managed_block, 1)
+    elif heading in destination_text:
         return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_SECTION_CUSTOMIZED"}
-    merged = destination_text.rstrip() + "\n\n" + managed_block + "\n"
+    else:
+        merged = destination_text.rstrip() + "\n\n" + managed_block + "\n"
     encoded = merged.encode("utf-8")
     if len(merged) > 20000:
         return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_CAPABILITIES_SIZE_LIMIT"}
@@ -228,7 +236,7 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
         "status": "READY", "kind": "THREE_WAY_MERGE", "content": encoded,
         "before_sha256": content_sha256(destination), "source_sha256": content_sha256(source),
         "after_sha256": content_sha256(encoded), "base_sha256": content_sha256(base),
-        "preserved_destination_changes": True, "already_present": False,
+        "preserved_destination_changes": destination != base, "already_present": False,
     }
 
 
