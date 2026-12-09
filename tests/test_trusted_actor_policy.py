@@ -64,6 +64,12 @@ class TrustedActorPolicyChangeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "repository OWNER"):
                     checker.validate_actor_transition(*docs, self.paths, association)
 
+    def test_allows_only_a_separately_verified_initialization_bot_transition(self):
+        docs = documents([], [6056661])
+        self.assertTrue(checker.validate_actor_transition(*docs, self.paths, "BOT", bot_authorized=True))
+        with self.assertRaisesRegex(ValueError, "OWNER or owner-dispatched"):
+            checker.validate_actor_transition(*docs, self.paths, "BOT", bot_authorized=False)
+
     def test_requires_both_policy_and_manifest_to_change_together(self):
         docs = documents([], [101])
         with self.assertRaisesRegex(ValueError, "together"):
