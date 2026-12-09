@@ -1,9 +1,4 @@
----
-name: apply-engineering-standards
-description: Assess and apply a target-adapted engineering baseline in an existing repository. Invoke for a concrete standards gap or requested baseline adoption, not every routine edit.
----
-
-# Apply Engineering Standards to an Existing Repository
+# Engineering Baseline Adoption Workflow
 
 ## Invocation and applicability
 
@@ -15,9 +10,6 @@ description: Assess and apply a target-adapted engineering baseline in an existi
 
 Bring an explicitly named legacy repository toward the shared engineering baseline without imposing a foreign architecture or weakening existing controls. This is an execution skill, not a report-only audit.
 
-## GitHub operation routing
-
-Follow the compact routing rules in AGENTS.md. Load GitHub Operation Routing only for privileged, unsupported, cross-surface, or ambiguous operations; for privileged Gateway work, follow docs/gateway-operation-routing.md.
 
 ## Required inputs
 
@@ -136,8 +128,4 @@ For a portfolio rollout, process the explicit allowlist sequentially. Do not rea
 - No dataset readiness rule blocks ordinary product merges.
 - No private Skill, prompt, or repository path is copied into the target.
 - Final reporting identifies exact PR/commit/check evidence and only genuine owner blockers.
-
-## Consumer customization
-
-Before applying this Skill, check for `agent-customizations/skills/apply-engineering-standards.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
 
