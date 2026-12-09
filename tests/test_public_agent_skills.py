@@ -67,6 +67,27 @@ class PublicAgentSkillTests(unittest.TestCase):
             required = "## Acceptance" if name == "github-operation-routing" else ("## Review checklist" if name == "engineering-standards" else "## Output")
             self.assertIn(required, content)
 
+    def test_consumer_customization_uses_one_canonical_contract(self):
+        contract = (ROOT / "docs/architecture/skill-customization.md").read_text(encoding="utf-8")
+        self.assertIn("composition/decorator pattern", contract)
+        for name, path in {**SHARED, **{n: f"skills/{n}/SKILL.md" for n in SPECIALISTS}}.items():
+            with self.subTest(skill=name):
+                content = (ROOT / path).read_text(encoding="utf-8")
+                self.assertIn(f"agent-customizations/skills/{name}.md", content)
+                self.assertIn("Consumer Skill Customization Contract", content)
+                section = content.split("## Consumer customization", 1)[1]
+                self.assertLess(len(section), 700)
+
+    def test_specialist_routing_references_single_canonical_skill(self):
+        for name in ("actions-policy-blocker-remediation", "apply-engineering-standards",
+                     "branch-policy-implementation", "commit-message-audit",
+                     "issue-creation-decision", "repository-governance-repair"):
+            with self.subTest(skill=name):
+                content = (ROOT / f"skills/{name}/SKILL.md").read_text(encoding="utf-8")
+                section = content.split("## Mandatory operation routing", 1)[1].split("\n## ", 1)[0]
+                self.assertIn("github-operation-routing/SKILL.md", section)
+                self.assertIn("single source of truth", section)
+
     def test_no_private_consumer_dependency_in_public_skills(self):
         for path in SUPPORT:
             with self.subTest(path=path):
