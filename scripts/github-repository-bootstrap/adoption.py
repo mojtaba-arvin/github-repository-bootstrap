@@ -428,7 +428,12 @@ def inspect_adoption(
 
     if not REPOSITORY_RE.fullmatch(repository) or not REPOSITORY_RE.fullmatch(source_repository):
         raise ValueError("repositories must use owner/name form")
-    verify_source_checkout(source_root, source_repository, source_commit)
+    source_snapshot = repository_snapshot(source_repository)
+    source_default_branch = (source_snapshot.get("defaultBranchRef") or {}).get("name")
+    if not isinstance(source_default_branch, str) or not source_default_branch:
+        from template_update import SourceCheckoutError
+        raise SourceCheckoutError("SOURCE_DEFAULT_BRANCH_REF_MISSING", "Bootstrap repository has no readable default branch")
+    verify_source_checkout(source_root, source_repository, source_commit, source_default_branch)
     resolve_commit(source_repository, source_commit)
 
     _source_tree_sha, source_tree = local_source_tree_map(source_root, source_commit)
