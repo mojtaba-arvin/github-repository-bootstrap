@@ -63,6 +63,45 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
             "defaultBranchRef": {"name": "main", "target": {"oid": self.base_sha}},
         }
 
+    def test_apply_source_bundle_uses_explicit_source_default_branch(self):
+        selected = {
+            "desired_state": {
+                "managed_paths": {
+                    self.path: {
+                        "owner": "bootstrap-managed",
+                        "source_path": self.path,
+                        "sha256": digest(self.skill),
+                    }
+                }
+            }
+        }
+        payloads = {
+            "bootstrap-manifest.json": json.dumps(self.source_manifest).encode(),
+            "bootstrap-manifest.schema.json": b"{}",
+            "component-compatibility.json": b"{}",
+            "component-compatibility.schema.json": b"{}",
+            self.path: self.skill,
+        }
+        entries = {path: {"path": path, "mode": "100644"} for path in payloads}
+        with (
+            patch("adoption_apply.repository_snapshot", return_value={"defaultBranchRef": {"name": "main"}}),
+            patch("adoption_apply.verify_source_checkout") as verify,
+            patch("adoption_apply.resolve_commit"),
+            patch("adoption_apply.local_source_tree_map", return_value=("tree", entries)),
+            patch(
+                "adoption_apply.decode_local_source_blob",
+                side_effect=lambda root, entry, cache: payloads[entry["path"]],
+            ),
+            patch("adoption_apply.validate_contract"),
+            patch("adoption_apply.select_adoption_manifest", return_value=selected),
+        ):
+            bundle = adoption_apply.source_bundle(
+                self.source_repository, self.source_sha, ROOT, "standard-agent"
+            )
+        verify.assert_called_once_with(ROOT, self.source_repository, self.source_sha, "main")
+        self.assertEqual(bundle[5][self.path], self.skill)
+        self.assertEqual(bundle[6][self.path], "100644")
+
     def run_preview(self, destination_tree, package_report=None):
         with (
             patch("template_update.verify_source_checkout") as verify,
