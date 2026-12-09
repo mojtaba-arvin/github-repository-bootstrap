@@ -50,7 +50,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "gateway_source": {
                 "repository": "mojtaba-arvin/github-agent-gateway",
                 "commit": "3" * 40,
-                "version": "0.1.0-dev.7",
+                "version": "0.1.0-dev.8",
             },
             "profile": "standard-agent",
             "plan": self.plan,
@@ -74,7 +74,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         changed["plan"]["reconciliation_evidence"] = [{"path": "AGENTS.md", "kind": "THREE_WAY_MERGE", "version": 1}]
         self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
         changed = copy.deepcopy(self.identity)
-        changed["gateway_source"]["version"] = "0.1.0-dev.8"
+        changed["gateway_source"]["version"] = "0.1.0-dev.9"
         self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
 
     def test_digest_binds_target_source_base_and_plan(self):
