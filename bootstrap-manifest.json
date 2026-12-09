@@ -414,6 +414,41 @@
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/bootstrap-adoption/SKILL.md",
         "sha256": "d87194aa98057f819923cc1ea9bd9e2c7ac9d1fad288365d8807e195092c3ab0"
+      },
+      "docs/architecture/agent-skill-host-compatibility.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/agent-skill-host-compatibility.md",
+        "sha256": "887e95a9a8b49f1b5ad9f45ef2dee58ebb742cd1de20500b4446a347b47e9395"
+      },
+      "docs/architecture/bootstrap-adoption-architecture.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/bootstrap-adoption-architecture.md",
+        "sha256": "5ef59d072178e4c412193bd9390c7b09b260e4470c0b293612c3b5b037165949"
+      },
+      "docs/architecture/adoption-execution-contract.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/adoption-execution-contract.md",
+        "sha256": "66da760960e00402dffaf5cf1781f125ce8eb1920df5fd9ad18c6c4456342075"
+      },
+      "docs/architecture/template-maintenance.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/template-maintenance.md",
+        "sha256": "b6a59983d5125f63cd0f3feb6f4449aab671184805b37a2c6fdc40fd3ea0b35a"
+      },
+      "docs/architecture/component-ownership.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/component-ownership.md",
+        "sha256": "20cf8b1a7f3d7ef620c21de31d457d81d269c113c49a221e8d91a485f49be711"
+      },
+      "docs/architecture/repository-engineering-lifecycle.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/repository-engineering-lifecycle.md",
+        "sha256": "34d4efd068ab8124f73f8238542a26f303fa4d6491e65f27dacd0b20f5037cb6"
+      },
+      "schemas/adoption-execution-v1.schema.json": {
+        "owner": "bootstrap-managed",
+        "source_path": "schemas/adoption-execution-v1.schema.json",
+        "sha256": "7e01ae57fec08c1241fced2c89fce397044dbd3e1a5c5042b7c205b57bd70e6a"
       }
     }
   },
