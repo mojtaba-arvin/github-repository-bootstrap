@@ -46,6 +46,15 @@ from template_update import (
 )
 
 
+def adoption_branch_name(issue_number: int, source_commit: str) -> str:
+    """Return a deterministic semantic feature branch for an adoption Issue."""
+    if type(issue_number) is not int or issue_number <= 0:
+        raise ValueError("adoption issue number must be a positive integer")
+    if not SHA_RE.fullmatch(source_commit):
+        raise ValueError("adoption source commit must be a full lowercase SHA")
+    return f"feat/issue-{issue_number}-bootstrap-adoption-{source_commit[:12]}"
+
+
 def sha256(data: bytes, path: str | None = None) -> str:
     try:
         return verified_sha256(data)
@@ -582,7 +591,7 @@ def create_adoption_pr(
         }
 
     issue_number = _open_adoption_issue(repository, source_commit, target_base_sha, profile, changed_paths)
-    branch_name = f"chore/issue-{issue_number}-bootstrap-adoption-{source_commit[:12]}"
+    branch_name = adoption_branch_name(issue_number, source_commit)
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     head_sha = None
 

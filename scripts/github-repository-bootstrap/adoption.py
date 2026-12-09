@@ -559,7 +559,7 @@ def plan_adoption(
         "destination_verification": destination_verification,
         "adopt_identical": adopt,
         "reconciliation_evidence": sorted(reconciliation_evidence, key=lambda item: item["path"]),
-        "gateway_child_validation": {"status": "NOT_RUN"},
+        "gateway_child_validation": {"status": "MISSING", "mode": "BOOTSTRAP_CHILD", "required": True},
         "agents_integration": {"status": "NOT_RUN"},
         "preserved_destination_paths": preserved,
         "conflicts": conflicts,
@@ -773,7 +773,13 @@ def inspect_adoption(
             destination_files[path] = b""
             destination_modes[path] = "UNREADABLE"
 
-    gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result) if gateway_child_required else None
+    gateway_child_error = None
+    try:
+        gateway_routing_block = gateway_routing_block_from_child_result(gateway_child_result) if gateway_child_required and gateway_child_result is not None else None
+    except (ValueError, TypeError, KeyError) as exc:
+        # Keep malformed adapter output inside the fail-closed Preview contract.
+        gateway_routing_block = None
+        gateway_child_error = str(exc)
     gateway_destination_files: dict[str, bytes] = {}
     gateway_destination_modes: dict[str, str] = {}
     for child_path in gateway_paths:
@@ -865,10 +871,12 @@ def inspect_adoption(
     if gateway_child_required and gateway_child_result is None:
         plan["status"] = "BLOCKED"
         plan["operations"] = []
-        plan["gateway_child_validation"] = {"status": "NOT_RUN", "mode": "BOOTSTRAP_CHILD"}
-        plan["conflicts"].append({"path": "", "reason": "GATEWAY_CHILD_NOT_RUN"})
+        plan["gateway_child_validation"] = {"status": "MISSING", "mode": "BOOTSTRAP_CHILD", "required": True}
+        plan["conflicts"].append({"path": "", "reason": "GATEWAY_CHILD_RESULT_REQUIRED"})
     elif gateway_child_required:
         try:
+            if gateway_child_error is not None:
+                raise ValueError(f"GATEWAY_CHILD_RESULT_INVALID: {gateway_child_error}")
             from adoption_contract import build_gateway_child_plan, combine_composite_plan, select_gateway_capability_base
             capability_base, capability_base_commit = select_gateway_capability_base(
                 gateway_source=gateway_source,
@@ -911,6 +919,10 @@ def inspect_adoption(
         error_codes.append("DESTINATION_PATH_COLLISION")
     if package_report.get("status") != "READY":
         error_codes.append("PACKAGE_INTEGRITY_FAILED")
+    if any(item.get("reason") == "GATEWAY_CHILD_RESULT_REQUIRED" for item in plan.get("conflicts", [])):
+        error_codes.append("GATEWAY_CHILD_RESULT_REQUIRED")
+    if any(item.get("reason") == "GATEWAY_CHILD_RESULT_INVALID" for item in plan.get("conflicts", [])):
+        error_codes.append("GATEWAY_CHILD_RESULT_INVALID")
     if error_codes:
         plan["error_codes"] = sorted(set(error_codes))
     plan.update({
