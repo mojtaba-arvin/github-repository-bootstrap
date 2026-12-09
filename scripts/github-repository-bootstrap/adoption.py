@@ -398,6 +398,7 @@ def inspect_adoption(
     plan["conflicts"].extend(path_ancestor_conflicts(source_paths, target_tree))
     if agents_plan["status"] != "READY":
         plan["conflicts"].append({"path": "AGENTS.md", "reason": agents_plan["reason"]})
+    if plan["conflicts"]:
         plan["status"] = "BLOCKED"
         plan["operations"] = []
         plan["summary"]["conflicts"] = len(plan["conflicts"])
