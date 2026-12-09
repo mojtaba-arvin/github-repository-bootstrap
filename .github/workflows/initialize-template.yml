@@ -1,8 +1,25 @@
 name: Initialize template repository
+run-name: Template initialization / ${{ inputs.gateway_request_id }}
 
 on:
   workflow_dispatch:
     inputs:
+      gateway_request_id:
+        description: "Reserved correlation ID injected by the central Gateway"
+        type: string
+        required: true
+      gateway_permission_issue_number:
+        description: "Closed Gateway Issue containing the verified admin-role result"
+        type: string
+        required: true
+      gateway_actor_login:
+        description: "Human actor login authenticated by Gateway"
+        type: string
+        required: true
+      gateway_actor_id:
+        description: "Human actor numeric ID authenticated by Gateway"
+        type: string
+        required: true
       preview_only:
         description: "Validate and preview without creating a branch or pull request"
         type: boolean
@@ -13,14 +30,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: template-initialization-${{ github.repository }}
+  group: template-initialization-${{ github.repository }}-${{ inputs.gateway_request_id }}
   cancel-in-progress: false
 
 jobs:
   validate-preview:
-    name: Validate destination and preview
+    name: Validate Gateway attestation and preview
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
     outputs:
@@ -38,7 +55,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Verify initiating human and exact destination revision
+      - name: Verify Gateway-issued admin attestation and exact destination revision
         id: identity
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,32 +64,35 @@ jobs:
           GITHUB_ACTOR_ID: ${{ github.actor_id }}
           GITHUB_REF: ${{ github.ref }}
           GITHUB_SHA: ${{ github.sha }}
-          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GATEWAY_PERMISSION_ISSUE_NUMBER: ${{ inputs.gateway_permission_issue_number }}
+          GATEWAY_ACTOR_LOGIN: ${{ inputs.gateway_actor_login }}
+          GATEWAY_ACTOR_ID: ${{ inputs.gateway_actor_id }}
         run: |
           set -euo pipefail
           default_branch="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
           current_default_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$default_branch" --jq .object.sha)"
-          if [[ "$current_default_sha" != "$GITHUB_SHA" ]]; then
-            echo "The default branch advanced after dispatch. Rerun from its current tip." >&2
-            exit 1
-          fi
-          actor_id="$(python scripts/github-repository-bootstrap/bootstrap_identity.py \
-            --event-path "$GITHUB_EVENT_PATH" \
-            --repository "$GITHUB_REPOSITORY" \
-            --actor-login "$GITHUB_ACTOR" \
-            --actor-id "$GITHUB_ACTOR_ID" \
-            --ref "$GITHUB_REF" \
-            --default-branch "$default_branch" \
-            --permission admin)"
+          gateway_repository="$(python - "$GITHUB_WORKSPACE/bootstrap-manifest.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          manifest=json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          value=manifest.get("gateway",{}).get("repository")
+          if not isinstance(value,str) or "/" not in value:
+              raise SystemExit("bootstrap manifest has no configured Gateway repository")
+          print(value)
+          PY
+          )"
+          actor_id="$(python scripts/github-repository-bootstrap/gateway_attestation.py             --gateway-repository "$gateway_repository"             --permission-issue-number "$GATEWAY_PERMISSION_ISSUE_NUMBER"             --target-repository "$GITHUB_REPOSITORY"             --default-branch "$default_branch"             --current-default-sha "$current_default_sha"             --ref "$GITHUB_REF"             --workflow-sha "$GITHUB_SHA"             --actor-login "$GATEWAY_ACTOR_LOGIN"             --actor-id "$GATEWAY_ACTOR_ID"             --workflow-actor "$GITHUB_ACTOR"             --workflow-actor-id "$GITHUB_ACTOR_ID")"
           echo "actor_id=$actor_id" >> "$GITHUB_OUTPUT"
           echo "default_branch=$default_branch" >> "$GITHUB_OUTPUT"
           {
-            echo "### Destination identity verified"
-            echo "- Repository: `$GITHUB_REPOSITORY`"
+            echo "### Gateway authorization verified"
+            echo "- Destination: `$GITHUB_REPOSITORY`"
             echo "- Default branch: `$default_branch`"
             echo "- Exact dispatch SHA: `$GITHUB_SHA`"
-            echo "- Initiating human actor ID: `$actor_id`"
-            echo "- Repository owner and non-fork checks: passed"
+            echo "- Human actor: `$GATEWAY_ACTOR_LOGIN` (`$actor_id`)"
+            echo "- Gateway App dispatcher: `$GITHUB_ACTOR`"
+            echo "- Effective destination permission: `admin`"
+            echo "- Gateway Issue and Apply run: verified"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Preview destination initialization
@@ -82,11 +102,7 @@ jobs:
           ACTOR_ID: ${{ steps.identity.outputs.actor_id }}
         run: |
           set -euo pipefail
-          python scripts/github-repository-bootstrap/initialize_template.py \
-            --repository "$REPOSITORY" \
-            --default-branch "$DEFAULT_BRANCH" \
-            --actor-id "$ACTOR_ID" \
-            --root "$GITHUB_WORKSPACE"
+          python scripts/github-repository-bootstrap/initialize_template.py             --repository "$REPOSITORY"             --default-branch "$DEFAULT_BRANCH"             --actor-id "$ACTOR_ID"             --root "$GITHUB_WORKSPACE"
 
       - name: Summarize read-only preview
         if: ${{ inputs.preview_only == true }}
@@ -102,7 +118,7 @@ jobs:
     needs: validate-preview
     if: ${{ inputs.preview_only != true }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     permissions:
       contents: write
       issues: write
@@ -119,7 +135,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Revalidate owner and exact default-branch SHA
+      - name: Revalidate Gateway attestation and exact default-branch SHA
         id: identity
         env:
           GH_TOKEN: ${{ github.token }}
@@ -128,7 +144,9 @@ jobs:
           GITHUB_ACTOR_ID: ${{ github.actor_id }}
           GITHUB_REF: ${{ github.ref }}
           GITHUB_SHA: ${{ github.sha }}
-          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GATEWAY_PERMISSION_ISSUE_NUMBER: ${{ inputs.gateway_permission_issue_number }}
+          GATEWAY_ACTOR_LOGIN: ${{ inputs.gateway_actor_login }}
+          GATEWAY_ACTOR_ID: ${{ inputs.gateway_actor_id }}
           EXPECTED_ACTOR_ID: ${{ needs.validate-preview.outputs.actor_id }}
           EXPECTED_DEFAULT_BRANCH: ${{ needs.validate-preview.outputs.default_branch }}
         run: |
@@ -136,19 +154,22 @@ jobs:
           default_branch="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
           current_default_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$default_branch" --jq .object.sha)"
           if [[ "$default_branch" != "$EXPECTED_DEFAULT_BRANCH" || "$current_default_sha" != "$GITHUB_SHA" ]]; then
-            echo "Destination branch identity or SHA changed between preview and write job. Rerun from the current default branch." >&2
+            echo "Destination branch identity or SHA changed between preview and write job. Rerun through Gateway from the current default branch." >&2
             exit 1
           fi
-          actor_id="$(python scripts/github-repository-bootstrap/bootstrap_identity.py \
-            --event-path "$GITHUB_EVENT_PATH" \
-            --repository "$GITHUB_REPOSITORY" \
-            --actor-login "$GITHUB_ACTOR" \
-            --actor-id "$GITHUB_ACTOR_ID" \
-            --ref "$GITHUB_REF" \
-            --default-branch "$default_branch" \
-            --permission admin)"
+          gateway_repository="$(python - "$GITHUB_WORKSPACE/bootstrap-manifest.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          manifest=json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          value=manifest.get("gateway",{}).get("repository")
+          if not isinstance(value,str) or "/" not in value:
+              raise SystemExit("bootstrap manifest has no configured Gateway repository")
+          print(value)
+          PY
+          )"
+          actor_id="$(python scripts/github-repository-bootstrap/gateway_attestation.py             --gateway-repository "$gateway_repository"             --permission-issue-number "$GATEWAY_PERMISSION_ISSUE_NUMBER"             --target-repository "$GITHUB_REPOSITORY"             --default-branch "$default_branch"             --current-default-sha "$current_default_sha"             --ref "$GITHUB_REF"             --workflow-sha "$GITHUB_SHA"             --actor-login "$GATEWAY_ACTOR_LOGIN"             --actor-id "$GATEWAY_ACTOR_ID"             --workflow-actor "$GITHUB_ACTOR"             --workflow-actor-id "$GITHUB_ACTOR_ID")"
           if [[ "$actor_id" != "$EXPECTED_ACTOR_ID" ]]; then
-            echo "Initiating actor identity changed between preview and write job." >&2
+            echo "Verified human identity changed between preview and write job." >&2
             exit 1
           fi
           echo "actor_id=$actor_id" >> "$GITHUB_OUTPUT"
@@ -174,7 +195,7 @@ jobs:
         run: |
           {
             echo "### Template initialization result"
-            if [[ -n "$ACTOR_ID" ]]; then echo "- Verified actor ID: `$ACTOR_ID`"; fi
+            if [[ -n "$ACTOR_ID" ]]; then echo "- Gateway-verified human actor ID: `$ACTOR_ID`"; fi
             if [[ -n "$PR_URL" ]]; then
               echo "- Pull request: $PR_URL"
               echo "- No changes were pushed to the default branch."
