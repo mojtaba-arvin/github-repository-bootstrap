@@ -50,7 +50,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "gateway_source": {
                 "repository": "mojtaba-arvin/github-agent-gateway",
                 "commit": "3" * 40,
-                "version": "0.1.0-dev.9",
+                "version": "0.1.0-dev.8",
             },
             "profile": "standard-agent",
             "plan": self.plan,
