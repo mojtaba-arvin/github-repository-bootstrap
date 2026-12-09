@@ -14,11 +14,27 @@ The product is a **repository template with a safe maintenance path**, not a rep
 - Shared changes are pinned, reviewed in a destination pull request, and validated by that destination's own CI.
 - No central database, hosted service, fleet dashboard, background polling, or mandatory paid service is required.
 
-See [the accepted template maintenance architecture](docs/architecture/template-maintenance.md), [independent Bootstrap/Gateway ownership](docs/architecture/component-ownership.md), [existing-repository adoption architecture](docs/architecture/bootstrap-adoption-architecture.md), [adoption program #149](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/149), and [template maintenance issue #19](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/19).
+See [the accepted template maintenance architecture](docs/architecture/template-maintenance.md), [existing-repository adoption architecture](docs/architecture/bootstrap-adoption-architecture.md), [adoption program #149](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/149), and [template maintenance issue #19](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/19).
 
 ## Adopt an existing repository
 
 Repositories that were not created from this template can adopt Bootstrap without being recreated. Adoption inventories the destination at an exact commit, produces a read-only plan, and proposes compatible Bootstrap capabilities plus a destination-specific manifest through one reviewable PR. Existing project-owned files and stronger governance are preserved; conflicts are reported rather than overwritten. After the adoption PR is merged, future Skills and baseline updates use the same pinned, PR-oriented template updater described below. See the [adoption architecture](docs/architecture/bootstrap-adoption-architecture.md) and [tracking epic #149](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/149).
+
+## Migrate an existing Bootstrap manifest
+
+If adoption preview reports `MIGRATION_REQUIRED`, use the registered remote manifest migration. Preview is read-only:
+
+```bash
+make template-migrate TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA
+```
+
+After reviewing a ready plan, create a PR that changes only the destination manifest:
+
+```bash
+make template-migrate TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA APPLY=true
+```
+
+The migration supports only the registered v1-to-v2 transition. It validates the legacy schema, current component compatibility, repository identity, and any existing trusted-actor allowlist against the target agent policy. It clears old verification evidence because a schema migration is not fresh proof about the destination. Unknown/future schemas and inconsistent policy state fail closed. After the migration PR is merged, use the existing template-update workflow for future shared updates.
 
 ## Create a new repository
 
@@ -99,7 +115,13 @@ From a Bootstrap checkout with GitHub CLI authenticated, run a read-only adoptio
 make template-adopt TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA
 ```
 
-This operation observes only the declared Bootstrap-managed candidate paths and the destination manifest at one resolved default-branch SHA. It never writes to the destination. Existing schema-v2 adopters are routed to the existing update workflow; supported legacy manifests are routed to migration; unknown or conflicting states fail closed. PR-based application is tracked separately in [#152](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/152). See the [adoption architecture](docs/architecture/bootstrap-adoption-architecture.md).
+To create a reviewed adoption PR after inspecting a ready plan, add `APPLY=true`:
+
+```bash
+make template-adopt TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA APPLY=true
+```
+
+Preview requires read access. Applying requires destination Contents:write, Issues:write, and Pull requests:write. The command uses the authenticated GitHub CLI identity and a Bootstrap checkout at the exact requested source SHA; the destination does not need to be cloned. It never writes to the default branch or changes settings/secrets. The standard-agent profile installs Skills, engineering policies, the Task-v1 read-only workflow, and the shared template-update workflow. Template-initialization-only workflows and owner administration scripts are explicitly excluded. Task-v1 remains inactive until a destination owner separately opts into a trusted actor through a reviewed change. Existing schema-v2 adopters are routed to the existing update workflow; supported legacy manifests are routed to migration; unknown or conflicting states fail closed. See the [adoption architecture](docs/architecture/bootstrap-adoption-architecture.md).
 
 ## Manifest lifecycle and shared baseline updates
 
