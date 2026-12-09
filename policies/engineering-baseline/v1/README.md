@@ -15,7 +15,7 @@ Install these files under a dedicated target-owned path such as `.github/policie
 
 ## Compatibility
 
-- Version: `1`
+- Policy version: `1.1.0` (v1 major series)
 - Dataset readiness: advisory only; never part of the ordinary PR merge gate.
 - Commercial data use: requires separate, explicit rights-holder authorization.
 - The policy is a portable baseline, not a replacement for target-specific security, architecture, CI, branch, or release requirements.
