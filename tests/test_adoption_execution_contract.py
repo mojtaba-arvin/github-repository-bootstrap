@@ -36,6 +36,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             ],
             "adopt_identical": [],
             "reconciliation_evidence": [],
+            "gateway_child_validation": {"status": "READY", "source_commit": "3" * 40},
             "preserved_destination_paths": ["README.md"],
             "conflicts": [],
             "summary": {"create": 2, "adopt_identical": 0, "conflicts": 0},
@@ -160,6 +161,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         )
         self.assertEqual(result["summary"]["create"], 3)
         self.assertEqual(result["reconciliation_evidence"][0]["kind"], "MODE_ONLY_DRIFT")
+        self.assertEqual(result["gateway_child_validation"]["status"], "READY")
         self.assertEqual(result["ownership"]["overlaps"], [])
 
     def test_composite_plan_blocks_bootstrap_gateway_path_overlap(self):
