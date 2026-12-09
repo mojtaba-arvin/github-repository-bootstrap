@@ -14,14 +14,14 @@ The engineering goal is that many independent repositories can adopt the templat
 
 A template is copied once, but its shared baseline can become stale. A one-time initializer is not enough for long-term maintenance. At the same time, a central fleet manager would introduce operational dependencies and complexity that are not required to solve the actual problem.
 
-The repository has Gateway-backed initialization, manifest schema v2, explicit path ownership, immutable observation, deterministic audit/plan, and local create-only materialization. The shared baseline updater now implements the missing reviewable update path without adding a hosted service. Versioned public engineering policies—including the Issue Lifecycle Policy—and reusable Agent Skills are maintained here as canonical Bootstrap-managed artifacts. Downstream orchestration procedures consume these public contracts and must not fork their maintenance logic.
+The repository has Gateway-backed initialization, manifest schema v2, explicit path ownership, immutable observation, deterministic audit/plan, and local create-only materialization. The shared baseline updater implements the reviewable update path, and an adopting-repository Workflow exposes it to agents through the existing Gateway workflow-dispatch capability without adding a hosted service. Versioned public engineering policies—including the Issue Lifecycle Policy—and reusable Agent Skills are maintained here as canonical Bootstrap-managed artifacts. Downstream orchestration procedures consume these public contracts and must not fork their maintenance logic.
 
 ## Boundaries and responsibilities
 
 | Part | Responsibility | Explicit boundary |
 |---|---|---|
 | Repository Bootstrap | Template files, initialization, manifest, ownership, compatibility, public policy and Agent Skill sources, audit, update planning, and proposing shared changes | Does not own application behavior, project files, or destination administration |
-| GitHub Agent Gateway | Optional, allowlisted orchestration and identity/permission verification for supported GitHub operations | Not a runtime dependency; no arbitrary shell, destination secrets, or general repository administration |
+| GitHub Agent Gateway | Optional, allowlisted orchestration and identity/permission verification; dispatches the adopting repository's bounded template-update Workflow | Not a runtime dependency; no arbitrary shell, destination secrets, or general repository administration |
 | Adopting repository | Owns its code, docs, configuration, CI, settings, credentials, and final merge decisions | Remains independently usable if the template or Gateway is unavailable |
 
 The destination repository must not need a live connection to this template to build or run its own application. Shared source revisions are inputs to explicit update operations only.
@@ -50,14 +50,16 @@ The intended update flow is:
 
 No update writes directly to the destination default branch, bypasses branch protection, force-pushes, resolves conflicts by discarding user changes, or merges automatically. If safe PR creation or exact-head verification is unavailable, the operation must stop with a deterministic plan and actionable diagnostics.
 
-Implemented by `scripts/github-repository-bootstrap/template_update.py`: the updater reads the destination manifest and managed files at one immutable default-branch SHA, reads source files at one exact Bootstrap commit, plans all changes before mutation, and creates a single Git tree/commit on a dedicated issue-linked branch. It updates the destination manifest digests in that same commit, opens a PR, and verifies the exact PR head and every changed file by read-back. The local `apply` command remains create-only and local; it is not the remote update mechanism.
+Implemented by `scripts/github-repository-bootstrap/template_update.py`: the updater reads the destination manifest and managed files at one immutable default-branch SHA, reads source files at one exact Bootstrap commit, plans all changes before mutation, and creates a single Git tree/commit on a dedicated issue-linked branch. It updates the destination manifest digests in that same commit, opens a PR, and verifies the exact PR head and every changed file by read-back. The consumer-installed `.github/workflows/template-update.yml` checks out the requested Bootstrap commit and invokes this same implementation with `--source-root`; this avoids requiring the destination-scoped `GITHUB_TOKEN` to read another repository. The local `apply` command remains create-only and local; it is not the remote update mechanism.
 
 
 ## Operating the updater
 
-Run `make template-update TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_SHA` or invoke the Python script directly. The source SHA must be a full lowercase 40-character commit that resolves exactly and is already reachable from the source default branch. Both source and destination manifests must validate as schema v2; the source manifest and compatibility matrix must agree, and the destination component combination must be supported before mutation.
+For agent-driven updates, dispatch the consumer-installed `.github/workflows/template-update.yml` through the configured Gateway using `workflow.dispatch` (GH-001), with `ref` set to the destination default branch, `inputs.source_sha` set to a full lowercase 40-character Bootstrap commit SHA, and `request_id_input` set to `gateway_request_id`. The workflow exposes that injected value in `run-name`, allowing Gateway to correlate the exact run. Inspect the returned run with `workflow.run.get` (GH-002); dispatch acceptance is not execution success.
 
-The updater uses the GitHub API through the authenticated `gh` CLI. The caller needs source read access and destination Contents:write, Issues:write, and Pull requests:write. No Gateway App, destination secret, local destination checkout, or third-party Python package is required.
+The workflow fetches the Bootstrap default branch with a blob-filtered Git fetch, verifies that the requested commit is reachable from that branch, checks out the exact SHA, and invokes the canonical updater with `--source-root`. This local source checkout is verified by the updater (origin, HEAD, and ancestry); source manifest, compatibility, and managed files are read from that commit. Destination reads and writes use the target workflow's `GITHUB_TOKEN`, limited to Contents:write, Issues:write, and Pull requests:write. Gateway itself needs only the GH-001 dispatch permissions. No PAT, Gateway secret, cross-repository token access, local destination clone, or third-party Python package is required.
+
+The local maintainer alternative remains `make template-update TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_SHA` or direct Python invocation from a Bootstrap checkout. That local identity needs source read access and destination Contents:write, Issues:write, and Pull requests:write.
 
 Planning is all-or-nothing. For a tracked path, current content equal to the old manifest digest permits replacement; content already equal to the new source digest is a no-op; any third digest is a conflict. New managed paths are created only when absent, or adopted when already byte-for-byte identical to source. Existing untracked content is never overwritten. Source paths removed from the managed set are not deleted automatically and block the update for explicit review.
 
@@ -76,7 +78,7 @@ The updater creates a destination tracking Issue because this template's branch 
 - Preserve existing protections and require the destination's own PR gate.
 - Use least-privilege GitHub permissions and validate destination identity, actor authorization, source revision, target SHA, and PR linkage.
 - Keep secrets in the destination's own protected settings; never copy credentials into template files or task payloads.
-- Gateway initialization is optional orchestration, not a requirement for normal repository operation.
+- Gateway initialization and Gateway-dispatched template updates are optional orchestration, not runtime requirements for normal repository operation.
 - No direct default-branch writes, force pushes, ruleset bypasses, approval inflation, or weakening of tests.
 
 ## Verification strategy
