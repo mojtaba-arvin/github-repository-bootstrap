@@ -205,7 +205,7 @@ def combine_composite_plan(
     gateway_child_validation = gateway_plan.get("gateway_child_validation")
     _require(gateway_child_validation, isinstance(gateway_child_validation, dict) and gateway_child_validation.get("mode") in ("BOOTSTRAP_CHILD", "NOT_REQUIRED"), "Gateway child plan must carry a verified child result or explicit NOT_REQUIRED marker")
     if gateway_child_validation.get("mode") == "NOT_REQUIRED":
-        _require(gateway_child_validation.get("status") == "NOT_REQUIRED" and not gateway_child_validation.get("files") and not gateway_plan["operations"] and not gateway_plan["adopt_identical"] and not gateway_plan["preserved_destination_paths"], "NOT_REQUIRED Gateway plan must not claim child files or ownership")
+        _require(gateway_child_validation, gateway_child_validation.get("status") == "NOT_REQUIRED" and not gateway_child_validation.get("files") and not gateway_plan["operations"] and not gateway_plan["adopt_identical"] and not gateway_plan["preserved_destination_paths"], "NOT_REQUIRED Gateway plan must not claim child files or ownership")
     for child_file in gateway_child_validation.get("files", []):
         if isinstance(child_file, dict) and isinstance(child_file.get("path"), str):
             gateway_paths.add(child_file["path"])
