@@ -38,7 +38,10 @@ def validate_initiator(
         raise ValueError("GitHub event sender login does not match the workflow actor login")
 
     target = event.get("repository")
-    if not isinstance(target, dict) or target.get("full_name", "").casefold() != repository.casefold():
+    if not isinstance(target, dict):
+        raise ValueError("workflow event has no destination repository identity")
+    full_name = target.get("full_name")
+    if not isinstance(full_name, str) or full_name.casefold() != repository.casefold():
         raise ValueError("workflow event repository does not match the destination repository")
     if target.get("fork") is not False:
         raise ValueError("template initialization is not allowed from a fork repository")
@@ -48,6 +51,18 @@ def validate_initiator(
         raise ValueError("destination default branch is unavailable")
     if ref != f"refs/heads/{default_branch}":
         raise ValueError("workflow must be dispatched from the destination default branch")
+
+    # GITHUB_TOKEN does not expose an Administration permission scope. For the
+    # zero-secret workflow path, prove ownership by matching the human sender to
+    # a Personal repository owner. Organization-owned repositories use the
+    # local wrapper, which can read the authenticated user's viewerPermission.
+    owner = target.get("owner")
+    if not isinstance(owner, dict) or owner.get("type") != "User":
+        raise ValueError("Actions enrollment supports Personal-owned repositories only; use the local initializer as an Organization repository admin")
+    if type(owner.get("id")) is not int or owner["id"] != numeric_id:
+        raise ValueError("only the Personal repository owner may initialize trusted identity through Actions")
+    if not isinstance(owner.get("login"), str) or owner["login"].casefold() != actor_login.casefold():
+        raise ValueError("initiating human is not the Personal repository owner")
 
     if permission != "admin":
         raise ValueError("initiating human must have verified repository admin permission")
