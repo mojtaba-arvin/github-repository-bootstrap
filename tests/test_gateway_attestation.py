@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+import importlib.util
 import json
+from pathlib import Path
 import unittest
 
-from scripts.github_repository_bootstrap.gateway_attestation import validate_attestation
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location(
+    "gateway_attestation", ROOT / "scripts/github-repository-bootstrap/gateway_attestation.py"
+)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+validate_attestation = MODULE.validate_attestation
 
 GATEWAY = "mojtaba-arvin/github-agent-gateway"
 TARGET = "mojtaba-arvin/github-repository-bootstrap"
