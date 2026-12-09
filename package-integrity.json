@@ -1,0 +1,115 @@
+{
+  "contract_version": 1,
+  "packages": [
+    {
+      "id": "public-agent-skills",
+      "version": 1,
+      "members": [
+        {
+          "path": ".agents/skills/README.md"
+        },
+        {
+          "path": ".agents/skills/actions-policy-blocker-remediation/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/bootstrap-adoption/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/branch-lifecycle/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/branch-policy-implementation/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/cli-data-efficiency/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/commit-message-audit/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/commit-message-audit/references/ci-enforcement-contract.md"
+        },
+        {
+          "path": ".agents/skills/commit-message-audit/references/conventional-commit-baseline.md"
+        },
+        {
+          "path": ".agents/skills/data-enablement/ADOPTION-PLAN-TEMPLATE.md"
+        },
+        {
+          "path": ".agents/skills/data-enablement/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/data-enablement/references/domain-adaptation.md"
+        },
+        {
+          "path": ".agents/skills/data-enablement/references/new-repository-onboarding.md"
+        },
+        {
+          "path": ".agents/skills/dataset-readiness/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/engineering-evidence/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/engineering-standards/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/github-operation-routing/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/issue-creation-decision/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/issue-creation-decision/references/backlog-reconciliation.md"
+        },
+        {
+          "path": ".agents/skills/issue-creation-decision/references/decision-model.md"
+        },
+        {
+          "path": ".agents/skills/issue-creation-decision/references/issue-authoring.md"
+        },
+        {
+          "path": ".agents/skills/prebuilt-image-external-acceptance/ACCEPTANCE-PLAN-TEMPLATE.md"
+        },
+        {
+          "path": ".agents/skills/prebuilt-image-external-acceptance/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/prebuilt-image-external-acceptance/references/e-002-case-study.md"
+        },
+        {
+          "path": ".agents/skills/prebuilt-image-external-acceptance/references/image-transfer-optimization.md"
+        },
+        {
+          "path": ".agents/skills/prebuilt-image-external-acceptance/references/registry-blob-diagnostics.md"
+        },
+        {
+          "path": ".agents/skills/repository-engineering-governance/SKILL.md"
+        },
+        {
+          "path": ".agents/skills/repository-engineering-governance/references/baseline-adoption.md"
+        },
+        {
+          "path": ".agents/skills/repository-engineering-governance/references/governance-repair.md"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "path",
+          "path": "docs/architecture/agent-skill-host-compatibility.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": "docs/architecture/bootstrap-adoption-architecture.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": "docs/architecture/adoption-execution-contract.md",
+          "requirement": "required"
+        }
+      ]
+    }
+  ]
+}
