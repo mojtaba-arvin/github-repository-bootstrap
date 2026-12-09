@@ -22,7 +22,8 @@ def valid_relative_path(value: str) -> bool:
         return False
     path = PurePosixPath(value)
     return (
-        not path.is_absolute()
+        bool(path.parts)
+        and not path.is_absolute()
         and path.as_posix() == value
         and all(part not in ("", ".", "..") for part in path.parts)
     )
@@ -153,3 +154,212 @@ def plan_adoption(
             "conflicts": len(conflicts),
         },
     }
+
+def inspect_adoption(
+    repository: str,
+    source_repository: str,
+    source_commit: str,
+    source_root: "Path",
+) -> dict[str, Any]:
+    """Observe bounded destination paths and return a read-only adoption plan."""
+    import json
+    import sys
+    from pathlib import Path
+
+    root = Path(source_root)
+    helper_dir = str(root / "scripts/github-repository-bootstrap")
+    if helper_dir not in sys.path:
+        sys.path.insert(0, helper_dir)
+
+    from template_update import (
+        decode_blob,
+        decode_local_source_blob,
+        local_source_tree_map,
+        repository_snapshot,
+        resolve_commit,
+        tree_map,
+        validate_contract,
+        verify_source_checkout,
+    )
+
+    if not REPOSITORY_RE.fullmatch(repository) or not REPOSITORY_RE.fullmatch(source_repository):
+        raise ValueError("repositories must use owner/name form")
+    verify_source_checkout(root, source_repository, source_commit)
+    resolve_commit(source_repository, source_commit)
+
+    _source_tree_sha, source_tree = local_source_tree_map(root, source_commit)
+    source_cache: dict[str, bytes] = {}
+
+    def source_json(path: str) -> dict[str, Any]:
+        entry = source_tree.get(path)
+        if entry is None:
+            raise ValueError(f"required Bootstrap source contract file is missing: {path}")
+        try:
+            return json.loads(decode_local_source_blob(root, entry, source_cache))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError(f"required Bootstrap source contract file is invalid JSON: {path}") from exc
+
+    source_manifest = source_json("bootstrap-manifest.json")
+    source_schema = source_json("bootstrap-manifest.schema.json")
+    matrix = source_json("component-compatibility.json")
+    matrix_schema = source_json("component-compatibility.schema.json")
+    validate_contract(source_manifest, source_schema, matrix, matrix_schema, source_repository)
+
+    target = repository_snapshot(repository)
+    if target.get("isArchived") or target.get("isDisabled"):
+        raise ValueError("destination repository is archived or disabled")
+    default_ref = target.get("defaultBranchRef")
+    if not isinstance(default_ref, dict) or not isinstance(default_ref.get("name"), str):
+        raise ValueError("destination repository has no readable default branch")
+    target_default = default_ref["name"]
+    target_base_sha = ((default_ref.get("target") or {}).get("oid"))
+    if not isinstance(target_base_sha, str) or not SHA_RE.fullmatch(target_base_sha):
+        raise ValueError("destination default branch did not resolve to an immutable commit SHA")
+
+    source_paths = {
+        path for path, item in source_manifest["desired_state"]["managed_paths"].items()
+        if item.get("owner") == "bootstrap-managed"
+    }
+    source_files: dict[str, bytes] = {}
+    source_modes: dict[str, str] = {}
+    for path in sorted(source_paths):
+        item = source_manifest["desired_state"]["managed_paths"][path]
+        source_path = item.get("source_path", path)
+        entry = source_tree.get(source_path)
+        if entry is None:
+            continue
+        source_files[source_path] = decode_local_source_blob(root, entry, source_cache)
+        source_modes[source_path] = entry.get("mode", "")
+
+    # Read only manifest presence plus paths explicitly managed by the pinned source.
+    target_paths = set(source_paths) | {"bootstrap-manifest.json"}
+    _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_paths)
+    target_cache: dict[str, bytes] = {}
+    target_manifest_entry = target_tree.get("bootstrap-manifest.json")
+    if target_manifest_entry is not None:
+        if target_manifest_entry.get("type") != "blob" or target_manifest_entry.get("mode") not in ("100644", "100755"):
+            return {
+                "status": "BLOCKED_INVALID_MANIFEST",
+                "repository": repository,
+                "default_branch": target_default,
+                "destination_base_sha": target_base_sha,
+                "message": "bootstrap-manifest.json exists but is not a regular text file.",
+            }
+        try:
+            existing_manifest = json.loads(decode_blob(repository, target_manifest_entry, target_cache))
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+            return {
+                "status": "BLOCKED_INVALID_MANIFEST",
+                "repository": repository,
+                "default_branch": target_default,
+                "destination_base_sha": target_base_sha,
+                "message": "bootstrap-manifest.json exists but cannot be parsed as a valid JSON manifest.",
+            }
+        route = route_existing_manifest(existing_manifest)
+        if route == "SYNC":
+            try:
+                validate_contract(existing_manifest, source_schema, matrix, matrix_schema, repository)
+            except ValueError as exc:
+                return {
+                    "status": "BLOCKED_INVALID_MANIFEST",
+                    "repository": repository,
+                    "default_branch": target_default,
+                    "destination_base_sha": target_base_sha,
+                    "message": f"Existing schema-v2 manifest failed validation: {exc}",
+                }
+            return {
+                "status": "ALREADY_ADOPTED",
+                "next_action": "Use the existing pinned template-update workflow; do not run adoption.",
+                "repository": repository,
+                "default_branch": target_default,
+                "destination_base_sha": target_base_sha,
+                "manifest_schema_version": existing_manifest.get("schema_version"),
+            }
+        if route == "MIGRATE":
+            return {
+                "status": "MIGRATION_REQUIRED",
+                "next_action": "Run the registered manifest migration before template-update.",
+                "repository": repository,
+                "default_branch": target_default,
+                "destination_base_sha": target_base_sha,
+                "manifest_schema_version": existing_manifest.get("schema_version"),
+            }
+        return {
+            "status": route,
+            "repository": repository,
+            "default_branch": target_default,
+            "destination_base_sha": target_base_sha,
+            "message": "Existing manifest is invalid or uses an unsupported future schema; adoption is refused.",
+        }
+
+    destination_files: dict[str, bytes] = {}
+    destination_modes: dict[str, str] = {}
+    for path in sorted(source_paths):
+        entry = target_tree.get(path)
+        if entry is None:
+            continue
+        mode = entry.get("mode", "")
+        destination_modes[path] = mode
+        if entry.get("type") != "blob" or mode not in ("100644", "100755"):
+            destination_files[path] = b""
+            continue
+        try:
+            destination_files[path] = decode_blob(repository, entry, target_cache)
+        except ValueError:
+            destination_files[path] = b""
+            destination_modes[path] = "UNREADABLE"
+
+    plan = plan_adoption(
+        repository=repository,
+        source_commit=source_commit,
+        destination_base_sha=target_base_sha,
+        source_manifest=source_manifest,
+        source_files=source_files,
+        source_modes=source_modes,
+        destination_files=destination_files,
+        destination_modes=destination_modes,
+    )
+    plan.update({
+        "default_branch": target_default,
+        "next_action": (
+            "Review this read-only plan. Apply support is tracked separately; no destination changes were made."
+            if plan["status"] == "READY"
+            else "Resolve the listed conflicts or unsupported conditions, then rerun preview."
+        ),
+        "inspected_managed_paths": len(source_paths),
+        "inventory_scope": "bounded Bootstrap-managed candidate paths only; unrelated application files are not enumerated",
+    })
+    return plan
+
+
+def main() -> int:
+    import argparse
+    import json
+    import subprocess
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target-repository", required=True, help="Destination repository in owner/name form")
+    parser.add_argument("--source-repository", default="mojtaba-arvin/github-repository-bootstrap")
+    parser.add_argument("--source-sha", required=True, help="Full immutable Bootstrap source commit SHA")
+    parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[2])
+    args = parser.parse_args()
+    try:
+        if not REPOSITORY_RE.fullmatch(args.target_repository):
+            raise ValueError("target repository must use owner/name form")
+        auth = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, check=False)
+        if auth.returncode:
+            raise ValueError("GitHub CLI is not authenticated")
+        result = inspect_adoption(
+            args.target_repository, args.source_repository, args.source_sha, args.source_root
+        )
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return 3 if result.get("status") not in ("READY", "ALREADY_ADOPTED") else 0
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"BOOTSTRAP_ADOPTION_ERROR: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    from pathlib import Path
+    raise SystemExit(main())
