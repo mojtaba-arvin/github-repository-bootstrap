@@ -265,6 +265,11 @@
         "owner": "bootstrap-managed",
         "sha256": "065ac3255daaac9ed4d5d32e1235c3c2f77f45e96ca63336ec658ce99349209e",
         "source_path": "skills/engineering-evidence/SKILL.md"
+      },
+      ".github/workflows/template-update.yml": {
+        "owner": "bootstrap-managed",
+        "sha256": "87d34eeb36b423a2f834c8a42f8ca0d6a6003100f15047faf4dd9615e51d4746",
+        "source_path": ".github/workflows/template-update.yml"
       }
     }
   },
