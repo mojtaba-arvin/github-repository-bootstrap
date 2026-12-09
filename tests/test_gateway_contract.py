@@ -58,7 +58,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn(".github/workflows/agent-task.yml", manifest["desired_state"]["managed_paths"])
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["sha256"], INITIALIZER_SHA256)
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["owner"], "bootstrap-managed")
-        self.assertEqual(manifest["desired_state"]["managed_paths"]["scripts/github-repository-bootstrap/initialize-template-ci.sh"]["sha256"], "64dc45b5a84dd89c214362c1e3ae4e2395b664bb3930c4df1f5ff94a46fb71d2")
+        self.assertEqual(manifest["desired_state"]["managed_paths"]["scripts/github-repository-bootstrap/initialize-template-ci.sh"]["sha256"], "2ffa64667cea677d8e68807100a8a87cf36c236795bdf9ca7ecffa407b361f73")
         for path in (".github/workflows/initialize-template.yml", "scripts/github-repository-bootstrap/initialize-template-ci.sh"):
             expected = manifest["desired_state"]["managed_paths"][path]["sha256"]
             self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), expected, path)
