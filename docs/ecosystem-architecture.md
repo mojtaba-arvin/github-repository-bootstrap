@@ -1,5 +1,9 @@
 # GitHub ecosystem architecture
 
+## Bootstrap independence and optional Organization capabilities
+
+The Bootstrap template is Personal-first and does not require, install, or call Organization Projects. Its repository baseline, local governance, settings script, and optional target-local task-v1 workflow work with Personal-owned repositories. An Organization may be selected as the destination owner, but that is a hosting choice rather than an architectural dependency. GH-018 Organization Projects v2 belongs exclusively to the separately operated Gateway control plane and is opt-in; its acceptance or availability has no bearing on whether Bootstrap can be used as a template.
+
 ## Component responsibilities
 
 | Component | Responsibility | Explicit boundary |
@@ -59,7 +63,7 @@ The target-local task-v1 workflow and the central Gateway Issue Inbox are differ
 
 ## Current implementation gaps
 
-- The repository contents are prepared for GitHub template use. The GitHub repository-template metadata flag is a one-time repository setting and is tracked separately from source files; it must be enabled before claiming the repository is selectable through Use this template.
+- GitHub template creation does not copy repository administration settings. Every destination must configure its own rulesets, branch protections, Actions permissions, secrets, App installations, and access grants.
 - This repository does not yet publish a versioned bootstrap release or independent recovery archive.
 - Actions workflow token settings and classic branch-protection details are not independently readable through the current connected integration; they remain `UNVERIFIED`.
 - The generic test task uses the repository-owned `Makefile` target to run the standard-library unittest suite without installing packages.
