@@ -32,6 +32,8 @@ AGENTS_MARKER_END = "<!-- github-repository-bootstrap:skill-catalog:end -->"
 MAX_AGENTS_CHARS = 6500
 SKILL_CATALOG_POINTER = "Bootstrap Agent Skills: `.agents/skills/README.md`."
 GATEWAY_AGENTS_POINTER = "GitHub operation routing: `.github/agent-capabilities.md`."
+LEGACY_GATEWAY_POINTER_LINE = "Issue titles: CONTRIBUTING.md. GitHub ops: `.github/agent-capabilities.md` and `.github/agent-capability-status.md`; Gateway tasks: read-only `inspect`/`test`/`build`."
+COMPACT_GATEWAY_POINTER_LINE = "Issue titles: CONTRIBUTING.md. GitHub ops: `.github/agent-capabilities.md` (read Gateway lock/config) and `.github/agent-capability-status.md`; tasks: read-only inspect/test/build only."
 class AdoptionInspectionError(ValueError):
     """Stable failure code for Bootstrap adoption inspection stages."""
 
@@ -139,6 +141,10 @@ def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | No
             return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_GATEWAY_ROUTING_BOUNDARY_UNSAFE"}
     elif GATEWAY_ROUTING_START in text or GATEWAY_ROUTING_END in text:
         return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_GATEWAY_ROUTING_MARKER_UNVERIFIED"}
+
+    if gateway_routing_block is not None and LEGACY_GATEWAY_POINTER_LINE in text:
+        text = text.replace(LEGACY_GATEWAY_POINTER_LINE, COMPACT_GATEWAY_POINTER_LINE)
+        action = "replace"
 
     catalog_present = ".agents/skills/README.md" in text or ".agents/skills/" in text
     gateway_present = ".github/agent-capabilities.md" in text
