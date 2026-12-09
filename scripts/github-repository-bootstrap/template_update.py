@@ -10,11 +10,13 @@ import json
 import re
 import subprocess
 import sys
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 SOURCE_REPOSITORY = "mojtaba-arvin/github-repository-bootstrap"
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
 
 
 class GitHubAPIError(ValueError):
@@ -436,6 +438,15 @@ def create_update_pr(repository: str, source_repository: str, source_commit: str
     new_commit_sha = new_commit.get("sha")
     if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
         raise ValueError("GitHub did not return a valid update commit SHA")
+    latest_target = api("GET", f"repos/{repository}/commits/{quote(target_default, safe='')}")
+    if latest_target.get("sha") != target_base_sha:
+        return {
+            "status": "STALE_DESTINATION",
+            "repository": repository,
+            "expected_base_sha": target_base_sha,
+            "actual_base_sha": latest_target.get("sha"),
+            "message": "Destination default branch moved before branch creation; no destination ref or pull request was created.",
+        }
     api("POST", f"repos/{repository}/git/refs", {
         "ref": f"refs/heads/{branch_name}",
         "sha": new_commit_sha,
