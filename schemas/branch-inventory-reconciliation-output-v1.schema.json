@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/schemas/branch-inventory-reconciliation-output-v1.schema.json",
+  "title": "Branch Inventory Reconciliation Output v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "inventory_complete",
+    "pull_requests",
+    "branches"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "inventory_complete": {
+      "type": "boolean"
+    },
+    "pull_requests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "head_repository",
+          "head_ref",
+          "head_sha",
+          "branch_inventory_sha",
+          "direct_ref_status",
+          "direct_ref_sha",
+          "state",
+          "reasons"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "head_repository": {
+            "type": "string",
+            "pattern": "^[^/]+/[^/]+$"
+          },
+          "head_ref": {
+            "type": "string",
+            "pattern": "^refs/heads/.+$"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "branch_inventory_sha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "direct_ref_status": {
+            "enum": [
+              "FOUND",
+              "NOT_FOUND",
+              "ERROR",
+              "NOT_OBSERVED"
+            ]
+          },
+          "direct_ref_sha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "state": {
+            "enum": [
+              "MATCHED",
+              "PR_HEAD_RESOLVED",
+              "UNRESOLVED",
+              "STALE",
+              "INVENTORY_INCOMPLETE"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "branches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repository",
+          "ref",
+          "sha",
+          "has_open_pr_head"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "pattern": "^[^/]+/[^/]+$"
+          },
+          "ref": {
+            "type": "string",
+            "pattern": "^refs/heads/.+$"
+          },
+          "sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "has_open_pr_head": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}
