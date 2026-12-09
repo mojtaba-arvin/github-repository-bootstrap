@@ -138,121 +138,9 @@ Use the smallest justified level from the RFC:
 
 Record why the selected level is enough and which measured/product trigger would justify the next level. Do not introduce microservices, distributed queues, data lakes, or a plugin marketplace without demonstrated need.
 
-## Phase 5 — Design project-owned contracts and boundaries
+## Architecture contract
 
-Define only the contracts required by the target:
-
-### Source adapter
-
-- A narrow interface for listing/opening/streaming source resources.
-- Source-specific authentication, pagination, retries, quotas and errors stay in the adapter.
-- The domain engine should not know about UI sessions, upload transport, web framework request objects, or vendor credential formats.
-
-### Dataset/package metadata
-
-Include applicable stable identity, version/snapshot, resource references, media types, measured size, integrity digest, schema/profile version, source, acquisition time, ownership/classification, license/terms, intended uses, transformations, validation and qualification report references.
-
-Do not publish secrets, private local paths, personal data, or sensitive samples in the manifest.
-
-### Domain profile
-
-Define required fields/units/labels, chronology, entities, annotations, split strategy, accepted ranges, and the exact capabilities the dataset can support. Keep the profile versioned where changes affect reproducibility.
-
-### Storage boundary
-
-Separate source bytes, normalized/derived resources, metadata, results, and operational application data. Reuse existing storage abstractions where safe. Keep local storage as the baseline where the target is single-machine/self-hosted.
-
-### Evaluation boundary
-
-Bind evaluation to exact input snapshot, protocol, implementation/model version, configuration, runtime, seed where relevant, and results. Do not make an experiment runner silently fetch arbitrary external datasets or overwrite an immutable holdout.
-
-Use Ports & Adapters, Pipeline, Strategy, Specification, Registry, State Machine, Immutable Artifact, Provenance/Lineage, and Tenant-scoped Resource only where each solves a real target requirement. A handful of functions and typed records may be better than a generic framework.
-
-## Phase 6 — Qualification model
-
-Never return only a global valid/invalid flag.
-
-Produce separate reports:
-
-1. **Inspection:** format, size, parseability, structural summary and safety findings.
-2. **Technical validation:** conformance to the declared schema and technical rules.
-3. **Capability qualification:** whether the dataset supports each named product workflow or claim.
-4. **Evaluation fitness:** whether the input, labels, splits and protocol permit a specific comparison.
-
-Use target-specific result states such as QUALIFIED, PARTIALLY_QUALIFIED, NOT_QUALIFIED, and UNKNOWN. Do not use these as a universal API enum unless the target needs one; the meaning and evidence must be documented.
-
-For each capability report:
-- required inputs and whether they exist;
-- checks and rules applied;
-- missingness/coverage/chronology/quality caveats;
-- leakage, duplicates, sampling and representativeness concerns where relevant;
-- what the dataset permits the user to do;
-- what it cannot substantiate;
-- next data or authorization needed.
-
-Examples by modality:
-
-- Retail/time series: sales history, calendar, grain, stock snapshots, PO/receipt semantics, supplier lead times, known-future covariates, censoring and temporal splits.
-- Audio/speech: format, sample rate, channels, duration, language, transcript source, speaker/session identities, alignment, consent and speaker-disjoint splits.
-- Sensors: timestamps/clock, units, sampling frequency, calibration, sensor/device/firmware/protocol identity, missing samples, fault states, privacy and consent.
-- Network measurements: collection vantage, source and destination, route, interval, protocol, environment, aggregation, fixture identity, privacy minimization, and separation from customer telemetry.
-- General analytics: keys, types, units, grain, timezone/currency, relationships, PII classification, row-level access and semantic mappings.
-
-Do not invent domain requirements; verify them against target contracts and authoritative sources.
-
-## Phase 7 — Security, rights and privacy review
-
-Inspect the target security and threat model. Cover what applies:
-
-- File and archive parser vulnerabilities, path traversal, decompression bombs, symlinks, oversized files and resource exhaustion.
-- MIME/content-type mismatch and extension spoofing.
-- Untrusted text and embedded prompt/tool instructions in documents, audio transcripts, metadata and data cells.
-- Credential storage, outbound requests, SSRF, unsafe URL fetching and egress restrictions.
-- Temporary-file cleanup on failure/cancellation.
-- Tenant isolation for metadata, resources, derived data, caches, reports, histories and recovery.
-- Consent, privacy, data minimization, lawful basis, license/terms, attribution and redistribution.
-- Retention, deletion, legal hold and backups.
-- Logging and telemetry minimization.
-
-Default to private data. Do not put raw user data or sensitive sample rows in Issues, PRs, logs, CI artifacts, benchmark receipts or public docs. Use small synthetic fixtures for code tests, clearly labelled as synthetic. Do not treat synthetic data as performance ground truth.
-
-For health, biometric, financial, employment, precise-location, children's, confidential or security-sensitive data, identify applicable legal/ethics/consent prerequisites; do not claim approval or authorize collection without evidence.
-
-## Phase 8 — Versioning, provenance and evaluation
-
-Choose the least complex mechanism that provides the required reproducibility:
-
-- content digest for integrity and identity;
-- immutable snapshot or frozen reference for evaluation inputs;
-- parent/child package relation for derived resources;
-- transformation/version/config record for processing;
-- lineage from source through result;
-- retention/deletion record appropriate to rights and policy.
-
-A hash does not provide authorization or prove provenance. A mutable source reference does not provide reproducibility unless its version or snapshot is fixed.
-
-Ensure tests demonstrate:
-- identical bytes produce the expected identity/fingerprint;
-- changed bytes/configuration invalidate the relevant snapshot/result;
-- transforms are traceable;
-- failed/cancelled imports clean up safely;
-- qualification is capability-scoped;
-- restricted/private data does not leak to logs or artifacts;
-- cross-tenant access is rejected if tenancy exists;
-- immutable evaluation inputs cannot be silently overwritten.
-
-Run only repository-declared tests that are relevant and available. Never claim a test or local Docker journey was run if it was not.
-
-## Phase 9 — Relationship to dataset sourcing research
-
-When a required external source is not identified or access is uncertain:
-- Keep source discovery and acquisition feasibility as a separate workstream; do not make product enablement depend on a particular external research procedure.
-- Keep discoverability, technical retrieval, legal permission, and operational sustainability as separate gates.
-- Use user-provided data as a product capability only when the user can lawfully provide it and the target has a safe intake path.
-- Record public dataset or partner access as verified only after the actual source, sample/download/API and exact intended-use terms are inspected.
-- Keep owner-only identity/signature/payment and third-party approval out of software implementation critical path unless an explicit product requirement makes them mandatory.
-
-Do not make product architecture wait for a particular public dataset when the intake contract and useful core workflow can be implemented independently.
+Use the canonical Data Enablement Architecture RFC at ../../../docs/architecture/data-enablement.md for source adapters, package metadata, domain profiles, storage/evaluation boundaries, qualification, privacy, provenance, versioning, and evaluation design. Load only the RFC sections needed for the target product; do not duplicate its domain-neutral architecture in this Skill.
 
 ## Phase 10 — Issue decomposition and execution plan
 
@@ -376,38 +264,11 @@ When implementation is requested:
 
 If the connector cannot expose a check listing, do not claim checks passed. Do not treat an empty auxiliary status response as proof that GitHub cannot merge; for an explicitly authorized merge, use the guarded merge API and respect its result. Never weaken a required check, branch rule, evidence threshold, or independent approval requirement to force completion.
 
-## Phase 18 — New-repository onboarding procedure
+Load references/new-repository-onboarding.md only when the task includes creating or onboarding a new repository.
 
-When the target is a new repository or a new product whose data architecture has not yet been established, run this sequence in order. Use the companion [adoption-plan template](./ADOPTION-PLAN-TEMPLATE.md) when a persistent plan is justified; do not create one for a small change that is already clear from the target's ADR and Issues:
 
-1. **Product and data dependency statement:** identify the user, workflow, data modality, operational context, and why the product needs data. State the smallest useful workflow that can work with user-owned data.
-2. **Repository reconnaissance:** read AGENTS/README, project structure, architecture, build/runtime, security policy, deployment files, tests, and CI. If the repository is new, record which foundations are absent rather than assuming them.
-3. **Data-source and rights map:** classify user-owned, public/research, partner, synthetic, live operational, and maintainer-provided sources. Record authorization, intended use, license/terms, privacy class, retention, and deletion needs.
-4. **Existing-capability inventory:** inspect real code for adapters, parsers, schemas, validators, storage, registries, fingerprints, evaluation, and deployment. Mark each as implemented/tested/CI-verified/externally accepted/planned.
-5. **Adoption level and boundary:** select Level 0–3, justify it, map the four logical layers, and state migration triggers. Do not select Level 2/3 by default.
-6. **Domain contract:** define modality-specific schema/profile and capability qualification. Preserve semantics and distinguish technical validity, domain fitness, evaluation fitness, and external evidence.
-7. **Security and operations:** define quarantine, size/resource limits, parser isolation, access/tenant boundary where applicable, secrets/egress, private storage, backups, retention, deletion, and safe observability.
-8. **Reproducibility and evaluation:** specify identity/fingerprint, immutable snapshot needs, transformation lineage, exact run configuration, result provenance, and evaluation protocol.
-9. **Self-hosted product path:** identify a clean local installation and data onboarding journey. Prefer a documented Docker/Compose or prebuilt-image path when it fits the target; do not require users to install project dependencies on the workstation merely to try the product. Hosted services remain optional unless explicitly required.
-10. **Architecture decision and roadmap:** create a concise target-local ADR only for material decisions; update the existing roadmap/work ledger; create task-level Issues only for verified gaps and actual dependencies.
-11. **Vertical implementation slices:** deliver one useful end-to-end workflow at a time: intake → validation/qualification → domain use → result/provenance → removal/retention. Avoid building empty layers or infrastructure without a consumer.
-12. **Acceptance and handoff:** test the user journey on a clean environment with synthetic fixtures or authorized test data, verify security/failure paths, exact-head CI, and documented limitations. Separate software readiness from external, scientific, physical, and customer acceptance.
+Load references/domain-adaptation.md only when adapting the architecture to a specific domain.
 
-The new-repository deliverables are not a mandatory set of files. Produce only what the target's governance and product complexity justify. At minimum, the repository must have an explicit supported input boundary, a useful data-consuming workflow, a way to understand validation/qualification outcomes, privacy/rights handling, reproducible result context where needed, and a tested self-hosted onboarding path appropriate to its maturity.
-
-## Phase 19 — Domain adaptation patterns
-
-Use these as boundary checks, not reusable schemas or deployment templates:
-
-| Domain | Keep these evidence boundaries separate |
-|---|---|
-| Forecasting / business time series | Sales history; inventory/stockouts; purchase orders; supplier lead times; replenishment; global calibration claims. |
-| Audio / speech | User corpora; public benchmarks; human-gold labels; natural-conversation evidence. Keep raw audio/transcripts private and provider egress opt-in. |
-| Network / delivery | Imported measurements support descriptive baselines, not retry, idempotency, failover, durability, capacity, or production-SLO claims. |
-| Health-adjacent sensors | Apply consent, privacy, ethics, and rights gates. Synthetic/non-human replay is software evidence, not physiological, clinical, safety, HIL, or scientific validation. |
-| Enterprise analytics | Separate catalog import/queryability from semantic correctness, decision evidence, authentication, browser security, tenant isolation, and multi-replica guarantees. |
-
-Never transfer a pilot's schema, package format, database, or runtime to another product without a separate domain decision.
 
 ## Phase 20 — Operational completion gate
 
