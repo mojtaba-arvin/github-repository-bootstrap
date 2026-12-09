@@ -117,6 +117,33 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["conflicts"][0]["reason"], "SOURCE_DIGEST_MISMATCH")
 
+    def test_missing_source_blob_has_path_specific_diagnostic(self):
+        result = self.plan(source_files={})
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["conflicts"][0]["reason"], "SOURCE_FILE_MISSING")
+        self.assertEqual(result["source_verification"][0]["code"], "SOURCE_FILE_MISSING")
+        self.assertEqual(result["source_verification"][0]["path"], self.path)
+        self.assertEqual(result["source_verification"][0]["expected_sha256"], digest(self.content))
+
+    def test_unsafe_source_mode_has_path_specific_diagnostic(self):
+        result = self.plan(source_modes={self.path: "120000"})
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["conflicts"][0]["reason"], "SOURCE_MODE_UNSAFE")
+        self.assertEqual(result["source_verification"][0]["code"], "SOURCE_MODE_UNSAFE")
+        self.assertEqual(result["source_verification"][0]["mode"], "120000")
+
+    def test_verified_source_digest_and_mode_are_reported(self):
+        result = self.plan()
+        self.assertEqual(result["source_verification"], [{
+            "path": self.path,
+            "source_path": self.path,
+            "status": "VERIFIED",
+            "code": None,
+            "mode": "100644",
+            "expected_sha256": digest(self.content),
+            "actual_sha256": digest(self.content),
+        }])
+
     def test_unsafe_paths_are_rejected(self):
         for value in ("../escape", "/absolute", "a//b", "a/./b", "folder/", "a\\b"):
             self.assertFalse(valid_relative_path(value), value)
