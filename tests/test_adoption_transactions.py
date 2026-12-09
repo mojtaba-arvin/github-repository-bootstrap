@@ -357,7 +357,9 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         patches = self.patch_apply()
         with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
-                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
+                self.repository, self.source_repository, self.source_sha, ROOT,
+                expected_plan_id="a" * 64,
+                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com"},
             )
         self.assertEqual(result["status"], "PULL_REQUEST_CREATED")
         self.assertEqual(result["head_sha"], self.head_sha)
@@ -368,6 +370,11 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         self.assertTrue(any("createIssue" in query for query in mutations))
         self.assertTrue(any("createPullRequest" in query for query in mutations))
         self.assertTrue(all("/git/" in call.args[1] for call in api_mock.call_args_list))
+        commit_call = next(call for call in api_mock.call_args_list if call.args[1].endswith("/git/commits"))
+        self.assertEqual(commit_call.args[2]["author"], {"name": "Mojtaba Arvin", "email": "m.arvin@live.com"})
+        self.assertEqual(commit_call.args[2]["committer"], {"name": "Mojtaba Arvin", "email": "m.arvin@live.com"})
+        pr_call = next(call for call in graphql_mock.call_args_list if "createPullRequest" in call.args[0])
+        self.assertIn("Issue: #321", pr_call.args[1]["input"]["body"])
 
     def test_stale_destination_stops_before_issue_branch_or_pr_writes(self):
         patches = self.patch_apply(stale=True)
