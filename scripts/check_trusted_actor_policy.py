@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require owner-authored or owner-dispatched, synchronized Task-v1 actor allowlist changes."""
+"""Require owner-authored or Gateway-attested, synchronized Task-v1 actor allowlist changes."""
 from __future__ import annotations
 
 import base64
@@ -14,13 +14,15 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
+sys.path.insert(0, str(Path(__file__).parent / "github-repository-bootstrap"))
+from gateway_attestation import verify_from_github
 
 POLICY_PATH = ".github/agent-policy.json"
 MANIFEST_PATH = "bootstrap-manifest.json"
 INITIALIZER_WORKFLOW = ".github/workflows/initialize-template.yml"
 API = "https://api.github.com"
 BOT_LOGIN = "github-actions[bot]"
-BOT_RUN_MARKER = re.compile(r"<!--\s*bootstrap-initialization-run-id:([1-9][0-9]*)\s+actor-id:([1-9][0-9]*)\s*-->")
+BOT_RUN_MARKER = re.compile(r"<!--\s*bootstrap-initialization-run-id:([1-9][0-9]*)\s+permission-issue:([1-9][0-9]*)\s+dispatch-issue:([1-9][0-9]*)\s+request-id:([A-Za-z0-9][A-Za-z0-9._:-]{7,127})\s+actor-login:([A-Za-z0-9-]+)\s+actor-id:([1-9][0-9]*)\s*-->")
 
 
 def validate_actor_transition(
@@ -45,7 +47,7 @@ def validate_actor_transition(
     if not required_paths.issubset(changed_paths):
         raise ValueError("trusted actor changes must update agent-policy.json and bootstrap-manifest.json together")
     if author_association != "OWNER" and not bot_authorized:
-        raise ValueError("only a verified repository OWNER or owner-dispatched initialization bot may change trusted actors")
+        raise ValueError("only a verified repository OWNER or Gateway-attested initialization bot may change trusted actors")
 
     for label, actor_ids in (
         ("base policy", base_policy_ids),
@@ -74,30 +76,32 @@ def validate_bot_initialization(
     owner: dict[str, Any],
     base_ref: str,
     base_sha: str,
+    gateway_repository: str,
 ) -> bool:
-    """Accept the Actions bot only when a successful owner-dispatched initializer created it."""
+    """Accept the Actions bot only when the exact Gateway dispatch and admin proof validate."""
     if not isinstance(run, dict) or not isinstance(owner, dict):
         raise ValueError("attested workflow run or repository owner metadata is malformed")
     if author_login != BOT_LOGIN:
         raise ValueError("PR author is neither the repository owner nor the GitHub Actions bot")
     marker = BOT_RUN_MARKER.search(body or "")
     if not marker:
-        raise ValueError("bot initialization PR is missing its run/actor attestation marker")
-    run_id, actor_id = int(marker.group(1)), int(marker.group(2))
-    if type(owner.get("id")) is not int or owner.get("type") != "User" or owner["id"] != actor_id:
-        raise ValueError("bot initialization attestation does not identify the Personal repository owner")
+        raise ValueError("bot initialization PR is missing its Gateway attestation marker")
+    run_id = int(marker.group(1))
+    permission_issue_number = int(marker.group(2))
+    dispatch_issue_number = int(marker.group(3))
+    workflow_request_id = marker.group(4)
+    actor_login = marker.group(5)
+    actor_id = int(marker.group(6))
+    if owner.get("type") not in {"User", "Organization"} or type(owner.get("id")) is not int:
+        raise ValueError("destination repository owner metadata is malformed")
     if run.get("id") != run_id or run.get("event") != "workflow_dispatch":
         raise ValueError("attested run is not the matching workflow_dispatch execution")
     run_path = run.get("path")
     if not isinstance(run_path, str) or run_path.split("@", 1)[0] != INITIALIZER_WORKFLOW:
         raise ValueError("attested run did not execute the destination initialization workflow")
     actor = run.get("actor")
-    if not isinstance(actor, dict) or actor.get("id") != actor_id:
-        raise ValueError("attested workflow run was not initiated by the verified repository owner")
-    owner_login = owner.get("login")
-    actor_login = actor.get("login")
-    if not isinstance(owner_login, str) or not isinstance(actor_login, str) or actor_login.casefold() != owner_login.casefold():
-        raise ValueError("attested workflow actor login does not match the repository owner")
+    if not isinstance(actor, dict) or type(actor.get("id")) is not int or not isinstance(actor.get("login"), str):
+        raise ValueError("attested workflow run has no valid Gateway App actor")
     run_repository = run.get("repository")
     run_repository_name = run_repository.get("full_name") if isinstance(run_repository, dict) else None
     if not isinstance(run_repository_name, str) or run_repository_name.casefold() != repository.casefold():
@@ -106,6 +110,23 @@ def validate_bot_initialization(
         raise ValueError("attested workflow run does not match the PR's exact base branch and SHA")
     if run.get("status") != "completed" or run.get("conclusion") != "success":
         raise ValueError("attested initialization workflow has not completed successfully")
+    verify_from_github(
+        gateway_repository=gateway_repository,
+        permission_issue_number=permission_issue_number,
+        dispatch_issue_number=dispatch_issue_number,
+        target_repository=repository,
+        default_branch=base_ref,
+        current_default_sha=base_sha,
+        ref=f"refs/heads/{base_ref}",
+        workflow_sha=base_sha,
+        workflow_request_id=workflow_request_id,
+        workflow_run_id=run_id,
+        workflow_run_branch=run.get("head_branch", ""),
+        actor_login=actor_login,
+        actor_id=actor_id,
+        workflow_actor=actor["login"],
+        workflow_actor_id=actor["id"],
+    )
     return True
 
 
@@ -129,7 +150,7 @@ def wait_for_workflow_run(repository: str, run_id: int, token: str) -> dict[str,
             return run
         if attempt < 29:
             time.sleep(2)
-    raise ValueError("owner-dispatched initialization run did not complete within 60 seconds")
+    raise ValueError("Gateway-dispatched initialization run did not complete within 60 seconds")
 
 
 def fetch_file_json(repository: str, path: str, ref: str, token: str) -> dict[str, Any]:
@@ -209,6 +230,9 @@ def main() -> int:
             if author != BOT_LOGIN or not marker:
                 raise ValueError("trusted actor changes require a repository OWNER-authored PR")
             run_id = int(marker.group(1))
+            gateway_repository = head_manifest.get("gateway", {}).get("repository")
+            if not isinstance(gateway_repository, str):
+                raise ValueError("updated manifest does not identify its Gateway repository")
             repository_data = api_get(f"repos/{repository}", token)
             run = wait_for_workflow_run(repository, run_id, token)
             bot_authorized = validate_bot_initialization(
@@ -219,6 +243,7 @@ def main() -> int:
                 owner=repository_data.get("owner", {}),
                 base_ref=base.get("ref", ""),
                 base_sha=base_sha,
+                gateway_repository=gateway_repository,
             )
 
         changed_actor_policy = validate_actor_transition(
