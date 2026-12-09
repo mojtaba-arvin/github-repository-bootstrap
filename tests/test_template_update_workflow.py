@@ -35,7 +35,7 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", workflow)
         self.assertRegex(workflow, r"(?m)^      gateway_request_id:$")
         self.assertRegex(workflow, r"(?m)^      source_sha:$")
-        self.assertIn("request_id_input: \"gateway_request_id\"", (ROOT / "skills/github-operation-routing/SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("request_id_input: \"gateway_request_id\"", (ROOT / ".agents/skills/github-operation-routing/SKILL.md").read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("gateway-request:v1", readme)
         self.assertIn('"schema_version": 1', readme)
@@ -43,7 +43,7 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
         self.assertIn('"request_id_input": "gateway_request_id"', readme)
         self.assertIn("Existing-consumer upgrade", readme)
         self.assertIn("does not need to be cloned", readme)
-        routing = (ROOT / "skills/github-operation-routing/SKILL.md").read_text(encoding="utf-8")
+        routing = (ROOT / ".agents/skills/github-operation-routing/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("workflow is absent because the consumer predates this feature", routing)
         self.assertIn("After the workflow is present on the target default branch, use Gateway", routing)
 
