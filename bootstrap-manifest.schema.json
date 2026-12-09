@@ -140,7 +140,7 @@
             "version": {"type": "integer", "const": 1},
             "migration_id": {
               "type": "string",
-              "enum": ["legacy-agent-policy-v1", "legacy-agent-workflow-v1", "gateway-capabilities-v1", "gateway-capabilities-v2"]
+              "enum": ["legacy-agent-policy-v1", "legacy-agent-workflow-v1", "generic-three-way-merge-v1", "gateway-capabilities-v1", "gateway-capabilities-v2"]
             },
             "base_source_path": {"type": "string", "minLength": 1},
             "base_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
