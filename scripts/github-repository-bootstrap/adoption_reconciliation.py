@@ -185,7 +185,7 @@ def _reconcile_legacy_policy(base: bytes, source: bytes, destination: bytes) -> 
 
 def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: bytes, expected_base_sha256: str) -> dict[str, Any]:
     """Append only the pinned Gateway routing section to a customized capability document."""
-    if content_sha256(base) != expected_base_sha256 or source != base:
+    if content_sha256(base) != expected_base_sha256 or content_sha256(source) != GATEWAY_CAPABILITIES_BASE_SHA256:
         return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "reason": "GATEWAY_CAPABILITIES_BASE_NOT_PINNED"}
     try:
         source_text = source.decode("utf-8")
