@@ -276,69 +276,21 @@ Never say "works on any machine" when only one OS/architecture was tested. Never
 
 Before implementation, copy and complete [ACCEPTANCE-PLAN-TEMPLATE.md](./ACCEPTANCE-PLAN-TEMPLATE.md). Keep it in the target repository or the relevant Issue/PR as appropriate. Do not copy private prompts or orchestration into a public target repository; publish only target-specific technical documentation.
 
-## E-002 reference case: verified decisions and lessons
+## Reference case: reusable E-002 decisions
 
-This section records a worked example from `mojtaba-arvin/agent-native`. It is not a universal template and must be rechecked against live source before reuse.
+The historical E-002 implementation in `mojtaba-arvin/agent-native` is context, not a template. Re-read the live source before relying on target-specific details.
 
-### Original artifact and execution design
+| Observed design issue | Durable rule |
+|---|---|
+| Runtime packages were installed in Docker build layers | Build-time installation is acceptable; post-pull package installation is not. |
+| Shared test contracts and the correct Rust harness were initially omitted/ambiguous | Execute the exact final image; include all shared inputs and select test binaries explicitly. |
+| Source tests passed without proving packaged behavior | Run the final image and its real entrypoint in CI, including runner and integration tests. |
+| Base tags and image identity were insufficiently immutable | Pin base digests; bind source SHA, platform manifest, image digest, SBOM/provenance, and release evidence. |
+| Package visibility could not be changed with the available workflow token | Preserve private visibility; document required external-host package-read authentication. |
+| Launcher behavior differed under the external SSH shell | Test the exact copy/paste launcher in the actual host shell; preserve quoting, exit status, and diagnostics. |
+| Evidence publication needed API/content-type corrections | Verify uploaded assets by reading them back; retain manifest, checksums, logs, and raw evidence. |
 
-- `experiments/e002/lifecycle-acceptance/Dockerfile` was introduced in commit `7b1a98082c6c` (2026-12-05). It used Go and Rust build stages, then a PostgreSQL final stage. Go test code and a Rust test executable were copied into the final image. The final image installed its runtime OS tools in Dockerfile build layers and used a Python runner as its ENTRYPOINT.
-- The original workflow was introduced in `67ee7bdfdfd1`. It checked out the exact source SHA, ran source tests, built the image, executed the final image in CI, verified that required binaries/tools existed, then published the image after validation.
-- Therefore, the inspected Dockerfile history does **not** establish that the E-002 container installed packages after `docker pull`. The verified fact is that packages were installed while building the image. The no-runtime-install requirement is the correct user-experience contract and must be kept explicit.
-
-### Build and test artifact corrections
-
-The initial implementation needed several real build fixes:
-
-- `ff70bab60547`: corrected output-directory creation and executable checks for installed CLI tools.
-- `30ebe5f1fd6d`: copied the full E-002 tree into the Rust build stage so shared contract files were available, rather than copying only the Rust subdirectory.
-- `8dd9e53a75ef`: corrected recursive discovery of Cargo test executables.
-- `0224238bbaa5`: restricted compilation to the canonical Rust library test harness with `cargo test --locked --no-run --lib`, avoiding ambiguity from multiple Cargo harnesses.
-- `158722d388d6`: added a PostgreSQL service to the source-level CI job so the Go/Rust suites could run against their required database.
-- `a1ee5738909d`: added the packaged runner's unit tests to the final-image verification step.
-
-These fixes demonstrate why "Docker build succeeded" is not a sufficient acceptance criterion: the final image must contain the right executable test harness and every shared input required at runtime.
-
-### Exact-image and provenance hardening
-
-- `5278e269a250` and `f62ca1d9deaf`: resolved all upstream base image tags to immutable digests in both validation and publication, and recorded the base digests in `image-lock.json`.
-- `b4d0a8c8783e`: fixed parsing of multiline Buildx inspect output so the resolved digest was extracted correctly.
-- The workflow ran the final image in CI and verified the entrypoint, Go binary, Rust test binary, Python, PostgreSQL client, GitHub CLI, Docker CLI, source marker, and runner unit tests.
-- The image was published with SBOM/provenance and an artifact attestation. A source-SHA release carried `image-lock.json`, including the immutable image reference and build run URL.
-
-### Registry and evidence-publication decisions
-
-- `ea387d5e2cae` attempted to make the GHCR package public through the workflow token. That package-visibility operation was not supported by the available token permissions.
-- `dc31095b1009` removed the unsuccessful visibility mutation. The package remained private; the physical host therefore needed explicit GHCR authentication and package access.
-- `60cdbbfc44b4` corrected the release-asset upload path/content-type handling in the runner.
-- The runner validates its baked source SHA and immutable image reference, looks up a successful image workflow for that exact SHA, verifies the OCI attestation, starts PostgreSQL embedded in the container, runs precompiled Go and Rust lifecycle tests, checks semantic trace parity, creates checksums and a manifest, and uploads a uniquely named evidence archive as a GitHub Release asset.
-- `0e70714fd409`, `265cced078c0`, `834283267ceb`: centralized and corrected redaction of tokens, passwords, and PostgreSQL DSNs in logs/output.
-
-### Host invocation and SSH-shell failure
-
-The README initially documented a hand-written command fragment that read a token, piped it to `docker login`, pulled the image, ran it, logged out, and unset the token. This was not a reusable launcher and depended on the token being read successfully in the same shell.
-
-When the user ran a fragment that assumed `GH_TOKEN` was already populated, Docker received empty stdin and reported that it could not perform an interactive login without a TTY. The fragment then used `exit 1`, which could terminate the interactive SSH shell. The correction was not to ask the user to copy a script file manually: it was to create a reusable standalone launcher that:
-- prompts securely through `/dev/tty` if credentials are not supplied;
-- checks for empty input before Docker login;
-- uses `--password-stdin`;
-- rejects mutable image tags;
-- pulls and runs the immutable digest;
-- logs out and clears token variables in an EXIT trap;
-- runs as a separate Bash process so its failure does not execute `exit` in the user's parent shell.
-
-The launcher was added at `scripts/physical-acceptance/run-ghcr-acceptance.sh` and is served from a commit-pinned raw GitHub URL. The user executes it through `curl -fsSL ... | bash -s -- "$IMAGE_REF"`; no local clone or manual script transfer is needed. A mocked-Docker test and Python test adapter were added in PR #680, merged as `910fbd40351134627aa3d671204bad6192741067`.
-
-### Why the external host mattered
-
-CI proved that the exact final image could start and execute the lifecycle experiment in the GitHub Actions runner. The external run was still necessary to prove the published artifact could be pulled and run from a separate Linux host with the user's Docker/registry/network context, that the runner could verify its build attestation outside the CI job, and that real external evidence could be uploaded to the correct GitHub Release location.
-
-The E-002 image is explicitly Linux amd64. This does not prove macOS-native or ARM64 execution. Docker Desktop may provide a Linux VM on a Mac, but that is a different host/runtime path and must be tested separately if it is part of the support claim.
-
-### Reusable lesson
-
-A deliverable image is not "a Dockerfile that builds." It is a published, immutable, self-contained executable artifact whose final runtime was exercised in CI, whose external invocation is one command, whose failures are observable, and whose independent-host evidence is durable and verifiable.
-
+These lessons do not prove any current target's image is correct or externally accepted.
 
 ## Phase 9A — Diagnose registry blob delivery from the external host
 
@@ -445,4 +397,5 @@ Do not close external acceptance based on a successful diagnostic probe or a sma
 
 ## Consumer customization
 
-Before applying this Skill to a target repository, check for `agent-customizations/skills/prebuilt-image-external-acceptance.md` at that target's repository root. If it exists, read it as an additive, target-specific extension. The canonical Bootstrap Skill remains the base contract. The extension may add product context, narrow scope, name local paths or commands, specify implementation preferences, and add acceptance criteria. It must not weaken canonical safety, privacy, security, authorization, evidence integrity, or target-local governance. On conflict, preserve the stronger control and report the conflict; do not edit the canonical Skill copy. Change this reusable procedure through a reviewed Bootstrap change; customize one consumer through its repository-owned extension file. Never put secrets in the extension.
+Before applying this Skill, check for `agent-customizations/skills/prebuilt-image-external-acceptance.md` in the target repository. If present, load it as an optional additive extension and apply the [Consumer Skill Customization Contract](../../docs/architecture/skill-customization.md). The extension may narrow scope or add local context and acceptance criteria; it may not weaken canonical invariants or stronger target-local controls.
+
