@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
-import hashlib
+from hash_validation import verified_sha256
 import json
 from pathlib import Path
 from typing import Any
@@ -39,7 +39,7 @@ from template_update import (
 
 
 def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+    return verified_sha256(data)
 
 
 def source_bundle(source_repository: str, source_commit: str, source_root: Path, profile: str):
