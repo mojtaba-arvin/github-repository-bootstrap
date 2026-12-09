@@ -42,8 +42,11 @@ def valid_relative_path(value: str) -> bool:
     )
 
 
-def sha256(data: bytes) -> str:
-    return verified_sha256(data)
+def sha256(data: bytes, path: str | None = None) -> str:
+    try:
+        return verified_sha256(data)
+    except HashValidationError as exc:
+        raise HashValidationError(str(exc), path=path) from exc
 
 
 def route_existing_manifest(manifest: dict[str, Any] | None) -> str:
@@ -184,7 +187,7 @@ def plan_adoption(
             source_verification.append({
                 "path": path, "source_path": source_path, "status": "BLOCKED",
                 "code": "SOURCE_MODE_UNSAFE", "mode": mode,
-                "expected_sha256": expected_digest, "actual_sha256": sha256(content),
+                "expected_sha256": expected_digest, "actual_sha256": sha256(content, path),
             })
             conflicts.append({
                 "path": path, "reason": "SOURCE_MODE_UNSAFE",
@@ -218,7 +221,7 @@ def plan_adoption(
             destination_verification.append({
                 "path": path, "status": "BLOCKED", "code": "DESTINATION_NOT_REGULAR_FILE",
                 "expected_sha256": source_digest,
-                "actual_sha256": sha256(existing) if isinstance(existing, bytes) else None,
+                "actual_sha256": sha256(existing, path) if isinstance(existing, bytes) else None,
                 "mode": existing_mode,
             })
             conflicts.append({"path": path, "reason": "DESTINATION_NOT_REGULAR_FILE", "source_sha256": source_digest, "destination_sha256": None})
@@ -446,7 +449,7 @@ def inspect_adoption(
         try:
             agents_existing = decode_blob(repository, agents_entry, target_cache)
             agents_plan = plan_agents_guidance(agents_existing)
-            agents_plan["before_sha256"] = sha256(agents_existing)
+            agents_plan["before_sha256"] = sha256(agents_existing, "AGENTS.md")
         except ValueError:
             agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_READABLE"}
 
@@ -473,7 +476,7 @@ def inspect_adoption(
         "action": agents_plan["action"],
         "path": "AGENTS.md",
         "before_sha256": agents_plan.get("before_sha256"),
-        "expected_sha256": sha256(agents_plan["content"]),
+        "expected_sha256": sha256(agents_plan["content"], "AGENTS.md"),
     } if agents_plan["status"] == "READY" else {"action": "conflict", "path": "AGENTS.md"}
     plan.update({
         "adoption_profile": profile,
@@ -538,7 +541,7 @@ def main() -> int:
             "ALREADY_CURRENT", "PULL_REQUEST_CREATED", "EXISTING_PR",
         ) else 0
     except HashValidationError as exc:
-        print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc), "no_writes": True, "operations": [], "conflicts": []}, sort_keys=True))
+        print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc), "validation_error": {"path": exc.path, "message": str(exc)}, "file_decisions": ([{"path": exc.path, "status": "VALIDATION_ERROR"}] if exc.path else []), "no_writes": True, "operations": [], "conflicts": []}, sort_keys=True))
         return 4
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"BOOTSTRAP_ADOPTION_ERROR: {exc}", file=sys.stderr)
