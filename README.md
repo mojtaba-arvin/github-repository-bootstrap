@@ -31,7 +31,7 @@ See [the accepted template maintenance architecture](docs/architecture/template-
 
 The Gateway initialization path uses correlated Issues from the same trusted human. Gateway verifies effective repository `admin` permission and injects actor identity and source Issue context into the destination workflow; the caller cannot spoof those values. The destination verifies both Gateway results, freshness, exact target run/SHA, Gateway App identity, and workflow dispatcher identity before creating the initialization PR.
 
-The numeric IDs in `.github/agent-policy.json` authorize Task-v1 execution only. They do not restrict ordinary repository collaboration, agent-assisted development through normal PRs, or PR merging; those remain governed by GitHub permissions and rulesets. Additional actors are changed through a reviewed PR that updates policy and manifest allowlists together.
+The numeric GitHub user ID entries in `.github/agent-policy.json` authorize Task-v1 execution only. They do not restrict ordinary repository collaboration, agent-assisted development through normal PRs, or PR merging; those remain governed by GitHub permissions and rulesets. Additional actors are changed through a reviewed PR that updates policy and manifest allowlists together.
 
 ### Emergency local fallback
 
@@ -72,7 +72,7 @@ Configure these independently in each destination. Never place credentials or ow
 ## Personal-first; Organization capabilities are optional
 
 - **Personal account:** the baseline, governance, bootstrap scripts, and target-local Task-v1 workflow support Personal-owned repositories.
-- **Organization account:** the same baseline works in an Organization. Gateway verifies the initiating human's effective `admin` role, including inherited grants, before dispatching initialization.
+- **Organization account:** the same baseline works in an Organization. The standard Gateway path supports both Personal and Organization-owned destinations. Gateway verifies the initiating human's effective `admin` role, including inherited grants, before dispatching initialization.
 - **No Organization dependency:** Bootstrap neither requires an Organization nor uses Organization Projects. Organization Projects v2 is a separate, optional Gateway capability; it is not installed or configured by this template.
 - **Gateway orchestration:** Gateway authenticates the requester and dispatches initialization. The initializer runs on the destination repository's own Actions Runner.
 - **No ownership coupling:** template owner, Gateway operator, and destination owner are independent.
