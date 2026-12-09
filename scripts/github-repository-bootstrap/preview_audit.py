@@ -8,7 +8,6 @@ from typing import Any
 from adoption_contract import canonical_json_bytes
 from hash_validation import HASH_VALIDATION_VERSION, verification_metadata, verified_sha256
 
-PREVIEW_AUDIT_VERSION = "1.0.0"
 TOOL_FILES = ("adoption.py", "adoption_apply.py", "adoption_contract.py", "hash_validation.py", "preview_audit.py")
 
 
@@ -89,8 +88,14 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
         name: verified_sha256((source_root / name).read_bytes())
         for name in TOOL_FILES
     }
+    repository_root = source_root.parents[1]
+    version_file = repository_root / "VERSION"
+    tool_version = version_file.read_text(encoding="utf-8").strip()
+    if not tool_version:
+        raise ValueError("Bootstrap VERSION file is empty")
+    tool_file_digests["VERSION"] = verified_sha256(version_file.read_bytes())
     tool_sha = verified_sha256(canonical_json_bytes(tool_file_digests))
-    tool_identity = {"name": "github-repository-bootstrap", "version": PREVIEW_AUDIT_VERSION, "sha256": tool_sha}
+    tool_identity = {"name": "github-repository-bootstrap", "version": tool_version, "sha256": tool_sha}
     report_fields = {key: value for key, value in plan.items() if key not in ("plan_id", "preview_report")}
     plan_id = verified_sha256(canonical_json_bytes({"plan": report_fields, "tool": tool_identity, "verifier": verifier}))
     counts = {
