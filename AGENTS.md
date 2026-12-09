@@ -1,5 +1,12 @@
 # Agent guidance
 
+## Public Agent Skill ownership
+
+- The canonical public, reusable Skills are indexed in `skills/README.md` and maintained in this repository.
+- Keep shared Skill source files and their manifest digests synchronized in the same reviewed change.
+- Do not add private prompts, private orchestration, or consumer-specific implementation details to these public Skills.
+- Preserve target-local governance and stronger controls when documenting portable guidance.
+
 ## Repository contribution contract
 
 - Read `docs/branch-naming-policy.md`, `docs/commit-message-policy.md`, and `docs/repository-governance.md` before creating branches, commits, or pull requests.

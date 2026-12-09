@@ -59,6 +59,12 @@ It uses Git, Python 3, and the standard library only. It does not install third-
 
 A generated repository is a starting point, not a claim that its settings, CI, or application are already operational.
 
+## Shared public Agent Skills
+
+This repository also maintains the canonical public Agent Skills for reusable GitHub operation routing, engineering standards, and engineering evidence. See the [public Skill catalog](skills/README.md). These files are versioned, digest-checked Bootstrap-managed paths and are eligible for the same explicit, reviewed shared-update process as the rest of the managed baseline.
+
+The Skills define portable contracts; target repositories retain their own governance and stronger controls. Gateway-specific privileged-operation procedures remain owned by the [GitHub Agent Gateway](https://github.com/mojtaba-arvin/github-agent-gateway).
+
 ## What GitHub does not copy
 
 GitHub template creation copies repository contents, not operational state. It does not copy:
