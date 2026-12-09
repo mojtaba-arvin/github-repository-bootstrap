@@ -12,11 +12,13 @@ from validate_component_compatibility import (  # noqa: E402
     COMPONENTS,
     is_compatible,
     validate_commit_ref,
+    validate_manifest_compatibility,
     validate_matrix,
 )
 
 MATRIX = json.loads((ROOT / "component-compatibility.json").read_text(encoding="utf-8"))
 SCHEMA = json.loads((ROOT / "component-compatibility.schema.json").read_text(encoding="utf-8"))
+MANIFEST = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
 
 
 class ComponentCompatibilityTests(unittest.TestCase):
@@ -38,10 +40,29 @@ class ComponentCompatibilityTests(unittest.TestCase):
         expected = MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"]
         self.assertEqual(digest, expected)
 
-    def test_unknown_manifest_schema_and_task_contract_are_rejected(self):
+    def test_manifest_v2_is_supported_and_legacy_v1_is_not_a_current_combination(self):
         combo = dict(MATRIX["supported_combinations"][0])
-        combo["manifest_schema"] = 2
+        self.assertEqual(combo["manifest_schema"], 2)
+        self.assertTrue(is_compatible(combo, MATRIX["components"]))
+        combo["manifest_schema"] = 1
         self.assertFalse(is_compatible(combo, MATRIX["components"]))
+
+    def test_current_manifest_and_component_pins_match_matrix(self):
+        self.assertEqual(validate_manifest_compatibility(MANIFEST, MATRIX), [])
+
+    def test_manifest_schema_matrix_disagreement_is_rejected(self):
+        manifest = json.loads(json.dumps(MANIFEST))
+        manifest["schema_version"] = 1
+        errors = validate_manifest_compatibility(manifest, MATRIX)
+        self.assertTrue(any("schema_version" in error for error in errors))
+
+    def test_manifest_component_pin_disagreement_is_rejected(self):
+        manifest = json.loads(json.dumps(MANIFEST))
+        manifest["desired_state"]["components"]["github-agent-gateway"]["commit"] = "0" * 40
+        errors = validate_manifest_compatibility(manifest, MATRIX)
+        self.assertTrue(any("commit disagrees" in error for error in errors))
+
+    def test_unknown_task_contract_is_rejected(self):
         combo = dict(MATRIX["supported_combinations"][0])
         combo["task_contract"] = "task-v2"
         self.assertFalse(is_compatible(combo, MATRIX["components"]))

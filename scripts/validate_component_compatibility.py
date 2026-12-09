@@ -12,6 +12,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 MATRIX_PATH = ROOT / "component-compatibility.json"
 SCHEMA_PATH = ROOT / "component-compatibility.schema.json"
+MANIFEST_PATH = ROOT / "bootstrap-manifest.json"
 COMPONENTS = ("github-repository-bootstrap", "github-agent-gateway")
 SEMVER_RE = re.compile(
     r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
@@ -131,14 +132,39 @@ def validate_matrix(matrix: dict[str, Any], schema: dict[str, Any]) -> list[str]
     return errors
 
 
+def validate_manifest_compatibility(manifest: dict[str, Any], matrix: dict[str, Any]) -> list[str]:
+    """Ensure the checked-in manifest uses contracts declared by the matrix."""
+    errors: list[str] = []
+    schema_version = manifest.get("schema_version")
+    bootstrap = matrix["components"]["github-repository-bootstrap"]
+    if schema_version not in bootstrap.get("contracts", {}).get("manifest_schemas", []):
+        errors.append(
+            f"manifest schema_version {schema_version!r} is not declared by the Bootstrap compatibility contract"
+        )
+    desired = manifest.get("desired_state", {}).get("components", {})
+    for name in COMPONENTS:
+        declared = matrix["components"][name]
+        actual = desired.get(name)
+        if not isinstance(actual, dict):
+            errors.append(f"manifest desired_state.components.{name} is missing")
+            continue
+        if actual.get("version") != declared.get("version"):
+            errors.append(f"manifest component {name} version disagrees with compatibility matrix")
+        if actual.get("commit") != declared.get("commit"):
+            errors.append(f"manifest component {name} commit disagrees with compatibility matrix")
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--matrix", type=Path, default=MATRIX_PATH)
     parser.add_argument("--schema", type=Path, default=SCHEMA_PATH)
+    parser.add_argument("--manifest", type=Path, default=MANIFEST_PATH)
     args = parser.parse_args()
     try:
         matrix = json.loads(args.matrix.read_text(encoding="utf-8"))
         schema = json.loads(args.schema.read_text(encoding="utf-8"))
+        manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         print(f"COMPATIBILITY_INVALID: {type(exc).__name__}", file=sys.stderr)
         return 2
@@ -146,6 +172,7 @@ def main() -> int:
         print("COMPATIBILITY_INVALID: unsupported or missing JSON Schema draft", file=sys.stderr)
         return 2
     errors = validate_matrix(matrix, schema)
+    errors.extend(validate_manifest_compatibility(manifest, matrix))
     if errors:
         for error in errors:
             print(f"COMPATIBILITY_INVALID: {error}", file=sys.stderr)
