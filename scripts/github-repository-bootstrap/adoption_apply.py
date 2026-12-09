@@ -550,16 +550,30 @@ def create_adoption_pr(
     if verified_pr.get("headRefOid") != head_sha or verified_pr.get("baseRefName") != target_default:
         raise ValueError("adoption pull request head or base changed before verification")
     _verified_tree_sha, verified_tree = tree_map(repository, head_sha, set(changed_paths))
-    for path, expected in expected_files.items():
-        entry = verified_tree.get(path)
-        if entry is None:
-            raise ValueError(f"adoption PR read-back is missing {path}")
-        readback = decode_blob(repository, entry, {})
-        expected_mode = next(item["mode"] for item in files_to_write if item["path"] == path)
-        if entry.get("type") != "blob" or entry.get("mode") != expected_mode:
-            raise ValueError(f"adoption PR read-back mode mismatch for {path}")
-        if sha256(readback) != sha256(expected):
-            raise ValueError(f"adoption PR read-back digest mismatch for {path}")
+    try:
+        for path, expected in expected_files.items():
+            entry = verified_tree.get(path)
+            if entry is None:
+                raise ValueError(f"adoption PR read-back is missing {path}")
+            readback = decode_blob(repository, entry, {})
+            expected_mode = next(item["mode"] for item in files_to_write if item["path"] == path)
+            if entry.get("type") != "blob" or entry.get("mode") != expected_mode:
+                raise ValueError(f"adoption PR read-back mode mismatch for {path}")
+            if sha256(readback) != sha256(expected):
+                raise ValueError(f"adoption PR read-back digest mismatch for {path}")
+    except HashValidationError as exc:
+        return {
+            "status": "PARTIAL",
+            "repository": repository,
+            "issue_number": issue_number,
+            "pull_request_number": number,
+            "pull_request_url": verified_pr.get("url"),
+            "head_sha": head_sha,
+            "destination_base_sha": target_base_sha,
+            "reason": "POST_WRITE_HASH_VALIDATION_ERROR",
+            "message": f"PR was created but read-back hash validation could not complete: {exc}",
+            "no_writes": False,
+        }
 
     return {
         "status": "PULL_REQUEST_CREATED",
