@@ -1,0 +1,122 @@
+# Existing Repository Adoption Architecture
+
+- **Status:** Accepted architecture; implementation tracked by [#149](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/149).
+- **Decision date:** 2026-12-09
+- **Related work:** [#151](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/151), [#152](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/152), [#153](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/153), [#154](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/154)
+
+## Context
+
+The existing Bootstrap lifecycle supports two capabilities: creating a new repository from the GitHub template and updating explicitly Bootstrap-managed paths in a destination that already has a valid schema-v2 manifest and the consumer update workflow. A repository created years ago, or built independently, has no safe first-adoption path. It cannot use the existing updater because that updater correctly requires a destination manifest and known ownership baseline.
+
+The product need is to add Bootstrap capabilities to such repositories without recreating them, replacing their architecture, overwriting local conventions, or introducing a second long-term synchronization mechanism.
+
+## Decision
+
+Add a first-class **Adopt existing repository** operation. Adoption is a one-time enrollment and ownership-establishment process. After its PR is merged, all ongoing shared-file updates use the existing manifest-v2, immutable-source, PR-oriented template updater.
+
+Adoption and synchronization are distinct operations with explicit routing:
+
+1. No Bootstrap manifest: inventory and plan adoption.
+2. Valid current manifest: use the existing template-update path; do not re-adopt.
+3. Supported older Bootstrap manifest/snapshot: run an explicit registered migration, validate, then use the existing updater.
+4. Unknown/future schema, incompatible component combination, or ambiguous ownership: fail closed with diagnostics.
+
+## Operating model
+
+### Inputs and immutable observation
+
+- Resolve the destination repository identity, default branch, and one immutable destination base commit SHA.
+- Require one full lowercase 40-character Bootstrap source commit SHA. Verify it belongs to the Bootstrap repository and is reachable from its default branch before reading source artifacts.
+- Read source content only from that pinned source commit and destination content only from the resolved destination SHA.
+- Inspect a bounded, documented set of relevant repository paths and metadata. Do not copy or enumerate application data, secrets, repository settings, or unrelated project content.
+- Produce a deterministic machine-readable plan and readable summary. Preview is read-only and is the default operation.
+
+### Ownership and conflict rules
+
+Every path proposed by adoption receives an explicit destination ownership classification.
+
+| Observed destination state | Adoption disposition |
+|---|---|
+| Source path absent in destination | Eligible additive creation as bootstrap-managed |
+| Existing bytes and file mode exactly match pinned source | Eligible adoption into bootstrap-managed ownership |
+| Existing destination file is project-specific or has different bytes | Preserve as repository-owned; do not replace |
+| Existing owner-operated configuration or settings | owner-managed; never modify through file adoption |
+| Existing path collides with a required Bootstrap artifact and cannot be safely extended | Blocking conflict with explicit resolution choices |
+| Existing valid manifest | Route to sync/migration, not adoption |
+
+A file is never considered Bootstrap-owned merely because its path matches a template path. Adoption must not silently take ownership of customized content. A local change to an already-managed file is a conflict, consistent with the existing updater.
+
+Existing AGENTS.md is repository-owned. Where it is valid UTF-8 and can be safely extended, the adoption PR may append one deterministic, clearly delimited discovery block that points to the Bootstrap Skill catalog. The original content is preserved byte-for-byte; an existing or altered marker, unsafe encoding, or ambiguous structure is a conflict. The file remains repository-owned after adoption and is never updated by the Bootstrap updater. If a safe additive extension cannot be produced, the plan reports the manual integration step instead of overwriting the file.
+
+### Manifest seeding
+
+Generate a schema-v2 manifest from the pinned Bootstrap contract plus observed destination state; never copy the source repository's manifest verbatim. The generated manifest must:
+
+- Set repository identity and default branch to the destination.
+- Record the exact Bootstrap source repository and commit used for adoption.
+- Include only files actually proposed as Bootstrap-managed and record their SHA-256 digests and source paths.
+- Mark destination-specific files as repository-owned and external settings/configuration as owner-managed only where their ownership is known.
+- Initialize observed/applied state from the exact destination base and adoption plan; do not carry over source repository verification runs, trusted actor IDs, owner identity, or target-specific operational claims.
+- Leave optional Gateway integration disabled/unconfigured unless a separate, explicitly authorized destination setup has supplied the required locator and trust configuration. Adoption does not install credentials or grant App access.
+- Validate against the current manifest schema and component compatibility matrix before any write.
+
+Unknown ownership is not guessed. If a valid manifest cannot be produced without inventing target-specific values, adoption stops and reports the missing owner decision.
+
+### Apply and review
+
+Applying a ready plan creates one issue-linked destination branch and pull request. The operation must:
+
+1. Re-read the destination default branch and verify it still equals the planned base SHA.
+2. Create the tracking Issue and deterministic branch only after the complete plan passes validation.
+3. Create one Git tree/commit containing the adoption snapshot, including the generated manifest and consumer update workflow.
+4. Create the branch ref without force and open a PR against the observed default branch.
+5. Read back the exact PR head, parent/base, manifest, and every changed file digest before reporting success.
+6. On retry, reuse an Issue/branch/PR only when the exact plan, parent SHA, source SHA, and contents match. Never overwrite a divergent partial branch.
+
+No default-branch writes, force pushes, ruleset bypass, automatic merge, permission changes, secret changes, branch-protection changes, or weakening of destination checks are allowed.
+
+### Bootstrap-to-sync handoff
+
+The adoption PR installs the consumer-side template-update workflow and the managed artifact set needed by the existing updater. After the destination merges that PR, its owner or authorized agent can invoke the existing update workflow with a new pinned Bootstrap SHA. The adoption engine is not used for later updates and does not become a second source of truth.
+
+Because a legacy destination does not yet contain the consumer update workflow, it cannot dispatch that workflow before adoption. The initial adoption operation therefore uses an authenticated local maintainer path from a Bootstrap checkout and the existing GitHub CLI/API authorization model. It does not require a clone of the destination. After adoption is merged, the existing optional Gateway dispatch route can be used if the destination has configured the Gateway and its required permissions. Gateway remains optional and no new Gateway protocol is required.
+
+### Migration
+
+Manifest migration remains the responsibility of the existing ordered schema migration registry and compatibility contract. Adoption must not create an alternate schema versioning system. Partial Bootstrap snapshots that cannot be mapped unambiguously to the current ownership model require an explicit migration or fail closed; unknown future schemas are never downgraded.
+
+## Security and independence
+
+- Use the authenticated maintainer's GitHub CLI identity and least privilege: destination Contents:write, Issues:write, and Pull requests:write for apply; read-only permissions for preview.
+- No destination PAT, Gateway secret, credential, or privileged identity is copied into repository content.
+- Do not modify GitHub settings that are outside repository contents, including Actions permissions, secrets, variables, environments, App installations, collaborators, rulesets, and branch protection.
+- Preserve stronger target-local governance and let the destination's own required checks and maintainers decide whether to merge.
+- The destination remains independently buildable and operable if Bootstrap and Gateway are unavailable.
+
+## Implementation boundaries
+
+- Python standard library and the existing GitHub CLI/API patterns; no new mandatory dependency or hosted service.
+- Reuse the current manifest schema, compatibility matrix, source pinning, Git tree/commit/ref mechanics, issue-linked PR rules, and exact-head verification where possible.
+- Keep adoption inventory bounded and explicit. Do not introduce a fleet inventory, background drift polling, central database, or dashboard.
+- A deterministic preview is a first-class operation and must be safe to run repeatedly.
+
+## Verification
+
+Conformance covers a minimal legacy repository, a customized repository with stronger governance, partial Bootstrap overlap, an already-adopted repository, and an ambiguous/conflicting repository. Tests prove deterministic planning, ownership preservation, manifest validity, idempotency, stale-head rejection, retry safety, and the handoff to the existing updater.
+
+Fixtures and mocked GitHub responses do not prove live adoption. A live adoption claim requires an explicitly authorized destination, a reviewed PR, exact-head verification, and destination read-back.
+
+## Consequences
+
+Existing repositories can gain shared Bootstrap capabilities without being recreated. The cost is an explicit one-time adoption PR and manual resolution of genuine collisions. This is intentional: preserving destination ownership and governance is more important than forcing uniformity.
+
+## Explicit non-goals
+
+- Fleet management, continuous monitoring, automatic rollout, hosted control plane, dashboard, or database.
+- Automatic rewriting of existing project files or repository settings.
+- Generic reset-to-template, destructive conflict resolution, or automatic ownership transfer.
+- Making Gateway mandatory or adding a new Gateway protocol.
+
+## Supersession
+
+This decision extends [the template maintenance architecture](template-maintenance.md); it does not supersede it. The existing updater remains canonical for every post-adoption update.
