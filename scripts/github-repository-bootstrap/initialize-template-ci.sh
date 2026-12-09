@@ -38,6 +38,13 @@ if [[ "$check_result" != "CHANGES_REQUIRED" ]]; then
   exit 1
 fi
 
+existing_initialization_pr="$(gh pr list --state open --json url,body --limit 100 --jq '.[] | select((.body // "") | contains("<!-- bootstrap-initialization-run-id:")) | .url' | head -n 1)"
+if [[ -n "$existing_initialization_pr" ]]; then
+  echo "An initialization PR is already open: $existing_initialization_pr"
+  echo "pr_url=$existing_initialization_pr" >> "$GITHUB_OUTPUT"
+  exit 0
+fi
+
 issue_number="$(gh issue list --state open --json number,body --limit 100 \
   --jq '.[] | select((.body // "") | contains("<!-- bootstrap-template-initialization -->")) | .number' | head -n 1)"
 if [[ -z "$issue_number" ]]; then
