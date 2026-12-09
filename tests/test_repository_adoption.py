@@ -91,7 +91,7 @@ class AdoptionPlanTests(unittest.TestCase):
         )
         self.assertEqual(result["preserved_destination_paths"], ["README.md", "src/main.py"])
 
-    def test_source_digest_mismatch_blocks_plan(self):
+    def test_directory_collision_is_not_treated_as_a_missing_file(self):\n        result = self.plan(\n            destination_files={self.path: b""},\n            destination_modes={self.path: "040000"},\n        )\n        self.assertEqual(result["status"], "BLOCKED")\n        self.assertEqual(result["conflicts"][0]["reason"], "DESTINATION_NOT_REGULAR_FILE")\n\n    def test_source_digest_mismatch_blocks_plan(self):
         result = self.plan(source_files={self.path: b"unexpected source bytes"})
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["conflicts"][0]["reason"], "SOURCE_DIGEST_MISMATCH")
