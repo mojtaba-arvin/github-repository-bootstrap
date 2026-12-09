@@ -80,3 +80,10 @@ GH-005 branch deletion is registered as `rest.refs.delete` and requires Contents
 - **Result:** require top-level `status: ok` and `data.qualification.status: GATEWAY_INSTANCE_QUALIFIED`; compare the returned Gateway ID/SHA/Skill version, App ID, target ID, installation ID, and explicit permission map. Every failure or mismatch stops the parent flow.
 - **Safety:** GET-only; no target Issue, ref, commit, PR, workflow run, settings, or merge is created. A public Gateway qualifies public targets only; private/internal/unknown targets require an explicitly configured private Gateway and never fall back to a public Inbox.
 - **Boundary:** qualification is not authorization for a later mutation. The parent still applies its own policy and obtains explicit user intent for high-impact actions.
+
+
+## Environment lifecycle and Gateway lifecycle Skill (GH-019)
+
+- The minimum App permission map for the documented Environment lifecycle read path includes `Deployments: read` and `Contents: read`; request only the operation-specific minimum.
+- Read-back must compare the exact target Environment and workflow metadata, including `updated_at` and the canonical `config_sha256` digest where the operation contract defines it.
+- Use the **Canonical Gateway lifecycle Skill** for the supported Environment lifecycle procedure. Privileged operations that are not from the list of direct GitHub Connector actions must be routed through the registered Gateway capability, not approximated with direct connector calls or task-v1.
