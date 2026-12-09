@@ -69,6 +69,8 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["summary"]["create"], 1)
         self.assertEqual(result["operations"][0]["path"], self.path)
+        self.assertEqual(result["destination_verification"][0]["status"], "ABSENT")
+        self.assertEqual(result["destination_verification"][0]["expected_sha256"], digest(self.content))
         self.assertEqual(result["operations"][0]["sha256"], digest(self.content))
 
     def test_byte_identical_existing_file_is_adopted_without_rewrite(self):
@@ -79,6 +81,8 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["operations"], [])
         self.assertEqual(result["adopt_identical"][0]["path"], self.path)
+        self.assertEqual(result["destination_verification"][0]["status"], "VERIFIED_IDENTICAL")
+        self.assertEqual(result["destination_verification"][0]["actual_sha256"], digest(self.content))
 
     def test_different_existing_file_blocks_all_operations(self):
         result = self.plan(
