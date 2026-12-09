@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require owner-authored or owner-dispatched, synchronized Task-v1 actor allowlist changes."""
+"""Require owner-authored or Gateway-attested, synchronized Task-v1 actor allowlist changes."""
 from __future__ import annotations
 
 import base64
@@ -150,7 +150,7 @@ def wait_for_workflow_run(repository: str, run_id: int, token: str) -> dict[str,
             return run
         if attempt < 29:
             time.sleep(2)
-    raise ValueError("owner-dispatched initialization run did not complete within 60 seconds")
+    raise ValueError("Gateway-dispatched initialization run did not complete within 60 seconds")
 
 
 def fetch_file_json(repository: str, path: str, ref: str, token: str) -> dict[str, Any]:
