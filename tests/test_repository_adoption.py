@@ -96,9 +96,9 @@ class AdoptionPlanTests(unittest.TestCase):
         self.assertEqual(result["summary"]["reconciled"], 1)
 
     def test_verified_three_way_rule_merges_non_overlapping_destination_customization(self):
-        base = b"# Agent policy\\ntrusted_actor_ids: []\\ntasks: inspect\\n"
-        source = b"# Agent policy\\ntrusted_actor_ids: []\\ntasks: inspect,test\\n"
-        destination = b"# Agent policy\\ntrusted_actor_ids: [6056661]\\ntasks: inspect\\n"
+        base = b"# Agent policy\ntrusted_actor_ids: []\ntasks: inspect\n"
+        source = b"# Agent policy\ntrusted_actor_ids: []\ntasks: inspect,test\n"
+        destination = b"# Agent policy\ntrusted_actor_ids: [6056661]\ntasks: inspect\n"
         result = self.plan(
             destination_files={self.path: destination},
             destination_modes={self.path: "100644"},
