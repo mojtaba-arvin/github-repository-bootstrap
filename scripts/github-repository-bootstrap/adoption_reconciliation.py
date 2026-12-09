@@ -14,6 +14,7 @@ KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-policy-v1",
     "legacy-agent-workflow-v1",
     "gateway-capabilities-v1",
+    "gateway-capabilities-v2",
 })
 
 
@@ -104,8 +105,9 @@ def verify_destination_base(expected_sha: str, actual_sha: str) -> dict[str, Any
 
 
 
-GATEWAY_CAPABILITIES_BASE_COMMIT = "1e7789d9948655adafc62615d00926d4049377cb"
-GATEWAY_CAPABILITIES_BASE_SHA256 = "6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8"
+GATEWAY_CAPABILITIES_BASE_COMMIT = "1ec808f9ff1a3d5ab6ba7c7aa848b502148bdef6"
+GATEWAY_CAPABILITIES_BASE_SHA256 = "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
+GATEWAY_CAPABILITIES_MIGRATION_ID = "gateway-capabilities-v2"
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
 GATEWAY_ROUTING_END = "<!-- github-agent-gateway:required-operation-routing:end -->"
 KNOWN_LEGACY_GATEWAY_REFS = {
