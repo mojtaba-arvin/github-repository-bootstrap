@@ -31,6 +31,18 @@ class GatewayOperationRoutingContractTests(unittest.TestCase):
         self.assertIn("public Gateway", self.routing)
         self.assertIn("private", self.routing)
 
+    def test_documents_gh022_instance_qualification_for_bootstrap(self):
+        for required in (
+            "gateway.instance.qualify",
+            "GATEWAY_INSTANCE_QUALIFIED",
+            "gateway_repository_id",
+            "gateway_app_id",
+            "installation ID",
+            "required_permissions",
+            "GET requests only",
+        ):
+            self.assertIn(required, self.routing)
+
     def test_documents_exact_gh005_contract(self):
         for required in (
             "rest.refs.delete",

@@ -17,18 +17,43 @@ Follow these steps for each privileged operation. Do not invent a direct connect
 
 1. **Choose the path by operation.** Use the connected GitHub integration for ordinary Issue/PR collaboration and any supported routine operation. If the requested operation is not exposed by the active connector, or the user explicitly requires Gateway, use the central Gateway Issue Inbox. Do not route privileged operations through task-v1.
 2. **Resolve the configured Gateway locator.** Obtain the exact `GATEWAY_REPOSITORY=OWNER/REPOSITORY` from explicit operator/session configuration. Never guess, silently use the upstream author's repository, or substitute a remembered example. If no exact locator is available, stop before any Inbox write and ask for that one missing locator.
-3. **Verify privacy before submission.** Through the authenticated GitHub integration, fetch repository metadata for both the exact Gateway repository and exact target repository. Read their actual `visibility` fields. A public Gateway may receive a request only for a target positively verified as `public`. If either visibility is unknown, the target is private/internal/inaccessible, or the Gateway is not the configured instance, do not create an Issue, comment, preview, or dispatch. Use an authorized private Gateway for private targets; never send private target metadata to a public Inbox.
+3. **Verify privacy and qualify the exact instance before submission.** For Bootstrap adoption, use GH-022 `gateway.instance.qualify` with the exact operator config and target repository before invoking the child Skill. Require the returned Gateway ID/SHA/Skill version, App ID, target ID, installation ID, and explicit minimum permission map to match. A public Gateway may qualify only a target positively verified as `public`. If either visibility is unknown, the target is private/internal/inaccessible, or the Gateway is not the configured instance, stop. Use an explicitly configured private Gateway for private targets; never send private target metadata to a public Inbox.
 4. **Verify eligibility and capability.** Confirm that the exact target is included in this Gateway App installation and that the operation-specific App permissions are granted. Read the live capability summary and `gateway/api_contract.py` from the configured Gateway's current default branch. Confirm the exact operation name and parameters. The catalog describes upstream implementation; it does not prove that this fork's App permissions or installation are configured.
 5. **Submit exactly one request Issue.** The authenticated GitHub actor must be in the Gateway fork's `.github/control-plane-policy.json` `trusted_actor_ids`. Create one Issue in the configured Gateway repository:
    - Title: `[Gateway Request] <operation> — <OWNER/REPOSITORY>`
    - Body: the literal marker `gateway-request:v1` on the first line, followed by raw JSON (not a fenced code block).
    - Required JSON keys only: `schema_version`, `request_id`, `operation`, `target`, `params`.
-   - Use a new unique 8–128 character `request_id`; never add `requested_by`, actor identity, URL, host, token, App ID, private key, or credentials.
+   - Use a new unique 8–128 character `request_id`; never add `requested_by`, actor identity, URL, host, token, private key, or credentials. A numeric App ID is allowed only as non-secret identity metadata inside GH-022 `params.instance_config`.
 6. **Read the asynchronous result.** Read the Issue and its comments from the configured Gateway repository. Match both `gateway-preview:v1` and `gateway-result:v1` to the exact `request_id`. Issue creation, preview, and Apply dispatch are not operation success. If no terminal result is available yet, leave the request pending and continue checking the same Issue; do not create a duplicate request.
 7. **Verify target state.** Require a terminal `status: ok` and inspect the returned operation, target, request ID, and verification data. Independently read the target resource after a mutation when the connector exposes the read. For workflow dispatch, correlate the exact target run and verify its terminal conclusion. If Apply fails after a write may have reached GitHub, inspect target state before retrying.
 8. **Close the audit loop.** Keep the Gateway Issue as the audit record. After reviewing and verifying the result, the original requester may comment exactly `/gateway ack`; this is optional and is not a deletion command.
 
 If the active GitHub integration cannot create/read Issues in the configured Gateway repository, the Inbox transport is unavailable in this session. Report that exact limitation; do not claim the Gateway was invoked, and do not silently substitute a direct API/CLI mutation.
+
+## GH-022 — Gateway instance qualification
+
+Use `gateway.instance.qualify` before Bootstrap consumes Gateway-owned files or performs a later operation. It is a read-only identity/installation check, not an adoption operation.
+
+The request target must be the exact destination repository. Its params must contain the complete, non-secret operator instance config and an explicit minimum permission map:
+
+```json
+{
+  "instance_config": {
+    "schema_version": 1,
+    "gateway_repository": "OWNER/GATEWAY",
+    "gateway_repository_id": 123456,
+    "gateway_app_id": 123456,
+    "gateway_ref": "FULL_40_CHARACTER_COMMIT_SHA",
+    "gateway_visibility": "public",
+    "gateway_skill_version": "0.1.0-dev.9"
+  },
+  "required_permissions": {
+    "contents": "read"
+  }
+}
+```
+
+Validate this object against the Gateway's `schemas/gateway-instance-config-v1.schema.json`. Do not include an installation ID, token, private key, JWT, or any other credential. The protected Gateway workflow supplies the App ID and installation ID from its token-mint step; the exact-target installation token verifies the repository scope. Require top-level `status: ok` and `data.qualification.status: GATEWAY_INSTANCE_QUALIFIED`, then compare the returned identities and permission map. Every failure, mismatch, or non-terminal result blocks the Bootstrap Preview. GH-022 performs GET requests only and does not create target refs, commits, PRs, or settings.
 
 ## GH-005 — guarded branch/ref deletion
 
