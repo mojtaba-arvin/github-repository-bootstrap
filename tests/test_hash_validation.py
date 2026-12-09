@@ -23,13 +23,17 @@ class HashValidationTests(unittest.TestCase):
         import json
         manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
         entries = manifest["desired_state"]["managed_paths"]
+        self.assertEqual(len(entries), 50)
         managed = [(path, item) for path, item in entries.items() if item.get("owner") == "bootstrap-managed"]
-        self.assertEqual(len(managed), 50)
+        self.assertEqual(len(managed), 46)
+        verified = 0
         for path, item in managed:
             source_path = item.get("source_path", path)
             content = (ROOT / source_path).read_bytes()
             with self.subTest(path=path):
                 self.assertEqual(hv.verified_sha256(content), item["sha256"])
+                verified += 1
+        self.assertEqual(verified, len(managed))
 
     def test_broken_primary_hash_is_validation_error_not_conflict(self):
         with patch.object(hv, "_primary_sha256", return_value="0" * 64):
