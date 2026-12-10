@@ -809,6 +809,40 @@ def create_update_pr(
         check_component_compatibility=False,
     )
 
+    gateway_child_required = isinstance(
+        ((source_manifest.get("desired_state") or {}).get("components") or {}).get("github-agent-gateway"),
+        dict,
+    )
+    gateway_source = None
+    gateway_capability_bases: dict[str, bytes] = {}
+    gateway_paths: set[str] = set()
+    gateway_context_paths: set[str] = set()
+    if gateway_child_required:
+        from adoption import GATEWAY_CHILD_CONTEXT_PATHS, GATEWAY_CHILD_PATHS, load_gateway_source_contract
+        from adoption_contract import (
+            build_gateway_child_plan,
+            canonical_plan_document,
+            combine_composite_plan,
+            plan_digest,
+            select_gateway_capability_base,
+        )
+        gateway_paths = set(GATEWAY_CHILD_PATHS)
+        gateway_context_paths = set(GATEWAY_CHILD_CONTEXT_PATHS)
+        gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
+        if not isinstance(gateway_child_result, dict):
+            return {
+                "status": "BLOCKED",
+                "error_codes": ["GATEWAY_CHILD_RESULT_REQUIRED"],
+                "repository": repository,
+                "source_commit": source_commit,
+                "destination_base_sha": target_base_sha,
+                "gateway_child_validation": {"status": "MISSING", "mode": "BOOTSTRAP_CHILD", "required": True},
+                "no_writes": True,
+                "writes_performed": False,
+            }
+    elif gateway_child_result is not None:
+        raise ValueError("GATEWAY_CHILD_NOT_CONFIGURED: child result supplied without a pinned Gateway component")
+
     source_files: dict[str, bytes] = {}
     source_modes: dict[str, str] = {}
     for path, entry in source_manifest["desired_state"]["managed_paths"].items():
