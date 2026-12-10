@@ -207,7 +207,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         self.destination_docs = {
             "AGENTS.md": b"# Destination instructions\\n\\n<type>(<scope>): <short, clear description>\\n",
             "CONTRIBUTING.md": b"DCO sign-off is recommended; do not fabricate a sign-off.\\n",
-            "COMMIT_IDENTITY.md": b"Use Git author `Mojtaba Arvin <m.arvin@live.com>` only after confirming this exact email is verified on the maintainer GitHub account.\\n<!-- maintainer-directed-ai-work -->\\nDisclose maintainer-directed AI assistance in the PR description.\\n",
+            "COMMIT_IDENTITY.md": b"Use Git author `Mojtaba Arvin <m.arvin@live.com>` only after confirming this exact email is verified on the maintainer GitHub account.\\nThe GitHub-resolved author is `mojtaba-arvin`.\\n<!-- maintainer-directed-ai-work -->\\nDisclose maintainer-directed AI assistance in the PR description.\\n",
         }
         self.manifest = {"schema_version": 2, "repository": self.repository}
         self.manifest_bytes = (json.dumps(self.manifest, indent=2, ensure_ascii=False) + "\n").encode()
@@ -315,6 +315,9 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             if "labels(first:100)" in query:
                 nodes = [{"id": "process-label-id", "name": "kind:process"}] if self.include_process_label else []
                 return {"repository": {"labels": {"nodes": nodes}}}
+            if "author{name email user{login}}" in query:
+                actor = {"name": "Mojtaba Arvin", "email": "m.arvin@live.com", "user": {"login": "mojtaba-arvin"}}
+                return {"repository": {"object": {"author": actor, "committer": actor}}}
             if "createIssue" in query:
                 return {"createIssue": {"issue": {"number": 321, "url": "https://github.com/example/legacy-project/issues/321"}}}
             if "createPullRequest" in query:
