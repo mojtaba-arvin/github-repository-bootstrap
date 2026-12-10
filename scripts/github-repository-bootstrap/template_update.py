@@ -710,6 +710,7 @@ def create_update_pr(
     expected_destination_base_sha: str | None = None,
     preview_only: bool = False,
     gateway_child_result: dict | None = None,
+    commit_identity: dict[str, str] | None = None,
 ) -> dict:
     if not valid_repository(repository) or not valid_repository(source_repository):
         raise ValueError("repositories must use owner/name form")
@@ -1355,14 +1356,25 @@ def create_update_pr(
         tree_sha = new_tree.get("sha")
         if not isinstance(tree_sha, str) or not SHA_RE.fullmatch(tree_sha):
             raise ValueError("GitHub did not return a valid update tree SHA")
-        new_commit = api("POST", f"repos/{repository}/git/commits", {
+        commit_payload = {
             "message": (
                 f"chore(bootstrap): record self-adoption from {release['tag_name']}"
                 if self_adoption else f"chore(template): update managed baseline from {source_commit[:12]}"
             ),
             "tree": tree_sha,
             "parents": [target_base_sha],
-        })
+        }
+        if commit_identity is not None:
+            name = commit_identity.get("name") if isinstance(commit_identity, dict) else None
+            email = commit_identity.get("email") if isinstance(commit_identity, dict) else None
+            if (
+                not isinstance(name, str) or not name.strip()
+                or not isinstance(email, str) or not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email)
+            ):
+                raise ValueError("trusted commit identity must include a name and verified email")
+            commit_payload["author"] = {"name": name, "email": email}
+            commit_payload["committer"] = {"name": name, "email": email}
+        new_commit = api("POST", f"repos/{repository}/git/commits", commit_payload)
         new_commit_sha = new_commit.get("sha")
         if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
             raise ValueError("GitHub did not return a valid update commit SHA")
