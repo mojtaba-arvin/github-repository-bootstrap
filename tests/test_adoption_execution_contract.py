@@ -100,6 +100,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(_manifest_action_for_plan_action("create"), "create")
         self.assertEqual(_manifest_action_for_plan_action("replace"), "replace")
         self.assertEqual(_manifest_action_for_plan_action("reconcile_three_way"), "replace")
+        self.assertEqual(_manifest_action_for_plan_action("reconcile_mode"), "replace")
         with self.assertRaisesRegex(ValueError, "unsupported adoption plan action"):
             _manifest_action_for_plan_action("delete")
 
