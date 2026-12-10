@@ -48,6 +48,7 @@ class PriorReleaseSelectionTests(unittest.TestCase):
     def test_skips_release_that_is_not_an_ancestor_and_uses_older_release(self):
         result = select_prior_release_source(
             self.releases, self.tags, CANDIDATE,
+            candidate_created_at=CANDIDATE_CREATED_AT,
             is_ancestor=lambda source, candidate: source == OLDER and candidate == CANDIDATE,
         )
         self.assertEqual(result["tag_name"], "v0.1.0")
@@ -145,7 +146,7 @@ class PriorReleaseSelectionTests(unittest.TestCase):
         releases = [{"tag_name": "moving", "draft": False, "published_at": "2026-12-10T10:00:00Z"}]
         tags = [{"name": "moving", "commit": {"sha": "main"}}]
         with self.assertRaisesRegex(ValueError, "NO_PRIOR_RELEASE_SOURCE"):
-            select_prior_release_source(releases, tags, CANDIDATE, is_ancestor=lambda *_: True)
+            select_prior_release_source(releases, tags, CANDIDATE, candidate_created_at=CANDIDATE_CREATED_AT, is_ancestor=lambda *_: True)
 
     def test_rejects_when_no_published_prior_release_is_available(self):
         with self.assertRaisesRegex(ValueError, "NO_PRIOR_RELEASE_SOURCE"):
