@@ -496,7 +496,7 @@ def create_adoption_pr(
             capability_base=capability_base,
             capability_base_commit=capability_base_commit,
         )
-        plan = combine_composite_plan(plan, gateway_plan)
+        plan = combine_composite_plan(plan, gateway_plan, destination_base_sha=target_base_sha)
     else:
         plan["gateway_child_validation"] = {"status": "NOT_REQUIRED"}
     plan["package_integrity"] = package_report

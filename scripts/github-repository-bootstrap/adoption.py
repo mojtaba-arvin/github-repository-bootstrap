@@ -895,7 +895,7 @@ def inspect_adoption(
                 capability_base_commit=capability_base_commit,
             )
             bootstrap_plan = plan
-            plan = combine_composite_plan(bootstrap_plan, gateway_plan)
+            plan = combine_composite_plan(bootstrap_plan, gateway_plan, destination_base_sha=target_base_sha)
             plan["package_integrity"] = package_report
         except (ValueError, KeyError, TypeError) as exc:
             plan["status"] = "BLOCKED"
