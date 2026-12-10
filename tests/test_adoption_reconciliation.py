@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from adoption import plan_adoption, plan_agents_guidance
+from adoption import GATEWAY_CHILD_CONTEXT_PATHS, plan_adoption, plan_agents_guidance
 from adoption_contract import select_gateway_capability_base, _is_exact_lockless_legacy_locator
 from adoption_reconciliation import (
     RECONCILIATION_VERSION,
@@ -285,6 +285,9 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 destination_files={".github/agent-capabilities.md": changed, ".github/agent-policy.json": policy},
                 capability_bases={legacy_ref: base},
             )
+
+    def test_13d_apply_and_preview_share_the_legacy_gateway_policy_context(self):
+        self.assertEqual(GATEWAY_CHILD_CONTEXT_PATHS, (".github/agent-policy.json",))
 
     def test_13c_exact_minimal_legacy_gateway_locator_requires_matching_policy_pin(self):
         legacy_ref = "f0a74d0aa000696c2f3c0ccd228e5e228f104890"
