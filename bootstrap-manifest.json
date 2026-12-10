@@ -283,7 +283,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "b6a58e72d444105ac7ccc1303a88e75bd6de4edba1f84cc0562776a4afd01de9"
+        "sha256": "cac52d84cc0ab6c3530380bcfcdcfe4dae391adbd39c5a16ffea8815efcd2c2b"
       },
       ".agents/skills/actions-policy-blocker-remediation/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -293,7 +293,7 @@
       ".agents/skills/branch-lifecycle/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/SKILL.md",
-        "sha256": "59a7a7fc07610513bf7e7b13b4dd789537f22dbe2198138f37a13c582898bbb7"
+        "sha256": "0be408b605407b140022089d3d7d7a7a4532c199d84618aed89af4d409bd5f4b"
       },
       ".agents/skills/branch-policy-implementation/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -484,6 +484,11 @@
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/issue-naming/scripts/check_issue_title.py",
         "sha256": "20f19ec9d27e1e3af7c17514303662f8d47556074f1ba4a4e0754896e6dfafb1"
+      },
+      ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md",
+        "sha256": "5f76521a2ec046cfc0d38292d0b2d4c72bef19211c1fad225a9a45fca443583d"
       }
     }
   },
