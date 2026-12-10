@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import base64
 import copy
+import hashlib
 from hash_validation import HashValidationError, verified_sha256
 import json
 import re
@@ -850,6 +851,17 @@ def create_update_pr(
                 for item in plan["operations"]
             ],
             "conflicts": plan["conflicts"],
+        }
+
+    if self_adoption and plan["operations"]:
+        return {
+            "status": "BLOCKED_SELF_ADOPTION_NON_MANIFEST_CHANGE",
+            "repository": repository,
+            "source_commit": source_commit,
+            "candidate_commit": self_adoption_candidate_sha,
+            "target_base_sha": target_base_sha,
+            "operations": [],
+            "no_writes": True,
         }
 
     manifest_entry = target_tree.get("bootstrap-manifest.json")
