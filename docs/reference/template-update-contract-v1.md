@@ -10,7 +10,7 @@ Import `preview_template_update`, `apply_template_update`, and `idempotency_key_
 - `apply_template_update(preview, idempotency_key=..., github_api_client=client)` accepts only a READY Preview, checks that the top-level digest equals the embedded plan ID, verifies the payload-bound idempotency key, then reruns the same planner and passes the exact digest and destination base SHA to the existing PR-only Apply engine.
 - The Apply engine rechecks the current destination base and recomputes the plan before creating any Git objects or refs. It creates/reuses an issue-linked branch and PR; it never writes the default branch or auto-merges.
 - A repeated identical Apply reuses the same source-correlated Issue/branch/PR. The idempotency key is SHA-256 over target repository, source repository, source commit, destination base SHA, and Preview digest. Any changed payload produces a different key and the prior key is rejected.
-- The injected child result is part of the Preview and Apply inputs whenever the source Gateway component pin requires a Gateway child update. A changed or missing child result changes/blocks the recomputed plan.
+- The verified Gateway BOOTSTRAP_CHILD result is a required Preview and Apply input for this v1 composite contract. It is included in the canonical plan digest; Apply must receive the same verified child result or the recomputed digest will not match.
 
 ## Ownership and failure behavior
 
