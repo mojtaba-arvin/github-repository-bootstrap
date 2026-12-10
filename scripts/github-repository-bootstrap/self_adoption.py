@@ -56,6 +56,7 @@ def select_prior_release_source(
             item for item in releases
             if isinstance(item, dict)
             and item.get("draft") is False
+            and item.get("immutable") is True
             and isinstance(item.get("published_at"), str)
             and item.get("published_at")
             and isinstance(item.get("tag_name"), str)
