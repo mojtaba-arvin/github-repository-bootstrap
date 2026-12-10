@@ -6,6 +6,7 @@ import base64
 import copy
 from hash_validation import HashValidationError, verified_sha256
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -245,7 +246,16 @@ def build_adopted_manifest(
     return manifest
 
 
-def _open_adoption_issue(repository: str, source_commit: str, destination_sha: str, profile: str, paths: list[str]) -> int:
+def _open_adoption_issue(
+    repository: str,
+    source_commit: str,
+    destination_sha: str,
+    profile: str,
+    paths: list[str],
+    *,
+    title: str,
+    process_label_id: str | None,
+) -> int:
     marker = f"bootstrap-adoption-source:{source_commit}:destination:{destination_sha}:profile:{profile}"
     existing = graphql_open_issues(repository, marker)
     if existing:
@@ -268,28 +278,62 @@ def _open_adoption_issue(repository: str, source_commit: str, destination_sha: s
         "- The default branch remains unchanged until this PR is merged.\n\n"
         f"Machine correlation marker: `{marker}`\n"
     )
-    labels = graphql(
-        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){labels(first:100){nodes{id name}}}}",
-        {"owner": repository.split("/", 1)[0], "name": repository.split("/", 1)[1]},
-    )
-    label_nodes = ((labels.get("repository") or {}).get("labels") or {}).get("nodes") or []
-    process_label = next((item.get("id") for item in label_nodes if item.get("name") == "kind:process"), None)
-    if not isinstance(process_label, str) or not process_label:
-        raise ValueError("destination repository is missing the required kind:process label")
+    issue_input: dict[str, Any] = {"repositoryId": snapshot["id"], "title": title, "body": body}
+    if process_label_id is not None:
+        issue_input["labelIds"] = [process_label_id]
     result = graphql(
         "mutation($input:CreateIssueInput!){createIssue(input:$input){issue{number url}}}",
-        {"input": {
-            "repositoryId": snapshot["id"],
-            "title": f"[Bootstrap adoption] Add shared baseline ({source_commit[:12]})",
-            "body": body,
-            "labelIds": [process_label],
-        }},
+        {"input": issue_input},
     )
     issue = (result.get("createIssue") or {}).get("issue") or {}
     number = issue.get("number")
     if type(number) is not int:
         raise ValueError("GitHub GraphQL did not return the adoption tracking Issue number")
     return number
+
+
+def _validate_actor_commit_identity(identity: dict[str, str] | None) -> dict[str, str]:
+    """Fail closed unless Gateway supplied a non-bot identity from its trusted actor map."""
+    if not isinstance(identity, dict):
+        raise ValueError("COMMIT_IDENTITY_UNAVAILABLE: Gateway did not supply a trusted actor identity")
+    name, email = identity.get("name"), identity.get("email")
+    if (
+        not isinstance(name, str) or not name.strip()
+        or not isinstance(email, str)
+        or not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email)
+        or "bot" in name.lower()
+        or "noreply" in email.lower()
+        or "github-actions" in email.lower()
+    ):
+        raise ValueError("COMMIT_IDENTITY_INVALID: Gateway actor identity is missing, invalid, or bot-owned")
+    return {"name": name.strip(), "email": email.strip()}
+
+
+def _destination_issue_title(agents_text: str) -> str:
+    """Build the Issue title only when destination AGENTS declares Conventional Commit titles."""
+    contract = re.search(
+        r"<type>\\s*\\(\\s*<scope>\\s*\\)\\s*:\\s*<description>",
+        agents_text,
+        re.IGNORECASE,
+    )
+    if contract is None:
+        raise ValueError("DESTINATION_ISSUE_TITLE_CONTRACT_UNSUPPORTED")
+    title = "chore(bootstrap): adopt shared repository baseline"
+    if not re.fullmatch(r"[a-z]+\\([a-z0-9-]+\\): [a-z][a-z0-9 -]{0,180}", title) or len(title) > 200:
+        raise ValueError("DESTINATION_ISSUE_TITLE_INVALID")
+    return title
+
+
+def _validate_destination_dco(contributing_text: str) -> None:
+    """Never synthesize DCO sign-off; block only when destination makes it mandatory."""
+    required = re.search(
+        r"(?:\\bDCO\\b|Developer Certificate of Origin).{0,100}\\b(?:required|mandatory|must)\\b"
+        r"|\\b(?:required|mandatory|must)\\b.{0,100}(?:\\bDCO\\b|Developer Certificate of Origin)",
+        contributing_text,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if required:
+        raise ValueError("DESTINATION_DCO_SIGNOFF_REQUIRED: contributor sign-off is required; Bootstrap will not generate it")
 
 
 def create_adoption_pr(
@@ -359,7 +403,10 @@ def create_adoption_pr(
     package_contract, package_paths = load_package_contract(source_root)
     gateway_paths = set(GATEWAY_CHILD_PATHS) if gateway_child_required else set()
     _target_tree_sha, target_tree = tree_map(
-        repository, target_base_sha, managed_paths | package_paths | gateway_paths | {"bootstrap-manifest.json", "AGENTS.md"}
+        repository,
+        target_base_sha,
+        managed_paths | package_paths | gateway_paths
+        | {"bootstrap-manifest.json", "AGENTS.md", "CONTRIBUTING.md", "COMMIT_IDENTITY.md"},
     )
     if target_tree.get("bootstrap-manifest.json") is not None:
         return {
@@ -592,6 +639,62 @@ def create_adoption_pr(
     expected_files = {item["path"]: item["content"] for item in files_to_write}
     changed_paths = sorted(expected_files)
 
+    # Read-only destination compatibility preflight: no Issue, ref, commit, or PR
+    # mutation is allowed until every destination contract and actor identity passes.
+    actor_identity = _validate_actor_commit_identity(commit_identity)
+    agents_text = agents_existing.decode("utf-8") if agents_existing is not None else ""
+    issue_title = _destination_issue_title(agents_text)
+
+    contributing_entry = target_tree.get("CONTRIBUTING.md")
+    contributing_text = ""
+    if contributing_entry is not None:
+        if contributing_entry.get("type") != "blob" or contributing_entry.get("mode") not in ("100644", "100755"):
+            raise ValueError("DESTINATION_CONTRIBUTING_UNREADABLE")
+        contributing_text = decode_blob(repository, contributing_entry, target_cache).decode("utf-8")
+    _validate_destination_dco(contributing_text)
+
+    identity_entry = target_tree.get("COMMIT_IDENTITY.md")
+    identity_policy = ""
+    if identity_entry is not None:
+        if identity_entry.get("type") != "blob" or identity_entry.get("mode") not in ("100644", "100755"):
+            raise ValueError("DESTINATION_COMMIT_IDENTITY_UNREADABLE")
+        identity_policy = decode_blob(repository, identity_entry, target_cache).decode("utf-8")
+    ai_marker = "<!-- maintainer-directed-ai-work -->"
+    ai_disclosure = (
+        "AI assistance: AI tools were used to inspect the repository, prepare the adoption plan, "
+        "and generate the proposed baseline changes. The maintainer is responsible for reviewing "
+        "and accepting this pull request."
+    )
+    pr_body_template = (
+        "## Summary\\nPropose adoption of the Bootstrap standard-agent capabilities.\\n\\n"
+        f"- Source repository: {source_repository}\\n"
+        f"- Immutable source commit: `{source_commit}`\\n"
+        f"- Destination base SHA: `{target_base_sha}`\\n"
+        f"- Adoption profile: `{profile}`\\n"
+        "- Existing project-owned files and settings are preserved.\\n"
+        "- Template-initialization-only workflows and owner administration scripts are excluded.\\n"
+        "- The Task-v1 actor allowlist remains empty until the destination owner opts in through a separate reviewed change.\\n"
+        "- No repository settings, secrets, rulesets, branch protections, collaborators, or App installations are changed.\\n"
+        "- No default-branch write or automatic merge is performed.\\n\\n"
+        "Review the changed files and run the destination's required checks before merging.\\n\\n"
+        "Process issue: #<issue_number>\\n"
+        "Closes #<issue_number>"
+    )
+    if ai_marker in identity_policy:
+        pr_body_template = ai_marker + "\\n\\n" + ai_disclosure + "\\n\\n" + pr_body_template
+    if ai_marker in identity_policy and (ai_marker not in pr_body_template or ai_disclosure not in pr_body_template):
+        raise ValueError("DESTINATION_AI_PR_DISCLOSURE_MISSING")
+
+    labels_result = graphql(
+        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){labels(first:100){nodes{id name}}}}",
+        {"owner": repository.split("/", 1)[0], "name": repository.split("/", 1)[1]},
+    )
+    label_nodes = ((labels_result.get("repository") or {}).get("labels") or {}).get("nodes") or []
+    process_label_id = next(
+        (item.get("id") for item in label_nodes if item.get("name") == "kind:process"),
+        None,
+    )
+
     latest_ref = graphql_ref(repository, f"refs/heads/{target_default}")
     latest_sha = ((latest_ref or {}).get("target") or {}).get("oid")
     if not destination_head_is_current(target_base_sha, latest_sha):
@@ -603,7 +706,10 @@ def create_adoption_pr(
             "message": "Destination default branch moved during adoption planning; no branch or PR was created.",
         }
 
-    issue_number = _open_adoption_issue(repository, source_commit, target_base_sha, profile, changed_paths)
+    issue_number = _open_adoption_issue(
+        repository, source_commit, target_base_sha, profile, changed_paths,
+        title=issue_title, process_label_id=process_label_id,
+    )
     branch_name = adoption_branch_name(issue_number, source_commit)
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     head_sha = None
@@ -687,14 +793,8 @@ def create_adoption_pr(
             "tree": tree_sha,
             "parents": [target_base_sha],
         }
-        if commit_identity is not None:
-            author_name = commit_identity.get("name")
-            author_email = commit_identity.get("email")
-            if not isinstance(author_name, str) or not author_name.strip() or not isinstance(author_email, str) or not author_email.strip():
-                raise ValueError("commit_identity requires a non-empty name and email")
-            identity = {"name": author_name.strip(), "email": author_email.strip()}
-            commit_payload["author"] = identity
-            commit_payload["committer"] = identity
+        commit_payload["author"] = actor_identity
+        commit_payload["committer"] = actor_identity
         new_commit = api("POST", f"repos/{repository}/git/commits", commit_payload)
         head_sha = new_commit.get("sha")
         if not isinstance(head_sha, str) or not SHA_RE.fullmatch(head_sha):
@@ -725,21 +825,7 @@ def create_adoption_pr(
             "message": "Destination default branch moved before PR creation; adoption branch was left intact for inspection.",
         }
 
-    pr_body = (
-        "## Summary\nPropose adoption of the Bootstrap standard-agent capabilities.\n\n"
-        f"- Source repository: {source_repository}\n"
-        f"- Immutable source commit: `{source_commit}`\n"
-        f"- Destination base SHA: `{target_base_sha}`\n"
-        f"- Adoption profile: `{profile}`\n"
-        "- Existing project-owned files and settings are preserved.\n"
-        "- Template-initialization-only workflows and owner administration scripts are excluded.\n"
-        "- The Task-v1 actor allowlist remains empty until the destination owner opts in through a separate reviewed change.\n"
-        "- No repository settings, secrets, rulesets, branch protections, collaborators, or App installations are changed.\n"
-        "- No default-branch write or automatic merge is performed.\n\n"
-        "Review the changed files and run the destination's required checks before merging.\n\n"
-        f"Process issue: #{issue_number}\n"
-        f"Closes #{issue_number}"
-    )
+    pr_body = pr_body_template.replace("<issue_number>", str(issue_number))
     pr_result = graphql(
         "mutation($input:CreatePullRequestInput!){createPullRequest(input:$input){pullRequest{number url headRefOid baseRefName}}}",
         {"input": {
