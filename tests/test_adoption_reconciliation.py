@@ -127,7 +127,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
     def test_05c_f0a74_legacy_gateway_capabilities_migrate_from_exact_historical_base(self):
         base = (ROOT / "migration-bases/gateway-capabilities-legacy-f0a74.md").read_bytes()
         source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
-        destination = base + b"\\n\\nKeep this consumer-specific preface.\\n"
+        destination = base + b"\n\nKeep this consumer-specific preface.\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule("gateway-capabilities-legacy-f0a74-v1", base))
@@ -162,8 +162,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         old_text = legacy.decode("utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         old_block = old_text[old_text.index(heading):].rstrip()
-        prefix = "# gh-fleet project instructions\\nKeep every local invariant.\\n\\n"
-        existing = (prefix + old_block + "\\n").encode("utf-8")
+        prefix = "# gh-fleet project instructions\nKeep every local invariant.\n\n"
+        existing = (prefix + old_block + "\n").encode("utf-8")
         result = plan_agents_guidance(existing, gateway_routing_block="# verified new routing",
             legacy_gateway_capabilities=legacy)
         self.assertEqual(result["status"], "READY")
@@ -259,7 +259,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         )
         self.assertEqual(selected, base)
         self.assertEqual(selected_ref, legacy_ref)
-        changed = base + b"local drift\\n"
+        changed = base + b"local drift\n"
         with self.assertRaisesRegex(ValueError, "lockless legacy capability content"):
             select_gateway_capability_base(
                 gateway_source={"repository": "mojtaba-arvin/github-agent-gateway", "commit": "e9920a81af2ca57e0843c494c9241bceb9ee852c"},
