@@ -380,6 +380,7 @@ def _destination_issue_title(
     agents_text: str,
     *,
     repository: str,
+    target_base_sha: str,
     target_tree: dict[str, dict[str, Any]],
     target_cache: dict[str, bytes],
     contributing_text: str = "",
@@ -414,6 +415,16 @@ def _destination_issue_title(
                 raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_LINK_UNSAFE")
             policy_path = (PurePosixPath("AGENTS.md").parent / PurePosixPath(target)).as_posix()
             entry = target_tree.get(policy_path)
+            if entry is None:
+                try:
+                    _policy_tree_sha, linked_policy_tree = tree_map(
+                        repository,
+                        target_base_sha,
+                        {policy_path},
+                    )
+                except Exception as exc:
+                    raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_UNREADABLE") from exc
+                entry = linked_policy_tree.get(policy_path)
             if (
                 entry is None
                 or entry.get("type") != "blob"
@@ -488,6 +499,7 @@ def preflight_destination_compatibility(
         issue_title = _destination_issue_title(
             agents_text,
             repository=repository,
+            target_base_sha=target_base_sha,
             target_tree=target_tree,
             target_cache=target_cache,
             contributing_text=contributing_text,
