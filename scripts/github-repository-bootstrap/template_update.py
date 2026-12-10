@@ -1060,10 +1060,16 @@ def create_update_pr(
         manifest_bytes = (
             json.dumps(existing_update_manifest, indent=2, ensure_ascii=False) + "\\n"
         ).encode("utf-8")
+        manifest_entry_for_digest = target_tree.get("bootstrap-manifest.json")
+        if manifest_entry_for_digest is None:
+            raise ValueError("destination manifest disappeared during composite Preview")
+        target_manifest_bytes = decode_blob(repository, manifest_entry_for_digest, target_cache)
+        manifest_changed = manifest_bytes != target_manifest_bytes
         plan["manifest_update"] = {
             "path": "bootstrap-manifest.json",
             "owner": "bootstrap-manifest",
             "sha256": sha256(manifest_bytes, "bootstrap-manifest.json"),
+            "changed": manifest_changed,
             "components": existing_update_manifest["desired_state"]["components"],
         }
         plan["manifest_sha256"] = sha256(manifest_bytes, "bootstrap-manifest.json")
@@ -1097,7 +1103,7 @@ def create_update_pr(
                 ],
                 "changed_paths": sorted(
                     [item["path"] for item in plan.get("operations", [])]
-                    + ["bootstrap-manifest.json"]
+                    + (["bootstrap-manifest.json"] if manifest_changed else [])
                 ),
                 "writes_performed": False,
                 "no_writes": True,
