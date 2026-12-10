@@ -380,7 +380,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
     def test_source_manifest_and_component_matrix_must_agree_before_mutation(self):
         validate_contract(MANIFEST, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, MANIFEST["repository"])
         invalid = copy.deepcopy(MANIFEST)
-        invalid["desired_state"]["components"]["github-agent-gateway"]["commit"] = "0" * 40
+        invalid["desired_state"]["components"]["github-repository-bootstrap"]["commit"] = "0" * 40
         with self.assertRaisesRegex(ValueError, "component compatibility contract invalid"):
             validate_contract(invalid, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, MANIFEST["repository"])
 
