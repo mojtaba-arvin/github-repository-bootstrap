@@ -477,6 +477,11 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         self.assertEqual(tree_map_mock.call_count, 2)
         self.assertEqual(api_mock.call_count, 6)
         mutations = [call.args[0] for call in graphql_mock.call_args_list]
+        history_queries = [query for query in mutations if "history(first:100" in query]
+        self.assertEqual(len(history_queries), 1)
+        self.assertNotIn("orderBy", history_queries[0])
+        self.assertIn("author{name email user{login}}", history_queries[0])
+        self.assertIn("committer{name email user{login}}", history_queries[0])
         self.assertTrue(any("createIssue" in query for query in mutations))
         self.assertTrue(any("createPullRequest" in query for query in mutations))
         self.assertTrue(all("/git/" in call.args[1] for call in api_mock.call_args_list))
