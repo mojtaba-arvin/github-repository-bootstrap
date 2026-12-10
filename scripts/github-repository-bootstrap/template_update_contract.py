@@ -130,6 +130,7 @@ def apply_template_update(
     source_root: Path,
     github_api_client: GitHubApiClient,
     gateway_child_result: dict[str, Any] | None = None,
+    commit_identity: dict[str, str] | None = None,
 ) -> ApplyResult:
     """Recompute a READY Preview and create/reuse one verified PR; never write the default branch."""
     if preview.get("schema_version") != CONTRACT_SCHEMA_VERSION:
@@ -149,6 +150,11 @@ def apply_template_update(
         raise ValueError("Preview must bind exact destination base and SHA-256 plan digest")
     if not isinstance(gateway_child_result, dict):
         raise ValueError("the same verified Gateway BOOTSTRAP_CHILD result is required for composite Apply")
+    if commit_identity is not None:
+        name = commit_identity.get("name") if isinstance(commit_identity, dict) else None
+        email = commit_identity.get("email") if isinstance(commit_identity, dict) else None
+        if not isinstance(name, str) or not name.strip() or not isinstance(email, str) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            raise ValueError("trusted commit identity must include a name and verified email")
     expected_key = idempotency_key_for_preview(preview)
     if idempotency_key != expected_key:
         raise ValueError("idempotency key does not match the immutable Preview payload")
@@ -162,6 +168,7 @@ def apply_template_update(
             expected_plan_digest=plan_digest,
             expected_destination_base_sha=destination_base_sha,
             gateway_child_result=gateway_child_result,
+            commit_identity=commit_identity,
         )
 
     status = str(result.get("status", "ERROR"))
