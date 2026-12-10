@@ -63,8 +63,13 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
         workflow = (ROOT / self.workflow_path).read_text(encoding="utf-8")
         updater = (ROOT / "scripts/github-repository-bootstrap/template_update.py").read_text(encoding="utf-8")
         self.assertIn('GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH"', workflow)
-        self.assertIn('merge-base --is-ancestor "$SOURCE_SHA" refs/remotes/origin/HEAD', workflow)
         self.assertIn('default_ref="$(git -C "$source_dir" ls-remote --symref origin HEAD | awk', workflow)
+        self.assertIn('source_branch="${default_ref#refs/heads/}"', workflow)
+        self.assertIn('default_tracking_ref="refs/remotes/origin/$source_branch"', workflow)
+        self.assertIn('origin "$default_ref:$default_tracking_ref"', workflow)
+        self.assertIn('symbolic-ref refs/remotes/origin/HEAD "$default_tracking_ref"', workflow)
+        self.assertIn('merge-base --is-ancestor "$SOURCE_SHA" "$default_tracking_ref"', workflow)
+        self.assertNotIn("refs/remotes/origin/bootstrap-default", workflow)
         self.assertNotIn('default_ref="$(git ls-remote --symref origin HEAD', workflow)
         self.assertIn("--source-root \"$source_dir\"", workflow)
         self.assertIn('parser.add_argument(\n        "--source-root"', updater)
@@ -97,15 +102,15 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
             ], check=True)
             subprocess.run([
                 "git", "-C", str(root), "update-ref",
-                "refs/remotes/origin/bootstrap-default", source_sha,
+                "refs/remotes/origin/main", source_sha,
             ], check=True)
             subprocess.run([
                 "git", "-C", str(root), "symbolic-ref",
-                "refs/remotes/origin/HEAD", "refs/remotes/origin/bootstrap-default",
+                "refs/remotes/origin/HEAD", "refs/remotes/origin/main",
             ], check=True)
 
             verified = verify_source_checkout(
-                root, "mojtaba-arvin/github-repository-bootstrap", source_sha, "bootstrap-default"
+                root, "mojtaba-arvin/github-repository-bootstrap", source_sha, "main"
             )
             _tree_sha, entries = local_source_tree_map(verified, source_sha)
             cache: dict[str, bytes] = {}
