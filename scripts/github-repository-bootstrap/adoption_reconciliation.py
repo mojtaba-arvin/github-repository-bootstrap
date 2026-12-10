@@ -15,6 +15,7 @@ KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-workflow-v1",
     "gateway-capabilities-v1",
     "gateway-capabilities-v2",
+    "gateway-capabilities-legacy-f0a74-v1",
 })
 
 
@@ -135,12 +136,19 @@ GATEWAY_CAPABILITY_BASES = {
         "source_path": "migration-bases/gateway-capabilities-v2.md",
         "version": "0.1.0-dev.14",
     },
+    "f0a74d0aa000696c2f3c0ccd228e5e228f104890": {
+        "migration_id": "gateway-capabilities-legacy-f0a74-v1",
+        "sha256": "ce7c30dd0023fc444ac8b6a35cd45e40e99a2beef69185896e6bbb9e4b48708f",
+        "source_path": "migration-bases/gateway-capabilities-legacy-f0a74.md",
+        "version": "0.1.0-dev.1",
+    },
 }
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
 GATEWAY_ROUTING_END = "<!-- github-agent-gateway:required-operation-routing:end -->"
 KNOWN_LEGACY_GATEWAY_REFS = {
     "5341146785be34cdf140892a7c965c1099321fc3",
     "354fb3ceb133764a8842abcb1f9d8f0879bf51f9",
+    "f0a74d0aa000696c2f3c0ccd228e5e228f104890",
 }
 
 
@@ -283,8 +291,11 @@ def reconcile_file(
         migration_id = validated["migration_id"]
         if migration_id == "legacy-agent-policy-v1":
             merged = _reconcile_legacy_policy(base, source, destination)
-        elif migration_id in ("gateway-capabilities-v1", GATEWAY_CAPABILITIES_MIGRATION_ID):
-            expected_base_sha = GATEWAY_CAPABILITIES_BASE_SHA256 if migration_id == GATEWAY_CAPABILITIES_MIGRATION_ID else GATEWAY_CAPABILITIES_V1_BASE_SHA256
+        elif migration_id in ("gateway-capabilities-v1", GATEWAY_CAPABILITIES_MIGRATION_ID, "gateway-capabilities-legacy-f0a74-v1"):
+            if migration_id == "gateway-capabilities-legacy-f0a74-v1":
+                expected_base_sha = validated["base_sha256"]
+            else:
+                expected_base_sha = GATEWAY_CAPABILITIES_BASE_SHA256 if migration_id == GATEWAY_CAPABILITIES_MIGRATION_ID else GATEWAY_CAPABILITIES_V1_BASE_SHA256
             merged = _reconcile_gateway_capabilities(base, source, destination, expected_base_sha)
         else:
             merged = three_way_merge(base, source, destination)
