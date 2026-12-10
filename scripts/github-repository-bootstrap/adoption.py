@@ -735,7 +735,7 @@ def inspect_adoption(
         route = route_existing_manifest(existing_manifest)
         if route == "SYNC":
             try:
-                validate_contract(existing_manifest, source_schema, matrix, matrix_schema, repository)
+                validate_contract(existing_manifest, source_schema, matrix, matrix_schema, repository, check_component_compatibility=False)
             except ValueError as exc:
                 return {
                     "status": "BLOCKED_INVALID_MANIFEST",
