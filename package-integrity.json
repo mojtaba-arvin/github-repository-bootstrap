@@ -54,6 +54,9 @@
           "path": ".agents/skills/engineering-standards/SKILL.md"
         },
         {
+          "path": ".agents/skills/fast-code-review/SKILL.md"
+        },
+        {
           "path": ".agents/skills/github-operation-routing/SKILL.md"
         },
         {
