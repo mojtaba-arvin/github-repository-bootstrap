@@ -441,7 +441,7 @@ def _verify_destination_author_email_binding(
     owner, name = repository.split("/", 1)
     try:
         result = graphql(
-            "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){defaultBranchRef{target{... on Commit{history(first:100,orderBy:{field:COMMITTED_DATE,direction:DESC}){nodes{oid author{name email user{login}} committer{name email user{login}}}}}}}}}",
+            "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){defaultBranchRef{target{... on Commit{history(first:100){nodes{oid author{name email user{login}} committer{name email user{login}}}}}}}}}",
             {"owner": owner, "name": name},
         )
     except Exception as exc:
