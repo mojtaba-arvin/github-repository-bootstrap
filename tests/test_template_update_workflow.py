@@ -54,7 +54,7 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
         self.assertIn("      contents: write", workflow)
         self.assertIn("      issues: write", workflow)
         self.assertIn("      pull-requests: write", workflow)
-        self.assertIn("GH_TOKEN: " + "$" + "{{ github.token }}", workflow)
+        self.assertIn("GITHUB_TOKEN: " + "$" + "{{ github.token }}", workflow)
         self.assertRegex(workflow, r"(?m)^        uses: actions/setup-python@[0-9a-f]{40}$")
         self.assertNotIn("secrets.", workflow)
         self.assertNotIn("pull_request_target", workflow)
