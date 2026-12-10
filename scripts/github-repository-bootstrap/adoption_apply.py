@@ -559,7 +559,13 @@ def preflight_destination_compatibility(
             identity_policy = decode_blob(repository, identity_entry, target_cache).decode("utf-8")
         ai_marker = "<!-- maintainer-directed-ai-work -->"
         actor_identity = _validate_destination_commit_identity(actor_identity, identity_policy)
-        expected_author_login = _destination_expected_author_login(identity_policy)
+        expected_author_login = _destination_expected_author_login(identity_policy, actor_identity)
+        expected_committer_login = _destination_expected_committer_login(identity_policy, actor_identity)
+        identity_evidence = None
+        if ai_marker in identity_policy:
+            identity_evidence = _verify_destination_author_email_binding(
+                repository, actor_identity, expected_author_login, expected_committer_login
+            )
         ai_disclosure = (
             "AI assistance: AI tools were used to inspect the repository, prepare the adoption plan, "
             "and generate the proposed baseline changes. The maintainer is responsible for reviewing "
@@ -605,6 +611,8 @@ def preflight_destination_compatibility(
         "status": "READY",
         "actor_identity": actor_identity,
         "expected_author_login": expected_author_login,
+        "expected_committer_login": expected_committer_login,
+        "identity_evidence": identity_evidence,
         "issue_title": issue_title,
         "process_label_id": process_label_id,
         "pr_body_template": pr_body_template,
@@ -970,6 +978,8 @@ def create_adoption_pr(
         }
     actor_identity = preflight["actor_identity"]
     expected_author_login = preflight["expected_author_login"]
+    expected_committer_login = preflight["expected_committer_login"]
+    identity_evidence = preflight["identity_evidence"]
     issue_title = preflight["issue_title"]
     process_label_id = preflight["process_label_id"]
     pr_body_template = preflight["pr_body_template"]
@@ -1031,7 +1041,7 @@ def create_adoption_pr(
             if entry is None or entry.get("type") != "blob" or entry.get("mode") != item["mode"]:
                 raise ValueError(f"existing adoption branch mode differs from the plan for {item['path']}")
         try:
-            _verify_github_resolved_commit_identity(repository, head_sha, actor_identity, expected_author_login)
+            _verify_github_resolved_commit_identity(repository, head_sha, actor_identity, expected_author_login, expected_committer_login)
         except Exception as exc:
             return {
                 "status": "BLOCKED_EXISTING_BRANCH_IDENTITY",
@@ -1065,6 +1075,7 @@ def create_adoption_pr(
                 "destination_base_sha": target_base_sha,
                 "head_sha": head_sha,
                 "verified_paths": changed_paths,
+                "commit_identity_evidence": identity_evidence,
             }
     else:
         base_commit = graphql_commit(repository, target_base_sha)
@@ -1098,8 +1109,9 @@ def create_adoption_pr(
             "tree": tree_sha,
             "parents": [target_base_sha],
         }
-        commit_payload["author"] = actor_identity
-        commit_payload["committer"] = actor_identity
+        commit_identity_metadata = {"name": actor_identity["name"], "email": actor_identity["email"]}
+        commit_payload["author"] = commit_identity_metadata
+        commit_payload["committer"] = commit_identity_metadata
         new_commit = api("POST", f"repos/{repository}/git/commits", commit_payload)
         head_sha = new_commit.get("sha")
         if not isinstance(head_sha, str) or not SHA_RE.fullmatch(head_sha):
@@ -1204,5 +1216,6 @@ def create_adoption_pr(
         "head_sha": head_sha,
         "adoption_profile": profile,
         "verified_paths": changed_paths,
+        "commit_identity_evidence": identity_evidence,
         "excluded_template_initialization_paths": sorted(ADOPTION_EXCLUDED_PATHS),
     }
