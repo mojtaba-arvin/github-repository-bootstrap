@@ -74,6 +74,7 @@ class CliGitHubApiClient:
     _ALLOWED_POST = re.compile(
         r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:git/(?:blobs|trees|commits|refs)|pulls)$"
     )
+    _ALLOWED_GET = re.compile(r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:releases|tags)$")
 
     def __init__(self, executable: str = "gh") -> None:
         self.executable = executable
@@ -101,10 +102,14 @@ class CliGitHubApiClient:
         return data
 
     def rest(self, method: str, endpoint: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
-        if method != "POST" or not self._ALLOWED_POST.fullmatch(endpoint):
-            raise ValueError("CLI REST adapter permits only the reviewed Git Database and pull-request POST routes")
-        command = [self.executable, "api", endpoint, "--method", method, "--input", "-"]
-        body = json.dumps(payload or {}, separators=(",", ":"))
+        if method == "GET" and self._ALLOWED_GET.fullmatch(endpoint):
+            command = [self.executable, "api", endpoint]
+            body = None
+        elif method == "POST" and self._ALLOWED_POST.fullmatch(endpoint):
+            command = [self.executable, "api", endpoint, "--method", method, "--input", "-"]
+            body = json.dumps(payload or {}, separators=(",", ":"))
+        else:
+            raise ValueError("CLI REST adapter permits only reviewed release/tag reads and Git Database/pull-request POST routes")
         result = subprocess.run(command, input=body, capture_output=True, text=True, check=False)
         if result.returncode:
             raise RuntimeError(
