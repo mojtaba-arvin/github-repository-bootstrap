@@ -947,9 +947,8 @@ def create_update_pr(
             "message": "Destination default branch moved before pull request creation; the update branch was left intact for safe inspection.",
         }
 
-    pr_body = (
-        f"## Summary\n"
-        + (
+    if self_adoption:
+        summary = (
             f"Record self-adoption of published release `{release['tag_name']}` without downgrading the repository.\n\n"
             f"- Candidate commit: `{self_adoption_candidate_sha}`\n"
             f"- Published source release: `{release['tag_name']}`\n"
@@ -957,13 +956,17 @@ def create_update_pr(
             f"- Destination base SHA: `{target_base_sha}`\n"
             "- This PR changes only `bootstrap-manifest.json`; all managed file contents, modes, and ownership classifications are preserved.\n"
             "- The source release is an ancestor of the candidate and equals the destination base; a newer destination is rejected to prevent downgrade.\n"
-        ) if self_adoption else (
+        )
+    else:
+        summary = (
             f"Propose the reviewed Bootstrap-managed baseline from [{source_commit[:12]}]({source_meta.get('html_url', 'https://github.com/' + source_repository)}/commit/{source_commit}).\n\n"
             f"- Destination base SHA: `{target_base_sha}`\n"
             f"- Immutable source SHA: `{source_commit}`\n"
             "- Only paths explicitly marked `bootstrap-managed` were considered.\n"
             "- Locally drifted, untracked, repository-owned, and owner-managed files were not overwritten.\n"
         )
+    pr_body = (
+        "## Summary\n" + summary
         + "- The destination default branch was not modified; its own PR checks and maintainers control merge.\n\n"
         + "Review the changed files and destination CI before merging.\n\n"
         + f"Closes #{issue_number}"
@@ -1043,7 +1046,7 @@ def main(argv: list[str] | None = None, *, github_api_client=None) -> int:
                 self_adoption_candidate_sha=args.self_adoption_candidate_sha,
             )
         print(json.dumps(result, indent=2, sort_keys=True))
-        return 3 if result.get("status") in ("BLOCKED", "STALE_DESTINATION") else 0
+        return 3 if str(result.get("status", "")).startswith(("BLOCKED", "STALE")) else 0
     except HashValidationError as exc:
         print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc), "validation_error": {"path": exc.path, "message": str(exc)}, "file_decisions": ([{"path": exc.path, "status": "VALIDATION_ERROR"}] if exc.path else []), "no_writes": True, "operations": [], "conflicts": []}, sort_keys=True))
         return 4
