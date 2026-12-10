@@ -236,6 +236,43 @@ def sha256(data: bytes, path: str | None = None) -> str:
         raise HashValidationError(str(exc), path=path) from exc
 
 
+def reconcile_agent_policy(source: bytes, destination: bytes) -> bytes | None:
+    """Preserve only the consumer-owned trusted actor allowlist during a shared policy update."""
+    try:
+        source_doc = json.loads(source.decode("utf-8"))
+        destination_doc = json.loads(destination.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    expected_keys = {"schema_version", "trusted_actor_ids", "enabled_task_types"}
+    if not isinstance(source_doc, dict) or not isinstance(destination_doc, dict):
+        return None
+    if set(source_doc) != expected_keys or set(destination_doc) != expected_keys:
+        return None
+    if source_doc.get("schema_version") != 1 or destination_doc.get("schema_version") != 1:
+        return None
+    source_tasks = source_doc.get("enabled_task_types")
+    destination_tasks = destination_doc.get("enabled_task_types")
+    if not isinstance(source_tasks, list) or source_tasks != destination_tasks:
+        return None
+
+    def valid_actor_ids(value: object) -> bool:
+        return (
+            isinstance(value, list)
+            and all(type(actor_id) is int and actor_id > 0 for actor_id in value)
+            and len(value) == len(set(value))
+        )
+
+    source_ids = source_doc.get("trusted_actor_ids")
+    destination_ids = destination_doc.get("trusted_actor_ids")
+    if not valid_actor_ids(source_ids) or not valid_actor_ids(destination_ids):
+        return None
+    merged = copy.deepcopy(source_doc)
+    merged["trusted_actor_ids"] = sorted(set(source_ids) | set(destination_ids))
+    if merged == destination_doc:
+        return destination
+    return (json.dumps(merged, indent=2) + "\n").encode("utf-8")
+
+
 def destination_head_is_current(expected_sha: str, actual_sha: str | None) -> bool:
     return bool(SHA_RE.fullmatch(expected_sha)) and actual_sha == expected_sha
 
@@ -336,7 +373,20 @@ def plan_update(
         current_content = destination_files.get(path)
         current_mode = destination_modes.get(path)
         action = None
-        if destination_entry is None:
+        planned_content = source_content
+        if (
+            path == ".github/agent-policy.json"
+            and current_content is not None
+            and sha256(current_content, path) != source_digest
+        ):
+            reconciled = reconcile_agent_policy(source_content, current_content)
+            if reconciled is None:
+                conflicts.append({"path": path, "reason": "MANAGED_PATH_DRIFT"})
+                continue
+            planned_content = reconciled
+            if planned_content != current_content:
+                action = "replace"
+        elif destination_entry is None:
             if current_content is None:
                 action = "create"
             elif sha256(current_content, path) == source_digest and current_mode in ("100644", "100755"):
@@ -359,9 +409,10 @@ def plan_update(
                 conflicts.append({"path": path, "reason": "MANAGED_PATH_DRIFT"})
                 continue
 
+        planned_digest = sha256(planned_content, path)
         updated_paths[path] = {
             "owner": "bootstrap-managed",
-            "sha256": source_digest,
+            "sha256": planned_digest,
             "source_path": source_path,
         }
         if action:
@@ -369,8 +420,8 @@ def plan_update(
                 "path": path,
                 "action": action,
                 "mode": source_mode,
-                "content": source_content,
-                "expected_sha256": source_digest,
+                "content": planned_content,
+                "expected_sha256": planned_digest,
             })
 
     for path, entry in sorted(dest_paths.items()):
