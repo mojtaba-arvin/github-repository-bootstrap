@@ -375,6 +375,11 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             if "labels(first:100)" in query:
                 nodes = [{"id": "process-label-id", "name": "kind:process"}] if self.include_process_label else []
                 return {"repository": {"labels": {"nodes": nodes}}}
+            if "history(first:100" in query:
+                actor = {"name": "Mojtaba Arvin", "email": "m.arvin@live.com", "user": {"login": "mojtaba-arvin"}}
+                return {"repository": {"defaultBranchRef": {"target": {"history": {"nodes": [{
+                    "oid": "f" * 40, "author": actor, "committer": actor,
+                }]}}}}}
             if "author{name email user{login}}" in query:
                 actor = {"name": "Mojtaba Arvin", "email": "m.arvin@live.com", "user": {"login": "mojtaba-arvin"}}
                 return {"repository": {"object": {"author": actor, "committer": actor}}}
@@ -464,7 +469,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT,
                 expected_plan_id="a" * 64,
-                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com"},
+                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com", "login": "mojtaba-arvin"},
             )
         self.assertEqual(result["status"], "PULL_REQUEST_CREATED")
         self.assertEqual(result["head_sha"], self.head_sha)
@@ -494,7 +499,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64,
-                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com"},
+                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com", "login": "mojtaba-arvin"},
             )
         self.assertEqual(result["status"], "STALE_DESTINATION")
         self.assertFalse(any("createIssue" in call.args[0] or "createPullRequest" in call.args[0] for call in graphql_mock.call_args_list))
@@ -512,7 +517,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64,
-                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com"},
+                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com", "login": "mojtaba-arvin"},
             )
         self.assertEqual(result["status"], "PULL_REQUEST_CREATED")
         self.assertEqual(tree_map_mock.call_count, 3)
@@ -526,7 +531,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13], patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64,
-                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com"},
+                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com", "login": "mojtaba-arvin"},
             )
         self.assertEqual(result["status"], "EXISTING_PR")
         api_mock.assert_not_called()
@@ -539,7 +544,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             result = adoption_apply.create_adoption_pr(
                 self.repository, self.source_repository, self.source_sha, ROOT,
                 expected_plan_id="a" * 64,
-                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com"},
+                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com", "login": "mojtaba-arvin"},
             )
         self.assertEqual(result["status"], "PULL_REQUEST_CREATED")
         issue_call = next(call for call in graphql_mock.call_args_list if "createIssue" in call.args[0])
