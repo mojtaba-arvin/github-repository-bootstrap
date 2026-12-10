@@ -1402,6 +1402,17 @@ def create_update_pr(
             "- This PR changes only `bootstrap-manifest.json`; all managed file contents, modes, and ownership classifications are preserved.\n"
             "- The source release is an ancestor of the candidate and equals the destination base; a newer destination is rejected to prevent downgrade.\n"
         )
+    elif plan.get("plan_mode") == "TEMPLATE_UPDATE":
+        summary = (
+            f"Propose one composite Bootstrap/Gateway update from [{source_commit[:12]}]({source_meta.get('html_url', 'https://github.com/' + source_repository)}/commit/{source_commit}).\n\n"
+            f"- Destination base SHA: `{target_base_sha}`\n"
+            f"- Immutable source SHA: `{source_commit}`\n"
+            f"- Composite plan digest: `{plan.get('composite_plan_digest')}`\n"
+            f"- Manifest SHA-256: `{plan.get('manifest_sha256')}`\n"
+            "- Bootstrap-managed paths and manifest component pins were updated from the validated source.\n"
+            "- Exactly three Gateway child artifacts were planned under `externally-managed` ownership.\n"
+            "- Repository-owned and owner-managed paths, including AGENTS.md, were preserved.\n"
+        )
     else:
         summary = (
             f"Propose the reviewed Bootstrap-managed baseline from [{source_commit[:12]}]({source_meta.get('html_url', 'https://github.com/' + source_repository)}/commit/{source_commit}).\n\n"
