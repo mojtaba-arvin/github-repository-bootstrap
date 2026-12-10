@@ -300,7 +300,7 @@ def _validate_actor_commit_identity(identity: dict[str, str] | None) -> dict[str
     if (
         not isinstance(name, str) or not name.strip()
         or not isinstance(email, str)
-        or not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email)
+        or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
         or "bot" in name.lower()
         or "noreply" in email.lower()
         or "github-actions" in email.lower()
@@ -312,14 +312,14 @@ def _validate_actor_commit_identity(identity: dict[str, str] | None) -> dict[str
 def _destination_issue_title(agents_text: str) -> str:
     """Build the Issue title only when destination AGENTS declares Conventional Commit titles."""
     contract = re.search(
-        r"<type>\\s*\\(\\s*<scope>\\s*\\)\\s*:\\s*<description>",
+        r"<type>\s*\(\s*<scope>\s*\)\s*:\s*<description>",
         agents_text,
         re.IGNORECASE,
     )
     if contract is None:
         raise ValueError("DESTINATION_ISSUE_TITLE_CONTRACT_UNSUPPORTED")
     title = "chore(bootstrap): adopt shared repository baseline"
-    if not re.fullmatch(r"[a-z]+\\([a-z0-9-]+\\): [a-z][a-z0-9 -]{0,180}", title) or len(title) > 200:
+    if not re.fullmatch(r"[a-z]+\([a-z0-9-]+\): [a-z][a-z0-9 -]{0,180}", title) or len(title) > 200:
         raise ValueError("DESTINATION_ISSUE_TITLE_INVALID")
     return title
 
@@ -327,8 +327,8 @@ def _destination_issue_title(agents_text: str) -> str:
 def _validate_destination_dco(contributing_text: str) -> None:
     """Never synthesize DCO sign-off; block only when destination makes it mandatory."""
     required = re.search(
-        r"(?:\\bDCO\\b|Developer Certificate of Origin).{0,100}\\b(?:required|mandatory|must)\\b"
-        r"|\\b(?:required|mandatory|must)\\b.{0,100}(?:\\bDCO\\b|Developer Certificate of Origin)",
+        r"(?:\bDCO\b|Developer Certificate of Origin).{0,100}\b(?:required|mandatory|must)\b"
+        r"|\b(?:required|mandatory|must)\b.{0,100}(?:\bDCO\b|Developer Certificate of Origin)",
         contributing_text,
         re.IGNORECASE | re.DOTALL,
     )
@@ -666,22 +666,22 @@ def create_adoption_pr(
         "and accepting this pull request."
     )
     pr_body_template = (
-        "## Summary\\nPropose adoption of the Bootstrap standard-agent capabilities.\\n\\n"
-        f"- Source repository: {source_repository}\\n"
-        f"- Immutable source commit: `{source_commit}`\\n"
-        f"- Destination base SHA: `{target_base_sha}`\\n"
-        f"- Adoption profile: `{profile}`\\n"
-        "- Existing project-owned files and settings are preserved.\\n"
-        "- Template-initialization-only workflows and owner administration scripts are excluded.\\n"
-        "- The Task-v1 actor allowlist remains empty until the destination owner opts in through a separate reviewed change.\\n"
-        "- No repository settings, secrets, rulesets, branch protections, collaborators, or App installations are changed.\\n"
-        "- No default-branch write or automatic merge is performed.\\n\\n"
-        "Review the changed files and run the destination's required checks before merging.\\n\\n"
-        "Process issue: #<issue_number>\\n"
+        "## Summary\nPropose adoption of the Bootstrap standard-agent capabilities.\n\n"
+        f"- Source repository: {source_repository}\n"
+        f"- Immutable source commit: `{source_commit}`\n"
+        f"- Destination base SHA: `{target_base_sha}`\n"
+        f"- Adoption profile: `{profile}`\n"
+        "- Existing project-owned files and settings are preserved.\n"
+        "- Template-initialization-only workflows and owner administration scripts are excluded.\n"
+        "- The Task-v1 actor allowlist remains empty until the destination owner opts in through a separate reviewed change.\n"
+        "- No repository settings, secrets, rulesets, branch protections, collaborators, or App installations are changed.\n"
+        "- No default-branch write or automatic merge is performed.\n\n"
+        "Review the changed files and run the destination's required checks before merging.\n\n"
+        "Process issue: #<issue_number>\n"
         "Closes #<issue_number>"
     )
     if ai_marker in identity_policy:
-        pr_body_template = ai_marker + "\\n\\n" + ai_disclosure + "\\n\\n" + pr_body_template
+        pr_body_template = ai_marker + "\n\n" + ai_disclosure + "\n\n" + pr_body_template
     if ai_marker in identity_policy and (ai_marker not in pr_body_template or ai_disclosure not in pr_body_template):
         raise ValueError("DESTINATION_AI_PR_DISCLOSURE_MISSING")
 
@@ -830,7 +830,7 @@ def create_adoption_pr(
         "mutation($input:CreatePullRequestInput!){createPullRequest(input:$input){pullRequest{number url headRefOid baseRefName}}}",
         {"input": {
             "repositoryId": repository_snapshot(repository)["id"],
-            "title": f"chore(bootstrap): adopt shared baseline ({source_commit[:12]})",
+            "title": "chore(bootstrap): adopt shared repository baseline",
             "headRefName": branch_name,
             "baseRefName": target_default,
             "body": pr_body,
