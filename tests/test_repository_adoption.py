@@ -279,6 +279,41 @@ class AdoptionProfileTests(unittest.TestCase):
         self.assertEqual(plan_agents_guidance(already_linked)["action"], "noop")
         self.assertEqual(plan_agents_guidance(already_linked)["content"], already_linked)
 
+    def test_oversized_existing_agents_preserves_all_local_bytes_and_adds_only_gateway_pointer(self):
+        existing = ("# VoxPipe local rules\n" + ("local instruction\n" * 500) + "See .agents/skills/README.md\n").encode()
+        self.assertGreater(len(existing), 6500)
+        result = plan_agents_guidance(existing)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["action"], "append")
+        self.assertTrue(result["content"].startswith(existing))
+        self.assertIn(b"GitHub operation routing: `.github/agent-capabilities.md`.", result["content"])
+        self.assertEqual(result["existing_chars"], len(existing.decode("utf-8")))
+        self.assertLessEqual(result["added_chars"], 512)
+        self.assertTrue(result["limit_exceeded_by_existing_content"])
+
+    def test_oversized_existing_agents_noop_does_not_conflict(self):
+        existing = ("# Local rules\n" + ("local instruction\n" * 500)
+                    + "See .agents/skills/README.md\nSee .github/agent-capabilities.md\n").encode()
+        result = plan_agents_guidance(existing)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["action"], "noop")
+        self.assertEqual(result["content"], existing)
+        self.assertEqual(result["added_chars"], 0)
+
+    def test_existing_agents_under_limit_still_cannot_cross_absolute_ceiling(self):
+        existing = ("x" * 6460 + "\nSee .agents/skills/README.md\n").encode()
+        result = plan_agents_guidance(existing)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], "AGENTS_LENGTH_LIMIT_EXCEEDED")
+
+    def test_oversized_existing_agents_rejects_excessive_addition(self):
+        existing = ("# Local rules\n" + ("local instruction\n" * 500)
+                    + "See .agents/skills/README.md\n").encode()
+        with patch("adoption.MAX_AGENTS_ADDITION_CHARS", 1):
+            result = plan_agents_guidance(existing)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], "AGENTS_LENGTH_LIMIT_EXCEEDED")
+
     def test_agents_partial_marker_and_non_utf8_are_conflicts(self):
         partial = (AGENTS_GUIDANCE.splitlines()[0] + "\nlocal change\n").encode()
         self.assertEqual(plan_agents_guidance(partial)["reason"], "AGENTS_MARKER_CONFLICT")
