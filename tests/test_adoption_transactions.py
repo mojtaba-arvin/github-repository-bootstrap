@@ -408,14 +408,15 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
     def test_interrupted_branch_without_pr_is_reused_and_pr_created(self):
         patches = self.patch_apply(existing=True)
         patches[3] = patch("adoption_apply.tree_map", side_effect=[
-            ("e" * 40, {}),
+            ("e" * 40, {path: {"path": path, "type": "blob", "mode": "100644"} for path in self.destination_docs}),
             ("e" * 40, self.verified_tree),
             ("e" * 40, self.verified_tree),
         ])
         patches[10] = patch("adoption_apply.graphql_open_pulls", return_value=[])
         with patches[0], patches[1], patches[2], patches[3] as tree_map_mock, patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
-                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
+                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64,
+                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com"},
             )
         self.assertEqual(result["status"], "PULL_REQUEST_CREATED")
         self.assertEqual(tree_map_mock.call_count, 3)
@@ -431,6 +432,32 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
                 self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
             )
         self.assertEqual(result["status"], "EXISTING_PR")
+        api_mock.assert_not_called()
+
+
+    def test_apply_continues_without_a_taxonomy_compatible_label(self):
+        self.include_process_label = False
+        patches = self.patch_apply()
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
+            result = adoption_apply.create_adoption_pr(
+                self.repository, self.source_repository, self.source_sha, ROOT,
+                expected_plan_id="a" * 64,
+                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com"},
+            )
+        self.assertEqual(result["status"], "PULL_REQUEST_CREATED")
+        issue_call = next(call for call in graphql_mock.call_args_list if "createIssue" in call.args[0])
+        self.assertNotIn("labelIds", issue_call.args[1]["input"])
+
+    def test_missing_actor_identity_blocks_before_any_mutation(self):
+        patches = self.patch_apply()
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
+            result = adoption_apply.create_adoption_pr(
+                self.repository, self.source_repository, self.source_sha, ROOT,
+                expected_plan_id="a" * 64,
+            )
+        self.assertEqual(result["status"], "BLOCKED_DESTINATION_PREFLIGHT")
+        self.assertTrue(result["no_writes"])
+        self.assertFalse(any("createIssue" in call.args[0] or "createPullRequest" in call.args[0] for call in graphql_mock.call_args_list))
         api_mock.assert_not_called()
 
 
