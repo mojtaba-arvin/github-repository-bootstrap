@@ -140,7 +140,7 @@ def _manifest_action_for_plan_action(action: str) -> str:
     """Map planner operations to the stable persisted manifest action vocabulary."""
     if action == "create":
         return "create"
-    if action in ("replace", "reconcile_three_way"):
+    if action in ("replace", "reconcile_three_way", "reconcile_mode"):
         return "replace"
     raise ValueError(f"unsupported adoption plan action: {action}")
 
