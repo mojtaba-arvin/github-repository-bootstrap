@@ -180,7 +180,13 @@ def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | No
     if not catalog_present and not gateway_present:
         if text:
             separator = "" if text.endswith("\n") else "\n"
-            updated_text = text + separator + "\n" + AGENTS_GUIDANCE + "\n"
+            if len(original_text) > MAX_AGENTS_CHARS:
+                # Preserve an already-oversized repository-owned file byte-for-byte;
+                # add only the compact pointers allowed by the 512-character exception.
+                compact_pointers = f"{SKILL_CATALOG_POINTER}\n{GATEWAY_AGENTS_POINTER}\n"
+                updated_text = text + separator + "\n" + compact_pointers
+            else:
+                updated_text = text + separator + "\n" + AGENTS_GUIDANCE + "\n"
             action = "append" if action == "noop" else action
         else:
             updated_text = AGENTS_GUIDANCE + "\n"

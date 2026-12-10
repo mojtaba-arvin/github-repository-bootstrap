@@ -166,6 +166,28 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(too_long["status"], "BLOCKED")
         self.assertEqual(too_long["reason"], "AGENTS_LENGTH_LIMIT_EXCEEDED")
 
+    def test_06a_oversized_existing_agents_receives_only_bounded_compact_pointers(self):
+        prefix = "# Existing repository instructions\n"
+        existing_text = prefix + ("x" * (6802 - len(prefix)))
+        existing = existing_text.encode("utf-8")
+
+        result = plan_agents_guidance(existing, gateway_routing_block="# verified pinned routing")
+
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["action"], "append")
+        self.assertTrue(result["content"].startswith(existing))
+        addition = result["content"][len(existing):]
+        self.assertIn(b"Bootstrap Agent Skills: `.agents/skills/README.md`.", addition)
+        self.assertIn(b"GitHub operation routing: `.github/agent-capabilities.md`.", addition)
+        self.assertLessEqual(result["added_chars"], 512)
+        self.assertEqual(result["existing_chars"], 6802)
+        self.assertTrue(result["limit_exceeded_by_existing_content"])
+
+        again = plan_agents_guidance(result["content"], gateway_routing_block="# verified pinned routing")
+        self.assertEqual(again["status"], "READY")
+        self.assertEqual(again["action"], "noop")
+        self.assertEqual(again["content"], result["content"])
+
     def test_06b_exact_legacy_gateway_block_is_replaced_by_a_pointer_only(self):
         source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_text(encoding="utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
