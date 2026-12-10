@@ -444,7 +444,7 @@
       "docs/architecture/adoption-execution-contract.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/adoption-execution-contract.md",
-        "sha256": "f75f23cb97d0230c8b1dcafaf304258200a1faf189bd3f9685a6a707c9caf534"
+        "sha256": "b34621978a4269c1db24ecae49839bbdc45eef2f65a9e5ec8903110f754f5299"
       },
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
@@ -489,6 +489,9 @@
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md",
         "sha256": "5f76521a2ec046cfc0d38292d0b2d4c72bef19211c1fad225a9a45fca443583d"
+      },
+      "docs/architecture/bootstrap-self-adoption.md": {
+        "owner": "repository-owned"
       }
     }
   },
