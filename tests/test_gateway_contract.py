@@ -7,7 +7,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-GATEWAY_SHA = "3365bbcfa36e1e1bda03631325ee99b31569ee52"
+GATEWAY_SHA = "4e860a14efc0376661e05930d1394481d61162fd"
 TASK_SHA256 = {
     "inspect": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619",
     "test": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",

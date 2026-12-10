@@ -47,7 +47,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         digest = hashlib.sha1(workflow).hexdigest()
         workflow_text = workflow.decode("utf-8")
         self.assertIn("workflow_dispatch:", workflow_text)
-        self.assertIn("!startsWith(github.event.issue.body || '', 'gateway-request:v1')", workflow_text)
+        self.assertIn("gateway_request_id", workflow_text)
         expected = MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"]
         self.assertEqual(digest, expected)
 
