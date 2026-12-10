@@ -167,7 +167,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(too_long["reason"], "AGENTS_LENGTH_LIMIT_EXCEEDED")
 
     def test_06a_oversized_existing_agents_receives_only_bounded_compact_pointers(self):
-        prefix = "# Existing repository instructions\\n"
+        prefix = "# Existing repository instructions\n"
         existing_text = prefix + ("x" * (6802 - len(prefix)))
         existing = existing_text.encode("utf-8")
 
