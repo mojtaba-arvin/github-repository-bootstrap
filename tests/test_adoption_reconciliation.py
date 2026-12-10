@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 from adoption import plan_adoption, plan_agents_guidance
 from adoption_reconciliation import (
     RECONCILIATION_VERSION,
+    GATEWAY_CAPABILITY_BASES,
     reconcile_file,
     three_way_merge,
     verify_destination_base,
@@ -201,6 +202,13 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             rule=self.rule("gateway-capabilities-v2", base))
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["reason"], "GATEWAY_ROUTING_MARKER_CONFLICT")
+
+    def test_12_gateway_dev10_pin_reuses_the_verified_v2_capability_base(self):
+        entry = GATEWAY_CAPABILITY_BASES["615e6e0984dedf5e53482ea3496f52fda0089c64"]
+        base = (ROOT / entry["source_path"]).read_bytes()
+        self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(entry["version"], "0.1.0-dev.10")
+        self.assertEqual(digest(base), entry["sha256"])
 
 if __name__ == "__main__":
     unittest.main()

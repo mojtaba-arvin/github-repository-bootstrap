@@ -12,7 +12,7 @@
   },
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "bf0f9a8904b66ce827e7790f3b22be2c32b8b141",
+    "commit": "615e6e0984dedf5e53482ea3496f52fda0089c64",
     "enabled_task_types": [
       "inspect",
       "test",
@@ -36,7 +36,7 @@
     "repository_id": 1485549376,
     "app_id": 6081322,
     "visibility": "public",
-    "skill_version": "0.1.0-dev.9"
+    "skill_version": "0.1.0-dev.10"
   },
   "identity": {
     "trusted_actor_ids": []
@@ -127,9 +127,9 @@
       },
       "github-agent-gateway": {
         "repository": "mojtaba-arvin/github-agent-gateway",
-        "version": "0.1.0-dev.9",
+        "version": "0.1.0-dev.10",
         "channel": "development",
-        "commit": "bf0f9a8904b66ce827e7790f3b22be2c32b8b141",
+        "commit": "615e6e0984dedf5e53482ea3496f52fda0089c64",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
@@ -444,7 +444,7 @@
       "docs/architecture/adoption-execution-contract.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/adoption-execution-contract.md",
-        "sha256": "9c2568fe4f0de354ae9461e1dc098a40d556f1dd45b0aac5c84d91140ed3668e"
+        "sha256": "f75f23cb97d0230c8b1dcafaf304258200a1faf189bd3f9685a6a707c9caf534"
       },
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
