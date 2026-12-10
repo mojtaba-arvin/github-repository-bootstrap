@@ -29,9 +29,18 @@ class ComponentCompatibilityTests(unittest.TestCase):
         version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
         self.assertEqual(version, MATRIX["components"]["github-repository-bootstrap"]["version"])
 
-    def test_supported_exact_version_combination_is_accepted(self):
-        combo = MATRIX["supported_combinations"][0]
-        self.assertTrue(is_compatible(combo, MATRIX["components"]))
+    def test_gateway_development_versions_advance_from_the_declared_floor(self):
+        combo = json.loads(json.dumps(MATRIX["supported_combinations"][0]))
+        for version in ("0.1.0-dev.14", "0.1.0-dev.15", "0.1.0-dev.16"):
+            with self.subTest(version=version):
+                candidate = json.loads(json.dumps(combo))
+                candidate["components"]["github-agent-gateway"] = version
+                self.assertTrue(is_compatible(candidate, MATRIX["components"]))
+        for version in ("0.1.0-dev.13", "0.1.1-dev.15", "0.2.0-dev.1", "0.1.0"):
+            with self.subTest(version=version):
+                candidate = json.loads(json.dumps(combo))
+                candidate["components"]["github-agent-gateway"] = version
+                self.assertFalse(is_compatible(candidate, MATRIX["components"]))
 
     def test_installed_task_workflow_matches_pinned_gateway_template_blob(self):
         workflow = (ROOT / ".github/workflows/agent-task.yml").read_bytes().replace(b"\\r\\n", b"\\n")
@@ -56,11 +65,24 @@ class ComponentCompatibilityTests(unittest.TestCase):
         errors = validate_manifest_compatibility(manifest, MATRIX)
         self.assertTrue(any("schema_version" in error for error in errors))
 
-    def test_manifest_component_pin_disagreement_is_rejected(self):
+    def test_manifest_accepts_newer_gateway_version_with_immutable_commit(self):
         manifest = json.loads(json.dumps(MANIFEST))
-        manifest["desired_state"]["components"]["github-agent-gateway"]["commit"] = "0" * 40
+        gateway = manifest["desired_state"]["components"]["github-agent-gateway"]
+        gateway["version"] = "0.1.0-dev.15"
+        gateway["commit"] = "a" * 40
+        self.assertEqual(validate_manifest_compatibility(manifest, MATRIX), [])
+
+    def test_manifest_rejects_gateway_version_below_compatibility_floor(self):
+        manifest = json.loads(json.dumps(MANIFEST))
+        manifest["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-dev.13"
         errors = validate_manifest_compatibility(manifest, MATRIX)
-        self.assertTrue(any("commit disagrees" in error for error in errors))
+        self.assertTrue(any("below or outside" in error for error in errors))
+
+    def test_manifest_gateway_commit_must_remain_immutable(self):
+        manifest = json.loads(json.dumps(MANIFEST))
+        manifest["desired_state"]["components"]["github-agent-gateway"]["commit"] = "main"
+        errors = validate_manifest_compatibility(manifest, MATRIX)
+        self.assertTrue(any("full lowercase 40-character SHA" in error for error in errors))
 
     def test_unknown_task_contract_is_rejected(self):
         combo = dict(MATRIX["supported_combinations"][0])
