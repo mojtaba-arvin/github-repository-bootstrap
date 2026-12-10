@@ -144,6 +144,24 @@ def _manifest_action_for_plan_action(action: str) -> str:
     raise ValueError(f"unsupported adoption plan action: {action}")
 
 
+def _adopted_managed_path_entry(path: str, entry: dict[str, Any]) -> dict[str, Any] | None:
+    """Copy destination ownership metadata without losing a registered migration contract."""
+    owner = entry.get("owner")
+    if owner == "bootstrap-managed":
+        managed_entry: dict[str, Any] = {
+            "owner": "bootstrap-managed",
+            "sha256": entry["sha256"],
+            "source_path": entry.get("source_path", path),
+        }
+    elif owner in ("repository-owned", "owner-managed", "externally-managed"):
+        managed_entry = {"owner": owner}
+    else:
+        return None
+    if isinstance(entry.get("reconciliation"), dict):
+        managed_entry["reconciliation"] = copy.deepcopy(entry["reconciliation"])
+    return managed_entry
+
+
 def build_adopted_manifest(
     *,
     source_manifest: dict[str, Any],
@@ -215,20 +233,10 @@ def build_adopted_manifest(
     }
     manifest["migration_state"] = {"history": []}
 
-    managed_paths: dict[str, dict[str, str]] = {}
+    managed_paths: dict[str, dict[str, Any]] = {}
     for path, entry in sorted(selected_manifest["desired_state"]["managed_paths"].items()):
-        owner = entry.get("owner")
-        if owner == "bootstrap-managed":
-            managed_paths[path] = {
-                "owner": "bootstrap-managed",
-                "sha256": entry["sha256"],
-                "source_path": entry.get("source_path", path),
-            }
-        elif owner in ("repository-owned", "owner-managed", "externally-managed"):
-            # Never carry a source-repository digest into the destination, but retain immutable migration metadata.
-            managed_entry = {"owner": owner}
-            if isinstance(entry.get("reconciliation"), dict):
-                managed_entry["reconciliation"] = entry["reconciliation"]
+        managed_entry = _adopted_managed_path_entry(path, entry)
+        if managed_entry is not None:
             managed_paths[path] = managed_entry
     capability_entry = selected_manifest["desired_state"]["managed_paths"].get(".github/agent-capabilities.md", {})
     managed_paths[".github/agent-capabilities.md"] = {"owner": "externally-managed"}
