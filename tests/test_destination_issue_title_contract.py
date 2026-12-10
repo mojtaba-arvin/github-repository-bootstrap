@@ -126,6 +126,7 @@ Allowed types include feat, fix, docs, refactor, test, ci, build, and chore.
                 adoption_apply._destination_issue_title(
                     agents,
                     repository=self.repository,
+                    target_base_sha=self.target_base_sha,
                     target_tree={entry["path"]: entry},
                     target_cache={},
                 )
