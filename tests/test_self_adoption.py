@@ -88,7 +88,7 @@ class PriorReleaseSelectionTests(unittest.TestCase):
     def test_self_adoption_manifest_records_release_and_preserves_every_owned_path(self):
         manifest = {
             "desired_state": {"managed_paths": {
-                "scripts/shared.py": {"owner": "bootstrap-managed", "sha256": "1" * 64},
+                "scripts/shared.py": {"owner": "bootstrap-managed", "sha256": "1" * 64, "reconciliation": {"status": "accepted", "evidence": "issue-123"}},
                 "README.md": {"owner": "repository-owned"},
                 "scripts/owner.sh": {"owner": "owner-managed"},
                 ".github/agent-gateway.json": {"owner": "externally-managed"},
