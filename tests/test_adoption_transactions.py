@@ -403,6 +403,38 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             raise AssertionError(f"unexpected GitHub API write: {endpoint}")
         return call
 
+    def test_apply_routes_existing_adopter_to_digest_bound_template_update(self):
+        preview = {
+            "status": "READY",
+            "plan_mode": "TEMPLATE_UPDATE",
+            "plan_id": "a" * 64,
+            "destination_base_sha": self.base_sha,
+        }
+        child_result = {"schema_version": 1, "mode": "BOOTSTRAP_CHILD", "status": "READY"}
+        expected = {"status": "PULL_REQUEST_CREATED", "head_sha": self.head_sha}
+        with (
+            patch("adoption.inspect_adoption", return_value=preview),
+            patch("template_update.create_update_pr", return_value=expected) as update_apply,
+        ):
+            result = adoption_apply.create_adoption_pr(
+                self.repository,
+                self.source_repository,
+                self.source_sha,
+                ROOT,
+                expected_plan_id="a" * 64,
+                gateway_child_result=child_result,
+            )
+        self.assertEqual(result, expected)
+        update_apply.assert_called_once_with(
+            self.repository,
+            self.source_repository,
+            self.source_sha,
+            ROOT,
+            expected_plan_digest="a" * 64,
+            expected_destination_base_sha=self.base_sha,
+            gateway_child_result=child_result,
+        )
+
     def test_apply_package_integrity_failure_stops_before_issue_or_git_writes(self):
         patches = self.patch_apply()
         patches[18] = patch("adoption_apply.validate_adoption_package", return_value={
