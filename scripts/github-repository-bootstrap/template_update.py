@@ -268,6 +268,8 @@ def reconcile_agent_policy(source: bytes, destination: bytes) -> bytes | None:
         return None
     merged = copy.deepcopy(source_doc)
     merged["trusted_actor_ids"] = sorted(set(source_ids) | set(destination_ids))
+    if merged == destination_doc:
+        return destination
     return (json.dumps(merged, indent=2) + "\\n").encode("utf-8")
 
 

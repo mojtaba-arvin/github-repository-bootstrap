@@ -222,7 +222,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             {self.path: "100644", path: "100644"},
             **self.common,
         )
-        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["status"], "READY", result)
         self.assertFalse(any(item["path"] == path for item in result["operations"]))
         self.assertEqual(
             result["updated_manifest"]["desired_state"]["managed_paths"][path]["sha256"],
