@@ -367,6 +367,31 @@ def select_gateway_capability_base(
     return capability_bases[base_commit], base_commit
 
 
+def _is_exact_lockless_legacy_locator(
+    *,
+    existing_doc: dict[str, Any] | None,
+    destination_files: dict[str, bytes],
+    capability_base_commit: str | None,
+    gateway_source: dict[str, Any],
+) -> bool:
+    """Accept only the exact two-field locator when its legacy policy pin is verified."""
+    metadata = GATEWAY_CAPABILITY_BASES.get(capability_base_commit) if capability_base_commit else None
+    if (
+        metadata is None
+        or not isinstance(existing_doc, dict)
+        or set(existing_doc) != {"schema_version", "gateway_repository"}
+        or existing_doc.get("schema_version") != 1
+        or existing_doc.get("gateway_repository") != gateway_source.get("repository")
+    ):
+        return False
+    policy_bytes = destination_files.get(".github/agent-policy.json")
+    try:
+        policy = json.loads(policy_bytes.decode("utf-8")) if policy_bytes is not None else None
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    return isinstance(policy, dict) and policy.get("gateway_ref") == capability_base_commit
+
+
 def build_gateway_child_plan(
     *,
     child_result: dict[str, Any],
@@ -636,6 +661,13 @@ def build_gateway_child_plan(
                         and existing_doc.get("gateway_skill_version") == old_metadata["version"]
                         and normalized == candidate_doc
                     )
+                    legacy_locator_migration = _is_exact_lockless_legacy_locator(
+                        existing_doc=existing_doc,
+                        destination_files=destination_files,
+                        capability_base_commit=capability_base_commit,
+                        gateway_source=gateway_source,
+                    )
+                    safe_pin_update = safe_pin_update or legacy_locator_migration
                 else:
                     normalized = copy.deepcopy(existing_doc)
                     old_source = normalized.get("source")
@@ -658,7 +690,16 @@ def build_gateway_child_plan(
                     "path": path, "version": 1, "migration_id": "gateway-generated-pin-update-v1",
                     "owner": "externally-managed", "before_sha256": verified_sha256(existing),
                     "after_sha256": source_sha, "base_source_commit": capability_base_commit,
-                    "reason": "only the immutable Gateway ref and matching Skill version changed; all operator identity fields are preserved",
+                    "reason": (
+                        "exact minimal legacy locator replaced only after matching policy pin and capability base verification"
+                        if path == ".github/agent-gateway.json" and _is_exact_lockless_legacy_locator(
+                            existing_doc=existing_doc,
+                            destination_files=destination_files,
+                            capability_base_commit=capability_base_commit,
+                            gateway_source=gateway_source,
+                        )
+                        else "only the immutable Gateway ref and matching Skill version changed; all operator identity fields are preserved"
+                    ),
                 })
                 destination_verification.append({"path": path, "status": "GENERATED_FIELDS_UPDATED",
                     "code": None, "expected_sha256": source_sha, "actual_sha256": verified_sha256(existing),
