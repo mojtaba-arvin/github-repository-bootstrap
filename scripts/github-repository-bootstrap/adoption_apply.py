@@ -7,7 +7,7 @@ import copy
 from hash_validation import HashValidationError, verified_sha256
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from adoption import (
@@ -376,20 +376,77 @@ def _verify_github_resolved_commit_identity(
         raise ValueError("GITHUB_COMMIT_IDENTITY_NOT_RESOLVED_TO_TRUSTED_ACTOR")
 
 
-def _destination_issue_title(agents_text: str) -> str:
-    """Build the Issue title only when destination AGENTS declares Conventional Commit titles."""
-    contract = re.search(
+def _destination_issue_title(
+    agents_text: str,
+    *,
+    repository: str,
+    target_tree: dict[str, dict[str, Any]],
+    target_cache: dict[str, bytes],
+    contributing_text: str = "",
+) -> str:
+    """Resolve and strictly validate the destination's canonical Issue-title policy."""
+    direct_contract = re.search(
         r"<type>\s*\(\s*<scope>\s*\)\s*:\s*<[^>]*description[^>]*>",
         agents_text,
         re.IGNORECASE,
     )
-    if contract is None:
-        raise ValueError("DESTINATION_ISSUE_TITLE_CONTRACT_UNSUPPORTED")
+    if direct_contract is None:
+        policy_links = re.findall(
+            r"\[([^\]]*(?:commit|message)[^\]]*)\]\(([^)]+)\)",
+            agents_text,
+            re.IGNORECASE,
+        )
+        if len(policy_links) > 1:
+            raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_LINK_AMBIGUOUS")
+        if policy_links:
+            _label, raw_target = policy_links[0]
+            target = raw_target.strip()
+            if target.startswith("<") and target.endswith(">"):
+                target = target[1:-1].strip()
+            if (
+                not target
+                or target.startswith(("/", "\\"))
+                or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target)
+                or "?" in target
+                or "#" in target
+                or any(part in ("", ".", "..") for part in target.split("/"))
+            ):
+                raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_LINK_UNSAFE")
+            policy_path = (PurePosixPath("AGENTS.md").parent / PurePosixPath(target)).as_posix()
+            entry = target_tree.get(policy_path)
+            if (
+                entry is None
+                or entry.get("type") != "blob"
+                or entry.get("mode") not in ("100644", "100755")
+            ):
+                raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_UNREADABLE")
+            try:
+                policy_text = decode_blob(repository, entry, target_cache).decode("utf-8")
+            except (UnicodeDecodeError, KeyError, ValueError) as exc:
+                raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_UNREADABLE") from exc
+            conventional_format = re.search(
+                r"<type>\s*\(\s*<optional-scope>\s*\)\s*"
+                r"(?:<optional-breaking-marker>)?\s*:\s*<summary>",
+                policy_text,
+                re.IGNORECASE,
+            )
+            if (
+                re.search(r"\bConventional Commits\b", policy_text, re.IGNORECASE) is None
+                or conventional_format is None
+                or re.search(r"(?<![A-Za-z0-9-])chore(?![A-Za-z0-9-])", policy_text) is None
+            ):
+                raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_UNSUPPORTED")
+        elif re.search(
+            r"<type>\s*\(\s*<scope>\s*\)\s*:\s*<[^>]*description[^>]*>",
+            contributing_text,
+            re.IGNORECASE,
+        ) is None:
+            raise ValueError("DESTINATION_ISSUE_TITLE_CONTRACT_UNSUPPORTED")
+
     title = "chore(bootstrap): adopt shared repository baseline"
     if not re.fullmatch(r"[a-z]+\([a-z0-9-]+\): [a-z][a-z0-9 -]{0,180}", title) or len(title) > 200:
         raise ValueError("DESTINATION_ISSUE_TITLE_INVALID")
     return title
-
 
 def _validate_destination_dco(contributing_text: str) -> None:
     """Never synthesize DCO sign-off; block only when destination makes it mandatory."""
@@ -420,7 +477,6 @@ def preflight_destination_compatibility(
     try:
         actor_identity = _validate_actor_commit_identity(commit_identity)
         agents_text = agents_existing.decode("utf-8") if agents_existing is not None else ""
-        issue_title = _destination_issue_title(agents_text)
 
         contributing_entry = target_tree.get("CONTRIBUTING.md")
         contributing_text = ""
@@ -429,6 +485,13 @@ def preflight_destination_compatibility(
                 raise ValueError("DESTINATION_CONTRIBUTING_UNREADABLE")
             contributing_text = decode_blob(repository, contributing_entry, target_cache).decode("utf-8")
         _validate_destination_dco(contributing_text)
+        issue_title = _destination_issue_title(
+            agents_text,
+            repository=repository,
+            target_tree=target_tree,
+            target_cache=target_cache,
+            contributing_text=contributing_text,
+        )
 
         identity_entry = target_tree.get("COMMIT_IDENTITY.md")
         identity_policy = ""
