@@ -31,6 +31,7 @@ SPECIALISTS = {
     "repository-engineering-governance",
     "bootstrap-adoption",
     "issue-naming",
+    "fast-code-review",
 }
 
 def skill_dirs() -> dict[str, Path]:
@@ -213,6 +214,43 @@ class PublicAgentSkillTests(unittest.TestCase):
         self.assertIn("CI enforcement contract reference", skill)
         self.assertNotIn("Validate both merge inputs", skill)
         self.assertIn("Validate both merge inputs", reference)
+
+    def test_fast_code_review_uses_three_questions_and_material_comment_threshold(self):
+        skill = (SKILLS_DIR / "fast-code-review" / "SKILL.md").read_text(encoding="utf-8")
+        headings = [
+            line.removeprefix("## ")
+            for line in skill.splitlines()
+            if line.startswith("## ")
+        ]
+        self.assertEqual(headings, [
+            "Trigger and non-trigger",
+            "Mission",
+            "1. Is the behavior correct?",
+            "2. Is state and data handling safe?",
+            "3. Does it create architectural or security risk?",
+            "Comment discipline",
+            "Review workflow",
+            "Decision",
+            "Consumer customization",
+        ])
+        for phrase in (
+            "introduced or materially worsened by this PR",
+            "trigger and engineering consequence are concrete",
+            "important enough to justify spending the author's time",
+            "If none of the three questions reveals a material risk, leave no comments",
+            "move to the next PR",
+            "exact head SHA",
+            "A clean review with no comments is a valid result",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, skill)
+        for phrase in (
+            "Formatting, naming, wording, or style preferences",
+            "Speculative edge cases without a credible trigger",
+            "Pre-existing issues outside the change",
+        ):
+            with self.subTest(excluded=phrase):
+                self.assertIn(phrase, skill)
 
 if __name__ == "__main__":
     unittest.main()
