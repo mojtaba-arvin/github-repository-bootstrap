@@ -203,7 +203,14 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["reason"], "GATEWAY_ROUTING_MARKER_CONFLICT")
 
-    def test_12_gateway_dev10_pin_reuses_the_verified_v2_capability_base(self):
+    def test_12_gateway_dev14_pin_reuses_the_verified_v2_capability_base(self):
+        entry = GATEWAY_CAPABILITY_BASES["e9920a81af2ca57e0843c494c9241bceb9ee852c"]
+        base = (ROOT / entry["source_path"]).read_bytes()
+        self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(entry["version"], "0.1.0-dev.14")
+        self.assertEqual(digest(base), entry["sha256"])
+
+    def test_13_gateway_dev10_historical_pin_remains_supported(self):
         entry = GATEWAY_CAPABILITY_BASES["615e6e0984dedf5e53482ea3496f52fda0089c64"]
         base = (ROOT / entry["source_path"]).read_bytes()
         self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
