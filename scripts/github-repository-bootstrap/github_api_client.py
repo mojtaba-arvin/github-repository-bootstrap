@@ -108,7 +108,7 @@ class GitHubTokenApiClient:
 
     def graphql(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
         result = self._request(
-            "https://api.github.com/graphql",
+            f"{self.API_ROOT}/graphql",
             {"query": query, "variables": variables},
         )
         if not isinstance(result, dict):
