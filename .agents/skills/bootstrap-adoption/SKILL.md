@@ -32,6 +32,15 @@ Bootstrap's Python helpers define the deterministic Bootstrap-owned path rules a
 
 No target writes during preflight or Preview.
 
+## Retrieval and evidence discipline
+
+- Bind every read to the exact immutable Bootstrap/Gateway source commit or destination base SHA recorded in Preflight. Never mix file contents from different refs in one plan.
+- Keep source/destination reads bounded to the manifest-declared candidate paths and the explicitly required control files. Do not enumerate or fetch unrelated application files.
+- Retrieve large file sets in small deterministic batches. If a batch exceeds tool limits, is truncated, or returns an ambiguous result, retry the remaining paths sequentially, one file at a time. A failed, omitted, truncated, or unreadable response is **unknown**, never evidence that a path is absent or identical.
+- Maintain a per-path evidence ledger containing repository, immutable ref, path, returned blob SHA, content SHA-256, Git mode, ownership, and read status. Do not infer file contents, modes, or digests from filenames, summaries, prior turns, or partial output.
+- Before Apply, re-read every relevant source and destination path at the exact pinned refs and recompute the complete composite digest. After commit/PR creation, read back each changed path and verify bytes, mode, ownership, manifest, and commit parent against that same plan.
+- If retrieval is incomplete, report the exact unresolved paths and stop before mutation; do not lower verification requirements to fit a tool-call or response-size limit.
+
 ## Preview
 1. Select `desired_state.managed_paths` entries owned by `bootstrap-managed` for `standard-agent`, and obtain the Gateway-owned target installation bundle and generated config/lock from the required child Skill's qualified immutable source. Do not copy the Skill itself into the target; the target lock references the canonical Skill at its pinned source SHA.
 2. Exclude these template-creation-only paths and set their destination manifest entries to `{"owner":"repository-owned"}`:
@@ -64,6 +73,27 @@ Preview creates no Issue, branch, ref, commit, PR, workflow run, or setting chan
 8. Create one issue-linked PR against the exact default branch, following the destination's draft policy; include `Closes #<issue-number>`. The Gateway child must not create its own Issue, branch, commit, PR, or workflow run.
 9. Read back PR base/head, commit parent, changed filenames, modes, every changed-file SHA-256, destination manifest, the complete Gateway routing section in `.github/agent-capabilities.md`, and `AGENTS.md` content/length/pointers. APPLIED only after all checks pass.
 10. If `requested_outcome=pr_only`, leave the PR in the destination-required review state (keep it draft when required). If `requested_outcome=merge_if_authorized`, inspect the destination's documented merge procedure and required exact-head checks, T0/evidence, dependency closure, CLA/contributor acceptance, and other local gates. For an event-driven authorized merge workflow, verify its exact `pull_request`/`pull_request_target` triggers and eligibility predicates, then transition the verified PR to ready-for-review only when all preconditions pass; this event is the authorized invocation. Wait for the workflow run correlated to the exact PR number, head SHA, and base SHA, and read back PR state, merge SHA, and reachability from the default branch. For an explicitly callable workflow/script, invoke only its documented interface. Do not substitute the generic GitHub merge endpoint, auto-merge, a bypass, or a weakened check for a required local procedure. If the Connector cannot invoke or observe the authorized path, report `MERGE_EXECUTION_UNAVAILABLE` with the exact required entry point and leave the verified PR open. If a local gate is unmet, report its exact result; do not describe the PR as merged.
+
+## Post-adoption update routing
+
+Adoption is a one-time ownership-establishment operation. After a successful adoption PR is merged, do not run this Skill again for routine updates. Route each future request by the live destination manifest:
+
+| Destination state | Correct route |
+|---|---|
+| `bootstrap-manifest.json` absent | This Bootstrap Adoption Skill: read-only Preview, then one reviewed adoption PR. |
+| Supported schema v1 | The registered v1-to-v2 migration, then validate and use the normal updater. |
+| Valid schema v2 | Bootstrap's consumer-installed `.github/workflows/template-update.yml`; do not re-adopt or hand-copy managed files. |
+| Invalid/unknown schema or ambiguous ownership | Fail closed and resolve the exact migration/conflict first. |
+
+For a schema-v2 adopter, the agent must:
+1. Read the live manifest and confirm that the target is a valid adopter; resolve the current Bootstrap default-branch HEAD to a full immutable 40-character SHA.
+2. Dispatch the destination's existing `.github/workflows/template-update.yml` through the configured Gateway using `workflow.dispatch` (GH-001), with `ref` set to the destination default branch, `inputs.source_sha` set to that exact Bootstrap SHA, and `request_id_input` set to `gateway_request_id`.
+3. Inspect the correlated workflow run through `workflow.run.get` (GH-002). Dispatch acceptance is not execution success. Verify the run used the requested source SHA, inspect the generated issue-linked PR, review conflicts, and require the destination's exact-head checks and normal merge procedure.
+4. Never write directly to the target default branch, silently resolve a managed-file conflict, or treat a successful updater run as a merged update.
+
+Gateway files declared `externally-managed` are outside Bootstrap's updater ownership. When the user requests a Gateway update, invoke the canonical Gateway Skill in `UPGRADE` or `AUDIT` mode. It resolves the configured Gateway repository from the target locator, qualifies a newly reviewed immutable Gateway commit and strictly newer Skill version, reconciles the complete Gateway-owned bundle against its installed source, and updates the Gateway locator/lock plus changed Gateway files in one normal target PR. Keep `.github/agent-gateway.json` `gateway_ref` and `.github/agent-gateway-skill.json` `source.ref` identical. Do not overwrite consumer modifications or install a target-local updater/credential.
+
+Bootstrap and Gateway have independent source SHAs, versions, ownership, and release lifecycles. A Bootstrap update does not upgrade Gateway-owned files; a Gateway UPGRADE does not replace Bootstrap-managed policy/workflows/scripts. If both are requested, qualify and plan both immutable source revisions, preserve their separate ownership, and use the repository's documented reviewed-PR process; never imply that one update automatically includes the other. Operational App installation/permissions and trusted-actor enrollment remain separate from repository-file synchronization.
 
 ## Gateway child-skill handoff
 
