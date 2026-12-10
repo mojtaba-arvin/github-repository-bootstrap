@@ -331,6 +331,25 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertNotIn(LEGACY_GATEWAY_POINTER_LINE.encode("utf-8"), result["content"])
         self.assertIn(b"Gateway lock/config", result["content"])
 
+    def test_13h_custom_legacy_fallback_keeps_unknown_boundaries_fail_closed(self):
+        legacy_ref = "354fb3ceb133764a8842abcb1f9d8f0879bf51f9"
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        policy = json.dumps({"gateway_ref": legacy_ref}).encode("utf-8")
+        cases = [
+            (b"# Custom doc\n<!-- github-agent-gateway:required-operation-routing:start -->\n", {}),
+            (b"# Custom doc\n## Required operation routing (locally edited)\n", {}),
+            (b"# Custom doc\n", {".github/agent-gateway.json": b"{}"}),
+        ]
+        for custom, extra in cases:
+            files = {".github/agent-capabilities.md": custom, ".github/agent-policy.json": policy} | extra
+            with self.subTest(extra=bool(extra), custom=custom[:30]):
+                with self.assertRaisesRegex(ValueError, "GATEWAY_CAPABILITY_BASE_UNKNOWN"):
+                    select_gateway_capability_base(
+                        gateway_source={"repository": "mojtaba-arvin/github-agent-gateway", "commit": "a" * 40},
+                        destination_files=files,
+                        capability_bases={GATEWAY_CAPABILITIES_BASE_COMMIT: base},
+                    )
+
     def test_13d_apply_and_preview_share_the_legacy_gateway_policy_context(self):
         self.assertEqual(GATEWAY_CHILD_CONTEXT_PATHS, (".github/agent-policy.json",))
 
