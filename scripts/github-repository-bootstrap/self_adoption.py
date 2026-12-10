@@ -105,7 +105,10 @@ def prepare_self_adoption_manifest(
     if not isinstance(source_repository, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", source_repository):
         raise ValueError("source repository must use owner/name form")
     updated = copy.deepcopy(manifest)
-    updated["template_provenance"] = {
+    provenance = updated.setdefault("template_provenance", {})
+    if not isinstance(provenance, dict):
+        raise ValueError("template_provenance must be an object")
+    provenance.update({
         "used": True,
         "status": "SELF_ADOPTED",
         "source_repository": source_repository,
@@ -114,10 +117,13 @@ def prepare_self_adoption_manifest(
         "source_release_published_at": release["published_at"],
         "destination_base_sha": destination_base_sha,
         "candidate_commit": candidate_sha,
-    }
-    updated["template_distribution"] = {
+    })
+    distribution = updated.setdefault("template_distribution", {})
+    if not isinstance(distribution, dict):
+        raise ValueError("template_distribution must be an object")
+    distribution.update({
         "source": "versioned-self-adoption",
         "repository_template_setting": "ENABLED",
         "copy_model": "same-repository self-adoption through a reviewed manifest-only PR; managed file contents and modes are preserved",
-    }
+    })
     return updated
