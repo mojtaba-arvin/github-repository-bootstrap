@@ -298,7 +298,22 @@ def select_gateway_capability_base(
     existing_lock = destination_files.get(".github/agent-gateway-skill.json")
     if existing_lock is None:
         if existing_capability is not None:
-            raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: capability document exists without its immutable Skill lock")
+            policy_bytes = destination_files.get(".github/agent-policy.json")
+            try:
+                legacy_policy = json.loads(policy_bytes.decode("utf-8")) if policy_bytes is not None else None
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                legacy_policy = None
+            legacy_ref = legacy_policy.get("gateway_ref") if isinstance(legacy_policy, dict) else None
+            legacy_metadata = GATEWAY_CAPABILITY_BASES.get(legacy_ref) if isinstance(legacy_ref, str) else None
+            legacy_base = capability_bases.get(legacy_ref) if isinstance(legacy_ref, str) else None
+            if (
+                legacy_metadata is not None
+                and isinstance(legacy_base, bytes)
+                and existing_capability == legacy_base
+                and verified_sha256(legacy_base) == legacy_metadata["sha256"]
+            ):
+                return legacy_base, legacy_ref
+            raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: lockless legacy capability content and policy pin do not match a registered immutable base")
         candidate = gateway_source.get("commit")
         if candidate in capability_bases:
             return capability_bases[candidate], candidate
