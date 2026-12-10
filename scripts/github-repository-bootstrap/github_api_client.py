@@ -101,7 +101,7 @@ class CliGitHubApiClient:
             raise RuntimeError("GitHub GraphQL response has no data object")
         return data
 
-    def rest(self, method: str, endpoint: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    def rest(self, method: str, endpoint: str, payload: dict[str, Any] | None = None) -> Any:
         if method == "GET" and self._ALLOWED_GET.fullmatch(endpoint):
             command = [self.executable, "api", endpoint]
             body = None
