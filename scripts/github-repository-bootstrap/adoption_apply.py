@@ -416,57 +416,90 @@ def _destination_issue_title(
         re.IGNORECASE,
     )
     if direct_contract is None:
-        policy_links = re.findall(
-            r"\[([^\]]*(?:commit|message)[^\]]*)\]\(([^)]+)\)",
-            agents_text,
-            re.IGNORECASE,
+        issue_title_heading = re.search(
+            r"^##\s+GitHub Issue title convention\s*$",
+            contributing_text,
+            re.IGNORECASE | re.MULTILINE,
         )
-        if len(policy_links) > 1:
-            raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_LINK_AMBIGUOUS")
-        if policy_links:
-            _label, raw_target = policy_links[0]
-            target = raw_target.strip()
-            if target.startswith("<") and target.endswith(">"):
-                target = target[1:-1].strip()
-            if (
-                not target
-                or target.startswith(("/", "\\"))
-                or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target)
-                or "?" in target
-                or "#" in target
-                or any(part in ("", ".", "..") for part in target.split("/"))
-            ):
-                raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_LINK_UNSAFE")
-            policy_path = (PurePosixPath("AGENTS.md").parent / PurePosixPath(target)).as_posix()
-            entry = target_tree.get(policy_path)
-            if (
-                entry is None
-                or entry.get("type") != "blob"
-                or entry.get("mode") not in ("100644", "100755")
-            ):
-                raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_UNREADABLE")
-            try:
-                policy_text = decode_blob(repository, entry, target_cache).decode("utf-8")
-            except (UnicodeDecodeError, KeyError, ValueError) as exc:
-                raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_UNREADABLE") from exc
-            conventional_format = re.search(
-                r"<type>\s*\(\s*<optional-scope>\s*\)\s*"
-                r"(?:<optional-breaking-marker>)?\s*:\s*<summary>",
-                policy_text,
+        if issue_title_heading is not None:
+            section_start = issue_title_heading.end()
+            next_heading = re.search(r"^##\s+", contributing_text[section_start:], re.MULTILINE)
+            section_end = section_start + next_heading.start() if next_heading is not None else len(contributing_text)
+            issue_title_policy_text = contributing_text[section_start:section_end]
+            issue_title_format = re.search(
+                r"`\s*<type>\s*\(\s*<scope>\s*\)\s*:\s*<short,\s*clear description>\s*`",
+                issue_title_policy_text,
                 re.IGNORECASE,
             )
-            if (
-                re.search(r"\bConventional Commits\b", policy_text, re.IGNORECASE) is None
-                or conventional_format is None
-                or re.search(r"(?<![A-Za-z0-9-])chore(?![A-Za-z0-9-])", policy_text) is None
-            ):
-                raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_UNSUPPORTED")
-        elif re.search(
-            r"<type>\s*\(\s*<scope>\s*\)\s*:\s*<[^>]*description[^>]*>",
-            contributing_text,
-            re.IGNORECASE,
-        ) is None:
-            raise ValueError("DESTINATION_ISSUE_TITLE_CONTRACT_UNSUPPORTED")
+            allowed_types_match = re.search(
+                r"\btype must be one of\s+(.+?);",
+                issue_title_policy_text,
+                re.IGNORECASE | re.DOTALL,
+            )
+            allowed_types = (
+                set(re.findall(r"`([a-z]+)`", allowed_types_match.group(1)))
+                if allowed_types_match is not None
+                else set()
+            )
+            scope_format = re.search(
+                r"\bscope must be concise lowercase kebab-case\b",
+                issue_title_policy_text,
+                re.IGNORECASE,
+            )
+            if issue_title_format is None or "chore" not in allowed_types or scope_format is None:
+                raise ValueError("DESTINATION_ISSUE_TITLE_CONTRACT_UNSUPPORTED")
+        else:
+            policy_links = re.findall(
+                r"\[([^\]]*(?:commit|message)[^\]]*)\]\(([^)]+)\)",
+                agents_text,
+                re.IGNORECASE,
+            )
+            if len(policy_links) > 1:
+                raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_LINK_AMBIGUOUS")
+            if policy_links:
+                _label, raw_target = policy_links[0]
+                target = raw_target.strip()
+                if target.startswith("<") and target.endswith(">"):
+                    target = target[1:-1].strip()
+                if (
+                    not target
+                    or target.startswith(("/", "\\"))
+                    or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target)
+                    or "?" in target
+                    or "#" in target
+                    or any(part in ("", ".", "..") for part in target.split("/"))
+                ):
+                    raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_LINK_UNSAFE")
+                policy_path = (PurePosixPath("AGENTS.md").parent / PurePosixPath(target)).as_posix()
+                entry = target_tree.get(policy_path)
+                if (
+                    entry is None
+                    or entry.get("type") != "blob"
+                    or entry.get("mode") not in ("100644", "100755")
+                ):
+                    raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_UNREADABLE")
+                try:
+                    policy_text = decode_blob(repository, entry, target_cache).decode("utf-8")
+                except (UnicodeDecodeError, KeyError, ValueError) as exc:
+                    raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_UNREADABLE") from exc
+                conventional_format = re.search(
+                    r"<type>\s*\(\s*<optional-scope>\s*\)\s*"
+                    r"(?:<optional-breaking-marker>)?\s*:\s*<summary>",
+                    policy_text,
+                    re.IGNORECASE,
+                )
+                if (
+                    re.search(r"\bConventional Commits\b", policy_text, re.IGNORECASE) is None
+                    or conventional_format is None
+                    or re.search(r"(?<![A-Za-z0-9-])chore(?![A-Za-z0-9-])", policy_text) is None
+                ):
+                    raise ValueError("DESTINATION_ISSUE_TITLE_POLICY_UNSUPPORTED")
+            elif re.search(
+                r"<type>\s*\(\s*<scope>\s*\)\s*:\s*<[^>]*description[^>]*>",
+                contributing_text,
+                re.IGNORECASE,
+            ) is None:
+                raise ValueError("DESTINATION_ISSUE_TITLE_CONTRACT_UNSUPPORTED")
 
     title = "chore(bootstrap): adopt shared repository baseline"
     if not re.fullmatch(r"[a-z]+\([a-z0-9-]+\): [a-z][a-z0-9 -]{0,180}", title) or len(title) > 200:

@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from adoption_apply import _adopted_managed_path_entry, _manifest_action_for_plan_action  # noqa: E402
+from adoption_apply import _adopted_managed_path_entry, _destination_issue_title, _manifest_action_for_plan_action  # noqa: E402
 from adoption_contract import (  # noqa: E402
     build_apply_request,
     build_gateway_child_plan,
@@ -479,6 +479,42 @@ class AdoptionExecutionContractTests(unittest.TestCase):
                 idempotency_key="adoption-apply-0001",
             )
 
+
+    def test_destination_issue_title_prefers_explicit_contributing_policy(self):
+        agents = (
+            "Issue titles: CONTRIBUTING.md.\n"
+            "Commit subjects follow [docs/commit-message-policy.md](docs/commit-message-policy.md).\n"
+        )
+        contributing = (
+            "## GitHub Issue title convention\n\n"
+            "Use `<type>(<scope>): <short, clear description>` for every Issue title. "
+            "The type must be one of `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, or `revert`; "
+            "scope must be concise lowercase kebab-case.\n\n"
+            "## Commit message policy\nCommit subjects use a separate policy.\n"
+        )
+        title = _destination_issue_title(
+            agents, repository="owner/repo", target_tree={}, target_cache={}, contributing_text=contributing
+        )
+        self.assertEqual(title, "chore(bootstrap): adopt shared repository baseline")
+
+    def test_malformed_explicit_contributing_issue_title_policy_fails_closed(self):
+        agents = "Commit subjects follow [docs/commit-message-policy.md](docs/commit-message-policy.md).\n"
+        contributing = (
+            "## GitHub Issue title convention\n"
+            "Use `<type>: <summary>` for every Issue title. "
+            "The type must be one of `feat` and `fix`; scope must be concise lowercase kebab-case.\n"
+        )
+        with self.assertRaisesRegex(ValueError, "DESTINATION_ISSUE_TITLE_CONTRACT_UNSUPPORTED"):
+            _destination_issue_title(
+                agents, repository="owner/repo", target_tree={}, target_cache={}, contributing_text=contributing
+            )
+
+    def test_direct_agents_issue_title_contract_remains_supported(self):
+        agents = "Issue titles use `<type>(<scope>): <description>`.\n"
+        title = _destination_issue_title(
+            agents, repository="owner/repo", target_tree={}, target_cache={}, contributing_text=""
+        )
+        self.assertEqual(title, "chore(bootstrap): adopt shared repository baseline")
 
 if __name__ == "__main__":
     unittest.main()
