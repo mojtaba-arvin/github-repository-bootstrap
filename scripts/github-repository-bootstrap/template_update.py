@@ -1369,7 +1369,7 @@ def create_update_pr(
             email = commit_identity.get("email") if isinstance(commit_identity, dict) else None
             if (
                 not isinstance(name, str) or not name.strip()
-                or not isinstance(email, str) or not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email)
+                or not isinstance(email, str) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
             ):
                 raise ValueError("trusted commit identity must include a name and verified email")
             commit_payload["author"] = {"name": name, "email": email}
