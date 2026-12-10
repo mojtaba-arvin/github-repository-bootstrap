@@ -871,6 +871,7 @@ def create_update_pr(
             or target_manifest["desired_state"]["managed_paths"][path].get("owner") == "bootstrap-managed"
         )
     )
+    paths_to_read.update(gateway_paths | gateway_context_paths | {"AGENTS.md"})
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, paths_to_read | {"bootstrap-manifest.json"})
     for path in paths_to_read:
         entry = target_tree.get(path)
