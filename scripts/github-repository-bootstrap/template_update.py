@@ -1210,7 +1210,7 @@ def create_update_pr(
                 "reason": reason,
                 "no_writes": True,
             }
-    elif expected_plan_digest or expected_destination_base_sha:
+    elif not gateway_child_required and (expected_plan_digest or expected_destination_base_sha):
         raise ValueError("expected self-adoption Preview fields are valid only in self-adoption mode")
 
     if plan.get("plan_mode") == "TEMPLATE_UPDATE":
