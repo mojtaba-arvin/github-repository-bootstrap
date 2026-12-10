@@ -6,6 +6,7 @@ full commit SHA resolved from the published release and bound to the candidate.
 from __future__ import annotations
 
 import copy
+from datetime import datetime
 import re
 from typing import Any, Callable
 
@@ -19,6 +20,7 @@ def select_prior_release_source(
     tags: list[dict[str, Any]],
     candidate_sha: str,
     *,
+    candidate_created_at: str,
     is_ancestor: Callable[[str, str], bool],
 ) -> dict[str, str]:
     """Select the newest published release that is an ancestor of the candidate.
@@ -29,6 +31,12 @@ def select_prior_release_source(
     """
     if not isinstance(candidate_sha, str) or not SHA_RE.fullmatch(candidate_sha):
         raise ValueError("candidate revision must be a full lowercase immutable commit SHA")
+    try:
+        candidate_time = datetime.fromisoformat(candidate_created_at.replace("Z", "+00:00"))
+        if candidate_time.tzinfo is None:
+            raise ValueError("candidate commit timestamp must include a timezone")
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("candidate commit timestamp must be ISO-8601 with a timezone") from exc
     if not isinstance(releases, list) or not isinstance(tags, list):
         raise ValueError("GitHub release and tag inventories must be complete lists")
 
@@ -59,6 +67,12 @@ def select_prior_release_source(
         source_sha = tag_commits.get(tag_name)
         if not source_sha or source_sha == candidate_sha:
             continue
+        try:
+            published_time = datetime.fromisoformat(release["published_at"].replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            continue
+        if published_time.tzinfo is None or published_time > candidate_time:
+            continue
         if not is_ancestor(source_sha, candidate_sha):
             continue
         return {
@@ -71,14 +85,24 @@ def select_prior_release_source(
     raise ValueError("NO_PRIOR_RELEASE_SOURCE: no published immutable release precedes the candidate commit")
 
 
-def resolve_prior_release_source(repository: str, candidate_sha: str, *, is_ancestor: Callable[[str, str], bool]) -> dict[str, str]:
+def resolve_prior_release_source(
+    repository: str,
+    candidate_sha: str,
+    *,
+    candidate_created_at: str,
+    is_ancestor: Callable[[str, str], bool],
+) -> dict[str, str]:
     """Discover published releases through the injected client, then pin one SHA."""
     if not isinstance(repository, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("repository must use owner/name form")
     client = current_github_api_client()
     releases = client.rest("GET", f"repos/{repository}/releases?per_page=100")
     tags = client.rest("GET", f"repos/{repository}/tags?per_page=100")
-    return select_prior_release_source(releases, tags, candidate_sha, is_ancestor=is_ancestor)
+    return select_prior_release_source(
+        releases, tags, candidate_sha,
+        candidate_created_at=candidate_created_at,
+        is_ancestor=is_ancestor,
+    )
 
 
 def validate_self_adoption_base(source_sha: str, destination_base_sha: str, candidate_sha: str) -> None:
