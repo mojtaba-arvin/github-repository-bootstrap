@@ -875,9 +875,48 @@ def create_update_pr(
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, paths_to_read | {"bootstrap-manifest.json"})
     for path in paths_to_read:
         entry = target_tree.get(path)
-        if entry is not None:
+        if entry is not None and path not in gateway_paths and path not in gateway_context_paths and path != "AGENTS.md":
             destination_files[path] = decode_blob(repository, entry, target_cache)
             destination_modes[path] = entry.get("mode", "")
+
+    gateway_destination_files: dict[str, bytes] = {}
+    gateway_destination_modes: dict[str, str] = {}
+    for child_path in sorted(gateway_paths | gateway_context_paths):
+        child_entry = target_tree.get(child_path)
+        if child_entry is None:
+            continue
+        gateway_destination_modes[child_path] = child_entry.get("mode", "")
+        try:
+            gateway_destination_files[child_path] = decode_blob(repository, child_entry, target_cache)
+        except ValueError:
+            gateway_destination_files[child_path] = b""
+            gateway_destination_modes[child_path] = "UNREADABLE"
+
+    agents_entry = target_tree.get("AGENTS.md")
+    if agents_entry is None or agents_entry.get("type") != "blob" or agents_entry.get("mode") not in ("100644", "100755"):
+        return {
+            "status": "BLOCKED",
+            "error_codes": ["AGENTS_GUIDANCE_CONFLICT"],
+            "repository": repository,
+            "source_commit": source_commit,
+            "destination_base_sha": target_base_sha,
+            "conflicts": [{"path": "AGENTS.md", "reason": "AGENTS_NOT_REGULAR_FILE"}],
+            "no_writes": True,
+            "writes_performed": False,
+        }
+    agents_existing = decode_blob(repository, agents_entry, target_cache)
+    agents_integration = {
+        "status": "READY",
+        "action": "noop",
+        "path": "AGENTS.md",
+        "before_sha256": sha256(agents_existing, "AGENTS.md"),
+        "expected_sha256": sha256(agents_existing, "AGENTS.md"),
+        "before_mode": agents_entry.get("mode"),
+        "after_mode": agents_entry.get("mode"),
+        "owner": "repository-owned",
+        "migration_id": "existing-adopter-preserve-agents-v1",
+        "reason": "existing adopter update preserves all repository-owned AGENTS.md content",
+    }
 
     plan = plan_update(
         target_manifest, source_manifest, destination_files, source_files,
