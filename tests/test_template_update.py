@@ -24,6 +24,7 @@ from template_update import (  # noqa: E402
     validate_contract,
     tree_map,
 )
+from github_api_client import CliGitHubApiClient, current_github_api_client, use_github_api_client
 
 
 def digest(value: bytes) -> str:
@@ -87,7 +88,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
     def test_git_database_api_failure_is_not_masked_by_undefined_flag(self):
         failed = SimpleNamespace(returncode=1, stdout="", stderr="HTTP 403: Resource not accessible by integration")
-        with patch("template_update.subprocess.run", return_value=failed):
+        with use_github_api_client(CliGitHubApiClient()), patch("github_api_client.subprocess.run", return_value=failed):
             with self.assertRaises(GitHubAPIError):
                 api("POST", "repos/example/project/git/blobs", {"content": "eA==", "encoding": "base64"})
 
@@ -120,7 +121,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             "head": {"ref": "chore/issue-1-template-update"},
             "base": {"ref": "main"},
         }
-        with patch("template_update.subprocess.run", return_value=SimpleNamespace(
+        with use_github_api_client(CliGitHubApiClient()), patch("github_api_client.subprocess.run", return_value=SimpleNamespace(
             returncode=0, stdout=__import__("json").dumps(response), stderr=""
         )) as mocked:
             result = create_pull_request_rest(
@@ -170,6 +171,30 @@ class TemplateUpdatePlanTests(unittest.TestCase):
                     head="feature",
                     base="main",
                 )
+
+
+    def test_injected_client_handles_graphql_and_rest_without_cli(self):
+        class FakeClient:
+            def __init__(self):
+                self.calls = []
+
+            def graphql(self, query, variables):
+                self.calls.append(("graphql", query, variables))
+                return {"viewer": {"login": "fake"}}
+
+            def rest(self, method, endpoint, payload=None):
+                self.calls.append(("rest", method, endpoint, payload))
+                return {"ok": True}
+
+        client = FakeClient()
+        with use_github_api_client(client):
+            self.assertEqual(graphql("query { viewer { login } }", {}), {"viewer": {"login": "fake"}})
+            self.assertEqual(api("POST", "repos/example/project/git/blobs", {"content": "eA=="}), {"ok": True})
+        self.assertEqual([call[0] for call in client.calls], ["graphql", "rest"])
+
+    def test_github_engine_fails_closed_without_injected_client(self):
+        with self.assertRaisesRegex(RuntimeError, "No GitHub API client was injected"):
+            current_github_api_client()
 
     def test_clean_managed_file_is_replaced_and_manifest_baseline_advances(self):
         result = self.plan()
@@ -402,7 +427,12 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
     def test_updater_uses_graphql_for_reads_and_limits_rest_to_git_database_writes(self):
         source = (ROOT / "scripts/github-repository-bootstrap/template_update.py").read_text(encoding="utf-8")
-        self.assertIn('["gh", "api", "graphql", "--input", "-"]', source)
+        self.assertIn("current_github_api_client().graphql(query, variables)", source)
+        self.assertNotIn('["gh", "auth", "status"]', source)
+        client_source = (ROOT / "scripts/github-repository-bootstrap/github_api_client.py").read_text(encoding="utf-8")
+        self.assertIn("class GitHubApiClient(Protocol)", client_source)
+        self.assertIn("class CliGitHubApiClient", client_source)
+        self.assertIn("def use_github_api_client", client_source)
         self.assertIn('f"repos/{repository}/pulls"', source)
         self.assertIn("create_pull_request_rest(", source)
         self.assertNotIn("mutation($input:CreatePullRequestInput!", source)
