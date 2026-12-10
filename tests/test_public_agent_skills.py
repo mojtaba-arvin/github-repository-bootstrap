@@ -30,6 +30,7 @@ SPECIALISTS = {
     "branch-lifecycle",
     "repository-engineering-governance",
     "bootstrap-adoption",
+    "issue-naming",
 }
 
 def skill_dirs() -> dict[str, Path]:

@@ -283,7 +283,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "bd0eeaba991081c0b87f265830b4ef7c412269250f496ba54830b4e212811da0"
+        "sha256": "b6a58e72d444105ac7ccc1303a88e75bd6de4edba1f84cc0562776a4afd01de9"
       },
       ".agents/skills/actions-policy-blocker-remediation/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -474,6 +474,16 @@
           "base_source_path": "migration-bases/gateway-capabilities-v2.md",
           "base_sha256": "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
         }
+      },
+      ".agents/skills/issue-naming/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "sha256": "b67c0d0d60f02dc8001c3cd8c8b289b87a2b0c6d8a7112e28971bbc0be85af8c",
+        "source_path": ".agents/skills/issue-naming/SKILL.md"
+      },
+      "scripts/check_issue_title.py": {
+        "owner": "bootstrap-managed",
+        "sha256": "20f19ec9d27e1e3af7c17514303662f8d47556074f1ba4a4e0754896e6dfafb1",
+        "source_path": "scripts/check_issue_title.py"
       }
     }
   },
