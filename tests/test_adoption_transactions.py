@@ -162,6 +162,65 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
         self.assertEqual(result["package_integrity_validation"], report)
         self.assertTrue(any(item["reason"] == "PACKAGE_FILE_MISSING" for item in result["conflicts"]))
 
+    def test_preview_routes_older_gateway_v2_manifest_to_composite_template_update(self):
+        source_manifest = {
+            "schema_version": 2,
+            "repository": self.source_repository,
+            "desired_state": {
+                "components": {"github-agent-gateway": {"version": "0.1.0-dev.16"}},
+                "managed_paths": {},
+            },
+        }
+        payloads = dict(self.payloads)
+        payloads["bootstrap-manifest.json"] = json.dumps(source_manifest).encode()
+        source_tree = dict(self.source_tree)
+        existing = {
+            "schema_version": 2,
+            "repository": self.repository,
+            "desired_state": {
+                "components": {"github-agent-gateway": {"version": "0.1.0-dev.7"}},
+                "managed_paths": {},
+            },
+        }
+        tree = {
+            "bootstrap-manifest.json": {
+                "path": "bootstrap-manifest.json", "type": "blob", "mode": "100644"
+            }
+        }
+        child_result = {"schema_version": 1, "mode": "BOOTSTRAP_CHILD", "status": "READY"}
+        with (
+            patch("template_update.verify_source_checkout"),
+            patch("template_update.resolve_commit"),
+            patch("template_update.local_source_tree_map", return_value=("d" * 40, source_tree)),
+            patch(
+                "template_update.decode_local_source_blob",
+                side_effect=lambda root, entry, cache: payloads[entry["path"]],
+            ),
+            patch("template_update.validate_contract") as validate,
+            patch("adoption.load_package_contract", return_value=({}, set())),
+            patch("template_update.repository_snapshot", return_value=self.target),
+            patch("template_update.tree_map", return_value=("e" * 40, tree)),
+            patch("template_update.decode_blob", return_value=json.dumps(existing).encode()),
+            patch(
+                "template_update.create_update_pr",
+                return_value={"status": "READY", "plan_mode": "TEMPLATE_UPDATE", "plan_id": "f" * 64},
+            ) as update_preview,
+        ):
+            result = adoption.inspect_adoption(
+                self.repository, self.source_repository, self.source_sha, ROOT,
+                gateway_child_result=child_result,
+            )
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["plan_mode"], "TEMPLATE_UPDATE")
+        update_preview.assert_called_once_with(
+            self.repository, self.source_repository, self.source_sha, ROOT,
+            preview_only=True, gateway_child_result=child_result,
+        )
+        self.assertTrue(any(
+            call.kwargs.get("check_component_compatibility") is False
+            for call in validate.call_args_list
+        ))
+
     def test_preview_routes_a_valid_v2_manifest_to_existing_sync(self):
         existing = {
             "schema_version": 2,
