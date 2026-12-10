@@ -376,6 +376,31 @@ def _verify_github_resolved_commit_identity(
         raise ValueError("GITHUB_COMMIT_IDENTITY_NOT_RESOLVED_TO_TRUSTED_ACTOR")
 
 
+def _destination_issue_title_policy_paths(agents_text: str) -> set[str]:
+    """Return safe relative policy targets linked from AGENTS.md for bounded tree reads."""
+    policy_links = re.findall(
+        r"\[([^\]]*(?:commit|message)[^\]]*)\]\(([^)]+)\)",
+        agents_text,
+        re.IGNORECASE,
+    )
+    paths: set[str] = set()
+    for _label, raw_target in policy_links:
+        target = raw_target.strip()
+        if target.startswith("<") and target.endswith(">"):
+            target = target[1:-1].strip()
+        if (
+            not target
+            or target.startswith(("/", "\\"))
+            or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target)
+            or "?" in target
+            or "#" in target
+            or any(part in ("", ".", "..") for part in target.split("/"))
+        ):
+            continue
+        paths.add((PurePosixPath("AGENTS.md").parent / PurePosixPath(target)).as_posix())
+    return paths
+
+
 def _destination_issue_title(
     agents_text: str,
     *,
@@ -633,12 +658,31 @@ def create_adoption_pr(
     }
     package_contract, package_paths = load_package_contract(source_root)
     gateway_paths = set(GATEWAY_CHILD_PATHS) if gateway_child_required else set()
-    _target_tree_sha, target_tree = tree_map(
-        repository,
-        target_base_sha,
+    target_cache: dict[str, bytes] = {}
+    base_target_paths = (
         managed_paths | package_paths | gateway_paths
-        | {"bootstrap-manifest.json", "AGENTS.md", "CONTRIBUTING.md", "COMMIT_IDENTITY.md"},
+        | {"bootstrap-manifest.json", "AGENTS.md", "CONTRIBUTING.md", "COMMIT_IDENTITY.md"}
     )
+    _target_tree_sha, target_tree = tree_map(repository, target_base_sha, base_target_paths)
+    # AGENTS.md can link to the canonical destination commit/message policy.
+    # Read that exact safe relative path into the bounded tree before preflight.
+    agents_policy_entry = target_tree.get("AGENTS.md")
+    agents_policy_text = ""
+    if (
+        agents_policy_entry is not None
+        and agents_policy_entry.get("type") == "blob"
+        and agents_policy_entry.get("mode") in ("100644", "100755")
+    ):
+        try:
+            agents_policy_text = decode_blob(repository, agents_policy_entry, target_cache).decode("utf-8")
+        except (UnicodeDecodeError, KeyError, ValueError):
+            agents_policy_text = ""
+    linked_policy_paths = _destination_issue_title_policy_paths(agents_policy_text)
+    if linked_policy_paths:
+        _policy_tree_sha, linked_policy_entries = tree_map(
+            repository, target_base_sha, linked_policy_paths
+        )
+        target_tree.update(linked_policy_entries)
     if target_tree.get("bootstrap-manifest.json") is not None:
         return {
             "status": "STALE_DESTINATION",
@@ -648,7 +692,6 @@ def create_adoption_pr(
 
     destination_files: dict[str, bytes] = {}
     destination_modes: dict[str, str] = {}
-    target_cache: dict[str, bytes] = {}
     for path in sorted(managed_paths):
         entry = target_tree.get(path)
         if entry is None:
