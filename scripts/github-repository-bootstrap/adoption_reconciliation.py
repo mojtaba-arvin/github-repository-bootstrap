@@ -300,6 +300,8 @@ def reconcile_file(
         else:
             merged = three_way_merge(base, source, destination)
         if merged["status"] == "READY" and "content" in merged:
+            if "kind" not in merged:
+                merged = {**merged, "kind": "THREE_WAY_MERGE"}
             return {
                 **merged,
                 "path": path, "mode": source_mode,
