@@ -306,6 +306,19 @@ class TemplateUpdatePlanTests(unittest.TestCase):
                 target_base_sha=self.common["target_base_sha"],
             )
 
+    def test_older_destination_component_pin_is_valid_input_for_upgrade(self):
+        older = copy.deepcopy(MANIFEST)
+        older["gateway"]["commit"] = "615e6e0984dedf5e53482ea3496f52fda0089c64"
+        older["gateway"]["skill_version"] = "0.1.0-dev.10"
+        older["desired_state"]["components"]["github-agent-gateway"]["commit"] = "615e6e0984dedf5e53482ea3496f52fda0089c64"
+        older["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-dev.10"
+        validate_contract(
+            older, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, older["repository"],
+            check_component_compatibility=False,
+        )
+        with self.assertRaisesRegex(ValueError, "component compatibility contract invalid"):
+            validate_contract(older, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, older["repository"])
+
     def test_source_manifest_and_component_matrix_must_agree_before_mutation(self):
         validate_contract(MANIFEST, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, MANIFEST["repository"])
         invalid = copy.deepcopy(MANIFEST)
