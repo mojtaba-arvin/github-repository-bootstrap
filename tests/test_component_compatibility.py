@@ -31,7 +31,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
 
     def test_gateway_development_versions_advance_from_the_declared_floor(self):
         combo = json.loads(json.dumps(MATRIX["supported_combinations"][0]))
-        for version in ("0.1.0-dev.14", "0.1.0-dev.15", "0.1.0-dev.16"):
+        for version in ("0.1.0-dev.16", "0.1.0-dev.17", "0.1.0-dev.18"):
             with self.subTest(version=version):
                 candidate = json.loads(json.dumps(combo))
                 candidate["components"]["github-agent-gateway"] = version
