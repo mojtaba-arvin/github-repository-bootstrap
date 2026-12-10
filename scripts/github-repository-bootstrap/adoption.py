@@ -735,7 +735,7 @@ def inspect_adoption(
         route = route_existing_manifest(existing_manifest)
         if route == "SYNC":
             try:
-                validate_contract(existing_manifest, source_schema, matrix, matrix_schema, repository)
+                validate_contract(existing_manifest, source_schema, matrix, matrix_schema, repository, check_component_compatibility=False)
             except ValueError as exc:
                 return {
                     "status": "BLOCKED_INVALID_MANIFEST",
@@ -745,9 +745,19 @@ def inspect_adoption(
                     "destination_base_sha": target_base_sha,
                     "message": f"Existing schema-v2 manifest failed validation: {exc}",
                 }
+            if gateway_child_required:
+                from template_update import create_update_pr
+                return create_update_pr(
+                    repository,
+                    source_repository,
+                    source_commit,
+                    source_root,
+                    preview_only=True,
+                    gateway_child_result=gateway_child_result,
+                )
             return {
                 "status": "ALREADY_ADOPTED",
-                "next_action": "Use the existing pinned template-update workflow; do not run adoption.",
+                "next_action": "Use the existing pinned template-update workflow; do not run initial adoption.",
                 "repository": repository,
                 "default_branch": target_default,
                 "destination_base_sha": target_base_sha,

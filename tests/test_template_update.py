@@ -25,6 +25,7 @@ from template_update import (  # noqa: E402
     GitHubAPIError,
     destination_head_is_current,
     plan_update,
+    merge_source_components,
     resolve_commit,
     validate_contract,
     tree_map,
@@ -503,6 +504,27 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "component compatibility contract invalid"):
             validate_contract(older, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, older["repository"])
+
+    def test_component_merge_upgrades_gateway_pin_and_preserves_destination_only_components(self):
+        destination = copy.deepcopy(MANIFEST)
+        source = copy.deepcopy(MANIFEST)
+        destination["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-dev.7"
+        destination["desired_state"]["components"]["github-agent-gateway"]["commit"] = "7" * 40
+        destination["desired_state"]["components"]["consumer-extension"] = {
+            "repository": "example/extension", "version": "1.2.3",
+            "channel": "stable", "commit": "8" * 40,
+        }
+        updated = merge_source_components(destination, source)
+        gateway = updated["desired_state"]["components"]["github-agent-gateway"]
+        self.assertEqual(gateway, source["desired_state"]["components"]["github-agent-gateway"])
+        self.assertEqual(
+            updated["desired_state"]["components"]["consumer-extension"],
+            destination["desired_state"]["components"]["consumer-extension"],
+        )
+        self.assertEqual(
+            destination["desired_state"]["components"]["github-agent-gateway"]["version"],
+            "0.1.0-dev.7",
+        )
 
     def test_source_manifest_and_component_matrix_must_agree_before_mutation(self):
         validate_contract(MANIFEST, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, MANIFEST["repository"])

@@ -418,6 +418,24 @@ def plan_update(
     }
 
 
+def merge_source_components(destination_manifest: dict, source_manifest: dict) -> dict:
+    """Advance component pins to the validated source baseline without dropping destination-only declarations."""
+    destination_state = destination_manifest.get("desired_state")
+    source_state = source_manifest.get("desired_state")
+    destination_components = destination_state.get("components") if isinstance(destination_state, dict) else None
+    source_components = source_state.get("components") if isinstance(source_state, dict) else None
+    if not isinstance(destination_components, dict) or not isinstance(source_components, dict):
+        raise ValueError("destination and source manifests must declare component maps")
+    updated = copy.deepcopy(destination_manifest)
+    merged = copy.deepcopy(destination_components)
+    for name, component in source_components.items():
+        if not isinstance(name, str) or not isinstance(component, dict):
+            raise ValueError("source component declarations must be named objects")
+        merged[name] = copy.deepcopy(component)
+    updated["desired_state"]["components"] = merged
+    return updated
+
+
 def decode_blob(repository: str, entry: dict, cache: dict[str, bytes]) -> bytes:
     if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
         raise ValueError("managed source/destination entry is not a regular Git blob")
@@ -690,6 +708,9 @@ def create_update_pr(
     self_adoption_preview: bool = False,
     expected_plan_digest: str | None = None,
     expected_destination_base_sha: str | None = None,
+    preview_only: bool = False,
+    gateway_child_result: dict | None = None,
+    commit_identity: dict[str, str] | None = None,
 ) -> dict:
     if not valid_repository(repository) or not valid_repository(source_repository):
         raise ValueError("repositories must use owner/name form")
@@ -789,6 +810,40 @@ def create_update_pr(
         check_component_compatibility=False,
     )
 
+    gateway_child_required = isinstance(
+        ((source_manifest.get("desired_state") or {}).get("components") or {}).get("github-agent-gateway"),
+        dict,
+    )
+    gateway_source = None
+    gateway_capability_bases: dict[str, bytes] = {}
+    gateway_paths: set[str] = set()
+    gateway_context_paths: set[str] = set()
+    if gateway_child_required:
+        from adoption import GATEWAY_CHILD_CONTEXT_PATHS, GATEWAY_CHILD_PATHS, load_gateway_source_contract
+        from adoption_contract import (
+            build_gateway_child_plan,
+            canonical_plan_document,
+            combine_composite_plan,
+            plan_digest,
+            select_gateway_capability_base,
+        )
+        gateway_paths = set(GATEWAY_CHILD_PATHS)
+        gateway_context_paths = set(GATEWAY_CHILD_CONTEXT_PATHS)
+        gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
+        if not isinstance(gateway_child_result, dict):
+            return {
+                "status": "BLOCKED",
+                "error_codes": ["GATEWAY_CHILD_RESULT_REQUIRED"],
+                "repository": repository,
+                "source_commit": source_commit,
+                "destination_base_sha": target_base_sha,
+                "gateway_child_validation": {"status": "MISSING", "mode": "BOOTSTRAP_CHILD", "required": True},
+                "no_writes": True,
+                "writes_performed": False,
+            }
+    elif gateway_child_result is not None:
+        raise ValueError("GATEWAY_CHILD_NOT_CONFIGURED: child result supplied without a pinned Gateway component")
+
     source_files: dict[str, bytes] = {}
     source_modes: dict[str, str] = {}
     for path, entry in source_manifest["desired_state"]["managed_paths"].items():
@@ -817,18 +872,277 @@ def create_update_pr(
             or target_manifest["desired_state"]["managed_paths"][path].get("owner") == "bootstrap-managed"
         )
     )
+    paths_to_read.update(gateway_paths | gateway_context_paths | {"AGENTS.md"})
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, paths_to_read | {"bootstrap-manifest.json"})
     for path in paths_to_read:
         entry = target_tree.get(path)
-        if entry is not None:
+        if entry is not None and path not in gateway_paths and path != "AGENTS.md":
             destination_files[path] = decode_blob(repository, entry, target_cache)
             destination_modes[path] = entry.get("mode", "")
+
+    gateway_destination_files: dict[str, bytes] = {}
+    gateway_destination_modes: dict[str, str] = {}
+    for child_path in sorted(gateway_paths | gateway_context_paths):
+        child_entry = target_tree.get(child_path)
+        if child_entry is None:
+            continue
+        gateway_destination_modes[child_path] = child_entry.get("mode", "")
+        try:
+            gateway_destination_files[child_path] = decode_blob(repository, child_entry, target_cache)
+        except ValueError:
+            gateway_destination_files[child_path] = b""
+            gateway_destination_modes[child_path] = "UNREADABLE"
+
+    agents_entry = target_tree.get("AGENTS.md")
+    if agents_entry is None or agents_entry.get("type") != "blob" or agents_entry.get("mode") not in ("100644", "100755"):
+        return {
+            "status": "BLOCKED",
+            "error_codes": ["AGENTS_GUIDANCE_CONFLICT"],
+            "repository": repository,
+            "source_commit": source_commit,
+            "destination_base_sha": target_base_sha,
+            "conflicts": [{"path": "AGENTS.md", "reason": "AGENTS_NOT_REGULAR_FILE"}],
+            "no_writes": True,
+            "writes_performed": False,
+        }
+    agents_existing = decode_blob(repository, agents_entry, target_cache)
+    agents_integration = {
+        "status": "READY",
+        "action": "noop",
+        "path": "AGENTS.md",
+        "before_sha256": sha256(agents_existing, "AGENTS.md"),
+        "expected_sha256": sha256(agents_existing, "AGENTS.md"),
+        "before_mode": agents_entry.get("mode"),
+        "after_mode": agents_entry.get("mode"),
+        "owner": "repository-owned",
+        "migration_id": "existing-adopter-preserve-agents-v1",
+        "reason": "existing adopter update preserves all repository-owned AGENTS.md content",
+    }
 
     plan = plan_update(
         target_manifest, source_manifest, destination_files, source_files,
         destination_modes, source_modes, source_repository=source_repository,
         source_commit=source_commit, target_base_sha=target_base_sha,
     )
+
+    existing_update_manifest = None
+    if not self_adoption and gateway_child_required and plan.get("status") in ("READY", "NOOP"):
+        existing_update_manifest = merge_source_components(plan["updated_manifest"], source_manifest)
+        if existing_update_manifest != target_manifest and plan.get("status") == "NOOP":
+            plan["status"] = "READY"
+        try:
+            validate_contract(
+                existing_update_manifest, source_schema, source_matrix, matrix_schema, repository,
+                check_component_compatibility=True,
+            )
+        except ValueError as exc:
+            return {
+                "status": "BLOCKED",
+                "error_codes": ["UPDATED_MANIFEST_COMPATIBILITY_FAILED"],
+                "repository": repository,
+                "source_commit": source_commit,
+                "destination_base_sha": target_base_sha,
+                "message": f"Updated destination component pins do not satisfy the source compatibility matrix: {exc}",
+                "no_writes": True,
+                "writes_performed": False,
+            }
+
+        bootstrap_operations = []
+        operation_by_path = {item["path"]: item for item in plan.get("operations", [])}
+        for item in plan.get("operations", []):
+            content = item.get("content")
+            if not isinstance(content, bytes):
+                raise ValueError(f"Bootstrap update operation has no byte content: {item.get('path')}")
+            bootstrap_operations.append({
+                "path": item["path"],
+                "source_path": item.get("source_path", item["path"]),
+                "mode": item["mode"],
+                "sha256": item["expected_sha256"],
+                "action": item["action"],
+                "content_base64": base64.b64encode(content).decode("ascii"),
+                "owner": "bootstrap-managed",
+            })
+
+        source_verification = []
+        destination_verification = []
+        adopt_identical = []
+        for managed_path, source_entry in sorted(source_manifest["desired_state"]["managed_paths"].items()):
+            if source_entry.get("owner") != "bootstrap-managed":
+                continue
+            source_path = source_entry.get("source_path", managed_path)
+            source_content = source_files.get(source_path)
+            if source_content is None:
+                continue
+            source_digest = sha256(source_content, managed_path)
+            source_mode = source_modes.get(source_path)
+            source_verification.append({
+                "path": managed_path, "source_path": source_path, "status": "VERIFIED",
+                "code": None, "mode": source_mode, "owner": "bootstrap-managed",
+                "expected_sha256": source_digest, "actual_sha256": source_digest,
+            })
+            destination_entry = target_manifest["desired_state"]["managed_paths"].get(managed_path)
+            if isinstance(destination_entry, dict) and destination_entry.get("owner") in ("repository-owned", "owner-managed"):
+                destination_verification.append({
+                    "path": managed_path, "status": "PRESERVED", "code": "NOT_BOOTSTRAP_MANAGED",
+                    "expected_sha256": source_digest, "actual_sha256": None, "mode": None,
+                    "owner": destination_entry["owner"],
+                })
+                continue
+            current = destination_files.get(managed_path)
+            current_mode = destination_modes.get(managed_path)
+            operation = operation_by_path.get(managed_path)
+            if current is None:
+                destination_verification.append({
+                    "path": managed_path, "status": "ABSENT", "code": None,
+                    "expected_sha256": source_digest, "actual_sha256": None,
+                    "mode": None, "planned_mode": source_mode,
+                })
+            elif sha256(current, managed_path) == source_digest and current_mode in ("100644", "100755"):
+                adopt_identical.append({
+                    "path": managed_path, "source_path": source_path, "mode": source_mode,
+                    "sha256": source_digest, "owner": "bootstrap-managed",
+                })
+                destination_verification.append({
+                    "path": managed_path, "status": "VERIFIED_IDENTICAL", "code": None,
+                    "expected_sha256": source_digest, "actual_sha256": source_digest, "mode": current_mode,
+                })
+            elif operation is not None:
+                destination_verification.append({
+                    "path": managed_path, "status": "THREE_WAY_MERGED", "code": None,
+                    "expected_sha256": source_digest, "actual_sha256": sha256(current, managed_path),
+                    "planned_sha256": operation["expected_sha256"], "mode": current_mode,
+                    "planned_mode": source_mode,
+                })
+
+        preserved_paths = sorted(
+            path for path, entry in target_manifest["desired_state"]["managed_paths"].items()
+            if entry.get("owner") in ("repository-owned", "owner-managed")
+        )
+        bootstrap_plan = {
+            "status": "READY",
+            "operations": bootstrap_operations,
+            "source_verification": source_verification,
+            "destination_verification": destination_verification,
+            "adopt_identical": adopt_identical,
+            "reconciliation_evidence": [],
+            "gateway_child_validation": {"status": "NOT_REQUIRED"},
+            "agents_integration": agents_integration,
+            "ownership": {},
+            "preserved_destination_paths": preserved_paths,
+            "conflicts": list(plan.get("conflicts", [])),
+            "summary": {
+                "create": sum(item["action"] == "create" for item in bootstrap_operations),
+                "adopt_identical": len(adopt_identical),
+                "preserved": len(preserved_paths),
+                "conflicts": len(plan.get("conflicts", [])),
+            },
+        }
+        capability_base, capability_base_commit = select_gateway_capability_base(
+            gateway_source=gateway_source,
+            destination_files=gateway_destination_files,
+            capability_bases=gateway_capability_bases,
+        )
+        gateway_plan = build_gateway_child_plan(
+            child_result=gateway_child_result,
+            target_repository=repository,
+            default_branch=target_default,
+            destination_base_sha=target_base_sha,
+            gateway_source=gateway_source,
+            destination_files=gateway_destination_files,
+            destination_modes=gateway_destination_modes,
+            capability_base=capability_base,
+            capability_base_commit=capability_base_commit,
+        )
+        plan = combine_composite_plan(
+            bootstrap_plan, gateway_plan, destination_base_sha=target_base_sha
+        )
+        if plan.get("status") != "READY":
+            return {
+                **plan,
+                "repository": repository,
+                "source_commit": source_commit,
+                "destination_base_sha": target_base_sha,
+                "default_branch": target_default,
+                "no_writes": True,
+                "writes_performed": False,
+            }
+        manifest_bytes = (
+            json.dumps(existing_update_manifest, indent=2, ensure_ascii=False) + "\n"
+        ).encode("utf-8")
+        manifest_entry_for_digest = target_tree.get("bootstrap-manifest.json")
+        if manifest_entry_for_digest is None:
+            raise ValueError("destination manifest disappeared during composite Preview")
+        target_manifest_bytes = decode_blob(repository, manifest_entry_for_digest, target_cache)
+        manifest_changed = manifest_bytes != target_manifest_bytes
+        plan["manifest_update"] = {
+            "path": "bootstrap-manifest.json",
+            "owner": "bootstrap-manifest",
+            "sha256": sha256(manifest_bytes, "bootstrap-manifest.json"),
+            "changed": manifest_changed,
+            "components": existing_update_manifest["desired_state"]["components"],
+        }
+        plan["manifest_sha256"] = sha256(manifest_bytes, "bootstrap-manifest.json")
+        plan["ownership"]["preserved_destination_owners"] = {
+            path: entry["owner"]
+            for path, entry in target_manifest["desired_state"]["managed_paths"].items()
+            if isinstance(entry, dict) and entry.get("owner") in ("repository-owned", "owner-managed")
+        }
+        plan["plan_mode"] = "TEMPLATE_UPDATE"
+        plan["repository"] = repository
+        plan["source_commit"] = source_commit
+        plan["destination_base_sha"] = target_base_sha
+        plan["default_branch"] = target_default
+        plan["next_action"] = (
+            "Review the read-only composite Template Update Preview. Apply requires its exact digest and destination base SHA and creates one PR only."
+        )
+        canonical = canonical_plan_document(
+            target_repository=repository,
+            default_branch=target_default,
+            destination_base_sha=target_base_sha,
+            source_repository=source_repository,
+            source_commit=source_commit,
+            gateway_source=gateway_source,
+            profile="standard-agent",
+            plan=plan,
+        )
+        plan["composite_plan_digest"] = plan_digest(canonical)
+        from preview_audit import finalize_preview
+        plan = finalize_preview(plan)
+        if preview_only:
+            return {
+                **plan,
+                "operations": [
+                    {key: value for key, value in item.items() if key != "content_base64"}
+                    for item in plan.get("operations", [])
+                ],
+                "changed_paths": sorted(
+                    [item["path"] for item in plan.get("operations", [])]
+                    + (["bootstrap-manifest.json"] if manifest_changed else [])
+                ),
+                "writes_performed": False,
+                "no_writes": True,
+            }
+        if expected_destination_base_sha != target_base_sha:
+            return {
+                "status": "STALE_DESTINATION",
+                "repository": repository,
+                "expected_destination_base_sha": expected_destination_base_sha,
+                "actual_destination_base_sha": target_base_sha,
+                "no_writes": True,
+                "writes_performed": False,
+            }
+        if not expected_plan_digest or plan.get("plan_id") != expected_plan_digest:
+            return {
+                "status": "STALE_PREVIEW",
+                "repository": repository,
+                "expected_plan_digest": expected_plan_digest,
+                "actual_plan_digest": plan.get("plan_id"),
+                "destination_base_sha": target_base_sha,
+                "no_writes": True,
+                "writes_performed": False,
+            }
+        plan["updated_manifest"] = existing_update_manifest
+
     if self_adoption and plan["status"] in ("READY", "NOOP"):
         updated_manifest = prepare_self_adoption_manifest(
             plan["updated_manifest"],
@@ -916,17 +1230,41 @@ def create_update_pr(
                 "reason": reason,
                 "no_writes": True,
             }
-    elif expected_plan_digest or expected_destination_base_sha:
+    elif not gateway_child_required and (expected_plan_digest or expected_destination_base_sha):
         raise ValueError("expected self-adoption Preview fields are valid only in self-adoption mode")
 
-    changed_paths = ["bootstrap-manifest.json"] if self_adoption else [item["path"] for item in plan["operations"]]
+    if plan.get("plan_mode") == "TEMPLATE_UPDATE":
+        write_operations = []
+        for item in plan["operations"]:
+            encoded = item.get("content_base64")
+            if not isinstance(encoded, str):
+                raise ValueError(f"composite operation is missing base64 content: {item.get('path')}")
+            try:
+                content = base64.b64decode(encoded, validate=True)
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f"composite operation content is invalid for {item.get('path')}") from exc
+            if sha256(content, item["path"]) != item.get("sha256"):
+                raise ValueError(f"composite operation digest mismatch for {item.get('path')}")
+            write_operations.append({"path": item["path"], "content": content, "mode": item["mode"]})
+    else:
+        write_operations = list(plan["operations"])
+
+    if plan.get("plan_mode") == "TEMPLATE_UPDATE":
+        changed_paths = [item["path"] for item in write_operations]
+        if manifest_changed:
+            changed_paths.append("bootstrap-manifest.json")
+        changed_paths.sort()
+    else:
+        changed_paths = ["bootstrap-manifest.json"] if self_adoption else [item["path"] for item in write_operations]
     if not changed_paths and plan["updated_manifest"] == target_manifest:
         return {"status": "NOOP", "repository": repository, "source_commit": source_commit, "target_base_sha": target_base_sha}
-    blobs_to_write = list(plan["operations"]) + [{
-        "path": "bootstrap-manifest.json",
-        "content": manifest_bytes,
-        "mode": manifest_entry["mode"],
-    }]
+    blobs_to_write = list(write_operations)
+    if self_adoption or plan.get("plan_mode") != "TEMPLATE_UPDATE" or manifest_changed:
+        blobs_to_write.append({
+            "path": "bootstrap-manifest.json",
+            "content": manifest_bytes,
+            "mode": manifest_entry["mode"],
+        })
     tree_entries = []
     for item in blobs_to_write:
         blob = api("POST", f"repos/{repository}/git/blobs", {
@@ -1018,14 +1356,25 @@ def create_update_pr(
         tree_sha = new_tree.get("sha")
         if not isinstance(tree_sha, str) or not SHA_RE.fullmatch(tree_sha):
             raise ValueError("GitHub did not return a valid update tree SHA")
-        new_commit = api("POST", f"repos/{repository}/git/commits", {
+        commit_payload = {
             "message": (
                 f"chore(bootstrap): record self-adoption from {release['tag_name']}"
                 if self_adoption else f"chore(template): update managed baseline from {source_commit[:12]}"
             ),
             "tree": tree_sha,
             "parents": [target_base_sha],
-        })
+        }
+        if commit_identity is not None:
+            name = commit_identity.get("name") if isinstance(commit_identity, dict) else None
+            email = commit_identity.get("email") if isinstance(commit_identity, dict) else None
+            if (
+                not isinstance(name, str) or not name.strip()
+                or not isinstance(email, str) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
+            ):
+                raise ValueError("trusted commit identity must include a name and verified email")
+            commit_payload["author"] = {"name": name, "email": email}
+            commit_payload["committer"] = {"name": name, "email": email}
+        new_commit = api("POST", f"repos/{repository}/git/commits", commit_payload)
         new_commit_sha = new_commit.get("sha")
         if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
             raise ValueError("GitHub did not return a valid update commit SHA")
@@ -1064,6 +1413,17 @@ def create_update_pr(
             f"- Destination base SHA: `{target_base_sha}`\n"
             "- This PR changes only `bootstrap-manifest.json`; all managed file contents, modes, and ownership classifications are preserved.\n"
             "- The source release is an ancestor of the candidate and equals the destination base; a newer destination is rejected to prevent downgrade.\n"
+        )
+    elif plan.get("plan_mode") == "TEMPLATE_UPDATE":
+        summary = (
+            f"Propose one composite Bootstrap/Gateway update from [{source_commit[:12]}]({source_meta.get('html_url', 'https://github.com/' + source_repository)}/commit/{source_commit}).\n\n"
+            f"- Destination base SHA: `{target_base_sha}`\n"
+            f"- Immutable source SHA: `{source_commit}`\n"
+            f"- Composite plan digest: `{plan.get('composite_plan_digest')}`\n"
+            f"- Manifest SHA-256: `{plan.get('manifest_sha256')}`\n"
+            "- Bootstrap-managed paths and manifest component pins were updated from the validated source.\n"
+            "- Exactly three Gateway child artifacts were planned under `externally-managed` ownership.\n"
+            "- Repository-owned and owner-managed paths, including AGENTS.md, were preserved.\n"
         )
     else:
         summary = (

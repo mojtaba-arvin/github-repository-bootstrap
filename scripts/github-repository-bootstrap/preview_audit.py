@@ -9,7 +9,7 @@ from typing import Any
 from adoption_contract import canonical_json_bytes
 from hash_validation import HASH_VALIDATION_VERSION, verification_metadata, verified_sha256
 
-TOOL_FILES = ("adoption.py", "adoption_apply.py", "adoption_contract.py", "hash_validation.py", "preview_audit.py", "validate_package_integrity.py")
+TOOL_FILES = ("adoption.py", "adoption_apply.py", "adoption_contract.py", "adoption_reconciliation.py", "hash_validation.py", "preview_audit.py", "template_update.py", "validate_package_integrity.py")
 
 
 @lru_cache(maxsize=1)
