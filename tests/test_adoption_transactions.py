@@ -202,7 +202,13 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         self.head_sha = "f" * 40
         self.skill_path = ".agents/skills/demo/SKILL.md"
         self.skill = b"demo skill\n"
-        self.agents = (AGENTS_GUIDANCE + "\n").encode()
+        self.agents = (AGENTS_GUIDANCE + "\n\n<type>(<scope>): <short, clear description>\n").encode()
+        self.include_process_label = True
+        self.destination_docs = {
+            "AGENTS.md": b"# Destination instructions\\n\\n<type>(<scope>): <short, clear description>\\n",
+            "CONTRIBUTING.md": b"DCO sign-off is recommended; do not fabricate a sign-off.\\n",
+            "COMMIT_IDENTITY.md": b"<!-- maintainer-directed-ai-work -->\\nDisclose maintainer-directed AI assistance in the PR description.\\n",
+        }
         self.manifest = {"schema_version": 2, "repository": self.repository}
         self.manifest_bytes = (json.dumps(self.manifest, indent=2, ensure_ascii=False) + "\n").encode()
         self.expected = {
@@ -260,7 +266,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             )),
             patch("adoption_apply.repository_snapshot", return_value=self.target),
             patch("adoption_apply.tree_map", side_effect=[
-                ("e" * 40, {}),
+                ("e" * 40, {path: {"path": path, "type": "blob", "mode": "100644"} for path in self.destination_docs}),
                 ("e" * 40, self.verified_tree),
             ]),
             patch("adoption_apply.plan_adoption", return_value=self.plan),
@@ -289,7 +295,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
                 "number": 654, "url": "https://github.com/example/legacy-project/pull/654",
                 "headRefOid": self.head_sha, "baseRefName": "main",
             }),
-            patch("adoption_apply.decode_blob", side_effect=lambda repo, entry, cache: self.expected[entry["path"]]),
+            patch("adoption_apply.decode_blob", side_effect=lambda repo, entry, cache: self.expected[entry["path"]] if entry["path"] in self.expected else self.destination_docs[entry["path"]]),
             patch("adoption_apply.load_package_contract", return_value=({}, {self.skill_path})),
             patch("adoption_apply.validate_adoption_package", return_value={"status": "READY", "diagnostics": []}),
         ]
@@ -307,7 +313,8 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
     def graphql_side_effect(self):
         def call(query, variables):
             if "labels(first:100)" in query:
-                return {"repository": {"labels": {"nodes": [{"id": "process-label-id", "name": "kind:process"}]}}}
+                nodes = [{"id": "process-label-id", "name": "kind:process"}] if self.include_process_label else []
+                return {"repository": {"labels": {"nodes": nodes}}}
             if "createIssue" in query:
                 return {"createIssue": {"issue": {"number": 321, "url": "https://github.com/example/legacy-project/issues/321"}}}
             if "createPullRequest" in query:
@@ -377,8 +384,12 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         self.assertEqual(commit_call.args[2]["committer"], {"name": "Mojtaba Arvin", "email": "m.arvin@live.com"})
         pr_call = next(call for call in graphql_mock.call_args_list if "createPullRequest" in call.args[0])
         self.assertIn("Process issue: #321", pr_call.args[1]["input"]["body"])
+        self.assertIn("<!-- maintainer-directed-ai-work -->", pr_call.args[1]["input"]["body"])
+        self.assertIn("AI assistance:", pr_call.args[1]["input"]["body"])
+        self.assertNotIn("Signed-off-by:", commit_call.args[2]["message"])
         issue_call = next(call for call in graphql_mock.call_args_list if "createIssue" in call.args[0])
         self.assertEqual(issue_call.args[1]["input"]["labelIds"], ["process-label-id"])
+        self.assertEqual(issue_call.args[1]["input"]["title"], "chore(bootstrap): adopt shared repository baseline")
         self.assertIn("## Goal", issue_call.args[1]["input"]["body"])
         self.assertIn("## Acceptance", issue_call.args[1]["input"]["body"])
 
@@ -386,7 +397,8 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         patches = self.patch_apply(stale=True)
         with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13] as graphql_mock, patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
-                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
+                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64,
+                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com"},
             )
         self.assertEqual(result["status"], "STALE_DESTINATION")
         graphql_mock.assert_not_called()
