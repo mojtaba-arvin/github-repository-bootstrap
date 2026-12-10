@@ -39,6 +39,11 @@ class WorkflowSecurityTests(unittest.TestCase):
         self.assertNotIn("issues: write", content)
         self.assertNotIn("id-token: write", content)
 
+    def test_task_workflow_excludes_gateway_inbox_requests(self):
+        content = (ROOT / ".github/workflows/agent-task.yml").read_text(encoding="utf-8")
+        guard = "!startsWith(github.event.issue.body || '', 'gateway-request:v1')"
+        self.assertEqual(content.count(guard), 2)
+
     def test_task_workflow_does_not_receive_repository_secrets(self):
         content = (ROOT / ".github/workflows/agent-task.yml").read_text(encoding="utf-8")
         self.assertNotIn("secrets.", content)
