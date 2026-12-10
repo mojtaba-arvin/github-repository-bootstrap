@@ -1010,7 +1010,7 @@ def create_update_pr(
             if entry.get("owner") in ("repository-owned", "owner-managed")
         )
         bootstrap_plan = {
-            "status": plan["status"],
+            "status": "READY",
             "operations": bootstrap_operations,
             "source_verification": source_verification,
             "destination_verification": destination_verification,
@@ -1047,6 +1047,16 @@ def create_update_pr(
         plan = combine_composite_plan(
             bootstrap_plan, gateway_plan, destination_base_sha=target_base_sha
         )
+        if plan.get("status") != "READY":
+            return {
+                **plan,
+                "repository": repository,
+                "source_commit": source_commit,
+                "destination_base_sha": target_base_sha,
+                "default_branch": target_default,
+                "no_writes": True,
+                "writes_performed": False,
+            }
         manifest_bytes = (
             json.dumps(existing_update_manifest, indent=2, ensure_ascii=False) + "\\n"
         ).encode("utf-8")
