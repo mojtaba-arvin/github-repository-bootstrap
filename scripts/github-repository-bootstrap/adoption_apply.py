@@ -529,6 +529,7 @@ def create_adoption_pr(
             expected_plan_digest=expected_plan_id,
             expected_destination_base_sha=preview.get("destination_base_sha"),
             gateway_child_result=gateway_child_result,
+            commit_identity=commit_identity,
         )
 
     source_manifest, selected_manifest, schema, matrix, matrix_schema, source_files, source_modes = source_bundle(
