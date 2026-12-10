@@ -159,6 +159,49 @@ class PublicAgentSkillTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertIn(value, guide)
 
+
+    def test_gateway_routing_references_use_installed_root_guidance(self):
+        for name in (
+            "actions-policy-blocker-remediation",
+            "branch-policy-implementation",
+            "commit-message-audit",
+            "issue-creation-decision",
+        ):
+            content = (SKILLS_DIR / name / "SKILL.md").read_text(encoding="utf-8")
+            with self.subTest(skill=name):
+                self.assertIn("repository root `AGENTS.md`", content)
+                self.assertNotIn("docs/gateway-operation-routing.md", content)
+
+    def test_dataset_readiness_assesses_the_named_dataset(self):
+        content = (SKILLS_DIR / "dataset-readiness" / "SKILL.md").read_text(encoding="utf-8").lower()
+        for term in ("coverage", "representativeness", "label quality", "intended use", "unknowns"):
+            with self.subTest(term=term):
+                self.assertIn(term, content)
+
+    def test_mandatory_third_party_acceptance_gates_remain_tracked(self):
+        content = (SKILLS_DIR / "issue-creation-decision" / "references" / "decision-model.md").read_text(encoding="utf-8")
+        self.assertIn("mandatory acceptance gate", content)
+        self.assertIn("must remain visible as a tracking Issue", content)
+        self.assertIn("Close an item as `not_planned` only after confirming", content)
+
+    def test_external_acceptance_requires_a_passing_experiment(self):
+        template = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "ACCEPTANCE-PLAN-TEMPLATE.md").read_text(encoding="utf-8")
+        skill = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("explicitly `PASS` result", template)
+        self.assertIn("failed or partial launcher download", skill)
+        self.assertIn("isolated `DOCKER_CONFIG`", skill)
+        self.assertIn("preservation of a pre-existing host Docker login", skill)
+
+    def test_governance_guidance_resolves_gateway_from_the_installed_lock(self):
+        content = (SKILLS_DIR / "repository-engineering-governance" / "references" / "governance-repair.md").read_text(encoding="utf-8")
+        self.assertIn(".github/agent-gateway-skill.json", content)
+        self.assertIn("Never use a hard-coded historical SHA", content)
+
+    def test_inspection_listing_consumes_the_full_pipeline(self):
+        script = (ROOT / ".github/agent-tasks/inspect.sh").read_text(encoding="utf-8")
+        self.assertIn("sort | sed -n '1,200p'", script)
+        self.assertNotIn("sort | head -200", script)
+
     def test_no_private_consumer_dependency_in_public_skills(self):
         for path in SKILLS_DIR.rglob("*.md"):
             content = path.read_text(encoding="utf-8").lower()
