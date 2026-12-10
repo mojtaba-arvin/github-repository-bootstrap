@@ -1,9 +1,9 @@
 # Adoption execution contract v1
 
-- **Status:** Connector/CLI contract implemented in Bootstrap; Gateway adapter remains pending implementation and live acceptance in [Gateway #660](https://github.com/mojtaba-arvin/github-agent-gateway/issues/660). Historical design work: [Bootstrap #172](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/172) and [Bootstrap #173](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/173).
+- **Status:** Bootstrap exposes an injected credential-agnostic GitHub API client; the explicit local CLI adapter is optional. Gateway App-backed object injection and live acceptance are tracked in [Gateway #1204](https://github.com/mojtaba-arvin/github-agent-gateway/issues/1204). Historical design work: [Bootstrap #172](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/172) and [Bootstrap #173](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/173).
 - **Canonical semantics:** `github-repository-bootstrap`.
 - **Transport protocol:** GitHub Agent Gateway Protocol v1 when Gateway is selected.
-- **Implementation note:** the agent-side Connector adapter remains responsible for combining the Bootstrap planner and Gateway child planner. The local CLI is Bootstrap-only until it implements the same composite plan; it must not claim Gateway-complete adoption.
+- **Implementation note:** all Bootstrap GitHub reads and writes go through the caller-injected `GitHubApiClient` protocol in `scripts/github-repository-bootstrap/github_api_client.py`. The caller binds one client with `use_github_api_client(client)` for the complete operation. Bootstrap does not create tokens, read secrets, or select an implicit identity. `CliGitHubApiClient` is an explicit local-maintainer adapter (`--client cli`) only; Gateway must inject its own target-scoped App-backed client and must not rely on destination `github.token`.
 - **Schema:** `schemas/adoption-execution-v1.schema.json`.
 
 ## Purpose
@@ -78,6 +78,17 @@ The schema defines these statuses:
 - `ERROR`: operation failed before any write, or a terminal failure was proven.
 
 A dispatch, created Issue, created branch, or unverified PR is never an `APPLIED` result.
+
+## GitHub API client injection
+
+The canonical transport contract is deliberately small:
+
+- `GitHubApiClient.graphql(query, variables)` for bounded repository GraphQL operations.
+- `GitHubApiClient.rest(method, endpoint, payload)` for the reviewed Git Database writes and PR creation required by the engine.
+- `use_github_api_client(client)` binds the caller-owned implementation for one execution context; calls without an injected client fail closed.
+- The optional `CliGitHubApiClient` is selected only by an explicit local-maintainer `--client cli` argument. Bootstrap never runs `gh auth status` or silently selects the current CLI identity.
+
+The Gateway adapter constructs and owns the App-backed client after qualifying the exact target and minting the minimum-permission installation token. It passes the client object into the Bootstrap engine. The token, JWT, and private key never enter Bootstrap source files, manifests, request payloads, result payloads, logs, or artifacts. The Gateway integration and live acceptance are tracked in [Gateway #1204](https://github.com/mojtaba-arvin/github-agent-gateway/issues/1204).
 
 ## Direct Connector adapter
 

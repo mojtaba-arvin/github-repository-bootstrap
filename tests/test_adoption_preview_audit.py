@@ -130,7 +130,7 @@ class PreviewAuditTests(unittest.TestCase):
 
     def test_cli_reports_validation_error_without_write_intent(self):
         stdout = __import__("io").StringIO()
-        argv = ["adoption.py", "--target-repository", "owner/project", "--source-sha", "a" * 40]
+        argv = ["adoption.py", "--target-repository", "owner/project", "--source-sha", "a" * 40, "--client", "cli"]
         with patch.object(sys, "argv", argv), \
              patch("subprocess.run", return_value=subprocess.CompletedProcess(["gh"], 0, "", "")), \
              patch.object(adoption, "inspect_adoption", side_effect=HashValidationError("injected")), \

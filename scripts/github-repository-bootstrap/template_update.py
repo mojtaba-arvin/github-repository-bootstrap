@@ -5,11 +5,20 @@ from __future__ import annotations
 import argparse
 import base64
 import copy
+import hashlib
 from hash_validation import HashValidationError, verified_sha256
 import json
 import re
 import subprocess
 import sys
+from github_api_client import CliGitHubApiClient, current_github_api_client, use_github_api_client
+from self_adoption import (
+    prepare_self_adoption_manifest,
+    resolve_prior_release_source,
+    self_adoption_plan_digest,
+    validate_self_adoption_apply,
+    validate_self_adoption_base,
+)
 from pathlib import Path, PurePosixPath
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -23,64 +32,23 @@ class GitHubAPIError(ValueError):
 
 
 def api(method: str, endpoint: str, payload: dict | None = None):
-    """REST fallback restricted to Git Database writes needed to preserve file modes."""
+    """Execute one reviewed Git Database write through the injected client."""
     if method != "POST" or not any(part in endpoint for part in ("/git/blobs", "/git/trees", "/git/commits", "/git/refs")):
         raise ValueError("REST fallback is restricted to Git Database writes needed to preserve file modes")
-    command = ["gh", "api", endpoint]
-    body = None
-    if method != "GET":
-        command.extend(["--method", method, "--input", "-"])
-        body = json.dumps(payload or {}, separators=(",", ":"))
-    result = subprocess.run(command, input=body, capture_output=True, text=True, check=False)
-    if result.returncode:
-        diagnostic = f"{result.stdout} {result.stderr}"
-        if re.search(r"\b(401|403|404|409|422|429)\b", diagnostic):
-            raise GitHubAPIError(f"GitHub API {method} {endpoint} was rejected; no success is assumed")
-        raise GitHubAPIError(f"GitHub API {method} {endpoint} failed; no success is assumed")
     try:
-        return json.loads(result.stdout) if result.stdout.strip() else {}
-    except json.JSONDecodeError as exc:
-        raise GitHubAPIError("GitHub API returned invalid JSON") from exc
-
-
-
-def safe_cli_diagnostic(stdout: str, stderr: str) -> str:
-    """Return bounded CLI diagnostics without echoing credentials or request data."""
-    try:
-        payload = json.loads(stdout) if stdout.strip() else {}
-    except json.JSONDecodeError:
-        payload = {}
-    errors = payload.get("errors") if isinstance(payload, dict) else None
-    if isinstance(errors, list) and errors:
-        detail = "; ".join(
-            str(item.get("message", "GraphQL error"))
-            for item in errors if isinstance(item, dict)
-        )
-    else:
-        detail = " ".join(part.strip() for part in (stderr, stdout) if part.strip())
-    detail = re.sub(r"(?i)(authorization\s*:\s*bearer\s+)\S+", r"\1[REDACTED]", detail)
-    detail = re.sub(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b", "[REDACTED]", detail)
-    detail = re.sub(r"(?i)\b(token|password|secret)(\s*[=:]\s*)[^\s,;]+", r"\1\2[REDACTED]", detail)
-    return detail[:1200] or "GitHub CLI returned no diagnostic"
+        return current_github_api_client().rest(method, endpoint, payload)
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc)) from exc
 
 
 def graphql(query: str, variables: dict) -> dict:
-    """Execute a bounded GitHub GraphQL operation through the authenticated CLI."""
-    payload = json.dumps({"query": query, "variables": variables}, separators=(",", ":"))
-    result = subprocess.run(["gh", "api", "graphql", "--input", "-"], input=payload, capture_output=True, text=True, check=False)
-    if result.returncode:
-        detail = safe_cli_diagnostic(result.stdout, result.stderr)
-        raise GitHubAPIError(f"GitHub GraphQL request failed (exit {result.returncode}): {detail}")
+    """Execute a bounded GraphQL operation through the caller-injected client."""
     try:
-        response = json.loads(result.stdout)
-    except json.JSONDecodeError as exc:
-        raise GitHubAPIError("GitHub GraphQL returned invalid JSON") from exc
-    if response.get("errors"):
-        detail = safe_cli_diagnostic(result.stdout, result.stderr)
-        raise GitHubAPIError(f"GitHub GraphQL rejected the operation: {detail}")
-    data = response.get("data")
+        data = current_github_api_client().graphql(query, variables)
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc)) from exc
     if not isinstance(data, dict):
-        raise GitHubAPIError("GitHub GraphQL response has no data object")
+        raise GitHubAPIError("GitHub GraphQL client returned no data object")
     return data
 
 
@@ -92,41 +60,24 @@ def create_pull_request_rest(
     head: str,
     base: str,
 ) -> dict:
-    """Create a PR through the dedicated REST endpoint and validate its identity."""
+    """Create a PR through the injected client and validate its exact identity."""
     if not valid_repository(repository):
         raise ValueError("repository must use owner/name form")
-    payload = json.dumps(
-        {"title": title, "body": body, "head": head, "base": base},
-        separators=(",", ":"),
-    )
-    result = subprocess.run(
-        ["gh", "api", f"repos/{repository}/pulls", "--method", "POST", "--input", "-"],
-        input=payload,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode:
-        detail = safe_cli_diagnostic(result.stdout, result.stderr)
-        raise GitHubAPIError(
-            f"GitHub REST pull-request creation failed (exit {result.returncode}): {detail}"
-        )
     try:
-        response = json.loads(result.stdout)
-    except json.JSONDecodeError as exc:
-        raise GitHubAPIError("GitHub REST pull-request creation returned invalid JSON") from exc
+        response = current_github_api_client().rest(
+            "POST",
+            f"repos/{repository}/pulls",
+            {"title": title, "body": body, "head": head, "base": base},
+        )
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc)) from exc
     if not isinstance(response, dict):
         raise GitHubAPIError("GitHub REST pull-request creation returned no object")
     number = response.get("number")
     html_url = response.get("html_url")
     head_ref = (response.get("head") or {}).get("ref")
     base_ref = (response.get("base") or {}).get("ref")
-    if (
-        type(number) is not int
-        or not isinstance(html_url, str)
-        or head_ref != head
-        or base_ref != base
-    ):
+    if type(number) is not int or not isinstance(html_url, str) or head_ref != head or base_ref != base:
         raise GitHubAPIError("GitHub REST pull-request response did not match the requested head/base")
     return response
 
@@ -611,6 +562,38 @@ def verify_source_checkout(
     return root
 
 
+def verify_self_adoption_checkout(
+    root: Path,
+    source_repository: str,
+    source_commit: str,
+    candidate_commit: str,
+) -> Path:
+    """Verify a candidate checkout contains a published prior source commit."""
+    if not SHA_RE.fullmatch(source_commit) or not SHA_RE.fullmatch(candidate_commit):
+        raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "source and candidate must be immutable full commit SHAs")
+    root = root.resolve()
+    try:
+        top_level = run_source_git(root, "rev-parse", "--show-toplevel").stdout.decode().strip()
+        head = run_source_git(root, "rev-parse", "HEAD").stdout.decode().strip()
+        origin = run_source_git(root, "remote", "get-url", "origin").stdout.decode().strip()
+        source_object = run_source_git(root, "cat-file", "-e", f"{source_commit}^{{commit}}", check=False)
+        ancestry = run_source_git(root, "merge-base", "--is-ancestor", source_commit, candidate_commit, check=False)
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
+        raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "self-adoption candidate checkout could not be verified") from exc
+    if Path(top_level).resolve() != root or head != candidate_commit or source_object.returncode != 0:
+        raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "candidate checkout must be at the exact candidate SHA and contain the source commit")
+    normalized_origin = origin.rstrip("/").removesuffix(".git")
+    normalized_origin = normalized_origin.replace("git@github.com:", "https://github.com/")
+    normalized_origin = normalized_origin.replace("ssh://git@github.com/", "https://github.com/")
+    if normalized_origin.lower() != f"https://github.com/{source_repository}".lower():
+        raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "candidate checkout origin does not match the configured Bootstrap repository")
+    if ancestry.returncode == 1:
+        raise SourceCheckoutError("SOURCE_COMMIT_NOT_ANCESTOR", "published source release is not an ancestor of the candidate")
+    if ancestry.returncode != 0:
+        raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "self-adoption source ancestry could not be verified")
+    return root
+
+
 def local_source_tree_map(root: Path, commit_sha: str) -> tuple[str, dict[str, dict]]:
     tree_result = run_source_git(root, "rev-parse", f"{commit_sha}^{{tree}}")
     tree_sha = tree_result.stdout.decode().strip()
@@ -653,24 +636,42 @@ def load_local_source_json(root: Path, entries: dict[str, dict], path: str, cach
         raise ValueError(f"required Bootstrap source contract file is invalid JSON: {path}") from exc
 
 
-def open_update_issue(repository: str, source_commit: str, files: list[str]) -> int:
-    marker = f"template-update-source:{source_commit}"
+def open_update_issue(
+    repository: str,
+    source_commit: str,
+    files: list[str],
+    *,
+    self_adoption_candidate_sha: str | None = None,
+    release_tag: str | None = None,
+) -> int:
+    if self_adoption_candidate_sha:
+        marker = f"bootstrap-self-adoption-source:{source_commit}:candidate:{self_adoption_candidate_sha}"
+        title = f"[Bootstrap self-adoption] Enroll prior release {release_tag or source_commit[:12]}"
+        purpose = (
+            "This is a manifest-only self-adoption record. No managed file content or mode is changed; "
+            "the exact published prior release and candidate are recorded for conformance."
+        )
+    else:
+        marker = f"template-update-source:{source_commit}"
+        title = f"[Template update] Apply baseline {source_commit[:12]}"
+        purpose = "The update is delivered only through a pull request; no default-branch write is performed."
     existing = graphql_open_issues(repository, marker)
     if existing:
         return int(existing[0]["number"])
     body = (
-        "This issue tracks a reviewed shared-template update.\n\n"
+        "This issue tracks a reviewed Bootstrap maintenance transaction.\n\n"
         f"- Source repository: {SOURCE_REPOSITORY}\n"
         f"- Immutable source commit: `{source_commit}`\n"
-        f"- Managed paths proposed: {len(files)}\n"
-        f"- Paths: " + ", ".join(f"`{path}`" for path in files) + "\n\n"
-        f"Machine correlation marker: `{marker}`\n"
-        "The update is delivered only through a pull request; no default-branch write is performed."
+        + (f"- Published release tag: `{release_tag}`\n- Candidate commit: `{self_adoption_candidate_sha}`\n" if self_adoption_candidate_sha else "")
+        + f"- Proposed paths: {len(files)}\n"
+        + f"- Paths: " + ", ".join(f"`{path}`" for path in files) + "\n\n"
+        + f"Machine correlation marker: `{marker}`\n"
+        + purpose
     )
     snapshot = repository_snapshot(repository)
     result = graphql(
         "mutation($input:CreateIssueInput!){createIssue(input:$input){issue{number url}}}",
-        {"input": {"repositoryId": snapshot["id"], "title": f"[Template update] Apply baseline {source_commit[:12]}", "body": body}},
+        {"input": {"repositoryId": snapshot["id"], "title": title, "body": body}},
     )
     issue = (result.get("createIssue") or {}).get("issue") or {}
     number = issue.get("number")
@@ -684,11 +685,21 @@ def create_update_pr(
     source_repository: str,
     source_commit: str,
     source_root: Path | None = None,
+    *,
+    self_adoption_candidate_sha: str | None = None,
+    self_adoption_preview: bool = False,
+    expected_plan_digest: str | None = None,
+    expected_destination_base_sha: str | None = None,
 ) -> dict:
     if not valid_repository(repository) or not valid_repository(source_repository):
         raise ValueError("repositories must use owner/name form")
-    if repository.lower() == source_repository.lower():
-        raise ValueError("the template source repository cannot be its own update destination")
+    self_adoption = repository.lower() == source_repository.lower()
+    if self_adoption_preview and not self_adoption:
+        raise ValueError("self-adoption Preview is valid only when source and destination are the same repository")
+    if self_adoption and not self_adoption_candidate_sha:
+        raise ValueError("self-update is disabled; use a verified prior-release self-adoption candidate")
+    if not self_adoption and self_adoption_candidate_sha:
+        raise ValueError("self-adoption candidate is valid only when source and destination are the same repository")
 
     if source_root is None:
         source_root = ROOT
@@ -696,7 +707,45 @@ def create_update_pr(
     source_default_branch = (source_snapshot.get("defaultBranchRef") or {}).get("name")
     if not isinstance(source_default_branch, str) or not source_default_branch:
         raise SourceCheckoutError("SOURCE_DEFAULT_BRANCH_REF_MISSING", "Bootstrap repository has no readable default branch")
-    source_root = verify_source_checkout(Path(source_root), source_repository, source_commit, source_default_branch)
+    release = None
+    if self_adoption:
+        source_root = verify_self_adoption_checkout(
+            Path(source_root), source_repository, source_commit, self_adoption_candidate_sha
+        )
+        def is_ancestor(prior_sha: str, candidate_sha: str) -> bool:
+            result = run_source_git(source_root, "merge-base", "--is-ancestor", prior_sha, candidate_sha, check=False)
+            if result.returncode not in (0, 1):
+                raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "self-adoption ancestry check failed")
+            return result.returncode == 0
+        candidate_created_at = run_source_git(
+            source_root, "show", "-s", "--format=%cI", self_adoption_candidate_sha
+        ).stdout.decode().strip()
+        try:
+            release = resolve_prior_release_source(
+                source_repository,
+                self_adoption_candidate_sha,
+                candidate_created_at=candidate_created_at,
+                is_ancestor=is_ancestor,
+            )
+        except ValueError as exc:
+            return {
+                "status": "BLOCKED_SELF_ADOPTION_SOURCE_SELECTION",
+                "repository": repository,
+                "candidate_commit": self_adoption_candidate_sha,
+                "reason": str(exc),
+                "no_writes": True,
+            }
+        if release.get("source_commit") != source_commit:
+            return {
+                "status": "BLOCKED_SELF_ADOPTION_SOURCE_NOT_LATEST_PRIOR_RELEASE",
+                "repository": repository,
+                "requested_source_commit": source_commit,
+                "selected_source_commit": release.get("source_commit"),
+                "candidate_commit": self_adoption_candidate_sha,
+                "no_writes": True,
+            }
+    else:
+        source_root = verify_source_checkout(Path(source_root), source_repository, source_commit, source_default_branch)
     source_meta = {"html_url": f"https://github.com/{source_repository}"}
     source_tree_sha, source_tree = local_source_tree_map(source_root, source_commit)
     source_cache: dict[str, bytes] = {}
@@ -712,6 +761,19 @@ def create_update_pr(
     target_base_sha = ((target_meta.get("defaultBranchRef") or {}).get("target") or {}).get("oid")
     if not isinstance(target_base_sha, str) or not SHA_RE.fullmatch(target_base_sha):
         raise ValueError("destination default branch did not resolve to an immutable SHA")
+    if self_adoption:
+        try:
+            validate_self_adoption_base(source_commit, target_base_sha, self_adoption_candidate_sha)
+        except ValueError as exc:
+            return {
+                "status": "BLOCKED_SELF_ADOPTION_BASE",
+                "repository": repository,
+                "source_commit": source_commit,
+                "destination_base_sha": target_base_sha,
+                "candidate_commit": self_adoption_candidate_sha,
+                "reason": str(exc),
+                "no_writes": True,
+            }
 
     target_cache: dict[str, bytes] = {}
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, {"bootstrap-manifest.json"})
@@ -767,6 +829,17 @@ def create_update_pr(
         destination_modes, source_modes, source_repository=source_repository,
         source_commit=source_commit, target_base_sha=target_base_sha,
     )
+    if self_adoption and plan["status"] in ("READY", "NOOP"):
+        updated_manifest = prepare_self_adoption_manifest(
+            plan["updated_manifest"],
+            source_repository=source_repository,
+            release=release,
+            destination_base_sha=target_base_sha,
+            candidate_sha=self_adoption_candidate_sha,
+        )
+        plan["updated_manifest"] = updated_manifest
+        plan["status"] = "READY" if updated_manifest != target_manifest else "NOOP"
+
     if plan["status"] != "READY":
         return {
             "status": plan["status"],
@@ -780,14 +853,75 @@ def create_update_pr(
             "conflicts": plan["conflicts"],
         }
 
-    changed_paths = [item["path"] for item in plan["operations"]]
-    if not changed_paths and plan["updated_manifest"] == target_manifest:
-        return {"status": "NOOP", "repository": repository, "source_commit": source_commit, "target_base_sha": target_base_sha}
+    if self_adoption and plan["operations"]:
+        return {
+            "status": "BLOCKED_SELF_ADOPTION_NON_MANIFEST_CHANGE",
+            "repository": repository,
+            "source_commit": source_commit,
+            "candidate_commit": self_adoption_candidate_sha,
+            "target_base_sha": target_base_sha,
+            "operations": [],
+            "no_writes": True,
+        }
 
     manifest_entry = target_tree.get("bootstrap-manifest.json")
     if manifest_entry is None or manifest_entry.get("mode") not in ("100644", "100755"):
         raise ValueError("destination manifest is not a regular tracked file")
     manifest_bytes = (json.dumps(plan["updated_manifest"], indent=2, ensure_ascii=False) + "\n").encode()
+
+    if self_adoption:
+        actual_plan_digest = self_adoption_plan_digest(
+            repository=repository,
+            release=release,
+            candidate_sha=self_adoption_candidate_sha,
+            destination_base_sha=target_base_sha,
+            manifest_bytes=manifest_bytes,
+        )
+        if self_adoption_preview:
+            return {
+                "status": "READY",
+                "plan_id": actual_plan_digest,
+                "plan_digest": actual_plan_digest,
+                "repository": repository,
+                "source_release": release,
+                "source_commit": source_commit,
+                "candidate_commit": self_adoption_candidate_sha,
+                "destination_base_sha": target_base_sha,
+                "changed_paths": ["bootstrap-manifest.json"],
+                "operations": [],
+                "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+                "writes_performed": False,
+                "no_writes": True,
+            }
+        try:
+            validate_self_adoption_apply(
+                expected_plan_digest,
+                expected_destination_base_sha,
+                actual_plan_digest,
+                target_base_sha,
+            )
+        except ValueError as exc:
+            reason = str(exc)
+            status = (
+                "BLOCKED_SELF_ADOPTION_STALE_BASE" if "STALE_BASE" in reason else
+                "BLOCKED_SELF_ADOPTION_STALE_PLAN" if "STALE_PLAN" in reason else
+                "BLOCKED_SELF_ADOPTION_PREVIEW_REQUIRED"
+            )
+            return {
+                "status": status,
+                "repository": repository,
+                "source_commit": source_commit,
+                "candidate_commit": self_adoption_candidate_sha,
+                "destination_base_sha": target_base_sha,
+                "reason": reason,
+                "no_writes": True,
+            }
+    elif expected_plan_digest or expected_destination_base_sha:
+        raise ValueError("expected self-adoption Preview fields are valid only in self-adoption mode")
+
+    changed_paths = ["bootstrap-manifest.json"] if self_adoption else [item["path"] for item in plan["operations"]]
+    if not changed_paths and plan["updated_manifest"] == target_manifest:
+        return {"status": "NOOP", "repository": repository, "source_commit": source_commit, "target_base_sha": target_base_sha}
     blobs_to_write = list(plan["operations"]) + [{
         "path": "bootstrap-manifest.json",
         "content": manifest_bytes,
@@ -820,8 +954,16 @@ def create_update_pr(
             "message": "Destination default branch moved during planning; no branch or pull request was created.",
         }
 
-    issue_number = open_update_issue(repository, source_commit, changed_paths)
-    branch_name = f"chore/issue-{issue_number}-template-update-{source_commit[:12]}"
+    issue_files = ["bootstrap-manifest.json"] if self_adoption else changed_paths
+    issue_number = open_update_issue(
+        repository, source_commit, issue_files,
+        self_adoption_candidate_sha=self_adoption_candidate_sha,
+        release_tag=release.get("tag_name") if release else None,
+    )
+    branch_name = (
+        f"feat/issue-{issue_number}-bootstrap-self-adoption-{source_commit[:12]}"
+        if self_adoption else f"chore/issue-{issue_number}-template-update-{source_commit[:12]}"
+    )
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     new_commit_sha = None
 
@@ -877,7 +1019,10 @@ def create_update_pr(
         if not isinstance(tree_sha, str) or not SHA_RE.fullmatch(tree_sha):
             raise ValueError("GitHub did not return a valid update tree SHA")
         new_commit = api("POST", f"repos/{repository}/git/commits", {
-            "message": f"chore(template): update managed baseline from {source_commit[:12]}",
+            "message": (
+                f"chore(bootstrap): record self-adoption from {release['tag_name']}"
+                if self_adoption else f"chore(template): update managed baseline from {source_commit[:12]}"
+            ),
             "tree": tree_sha,
             "parents": [target_base_sha],
         })
@@ -910,20 +1055,36 @@ def create_update_pr(
             "message": "Destination default branch moved before pull request creation; the update branch was left intact for safe inspection.",
         }
 
+    if self_adoption:
+        summary = (
+            f"Record self-adoption of published release `{release['tag_name']}` without downgrading the repository.\n\n"
+            f"- Candidate commit: `{self_adoption_candidate_sha}`\n"
+            f"- Published source release: `{release['tag_name']}`\n"
+            f"- Immutable source SHA: `{source_commit}`\n"
+            f"- Destination base SHA: `{target_base_sha}`\n"
+            "- This PR changes only `bootstrap-manifest.json`; all managed file contents, modes, and ownership classifications are preserved.\n"
+            "- The source release is an ancestor of the candidate and equals the destination base; a newer destination is rejected to prevent downgrade.\n"
+        )
+    else:
+        summary = (
+            f"Propose the reviewed Bootstrap-managed baseline from [{source_commit[:12]}]({source_meta.get('html_url', 'https://github.com/' + source_repository)}/commit/{source_commit}).\n\n"
+            f"- Destination base SHA: `{target_base_sha}`\n"
+            f"- Immutable source SHA: `{source_commit}`\n"
+            "- Only paths explicitly marked `bootstrap-managed` were considered.\n"
+            "- Locally drifted, untracked, repository-owned, and owner-managed files were not overwritten.\n"
+        )
     pr_body = (
-        f"## Summary\nPropose the reviewed Bootstrap-managed baseline from "
-        f"[{source_commit[:12]}]({source_meta.get('html_url', 'https://github.com/' + source_repository)}/commit/{source_commit}).\n\n"
-        f"- Destination base SHA: `{target_base_sha}`\n"
-        f"- Immutable source SHA: `{source_commit}`\n"
-        "- Only paths explicitly marked `bootstrap-managed` were considered.\n"
-        "- Locally drifted, untracked, repository-owned, and owner-managed files were not overwritten.\n"
-        "- The destination default branch was not modified; its own PR checks and maintainers control merge.\n\n"
-        "Review the changed files and destination CI before merging.\n\n"
-        f"Closes #{issue_number}"
+        "## Summary\n" + summary
+        + "- The destination default branch was not modified; its own PR checks and maintainers control merge.\n\n"
+        + "Review the changed files and destination CI before merging.\n\n"
+        + f"Closes #{issue_number}"
     )
     pr = create_pull_request_rest(
         repository,
-        title=f"chore(template): update managed baseline ({source_commit[:12]})",
+        title=(
+            f"chore(bootstrap): self-adopt prior release ({release['tag_name']})"
+            if self_adoption else f"chore(template): update managed baseline ({source_commit[:12]})"
+        ),
         body=pr_body,
         head=branch_name,
         base=target_default,
@@ -971,7 +1132,7 @@ def create_update_pr(
     }
 
 
-def main() -> int:
+def main(argv: list[str] | None = None, *, github_api_client=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target-repository", required=True, help="Destination repository in owner/name form")
     parser.add_argument("--source-repository", default=SOURCE_REPOSITORY)
@@ -982,20 +1143,32 @@ def main() -> int:
         default=ROOT,
         help="Bootstrap Git checkout whose HEAD is the requested immutable source SHA",
     )
-    args = parser.parse_args()
+    parser.add_argument("--self-adoption-candidate-sha", help="Candidate commit being validated; enables manifest-only self-adoption from the latest published prior release")
+    parser.add_argument("--self-adoption-preview", action="store_true", help="Return a read-only self-adoption plan and digest without creating an Issue or PR")
+    parser.add_argument("--expected-plan-digest", help="Exact plan digest returned by self-adoption Preview; required for Apply")
+    parser.add_argument("--expected-destination-base-sha", help="Exact destination base SHA returned by self-adoption Preview; required for Apply")
+    parser.add_argument("--client", choices=["cli"], help="Explicit local maintainer transport; Gateway injects its App-backed client")
+    args = parser.parse_args(argv)
     try:
         if not valid_repository(args.target_repository) or not valid_repository(args.source_repository):
             raise ValueError("repositories must use owner/name form")
-        auth = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, check=False)
-        if auth.returncode:
-            raise ValueError("GitHub CLI is not authenticated")
-        result = create_update_pr(args.target_repository, args.source_repository, args.source_sha, args.source_root)
+        client = github_api_client or (CliGitHubApiClient() if args.client == "cli" else None)
+        if client is None:
+            raise ValueError("GitHub API client is required; Gateway must inject its App-backed client or local maintainers must pass --client cli")
+        with use_github_api_client(client):
+            result = create_update_pr(
+                args.target_repository, args.source_repository, args.source_sha, args.source_root,
+                self_adoption_candidate_sha=args.self_adoption_candidate_sha,
+                self_adoption_preview=args.self_adoption_preview,
+                expected_plan_digest=args.expected_plan_digest,
+                expected_destination_base_sha=args.expected_destination_base_sha,
+            )
         print(json.dumps(result, indent=2, sort_keys=True))
-        return 3 if result.get("status") in ("BLOCKED", "STALE_DESTINATION") else 0
+        return 3 if str(result.get("status", "")).startswith(("BLOCKED", "STALE")) else 0
     except HashValidationError as exc:
         print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc), "validation_error": {"path": exc.path, "message": str(exc)}, "file_decisions": ([{"path": exc.path, "status": "VALIDATION_ERROR"}] if exc.path else []), "no_writes": True, "operations": [], "conflicts": []}, sort_keys=True))
         return 4
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
         print(f"TEMPLATE_UPDATE_ERROR: {exc}", file=sys.stderr)
         return 2
 
