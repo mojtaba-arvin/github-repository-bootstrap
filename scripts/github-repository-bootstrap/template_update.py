@@ -23,12 +23,49 @@ from pathlib import Path, PurePosixPath
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 SOURCE_REPOSITORY = "mojtaba-arvin/github-repository-bootstrap"
+SELF_ADOPTION_COMMIT_MESSAGE = "chore(bootstrap): record self adoption from prior release"
+SELF_ADOPTION_PR_TITLE = "chore(bootstrap): self adopt prior release"
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 
 class GitHubAPIError(ValueError):
     pass
+
+
+def prepare_self_adoption_target_manifest(
+    target_manifest: dict,
+    planned_manifest: dict,
+    *,
+    source_repository: str,
+    release: dict,
+    destination_base_sha: str,
+    candidate_sha: str,
+) -> dict:
+    """Apply self-adoption provenance without normalizing destination-owned metadata."""
+    planned_applied_state = planned_manifest.get("applied_state") if isinstance(planned_manifest, dict) else None
+    if not isinstance(planned_applied_state, dict) or planned_applied_state.get("status") != "APPLIED":
+        raise ValueError("SELF_ADOPTION_APPLIED_STATE_INVALID")
+    if (
+        planned_applied_state.get("source_repository") != source_repository
+        or planned_applied_state.get("source_commit") != release.get("source_commit")
+        or planned_applied_state.get("destination_base_sha") != destination_base_sha
+    ):
+        raise ValueError("SELF_ADOPTION_APPLIED_STATE_MISMATCH")
+    updated = prepare_self_adoption_manifest(
+        target_manifest,
+        source_repository=source_repository,
+        release=release,
+        destination_base_sha=destination_base_sha,
+        candidate_sha=candidate_sha,
+    )
+    updated["applied_state"] = copy.deepcopy(planned_applied_state)
+    for key, value in target_manifest.items():
+        if key not in {"template_provenance", "template_distribution", "applied_state"} and updated.get(key) != value:
+            raise ValueError("SELF_ADOPTION_UNEXPECTED_MANIFEST_CHANGE")
+    if updated.get("desired_state") != target_manifest.get("desired_state"):
+        raise ValueError("SELF_ADOPTION_MANAGED_METADATA_CHANGED")
+    return updated
 
 
 def api(method: str, endpoint: str, payload: dict | None = None):
@@ -1187,7 +1224,8 @@ def create_update_pr(
         plan["updated_manifest"] = existing_update_manifest
 
     if self_adoption and plan["status"] in ("READY", "NOOP"):
-        updated_manifest = prepare_self_adoption_manifest(
+        updated_manifest = prepare_self_adoption_target_manifest(
+            target_manifest,
             plan["updated_manifest"],
             source_repository=source_repository,
             release=release,
@@ -1404,7 +1442,7 @@ def create_update_pr(
             raise ValueError("GitHub did not return a valid update tree SHA")
         commit_payload = {
             "message": (
-                f"chore(bootstrap): record self-adoption from {release['tag_name']}"
+                SELF_ADOPTION_COMMIT_MESSAGE
                 if self_adoption else f"chore(template): update managed baseline from {source_commit[:12]}"
             ),
             "tree": tree_sha,
@@ -1488,7 +1526,7 @@ def create_update_pr(
     pr = create_pull_request_rest(
         repository,
         title=(
-            f"chore(bootstrap): self-adopt prior release ({release['tag_name']})"
+            SELF_ADOPTION_PR_TITLE
             if self_adoption else f"chore(template): update managed baseline ({source_commit[:12]})"
         ),
         body=pr_body,
