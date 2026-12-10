@@ -433,6 +433,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
             expected_plan_digest="a" * 64,
             expected_destination_base_sha=self.base_sha,
             gateway_child_result=child_result,
+            commit_identity=None,
         )
 
     def test_apply_package_integrity_failure_stops_before_issue_or_git_writes(self):
