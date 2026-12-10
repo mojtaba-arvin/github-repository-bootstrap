@@ -483,7 +483,7 @@
       ".agents/skills/issue-naming/scripts/check_issue_title.py": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/issue-naming/scripts/check_issue_title.py",
-        "sha256": "44d201a1126b6f00df50447c09f2855c494b44862113935d837dbfa2bc22a1ff"
+        "sha256": "f1018a40dd02a11193d3a94ef624deee8d19b6c7351b5559c4dda86bb75ce24a"
       },
       ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md": {
         "owner": "bootstrap-managed",
