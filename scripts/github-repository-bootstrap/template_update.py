@@ -708,6 +708,8 @@ def create_update_pr(
     self_adoption_preview: bool = False,
     expected_plan_digest: str | None = None,
     expected_destination_base_sha: str | None = None,
+    preview_only: bool = False,
+    gateway_child_result: dict | None = None,
 ) -> dict:
     if not valid_repository(repository) or not valid_repository(source_repository):
         raise ValueError("repositories must use owner/name form")
