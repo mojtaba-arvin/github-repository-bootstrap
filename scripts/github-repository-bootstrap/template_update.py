@@ -11,7 +11,13 @@ import re
 import subprocess
 import sys
 from github_api_client import CliGitHubApiClient, current_github_api_client, use_github_api_client
-from self_adoption import prepare_self_adoption_manifest, resolve_prior_release_source, validate_self_adoption_base
+from self_adoption import (
+    prepare_self_adoption_manifest,
+    resolve_prior_release_source,
+    self_adoption_plan_digest,
+    validate_self_adoption_apply,
+    validate_self_adoption_base,
+)
 from pathlib import Path, PurePosixPath
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -680,10 +686,15 @@ def create_update_pr(
     source_root: Path | None = None,
     *,
     self_adoption_candidate_sha: str | None = None,
+    self_adoption_preview: bool = False,
+    expected_plan_digest: str | None = None,
+    expected_destination_base_sha: str | None = None,
 ) -> dict:
     if not valid_repository(repository) or not valid_repository(source_repository):
         raise ValueError("repositories must use owner/name form")
     self_adoption = repository.lower() == source_repository.lower()
+    if self_adoption_preview and not self_adoption:
+        raise ValueError("self-adoption Preview is valid only when source and destination are the same repository")
     if self_adoption and not self_adoption_candidate_sha:
         raise ValueError("self-update is disabled; use a verified prior-release self-adoption candidate")
     if not self_adoption and self_adoption_candidate_sha:
@@ -841,14 +852,64 @@ def create_update_pr(
             "conflicts": plan["conflicts"],
         }
 
-    changed_paths = [item["path"] for item in plan["operations"]]
-    if not changed_paths and plan["updated_manifest"] == target_manifest:
-        return {"status": "NOOP", "repository": repository, "source_commit": source_commit, "target_base_sha": target_base_sha}
-
     manifest_entry = target_tree.get("bootstrap-manifest.json")
     if manifest_entry is None or manifest_entry.get("mode") not in ("100644", "100755"):
         raise ValueError("destination manifest is not a regular tracked file")
     manifest_bytes = (json.dumps(plan["updated_manifest"], indent=2, ensure_ascii=False) + "\n").encode()
+
+    if self_adoption:
+        actual_plan_digest = self_adoption_plan_digest(
+            repository=repository,
+            release=release,
+            candidate_sha=self_adoption_candidate_sha,
+            destination_base_sha=target_base_sha,
+            manifest_bytes=manifest_bytes,
+        )
+        if self_adoption_preview:
+            return {
+                "status": "READY",
+                "plan_id": actual_plan_digest,
+                "plan_digest": actual_plan_digest,
+                "repository": repository,
+                "source_release": release,
+                "source_commit": source_commit,
+                "candidate_commit": self_adoption_candidate_sha,
+                "destination_base_sha": target_base_sha,
+                "changed_paths": ["bootstrap-manifest.json"],
+                "operations": [],
+                "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+                "writes_performed": False,
+                "no_writes": True,
+            }
+        try:
+            validate_self_adoption_apply(
+                expected_plan_digest,
+                expected_destination_base_sha,
+                actual_plan_digest,
+                target_base_sha,
+            )
+        except ValueError as exc:
+            reason = str(exc)
+            status = (
+                "BLOCKED_SELF_ADOPTION_STALE_BASE" if "STALE_BASE" in reason else
+                "BLOCKED_SELF_ADOPTION_STALE_PLAN" if "STALE_PLAN" in reason else
+                "BLOCKED_SELF_ADOPTION_PREVIEW_REQUIRED"
+            )
+            return {
+                "status": status,
+                "repository": repository,
+                "source_commit": source_commit,
+                "candidate_commit": self_adoption_candidate_sha,
+                "destination_base_sha": target_base_sha,
+                "reason": reason,
+                "no_writes": True,
+            }
+    elif expected_plan_digest or expected_destination_base_sha:
+        raise ValueError("expected self-adoption Preview fields are valid only in self-adoption mode")
+
+    changed_paths = ["bootstrap-manifest.json"] if self_adoption else [item["path"] for item in plan["operations"]]
+    if not changed_paths and plan["updated_manifest"] == target_manifest:
+        return {"status": "NOOP", "repository": repository, "source_commit": source_commit, "target_base_sha": target_base_sha}
     blobs_to_write = list(plan["operations"]) + [{
         "path": "bootstrap-manifest.json",
         "content": manifest_bytes,
@@ -1071,6 +1132,9 @@ def main(argv: list[str] | None = None, *, github_api_client=None) -> int:
         help="Bootstrap Git checkout whose HEAD is the requested immutable source SHA",
     )
     parser.add_argument("--self-adoption-candidate-sha", help="Candidate commit being validated; enables manifest-only self-adoption from the latest published prior release")
+    parser.add_argument("--self-adoption-preview", action="store_true", help="Return a read-only self-adoption plan and digest without creating an Issue or PR")
+    parser.add_argument("--expected-plan-digest", help="Exact plan digest returned by self-adoption Preview; required for Apply")
+    parser.add_argument("--expected-destination-base-sha", help="Exact destination base SHA returned by self-adoption Preview; required for Apply")
     parser.add_argument("--client", choices=["cli"], help="Explicit local maintainer transport; Gateway injects its App-backed client")
     args = parser.parse_args(argv)
     try:
@@ -1083,6 +1147,9 @@ def main(argv: list[str] | None = None, *, github_api_client=None) -> int:
             result = create_update_pr(
                 args.target_repository, args.source_repository, args.source_sha, args.source_root,
                 self_adoption_candidate_sha=args.self_adoption_candidate_sha,
+                self_adoption_preview=args.self_adoption_preview,
+                expected_plan_digest=args.expected_plan_digest,
+                expected_destination_base_sha=args.expected_destination_base_sha,
             )
         print(json.dumps(result, indent=2, sort_keys=True))
         return 3 if str(result.get("status", "")).startswith(("BLOCKED", "STALE")) else 0
