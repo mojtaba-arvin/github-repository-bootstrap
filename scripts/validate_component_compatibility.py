@@ -21,6 +21,7 @@ SEMVER_RE = re.compile(
     r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
 )
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+GATEWAY_DEV_LINE_RE = re.compile(r"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)-dev\\.(0|[1-9][0-9]*)$")
 
 
 def validate_schema(
@@ -89,11 +90,26 @@ def validate_commit_ref(value: Any) -> bool:
     return isinstance(value, str) and bool(SHA_RE.fullmatch(value))
 
 
+def gateway_dev_version_at_or_above(actual: Any, minimum: Any) -> bool:
+    """Accept only the declared Gateway development line at or above its baseline."""
+    actual_match = GATEWAY_DEV_LINE_RE.fullmatch(actual) if isinstance(actual, str) else None
+    minimum_match = GATEWAY_DEV_LINE_RE.fullmatch(minimum) if isinstance(minimum, str) else None
+    if not actual_match or not minimum_match:
+        return False
+    return actual_match.groups()[:3] == minimum_match.groups()[:3] and int(actual_match.group(4)) >= int(minimum_match.group(4))
+
+
+def component_version_compatible(name: str, actual: Any, baseline: Any) -> bool:
+    if name == "github-agent-gateway":
+        return gateway_dev_version_at_or_above(actual, baseline)
+    return actual == baseline
+
+
 def is_compatible(combination: dict[str, Any], components: dict[str, Any]) -> bool:
     versions = combination.get("components")
     if not isinstance(versions, dict):
         return False
-    if any(versions.get(name) != components[name].get("version") for name in COMPONENTS):
+    if any(not component_version_compatible(name, versions.get(name), components[name].get("version")) for name in COMPONENTS):
         return False
     bootstrap_contracts = components["github-repository-bootstrap"].get("contracts", {})
     gateway_contracts = components["github-agent-gateway"].get("contracts", {})
@@ -148,9 +164,12 @@ def validate_manifest_compatibility(manifest: dict[str, Any], matrix: dict[str, 
         if not isinstance(actual, dict):
             errors.append(f"manifest desired_state.components.{name} is missing")
             continue
-        if actual.get("version") != declared.get("version"):
-            errors.append(f"manifest component {name} version disagrees with compatibility matrix")
-        if actual.get("commit") != declared.get("commit"):
+        if not component_version_compatible(name, actual.get("version"), declared.get("version")):
+            errors.append(f"manifest component {name} version is below or outside the compatibility policy")
+        if name == "github-agent-gateway":
+            if not validate_commit_ref(actual.get("commit")):
+                errors.append("manifest component github-agent-gateway commit must be a full lowercase 40-character SHA")
+        elif actual.get("commit") != declared.get("commit"):
             errors.append(f"manifest component {name} commit disagrees with compatibility matrix")
     return errors
 
