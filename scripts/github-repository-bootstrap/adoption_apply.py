@@ -641,59 +641,72 @@ def create_adoption_pr(
 
     # Read-only destination compatibility preflight: no Issue, ref, commit, or PR
     # mutation is allowed until every destination contract and actor identity passes.
-    actor_identity = _validate_actor_commit_identity(commit_identity)
-    agents_text = agents_existing.decode("utf-8") if agents_existing is not None else ""
-    issue_title = _destination_issue_title(agents_text)
+    try:
+        # mutation is allowed until every destination contract and actor identity passes.
+        actor_identity = _validate_actor_commit_identity(commit_identity)
+        agents_text = agents_existing.decode("utf-8") if agents_existing is not None else ""
+        issue_title = _destination_issue_title(agents_text)
 
-    contributing_entry = target_tree.get("CONTRIBUTING.md")
-    contributing_text = ""
-    if contributing_entry is not None:
-        if contributing_entry.get("type") != "blob" or contributing_entry.get("mode") not in ("100644", "100755"):
-            raise ValueError("DESTINATION_CONTRIBUTING_UNREADABLE")
-        contributing_text = decode_blob(repository, contributing_entry, target_cache).decode("utf-8")
-    _validate_destination_dco(contributing_text)
+        contributing_entry = target_tree.get("CONTRIBUTING.md")
+        contributing_text = ""
+        if contributing_entry is not None:
+            if contributing_entry.get("type") != "blob" or contributing_entry.get("mode") not in ("100644", "100755"):
+                raise ValueError("DESTINATION_CONTRIBUTING_UNREADABLE")
+            contributing_text = decode_blob(repository, contributing_entry, target_cache).decode("utf-8")
+        _validate_destination_dco(contributing_text)
 
-    identity_entry = target_tree.get("COMMIT_IDENTITY.md")
-    identity_policy = ""
-    if identity_entry is not None:
-        if identity_entry.get("type") != "blob" or identity_entry.get("mode") not in ("100644", "100755"):
-            raise ValueError("DESTINATION_COMMIT_IDENTITY_UNREADABLE")
-        identity_policy = decode_blob(repository, identity_entry, target_cache).decode("utf-8")
-    ai_marker = "<!-- maintainer-directed-ai-work -->"
-    ai_disclosure = (
-        "AI assistance: AI tools were used to inspect the repository, prepare the adoption plan, "
-        "and generate the proposed baseline changes. The maintainer is responsible for reviewing "
-        "and accepting this pull request."
-    )
-    pr_body_template = (
-        "## Summary\nPropose adoption of the Bootstrap standard-agent capabilities.\n\n"
-        f"- Source repository: {source_repository}\n"
-        f"- Immutable source commit: `{source_commit}`\n"
-        f"- Destination base SHA: `{target_base_sha}`\n"
-        f"- Adoption profile: `{profile}`\n"
-        "- Existing project-owned files and settings are preserved.\n"
-        "- Template-initialization-only workflows and owner administration scripts are excluded.\n"
-        "- The Task-v1 actor allowlist remains empty until the destination owner opts in through a separate reviewed change.\n"
-        "- No repository settings, secrets, rulesets, branch protections, collaborators, or App installations are changed.\n"
-        "- No default-branch write or automatic merge is performed.\n\n"
-        "Review the changed files and run the destination's required checks before merging.\n\n"
-        "Process issue: #<issue_number>\n"
-        "Closes #<issue_number>"
-    )
-    if ai_marker in identity_policy:
-        pr_body_template = ai_marker + "\n\n" + ai_disclosure + "\n\n" + pr_body_template
-    if ai_marker in identity_policy and (ai_marker not in pr_body_template or ai_disclosure not in pr_body_template):
-        raise ValueError("DESTINATION_AI_PR_DISCLOSURE_MISSING")
+        identity_entry = target_tree.get("COMMIT_IDENTITY.md")
+        identity_policy = ""
+        if identity_entry is not None:
+            if identity_entry.get("type") != "blob" or identity_entry.get("mode") not in ("100644", "100755"):
+                raise ValueError("DESTINATION_COMMIT_IDENTITY_UNREADABLE")
+            identity_policy = decode_blob(repository, identity_entry, target_cache).decode("utf-8")
+        ai_marker = "<!-- maintainer-directed-ai-work -->"
+        ai_disclosure = (
+            "AI assistance: AI tools were used to inspect the repository, prepare the adoption plan, "
+            "and generate the proposed baseline changes. The maintainer is responsible for reviewing "
+            "and accepting this pull request."
+        )
+        pr_body_template = (
+            "## Summary\nPropose adoption of the Bootstrap standard-agent capabilities.\n\n"
+            f"- Source repository: {source_repository}\n"
+            f"- Immutable source commit: `{source_commit}`\n"
+            f"- Destination base SHA: `{target_base_sha}`\n"
+            f"- Adoption profile: `{profile}`\n"
+            "- Existing project-owned files and settings are preserved.\n"
+            "- Template-initialization-only workflows and owner administration scripts are excluded.\n"
+            "- The Task-v1 actor allowlist remains empty until the destination owner opts in through a separate reviewed change.\n"
+            "- No repository settings, secrets, rulesets, branch protections, collaborators, or App installations are changed.\n"
+            "- No default-branch write or automatic merge is performed.\n\n"
+            "Review the changed files and run the destination's required checks before merging.\n\n"
+            "Process issue: #<issue_number>\n"
+            "Closes #<issue_number>"
+        )
+        if ai_marker in identity_policy:
+            pr_body_template = ai_marker + "\n\n" + ai_disclosure + "\n\n" + pr_body_template
+        if ai_marker in identity_policy and (ai_marker not in pr_body_template or ai_disclosure not in pr_body_template):
+            raise ValueError("DESTINATION_AI_PR_DISCLOSURE_MISSING")
 
-    labels_result = graphql(
-        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){labels(first:100){nodes{id name}}}}",
-        {"owner": repository.split("/", 1)[0], "name": repository.split("/", 1)[1]},
-    )
-    label_nodes = ((labels_result.get("repository") or {}).get("labels") or {}).get("nodes") or []
-    process_label_id = next(
-        (item.get("id") for item in label_nodes if item.get("name") == "kind:process"),
-        None,
-    )
+        labels_result = graphql(
+            "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){labels(first:100){nodes{id name}}}}",
+            {"owner": repository.split("/", 1)[0], "name": repository.split("/", 1)[1]},
+        )
+        label_nodes = ((labels_result.get("repository") or {}).get("labels") or {}).get("nodes") or []
+        process_label_id = next(
+            (item.get("id") for item in label_nodes if item.get("name") == "kind:process"),
+            None,
+        )
+
+    except Exception as exc:
+        return {
+            "status": "BLOCKED_DESTINATION_PREFLIGHT",
+            "repository": repository,
+            "reason": type(exc).__name__,
+            "message": str(exc)[:500],
+            "destination_base_sha": target_base_sha,
+            "writes_performed": False,
+            "no_writes": True,
+        }
 
     latest_ref = graphql_ref(repository, f"refs/heads/{target_default}")
     latest_sha = ((latest_ref or {}).get("target") or {}).get("oid")
