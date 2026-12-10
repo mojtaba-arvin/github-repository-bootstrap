@@ -7,7 +7,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from self_adoption import resolve_prior_release_source, select_prior_release_source
+from self_adoption import (
+    prepare_self_adoption_manifest,
+    resolve_prior_release_source,
+    select_prior_release_source,
+    validate_self_adoption_base,
+)
 from github_api_client import use_github_api_client
 
 CANDIDATE = "f" * 40
@@ -72,6 +77,45 @@ class PriorReleaseSelectionTests(unittest.TestCase):
             ("GET", "repos/mojtaba-arvin/github-repository-bootstrap/releases?per_page=100"),
             ("GET", "repos/mojtaba-arvin/github-repository-bootstrap/tags?per_page=100"),
         ])
+
+
+    def test_self_adoption_manifest_records_release_and_preserves_every_owned_path(self):
+        manifest = {
+            "desired_state": {"managed_paths": {
+                "scripts/shared.py": {"owner": "bootstrap-managed", "sha256": "1" * 64},
+                "README.md": {"owner": "repository-owned"},
+                "scripts/owner.sh": {"owner": "owner-managed"},
+                ".github/agent-gateway.json": {"owner": "externally-managed"},
+            }},
+            "template_provenance": {"used": False, "status": "OWNER_CREATED"},
+            "template_distribution": {"source": "repository-root"},
+        }
+        release = {
+            "tag_name": "v0.1.0-dev.1",
+            "source_commit": OLDER,
+            "published_at": "2026-12-01T10:00:00Z",
+            "release_name": "0.1.0-dev.1",
+            "release_url": "",
+        }
+        updated = prepare_self_adoption_manifest(
+            manifest,
+            source_repository="mojtaba-arvin/github-repository-bootstrap",
+            release=release,
+            destination_base_sha=OLDER,
+            candidate_sha=CANDIDATE,
+        )
+        self.assertEqual(updated["desired_state"], manifest["desired_state"])
+        self.assertEqual(updated["template_provenance"]["status"], "SELF_ADOPTED")
+        self.assertEqual(updated["template_provenance"]["source_release_tag"], "v0.1.0-dev.1")
+        self.assertEqual(manifest["template_provenance"]["used"], False)
+
+    def test_self_adoption_rejects_source_that_would_downgrade_destination(self):
+        with self.assertRaisesRegex(ValueError, "SELF_ADOPTION_SOURCE_NOT_DESTINATION_BASE"):
+            validate_self_adoption_base(OLDER, NEWER, CANDIDATE)
+
+    def test_self_adoption_rejects_candidate_as_its_own_source(self):
+        with self.assertRaisesRegex(ValueError, "SELF_ADOPTION_SOURCE_IS_CANDIDATE"):
+            validate_self_adoption_base(CANDIDATE, CANDIDATE, "e" * 40)
 
     def test_rejects_moving_candidate_ref(self):
         with self.assertRaisesRegex(ValueError, "full lowercase immutable commit SHA"):
