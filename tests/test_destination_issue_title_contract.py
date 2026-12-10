@@ -13,6 +13,7 @@ import adoption_apply
 
 class DestinationIssueTitleContractTests(unittest.TestCase):
     repository = "example/legacy-project"
+    target_base_sha = "f" * 40
     title = "chore(bootstrap): adopt shared repository baseline"
     conventional_policy = """# Commit message policy
 
@@ -27,6 +28,7 @@ Allowed types include feat, fix, docs, refactor, test, ci, build, and chore.
         return adoption_apply._destination_issue_title(
             agents,
             repository=self.repository,
+            target_base_sha=self.target_base_sha,
             target_tree=tree or {},
             target_cache={},
             contributing_text=contributing,
@@ -48,16 +50,43 @@ Allowed types include feat, fix, docs, refactor, test, ci, build, and chore.
                 adoption_apply._destination_issue_title(
                     agents,
                     repository=self.repository,
+                    target_base_sha=self.target_base_sha,
                     target_tree={entry["path"]: entry},
                     target_cache={},
                 ),
                 self.title,
             )
 
+    def test_linked_policy_is_read_from_exact_target_tree_when_not_in_initial_snapshot(self):
+        agents = "See [commit message policy](docs/governance/commit-messages.md).\n"
+        entry = {
+            "path": "docs/governance/commit-messages.md",
+            "type": "blob",
+            "mode": "100644",
+        }
+        with patch("adoption_apply.tree_map", return_value=("t" * 40, {entry["path"]: entry})) as tree_map:
+            with patch("adoption_apply.decode_blob", return_value=self.conventional_policy.encode()):
+                self.assertEqual(
+                    adoption_apply._destination_issue_title(
+                        agents,
+                        repository=self.repository,
+                        target_base_sha=self.target_base_sha,
+                        target_tree={},
+                        target_cache={},
+                    ),
+                    self.title,
+                )
+        tree_map.assert_called_once_with(
+            self.repository,
+            self.target_base_sha,
+            {"docs/governance/commit-messages.md"},
+        )
+
     def test_linked_policy_must_be_present_and_regular(self):
         agents = "See [commit message policy](docs/governance/commit-messages.md).\n"
-        with self.assertRaisesRegex(ValueError, "POLICY_UNREADABLE"):
-            self.resolve(agents)
+        with patch("adoption_apply.tree_map", return_value=("t" * 40, {})):
+            with self.assertRaisesRegex(ValueError, "POLICY_UNREADABLE"):
+                self.resolve(agents)
 
         symlink = {
             "path": "docs/governance/commit-messages.md",
