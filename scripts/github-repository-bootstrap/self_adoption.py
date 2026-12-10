@@ -123,7 +123,7 @@ def prepare_self_adoption_manifest(
         raise ValueError("template_distribution must be an object")
     distribution.update({
         "source": "versioned-self-adoption",
-        "repository_template_setting": "ENABLED",
+        "status": "SELF_ADOPTED",
         "copy_model": "same-repository self-adoption through a reviewed manifest-only PR; managed file contents and modes are preserved",
     })
     return updated
