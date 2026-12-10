@@ -78,10 +78,24 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["profile"], "standard-agent")
         self.assertEqual(manifest["desired_state"]["profile"], "standard-agent")
         self.assertEqual(manifest["observed_state"]["status"], "NOT_OBSERVED")
-        self.assertEqual(manifest["applied_state"]["status"], "NOT_RECORDED")
         self.assertNotIn("template", manifest)
-        self.assertFalse(manifest["template_provenance"]["used"])
-        self.assertEqual(manifest["template_distribution"]["source"], "repository-root")
+        provenance = manifest["template_provenance"]
+        distribution = manifest["template_distribution"]
+        applied = manifest["applied_state"]
+        if provenance.get("status") == "SELF_ADOPTED":
+            self.assertTrue(provenance["used"])
+            self.assertEqual(applied["status"], "APPLIED")
+            self.assertEqual(applied["source_commit"], provenance["source_commit"])
+            self.assertEqual(applied["destination_base_sha"], provenance["destination_base_sha"])
+            self.assertEqual(distribution["source"], "versioned-self-adoption")
+            self.assertEqual(distribution["status"], "SELF_ADOPTED")
+        else:
+            self.assertEqual(applied["status"], "NOT_RECORDED")
+            self.assertFalse(provenance["used"])
+            self.assertEqual(distribution["source"], "repository-root")
+        managed = manifest["desired_state"]["managed_paths"]
+        self.assertIn("reconciliation", managed[".github/agent-policy.json"])
+        self.assertIn("reconciliation", managed[".github/workflows/agent-task.yml"])
         self.assertEqual(manifest["template_distribution"]["repository_template_setting"], "ENABLED")
         self.assertEqual(manifest["identity"]["trusted_actor_ids"], [])
         self.assertEqual(manifest["gateway"]["commit"], GATEWAY_SHA)

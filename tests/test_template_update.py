@@ -25,6 +25,9 @@ from template_update import (  # noqa: E402
     GitHubAPIError,
     destination_head_is_current,
     plan_update,
+    prepare_self_adoption_target_manifest,
+    SELF_ADOPTION_COMMIT_MESSAGE,
+    SELF_ADOPTION_PR_TITLE,
     gateway_child_update_required,
     gateway_child_plan_enabled,
     merge_source_components,
@@ -661,7 +664,66 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertFalse(gateway_child_update_required(source_without_gateway, destination))
         self.assertFalse(gateway_child_plan_enabled(source_without_gateway, destination, {"status": "VERIFIED"}))
 
+
+
+
+
+class SelfAdoptionTargetManifestTests(unittest.TestCase):
+    def test_self_adoption_preserves_all_destination_metadata(self):
+        target = {
+            "schema_version": 2,
+            "desired_state": {"managed_paths": {
+                ".github/agent-policy.json": {
+                    "owner": "bootstrap-managed",
+                    "sha256": "1" * 64,
+                    "reconciliation": {"status": "accepted", "evidence": "issue-123"},
+                },
+                "README.md": {"owner": "repository-owned"},
+                "scripts/owner.sh": {"owner": "owner-managed"},
+                ".github/agent-gateway.json": {"owner": "externally-managed"},
+            }},
+            "template_provenance": {"used": False, "status": "OWNER_CREATED"},
+            "template_distribution": {"source": "repository-root"},
+            "applied_state": {"status": "NOT_RECORDED", "operations": []},
+            "identity": {"trusted_actor_ids": []},
+            "observed_state": {"status": "NOT_OBSERVED"},
+        }
+        release = {
+            "tag_name": "v0.1.0-dev.8",
+            "source_commit": "a" * 40,
+            "published_at": "2026-12-10T18:00:00Z",
+            "release_name": "0.1.0-dev.8",
+            "release_url": "",
+        }
+        planned = copy.deepcopy(target)
+        planned["applied_state"] = {
+            "status": "APPLIED",
+            "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+            "source_commit": "a" * 40,
+            "destination_base_sha": "a" * 40,
+            "operations": [],
+        }
+        updated = prepare_self_adoption_target_manifest(
+            target,
+            planned,
+            source_repository="mojtaba-arvin/github-repository-bootstrap",
+            release=release,
+            destination_base_sha="a" * 40,
+            candidate_sha="b" * 40,
+        )
+        self.assertEqual(updated["desired_state"], target["desired_state"])
+        self.assertEqual(updated["identity"], target["identity"])
+        self.assertEqual(updated["observed_state"], target["observed_state"])
+        self.assertEqual(updated["applied_state"], planned["applied_state"])
+        self.assertEqual(updated["template_provenance"]["status"], "SELF_ADOPTED")
+        self.assertEqual(updated["template_distribution"]["source"], "versioned-self-adoption")
+
+    def test_self_adoption_messages_are_stable_and_policy_compliant(self):
+        for message in (SELF_ADOPTION_COMMIT_MESSAGE, SELF_ADOPTION_PR_TITLE):
+            self.assertEqual(message, message.lower())
+            self.assertNotIn(".", message)
+            self.assertRegex(message, r"^[a-z]+\([a-z0-9-]+\): [a-z0-9][a-z0-9 -]*$")
+
+
 if __name__ == "__main__":
     unittest.main()
-
-
