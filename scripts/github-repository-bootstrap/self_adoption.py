@@ -6,6 +6,8 @@ full commit SHA resolved from the published release and bound to the candidate.
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 from datetime import datetime
 import re
 from typing import Any, Callable
@@ -151,3 +153,51 @@ def prepare_self_adoption_manifest(
         "copy_model": "same-repository self-adoption through a reviewed manifest-only PR; managed file contents and modes are preserved",
     })
     return updated
+
+
+def self_adoption_plan_digest(
+    *,
+    repository: str,
+    release: dict[str, str],
+    candidate_sha: str,
+    destination_base_sha: str,
+    manifest_bytes: bytes,
+) -> str:
+    """Bind the complete manifest-only self-adoption proposal to exact snapshots."""
+    if not isinstance(repository, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ValueError("repository must use owner/name form")
+    validate_self_adoption_base(release.get("source_commit", ""), destination_base_sha, candidate_sha)
+    if not isinstance(manifest_bytes, bytes):
+        raise ValueError("updated manifest bytes are required")
+    document = {
+        "schema_version": 1,
+        "mode": "versioned-self-adoption",
+        "repository": repository,
+        "source_release_tag": release["tag_name"],
+        "source_release_published_at": release["published_at"],
+        "source_commit": release["source_commit"],
+        "candidate_commit": candidate_sha,
+        "destination_base_sha": destination_base_sha,
+        "changed_paths": ["bootstrap-manifest.json"],
+        "file_operations": [],
+        "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+    }
+    canonical = json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def validate_self_adoption_apply(
+    expected_plan_digest: str | None,
+    expected_destination_base_sha: str | None,
+    actual_plan_digest: str,
+    actual_destination_base_sha: str,
+) -> None:
+    """Require Apply to match the exact read-only Preview result."""
+    if not isinstance(expected_plan_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_plan_digest):
+        raise ValueError("SELF_ADOPTION_PREVIEW_REQUIRED: Apply requires the exact Preview plan digest")
+    if not isinstance(expected_destination_base_sha, str) or not SHA_RE.fullmatch(expected_destination_base_sha):
+        raise ValueError("SELF_ADOPTION_PREVIEW_REQUIRED: Apply requires the exact Preview destination base SHA")
+    if expected_destination_base_sha != actual_destination_base_sha:
+        raise ValueError("SELF_ADOPTION_STALE_BASE: destination base changed after Preview")
+    if expected_plan_digest != actual_plan_digest:
+        raise ValueError("SELF_ADOPTION_STALE_PLAN: recomputed plan differs from the reviewed Preview")
