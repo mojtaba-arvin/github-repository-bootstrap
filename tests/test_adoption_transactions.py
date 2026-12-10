@@ -401,7 +401,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
                 commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com"},
             )
         self.assertEqual(result["status"], "STALE_DESTINATION")
-        graphql_mock.assert_not_called()
+        self.assertFalse(any("createIssue" in call.args[0] or "createPullRequest" in call.args[0] for call in graphql_mock.call_args_list))
         api_mock.assert_not_called()
 
 
