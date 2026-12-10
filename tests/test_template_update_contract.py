@@ -28,6 +28,7 @@ class FakeClient:
 class TemplateUpdateContractTests(unittest.TestCase):
     def setUp(self):
         self.client = FakeClient()
+        self.gateway_child = {"schema_version": 1, "mode": "BOOTSTRAP_CHILD", "status": "READY"}
         self.target = "example/consumer"
         self.source = "mojtaba-arvin/github-repository-bootstrap"
         self.source_sha = "a" * 40
@@ -42,10 +43,25 @@ class TemplateUpdateContractTests(unittest.TestCase):
             "writes_performed": False,
         }
 
+    def ready_preview(self):
+        return {
+            "schema_version": 1,
+            "status": "READY",
+            "target_repository": self.target,
+            "source_repository": self.source,
+            "source_commit": self.source_sha,
+            "destination_base_sha": self.base_sha,
+            "plan_digest": self.digest,
+            "plan": dict(self.plan),
+            "no_writes": True,
+            "writes_performed": False,
+        }
+
     def test_preview_injects_client_and_enforces_read_only_result(self):
         def engine(*args, **kwargs):
             self.assertIs(current_github_api_client(), self.client)
             self.assertTrue(kwargs["preview_only"])
+            self.assertIs(kwargs["gateway_child_result"], self.gateway_child)
             return dict(self.plan)
 
         with patch("template_update_contract.create_update_pr", side_effect=engine):
@@ -55,7 +71,7 @@ class TemplateUpdateContractTests(unittest.TestCase):
                 source_commit=self.source_sha,
                 source_root=ROOT,
                 github_api_client=self.client,
-                gateway_child_result={"schema_version": 1, "mode": "BOOTSTRAP_CHILD", "status": "READY"},
+                gateway_child_result=self.gateway_child,
             )
         self.assertEqual(preview["status"], "READY")
         self.assertEqual(preview["plan_digest"], self.digest)
@@ -64,6 +80,18 @@ class TemplateUpdateContractTests(unittest.TestCase):
         self.assertTrue(preview["no_writes"])
         self.assertFalse(preview["writes_performed"])
         self.assertEqual(preview["idempotency_key"], idempotency_key_for_preview(preview))
+
+    def test_preview_requires_gateway_child_before_calling_engine(self):
+        with patch("template_update_contract.create_update_pr") as engine:
+            with self.assertRaisesRegex(ValueError, "Gateway BOOTSTRAP_CHILD"):
+                preview_template_update(
+                    target_repository=self.target,
+                    source_repository=self.source,
+                    source_commit=self.source_sha,
+                    source_root=ROOT,
+                    github_api_client=self.client,
+                )
+        engine.assert_not_called()
 
     def test_preview_rejects_engine_write_contract_violation(self):
         bad = dict(self.plan, writes_performed=True)
@@ -75,23 +103,11 @@ class TemplateUpdateContractTests(unittest.TestCase):
                     source_commit=self.source_sha,
                     source_root=ROOT,
                     github_api_client=self.client,
-                    gateway_child_result={"schema_version": 1, "mode": "BOOTSTRAP_CHILD", "status": "READY"},
+                    gateway_child_result=self.gateway_child,
                 )
 
     def test_apply_recomputes_exact_preview_and_returns_verified_pr(self):
-        preview = preview_template_update(
-            target_repository=self.target,
-            source_repository=self.source,
-            source_commit=self.source_sha,
-            source_root=ROOT,
-            github_api_client=self.client,
-        {
-            "schema_version": 1, "status": "READY",
-            "target_repository": self.target, "source_repository": self.source,
-            "source_commit": self.source_sha, "destination_base_sha": self.base_sha,
-            "plan_digest": self.digest, "plan": dict(self.plan),
-            "no_writes": True, "writes_performed": False,
-        }
+        preview = self.ready_preview()
         key = idempotency_key_for_preview(preview)
         applied = {
             "status": "PULL_REQUEST_CREATED",
@@ -105,12 +121,16 @@ class TemplateUpdateContractTests(unittest.TestCase):
             self.assertIs(current_github_api_client(), self.client)
             self.assertEqual(kwargs["expected_plan_digest"], self.digest)
             self.assertEqual(kwargs["expected_destination_base_sha"], self.base_sha)
+            self.assertIs(kwargs["gateway_child_result"], self.gateway_child)
             return applied
 
         with patch("template_update_contract.create_update_pr", side_effect=engine):
             result = apply_template_update(
-                preview, idempotency_key=key, source_root=ROOT,
+                preview,
+                idempotency_key=key,
+                source_root=ROOT,
                 github_api_client=self.client,
+                gateway_child_result=self.gateway_child,
             )
         self.assertEqual(result["status"], "PULL_REQUEST_CREATED")
         self.assertEqual(result["head_sha"], "d" * 40)
@@ -119,43 +139,44 @@ class TemplateUpdateContractTests(unittest.TestCase):
         self.assertTrue(result["writes_performed"])
 
     def test_apply_rejects_changed_payload_with_old_idempotency_key(self):
-        preview = {
-            "schema_version": 1, "status": "READY",
-            "target_repository": self.target, "source_repository": self.source,
-            "source_commit": self.source_sha, "destination_base_sha": self.base_sha,
-            "plan_digest": self.digest, "plan": dict(self.plan),
-            "no_writes": True, "writes_performed": False,
-        }
+        preview = self.ready_preview()
         key = idempotency_key_for_preview(preview)
         preview["destination_base_sha"] = "e" * 40
         with patch("template_update_contract.create_update_pr") as engine:
             with self.assertRaisesRegex(ValueError, "idempotency key"):
                 apply_template_update(
                     preview, idempotency_key=key, source_root=ROOT,
-                    github_api_client=self.client,
+                    github_api_client=self.client, gateway_child_result=self.gateway_child,
                 )
         engine.assert_not_called()
 
     def test_apply_rejects_tampered_digest_or_non_ready_preview(self):
-        preview = {
-            "schema_version": 1, "status": "READY",
-            "target_repository": self.target, "source_repository": self.source,
-            "source_commit": self.source_sha, "destination_base_sha": self.base_sha,
-            "plan_digest": self.digest, "plan": dict(self.plan, plan_id="f" * 64),
-            "no_writes": True, "writes_performed": False,
-        }
+        preview = self.ready_preview()
+        preview["plan"] = dict(self.plan, plan_id="f" * 64)
         with self.assertRaisesRegex(ValueError, "plan and top-level digest"):
             apply_template_update(
                 preview, idempotency_key="unused", source_root=ROOT,
-                github_api_client=self.client,
+                github_api_client=self.client, gateway_child_result=self.gateway_child,
             )
         preview["plan"] = dict(self.plan)
         preview["status"] = "BLOCKED"
         with self.assertRaisesRegex(ValueError, "READY"):
             apply_template_update(
                 preview, idempotency_key="unused", source_root=ROOT,
-                github_api_client=self.client,
+                github_api_client=self.client, gateway_child_result=self.gateway_child,
             )
+
+    def test_apply_requires_gateway_child_before_any_engine_call(self):
+        preview = self.ready_preview()
+        with patch("template_update_contract.create_update_pr") as engine:
+            with self.assertRaisesRegex(ValueError, "Gateway BOOTSTRAP_CHILD"):
+                apply_template_update(
+                    preview,
+                    idempotency_key=idempotency_key_for_preview(preview),
+                    source_root=ROOT,
+                    github_api_client=self.client,
+                )
+        engine.assert_not_called()
 
 
 if __name__ == "__main__":
