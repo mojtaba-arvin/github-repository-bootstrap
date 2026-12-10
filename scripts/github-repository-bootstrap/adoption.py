@@ -32,6 +32,7 @@ ADOPTION_EXCLUDED_PATHS = frozenset({
 AGENTS_MARKER_START = "<!-- github-repository-bootstrap:skill-catalog:start -->"
 AGENTS_MARKER_END = "<!-- github-repository-bootstrap:skill-catalog:end -->"
 MAX_AGENTS_CHARS = 6500
+MAX_AGENTS_ADDITION_CHARS = 512
 SKILL_CATALOG_POINTER = "Bootstrap Agent Skills: `.agents/skills/README.md`."
 GATEWAY_AGENTS_POINTER = "GitHub operation routing: `.github/agent-capabilities.md`."
 LEGACY_GATEWAY_POINTER_LINE = "Issue titles: CONTRIBUTING.md. GitHub ops: `.github/agent-capabilities.md` and `.github/agent-capability-status.md`; Gateway tasks: read-only `inspect`/`test`/`build`."
@@ -107,7 +108,7 @@ def select_adoption_manifest(source_manifest: dict[str, Any], profile: str = "st
 
 
 def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | None = None, legacy_gateway_capabilities: bytes | None = None) -> dict[str, Any]:
-    """Plan a compact, lossless AGENTS pointer migration with a hard length ceiling."""
+    """Plan a compact, lossless AGENTS pointer migration with a bounded length policy."""
     if existing is None:
         updated = (AGENTS_GUIDANCE + "\n").encode("utf-8")
         actual_chars = len(updated.decode("utf-8"))
@@ -122,6 +123,7 @@ def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | No
     except UnicodeDecodeError:
         return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_UTF8"}
 
+    original_text = text
     action = "noop"
     has_start = AGENTS_MARKER_START in text
     has_end = AGENTS_MARKER_END in text
@@ -188,14 +190,27 @@ def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | No
         updated_text = text
 
     actual_chars = len(updated_text)
-    if actual_chars > MAX_AGENTS_CHARS:
+    existing_chars = len(original_text)
+    added_chars = actual_chars - existing_chars
+    if actual_chars > MAX_AGENTS_CHARS and (
+        existing_chars <= MAX_AGENTS_CHARS or added_chars > MAX_AGENTS_ADDITION_CHARS
+    ):
         return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_LENGTH_LIMIT_EXCEEDED",
-                "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
+                "actual_chars": actual_chars, "existing_chars": existing_chars,
+                "added_chars": added_chars, "limit": MAX_AGENTS_CHARS,
+                "max_addition_chars": MAX_AGENTS_ADDITION_CHARS}
+    length_evidence = {
+        "actual_chars": actual_chars,
+        "existing_chars": existing_chars,
+        "added_chars": added_chars,
+        "limit": MAX_AGENTS_CHARS,
+        "max_addition_chars": MAX_AGENTS_ADDITION_CHARS,
+        "limit_exceeded_by_existing_content": existing_chars > MAX_AGENTS_CHARS,
+    }
     if action == "noop" and updated_text == text:
-        return {"status": "READY", "action": "noop", "content": existing,
-                "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
+        return {"status": "READY", "action": "noop", "content": existing, **length_evidence}
     return {"status": "READY", "action": action, "content": updated_text.encode("utf-8"),
-            "actual_chars": actual_chars, "limit": MAX_AGENTS_CHARS}
+            **length_evidence}
 
 
 def path_ancestor_conflicts(paths: set[str], destination_tree: dict[str, dict]) -> list[dict[str, str]]:
