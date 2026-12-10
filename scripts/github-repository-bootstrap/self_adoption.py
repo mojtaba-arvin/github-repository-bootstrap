@@ -1,0 +1,80 @@
+"""Versioned source selection for Bootstrap self-adoption.
+
+A release tag is only a discovery handle. Execution is always pinned to the
+full commit SHA resolved from the published release and bound to the candidate.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Callable
+
+from github_api_client import current_github_api_client
+
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def select_prior_release_source(
+    releases: list[dict[str, Any]],
+    tags: list[dict[str, Any]],
+    candidate_sha: str,
+    *,
+    is_ancestor: Callable[[str, str], bool],
+) -> dict[str, str]:
+    """Select the newest published release that is an ancestor of the candidate.
+
+    The caller resolves the tag list to immutable commit SHAs and supplies an
+    ancestry check. Moving refs and the candidate's own commit are never used
+    as execution inputs.
+    """
+    if not isinstance(candidate_sha, str) or not SHA_RE.fullmatch(candidate_sha):
+        raise ValueError("candidate revision must be a full lowercase immutable commit SHA")
+    if not isinstance(releases, list) or not isinstance(tags, list):
+        raise ValueError("GitHub release and tag inventories must be complete lists")
+
+    tag_commits: dict[str, str] = {}
+    for item in tags:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("name")
+        commit_sha = (item.get("commit") or {}).get("sha")
+        if isinstance(name, str) and isinstance(commit_sha, str) and SHA_RE.fullmatch(commit_sha):
+            tag_commits[name] = commit_sha
+
+    candidates = sorted(
+        (
+            item for item in releases
+            if isinstance(item, dict)
+            and item.get("draft") is False
+            and isinstance(item.get("published_at"), str)
+            and item.get("published_at")
+            and isinstance(item.get("tag_name"), str)
+            and item.get("tag_name")
+        ),
+        key=lambda item: item["published_at"],
+        reverse=True,
+    )
+    for release in candidates:
+        tag_name = release["tag_name"]
+        source_sha = tag_commits.get(tag_name)
+        if not source_sha or source_sha == candidate_sha:
+            continue
+        if not is_ancestor(source_sha, candidate_sha):
+            continue
+        return {
+            "tag_name": tag_name,
+            "source_commit": source_sha,
+            "published_at": release["published_at"],
+            "release_name": str(release.get("name") or tag_name),
+            "release_url": str(release.get("html_url") or ""),
+        }
+    raise ValueError("NO_PRIOR_RELEASE_SOURCE: no published immutable release precedes the candidate commit")
+
+
+def resolve_prior_release_source(repository: str, candidate_sha: str, *, is_ancestor: Callable[[str, str], bool]) -> dict[str, str]:
+    """Discover published releases through the injected client, then pin one SHA."""
+    if not isinstance(repository, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise ValueError("repository must use owner/name form")
+    client = current_github_api_client()
+    releases = client.rest("GET", f"repos/{repository}/releases?per_page=100")
+    tags = client.rest("GET", f"repos/{repository}/tags?per_page=100")
+    return select_prior_release_source(releases, tags, candidate_sha, is_ancestor=is_ancestor)
