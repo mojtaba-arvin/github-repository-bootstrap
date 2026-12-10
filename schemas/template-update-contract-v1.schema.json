@@ -73,7 +73,27 @@
           "const": false
         }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "READY"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "plan_digest",
+              "idempotency_key"
+            ]
+          }
+        }
+      ]
     },
     {
       "title": "Apply result",
