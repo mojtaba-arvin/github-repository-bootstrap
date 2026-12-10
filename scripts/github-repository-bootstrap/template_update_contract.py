@@ -86,6 +86,8 @@ def preview_template_update(
 ) -> PreviewEnvelope:
     """Run the canonical composite planner without creating Issues, refs, commits, or PRs."""
     _validate_repositories(target_repository, source_repository, source_commit)
+    if not isinstance(gateway_child_result, dict):
+        raise ValueError("a verified Gateway BOOTSTRAP_CHILD result is required for composite Preview")
     with use_github_api_client(github_api_client):
         plan = create_update_pr(
             target_repository,
@@ -145,6 +147,8 @@ def apply_template_update(
     _validate_repositories(target_repository, source_repository, source_commit)
     if not _SHA40.fullmatch(destination_base_sha or "") or not _SHA256.fullmatch(plan_digest or ""):
         raise ValueError("Preview must bind exact destination base and SHA-256 plan digest")
+    if not isinstance(gateway_child_result, dict):
+        raise ValueError("the same verified Gateway BOOTSTRAP_CHILD result is required for composite Apply")
     expected_key = idempotency_key_for_preview(preview)
     if idempotency_key != expected_key:
         raise ValueError("idempotency key does not match the immutable Preview payload")
