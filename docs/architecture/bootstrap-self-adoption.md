@@ -27,7 +27,7 @@ For an already-enrolled repository with a valid current manifest, self-maintenan
 
 1. **Develop:** make changes on a non-default branch.
 2. **Validate:** run the complete unit suite, compatibility validation, policy checks, and required CI on the exact candidate commit.
-3. **Release:** publish a versioned release whose source resolves to an immutable commit SHA.
+3. **Release:** publish a versioned GitHub Release whose API metadata reports `immutable: true`; its tag must resolve to the exact full commit SHA.
 4. **Select prior source:** for the current self-maintenance cycle, select a previously released Bootstrap SHA. Never select the candidate SHA or a moving ref.
 5. **Preview:** observe the repository at one exact destination base SHA and produce the canonical deterministic plan and digest.
 6. **Review plan:** inspect every path, ownership class, mode, digest, conflict, and intended change. Preview is read-only.
@@ -43,7 +43,9 @@ The first cycle may require a deliberate bootstrap enrollment or migration if re
 ### Immutable source and destination snapshots
 
 - Source content is read only from one full, verified, immutable Bootstrap commit SHA.
-- The selected source must be a published prior release and must not be the candidate under evaluation.
+- The selected source must be a published prior release with GitHub `immutable: true`; a mutable or draft Release is never eligible.
+- The release tag must resolve to the selected full commit SHA; its publication timestamp must precede the candidate commit timestamp.
+- The selected source must not be the candidate under evaluation.
 - Destination planning is based on one exact default-branch commit SHA.
 - Apply rejects a stale destination base; it does not silently re-plan or widen the reviewed change.
 
