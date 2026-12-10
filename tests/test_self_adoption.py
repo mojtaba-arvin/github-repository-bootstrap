@@ -115,7 +115,7 @@ class PriorReleaseSelectionTests(unittest.TestCase):
 
     def test_self_adoption_rejects_candidate_as_its_own_source(self):
         with self.assertRaisesRegex(ValueError, "SELF_ADOPTION_SOURCE_IS_CANDIDATE"):
-            validate_self_adoption_base(CANDIDATE, CANDIDATE, "e" * 40)
+            validate_self_adoption_base(CANDIDATE, CANDIDATE, CANDIDATE)
 
     def test_rejects_moving_candidate_ref(self):
         with self.assertRaisesRegex(ValueError, "full lowercase immutable commit SHA"):
