@@ -94,7 +94,7 @@ class GitHubTokenApiClient:
                 raw = response.read().decode("utf-8")
         except HTTPError as exc:
             raw = exc.read().decode("utf-8", errors="replace")
-            detail = _safe_diagnostic(raw, f"HTTP {exc.code}: {exc.reason}")
+            detail = _safe_diagnostic(raw, f"HTTP {exc.code}: {exc.reason}").replace(self.token, "[REDACTED]")
             raise RuntimeError(f"GitHub API HTTP {exc.code}: {detail}") from None
         except URLError as exc:
             raise RuntimeError(f"GitHub API connection failed: {_safe_diagnostic('', str(exc.reason))}") from None
