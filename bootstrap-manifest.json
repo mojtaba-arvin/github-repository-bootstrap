@@ -489,6 +489,11 @@
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md",
         "sha256": "5f76521a2ec046cfc0d38292d0b2d4c72bef19211c1fad225a9a45fca443583d"
+      },
+      ".agents/skills/fast-code-review/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "sha256": "7f4573908bfd660fac582465704ebc9936bb77b8f16798af9303a98b1d512c5c",
+        "source_path": ".agents/skills/fast-code-review/SKILL.md"
       }
     }
   },
