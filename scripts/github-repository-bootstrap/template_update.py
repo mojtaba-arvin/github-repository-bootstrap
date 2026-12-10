@@ -708,14 +708,30 @@ def create_update_pr(
         candidate_created_at = run_source_git(
             source_root, "show", "-s", "--format=%cI", self_adoption_candidate_sha
         ).stdout.decode().strip()
-        release = resolve_prior_release_source(
-            source_repository,
-            self_adoption_candidate_sha,
-            candidate_created_at=candidate_created_at,
-            is_ancestor=is_ancestor,
-        )
+        try:
+            release = resolve_prior_release_source(
+                source_repository,
+                self_adoption_candidate_sha,
+                candidate_created_at=candidate_created_at,
+                is_ancestor=is_ancestor,
+            )
+        except ValueError as exc:
+            return {
+                "status": "BLOCKED_SELF_ADOPTION_SOURCE_SELECTION",
+                "repository": repository,
+                "candidate_commit": self_adoption_candidate_sha,
+                "reason": str(exc),
+                "no_writes": True,
+            }
         if release.get("source_commit") != source_commit:
-            raise ValueError("SELF_ADOPTION_SOURCE_NOT_LATEST_PRIOR_RELEASE: requested source does not match the newest eligible published release")
+            return {
+                "status": "BLOCKED_SELF_ADOPTION_SOURCE_NOT_LATEST_PRIOR_RELEASE",
+                "repository": repository,
+                "requested_source_commit": source_commit,
+                "selected_source_commit": release.get("source_commit"),
+                "candidate_commit": self_adoption_candidate_sha,
+                "no_writes": True,
+            }
     else:
         source_root = verify_source_checkout(Path(source_root), source_repository, source_commit, source_default_branch)
     source_meta = {"html_url": f"https://github.com/{source_repository}"}
@@ -734,7 +750,18 @@ def create_update_pr(
     if not isinstance(target_base_sha, str) or not SHA_RE.fullmatch(target_base_sha):
         raise ValueError("destination default branch did not resolve to an immutable SHA")
     if self_adoption:
-        validate_self_adoption_base(source_commit, target_base_sha, self_adoption_candidate_sha)
+        try:
+            validate_self_adoption_base(source_commit, target_base_sha, self_adoption_candidate_sha)
+        except ValueError as exc:
+            return {
+                "status": "BLOCKED_SELF_ADOPTION_BASE",
+                "repository": repository,
+                "source_commit": source_commit,
+                "destination_base_sha": target_base_sha,
+                "candidate_commit": self_adoption_candidate_sha,
+                "reason": str(exc),
+                "no_writes": True,
+            }
 
     target_cache: dict[str, bytes] = {}
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, {"bootstrap-manifest.json"})
