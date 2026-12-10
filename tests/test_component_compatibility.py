@@ -31,12 +31,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
 
     def test_gateway_development_versions_advance_from_the_declared_floor(self):
         combo = json.loads(json.dumps(MATRIX["supported_combinations"][0]))
-        for version in ("0.1.0-dev.19", "0.1.0-dev.20", "0.1.0-dev.24", "0.1.0-dev.25"):
+        for version in ("0.1.0-dev.24", "0.1.0-dev.25"):
             with self.subTest(version=version):
                 candidate = json.loads(json.dumps(combo))
                 candidate["components"]["github-agent-gateway"] = version
                 self.assertTrue(is_compatible(candidate, MATRIX["components"]))
-        for version in ("0.1.0-dev.16", "0.1.0-dev.18", "0.1.1-dev.15", "0.2.0-dev.1", "0.1.0"):
+        for version in ("0.1.0-dev.16", "0.1.0-dev.18", "0.1.0-dev.19", "0.1.0-dev.20", "0.1.1-dev.15", "0.2.0-dev.1", "0.1.0"):
             with self.subTest(version=version):
                 candidate = json.loads(json.dumps(combo))
                 candidate["components"]["github-agent-gateway"] = version
