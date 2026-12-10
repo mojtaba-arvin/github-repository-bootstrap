@@ -11,7 +11,7 @@ import json
 import re
 import subprocess
 import sys
-from github_api_client import CliGitHubApiClient, current_github_api_client, use_github_api_client
+from github_api_client import CliGitHubApiClient, GitHubTokenApiClient, current_github_api_client, use_github_api_client
 from self_adoption import (
     prepare_self_adoption_manifest,
     resolve_prior_release_source,
@@ -1147,14 +1147,12 @@ def main(argv: list[str] | None = None, *, github_api_client=None) -> int:
     parser.add_argument("--self-adoption-preview", action="store_true", help="Return a read-only self-adoption plan and digest without creating an Issue or PR")
     parser.add_argument("--expected-plan-digest", help="Exact plan digest returned by self-adoption Preview; required for Apply")
     parser.add_argument("--expected-destination-base-sha", help="Exact destination base SHA returned by self-adoption Preview; required for Apply")
-    parser.add_argument("--client", choices=["cli"], help="Explicit local maintainer transport; Gateway injects its App-backed client")
+    parser.add_argument("--client", choices=["cli"], help="Explicit local maintainer transport; destination workflows use GITHUB_TOKEN by default")
     args = parser.parse_args(argv)
     try:
         if not valid_repository(args.target_repository) or not valid_repository(args.source_repository):
             raise ValueError("repositories must use owner/name form")
-        client = github_api_client or (CliGitHubApiClient() if args.client == "cli" else None)
-        if client is None:
-            raise ValueError("GitHub API client is required; Gateway must inject its App-backed client or local maintainers must pass --client cli")
+        client = github_api_client or (CliGitHubApiClient() if args.client == "cli" else GitHubTokenApiClient())
         with use_github_api_client(client):
             result = create_update_pr(
                 args.target_repository, args.source_repository, args.source_sha, args.source_root,

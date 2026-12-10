@@ -264,7 +264,7 @@
       },
       ".github/workflows/template-update.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "604b099386a8f4e4005321b7f3108e7fd06b8fdaa48fc5f175e99ed7b3e41f6c",
+        "sha256": "d7665fc26f9f10b0e6eedd0d50b66499bfb64d50df051d7bc4a93a1657452d4c",
         "source_path": ".github/workflows/template-update.yml"
       },
       "docs/architecture/data-enablement.md": {
