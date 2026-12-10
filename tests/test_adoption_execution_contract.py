@@ -133,6 +133,21 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         changed["plan"]["ownership"]["gateway_owners"][".github/agent-gateway.json"] = "repository-owned"
         self.assertNotEqual(plan_digest(first), plan_digest(canonical_plan_document(**changed)))
 
+    def test_composite_digest_binds_manifest_component_upgrade(self):
+        first = canonical_plan_document(**self.identity)
+        changed = copy.deepcopy(self.identity)
+        changed["plan"]["manifest_update"] = {
+            "path": "bootstrap-manifest.json",
+            "owner": "bootstrap-manifest",
+            "sha256": "a" * 64,
+            "changed": True,
+            "components": {"github-agent-gateway": {"version": "0.1.0-dev.16"}},
+        }
+        upgraded = canonical_plan_document(**changed)
+        self.assertNotEqual(plan_digest(first), plan_digest(upgraded))
+        changed["plan"]["manifest_update"]["sha256"] = "b" * 64
+        self.assertNotEqual(plan_digest(upgraded), plan_digest(canonical_plan_document(**changed)))
+
     def test_digest_binds_target_source_base_and_plan(self):
         first = canonical_plan_document(**self.identity)
         changed = dict(self.identity)
