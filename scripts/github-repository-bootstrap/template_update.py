@@ -254,7 +254,15 @@ def branch_content_matches_plan(
     )
 
 
-def validate_contract(manifest: dict, schema: dict, matrix: dict, matrix_schema: dict, expected_repository: str) -> None:
+def validate_contract(
+    manifest: dict,
+    schema: dict,
+    matrix: dict,
+    matrix_schema: dict,
+    expected_repository: str,
+    *,
+    check_component_compatibility: bool = True,
+) -> None:
     from manifest_state import validate_schema
     from validate_component_compatibility import validate_matrix, validate_manifest_compatibility
 
@@ -268,7 +276,8 @@ def validate_contract(manifest: dict, schema: dict, matrix: dict, matrix_schema:
     if manifest.get("repository", "").lower() != expected_repository.lower():
         raise ValueError("manifest repository identity does not match the requested repository")
     errors = validate_matrix(matrix, matrix_schema)
-    errors.extend(validate_manifest_compatibility(manifest, matrix))
+    if check_component_compatibility:
+        errors.extend(validate_manifest_compatibility(manifest, matrix))
     if errors:
         raise ValueError("component compatibility contract invalid: " + "; ".join(errors))
 
@@ -662,7 +671,10 @@ def create_update_pr(
     validate_contract(source_manifest, source_schema, source_matrix, matrix_schema, source_repository)
 
     target_manifest = load_json_blob(repository, target_tree, "bootstrap-manifest.json", target_cache)
-    validate_contract(target_manifest, source_schema, source_matrix, matrix_schema, repository)
+    validate_contract(
+        target_manifest, source_schema, source_matrix, matrix_schema, repository,
+        check_component_compatibility=False,
+    )
 
     source_files: dict[str, bytes] = {}
     source_modes: dict[str, str] = {}
