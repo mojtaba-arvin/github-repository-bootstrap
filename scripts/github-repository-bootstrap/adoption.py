@@ -8,8 +8,8 @@ import base64
 from preview_audit import finalize_preview
 import json
 import re
-import subprocess
 import sys
+from github_api_client import CliGitHubApiClient, use_github_api_client
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -970,7 +970,7 @@ def inspect_adoption(
     return finalize_preview(plan)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None, *, github_api_client=None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
@@ -983,39 +983,41 @@ def main() -> int:
     parser.add_argument("--expected-plan-id", help="Exact plan_id returned by a prior READY Preview; required with --apply")
     parser.add_argument("--migrate", action="store_true", help="Preview or apply the registered remote manifest-v1 to v2 migration")
     parser.add_argument("--gateway-child-result-file", type=Path, help="Machine-readable BOOTSTRAP_CHILD result from the pinned Gateway Skill")
-    args = parser.parse_args()
-    gateway_child_result = json.loads(args.gateway_child_result_file.read_text(encoding="utf-8")) if args.gateway_child_result_file else None
+    parser.add_argument("--client", choices=["cli"], help="Explicit local maintainer transport; Gateway injects its App-backed client")
+    args = parser.parse_args(argv)
     try:
         if not REPOSITORY_RE.fullmatch(args.target_repository):
             raise ValueError("target repository must use owner/name form")
-        auth = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, check=False)
-        if auth.returncode:
-            raise ValueError("GitHub CLI is not authenticated")
-        if args.migrate:
-            from adoption_migrate import create_manifest_migration_pr, inspect_manifest_migration
-            if args.apply:
-                result = create_manifest_migration_pr(
-                    args.target_repository, args.source_repository, args.source_sha, args.source_root
-                )
+        gateway_child_result = json.loads(args.gateway_child_result_file.read_text(encoding="utf-8")) if args.gateway_child_result_file else None
+        client = github_api_client or (CliGitHubApiClient() if args.client == "cli" else None)
+        if client is None:
+            raise ValueError("GitHub API client is required; Gateway must inject its App-backed client or local maintainers must pass --client cli")
+        with use_github_api_client(client):
+            if args.migrate:
+                from adoption_migrate import create_manifest_migration_pr, inspect_manifest_migration
+                if args.apply:
+                    result = create_manifest_migration_pr(
+                        args.target_repository, args.source_repository, args.source_sha, args.source_root
+                    )
+                else:
+                    result = inspect_manifest_migration(
+                        args.target_repository, args.source_repository, args.source_sha, args.source_root
+                    )
+            elif args.apply:
+                from adoption_apply import create_adoption_pr
+                if not args.expected_plan_id:
+                    result = {"status": "BLOCKED_PREVIEW_ID_REQUIRED", "message": "Run Preview first and pass its plan_id with --expected-plan-id; no destination writes were performed."}
+                else:
+                    result = create_adoption_pr(
+                        args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile,
+                        expected_plan_id=args.expected_plan_id,
+                        gateway_child_result=gateway_child_result,
+                    )
             else:
-                result = inspect_manifest_migration(
-                    args.target_repository, args.source_repository, args.source_sha, args.source_root
-                )
-        elif args.apply:
-            from adoption_apply import create_adoption_pr
-            if not args.expected_plan_id:
-                result = {"status": "BLOCKED_PREVIEW_ID_REQUIRED", "message": "Run Preview first and pass its plan_id with --expected-plan-id; no destination writes were performed."}
-            else:
-                result = create_adoption_pr(
+                result = inspect_adoption(
                     args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile,
-                    expected_plan_id=args.expected_plan_id,
                     gateway_child_result=gateway_child_result,
                 )
-        else:
-            result = inspect_adoption(
-                args.target_repository, args.source_repository, args.source_sha, args.source_root, args.profile,
-                gateway_child_result=gateway_child_result,
-            )
         print(json.dumps(result, indent=2, sort_keys=True))
         return 3 if result.get("status") not in (
             "READY", "ALREADY_ADOPTED", "MIGRATION_REQUIRED", "NOT_REQUIRED",
@@ -1024,7 +1026,7 @@ def main() -> int:
     except HashValidationError as exc:
         print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc), "validation_error": {"path": exc.path, "message": str(exc)}, "file_decisions": ([{"path": exc.path, "status": "VALIDATION_ERROR"}] if exc.path else []), "no_writes": True, "operations": [], "conflicts": []}, sort_keys=True))
         return 4
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
         print(f"BOOTSTRAP_ADOPTION_ERROR: {exc}", file=sys.stderr)
         return 2
 
