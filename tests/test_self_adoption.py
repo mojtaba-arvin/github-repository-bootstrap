@@ -11,6 +11,8 @@ from self_adoption import (
     prepare_self_adoption_manifest,
     resolve_prior_release_source,
     select_prior_release_source,
+    self_adoption_plan_digest,
+    validate_self_adoption_apply,
     validate_self_adoption_base,
 )
 from github_api_client import use_github_api_client
@@ -120,6 +122,38 @@ class PriorReleaseSelectionTests(unittest.TestCase):
     def test_self_adoption_rejects_candidate_as_its_own_source(self):
         with self.assertRaisesRegex(ValueError, "SELF_ADOPTION_SOURCE_IS_CANDIDATE"):
             validate_self_adoption_base(CANDIDATE, CANDIDATE, CANDIDATE)
+
+
+    def test_self_adoption_plan_digest_is_deterministic_and_binds_all_snapshots(self):
+        release = {
+            "tag_name": "v0.1.0-dev.1",
+            "source_commit": OLDER,
+            "published_at": "2026-12-01T10:00:00Z",
+            "release_name": "0.1.0-dev.1",
+            "release_url": "",
+        }
+        args = {
+            "repository": "mojtaba-arvin/github-repository-bootstrap",
+            "release": release,
+            "candidate_sha": CANDIDATE,
+            "destination_base_sha": OLDER,
+            "manifest_bytes": b'{"template_provenance":{"used":true}}\n',
+        }
+        first = self_adoption_plan_digest(**args)
+        second = self_adoption_plan_digest(**args)
+        self.assertEqual(first, second)
+        changed = dict(args, manifest_bytes=b'{"template_provenance":{"used":false}}\n')
+        self.assertNotEqual(first, self_adoption_plan_digest(**changed))
+
+    def test_self_adoption_apply_requires_exact_preview_digest_and_base(self):
+        digest = "a" * 64
+        validate_self_adoption_apply(digest, OLDER, digest, OLDER)
+        with self.assertRaisesRegex(ValueError, "SELF_ADOPTION_PREVIEW_REQUIRED"):
+            validate_self_adoption_apply(None, OLDER, digest, OLDER)
+        with self.assertRaisesRegex(ValueError, "SELF_ADOPTION_STALE_BASE"):
+            validate_self_adoption_apply(digest, OLDER, digest, NEWER)
+        with self.assertRaisesRegex(ValueError, "SELF_ADOPTION_STALE_PLAN"):
+            validate_self_adoption_apply("b" * 64, OLDER, digest, OLDER)
 
     def test_rejects_moving_candidate_ref(self):
         with self.assertRaisesRegex(ValueError, "full lowercase immutable commit SHA"):
