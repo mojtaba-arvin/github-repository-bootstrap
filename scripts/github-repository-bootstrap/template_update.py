@@ -418,6 +418,24 @@ def plan_update(
     }
 
 
+def merge_source_components(destination_manifest: dict, source_manifest: dict) -> dict:
+    """Advance component pins to the validated source baseline without dropping destination-only declarations."""
+    destination_state = destination_manifest.get("desired_state")
+    source_state = source_manifest.get("desired_state")
+    destination_components = destination_state.get("components") if isinstance(destination_state, dict) else None
+    source_components = source_state.get("components") if isinstance(source_state, dict) else None
+    if not isinstance(destination_components, dict) or not isinstance(source_components, dict):
+        raise ValueError("destination and source manifests must declare component maps")
+    updated = copy.deepcopy(destination_manifest)
+    merged = copy.deepcopy(destination_components)
+    for name, component in source_components.items():
+        if not isinstance(name, str) or not isinstance(component, dict):
+            raise ValueError("source component declarations must be named objects")
+        merged[name] = copy.deepcopy(component)
+    updated["desired_state"]["components"] = merged
+    return updated
+
+
 def decode_blob(repository: str, entry: dict, cache: dict[str, bytes]) -> bytes:
     if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
         raise ValueError("managed source/destination entry is not a regular Git blob")
