@@ -30,7 +30,7 @@
     {
       "id": "development-baseline-20261210-gateway-dev16",
       "components": {
-        "github-repository-bootstrap": "0.1.0-dev.4",
+        "github-repository-bootstrap": "0.1.0-dev.5",
         "github-agent-gateway": "0.1.0-dev.16"
       },
       "manifest_schema": 2,
