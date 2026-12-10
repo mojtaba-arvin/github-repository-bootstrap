@@ -98,7 +98,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             stdout="",
             stderr="HTTP 403: Resource not accessible by integration",
         )
-        with patch("template_update.subprocess.run", return_value=failed):
+        with use_github_api_client(CliGitHubApiClient()), patch("github_api_client.subprocess.run", return_value=failed):
             with self.assertRaisesRegex(GitHubAPIError, "HTTP 403: Resource not accessible by integration"):
                 graphql("query { viewer { login } }", {})
 
@@ -108,7 +108,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             stdout="",
             stderr="HTTP 401 token=ghp_abcdefghijklmnopqrstuvwxyz0123456789",
         )
-        with patch("template_update.subprocess.run", return_value=failed):
+        with use_github_api_client(CliGitHubApiClient()), patch("github_api_client.subprocess.run", return_value=failed):
             with self.assertRaises(GitHubAPIError) as raised:
                 graphql("query { viewer { login } }", {})
         self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz0123456789", str(raised.exception))
@@ -144,7 +144,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             "head": {"ref": "unexpected"},
             "base": {"ref": "main"},
         }
-        with patch("template_update.subprocess.run", return_value=SimpleNamespace(
+        with use_github_api_client(CliGitHubApiClient()), patch("github_api_client.subprocess.run", return_value=SimpleNamespace(
             returncode=0, stdout=__import__("json").dumps(response), stderr=""
         )):
             with self.assertRaisesRegex(GitHubAPIError, "did not match the requested head/base"):
@@ -162,7 +162,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             stdout="",
             stderr="HTTP 422: Validation Failed",
         )
-        with patch("template_update.subprocess.run", return_value=failed):
+        with use_github_api_client(CliGitHubApiClient()), patch("github_api_client.subprocess.run", return_value=failed):
             with self.assertRaisesRegex(GitHubAPIError, "HTTP 422: Validation Failed"):
                 create_pull_request_rest(
                     "example/project",
