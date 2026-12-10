@@ -979,6 +979,14 @@ def create_update_pr(
                 "code": None, "mode": source_mode, "owner": "bootstrap-managed",
                 "expected_sha256": source_digest, "actual_sha256": source_digest,
             })
+            destination_entry = target_manifest["desired_state"]["managed_paths"].get(managed_path)
+            if isinstance(destination_entry, dict) and destination_entry.get("owner") in ("repository-owned", "owner-managed"):
+                destination_verification.append({
+                    "path": managed_path, "status": "PRESERVED", "code": "NOT_BOOTSTRAP_MANAGED",
+                    "expected_sha256": source_digest, "actual_sha256": None, "mode": None,
+                    "owner": destination_entry["owner"],
+                })
+                continue
             current = destination_files.get(managed_path)
             current_mode = destination_modes.get(managed_path)
             operation = operation_by_path.get(managed_path)
@@ -999,7 +1007,7 @@ def create_update_pr(
                 })
             elif operation is not None:
                 destination_verification.append({
-                    "path": managed_path, "status": "UPDATED", "code": None,
+                    "path": managed_path, "status": "THREE_WAY_MERGED", "code": None,
                     "expected_sha256": source_digest, "actual_sha256": sha256(current, managed_path),
                     "planned_sha256": operation["expected_sha256"], "mode": current_mode,
                     "planned_mode": source_mode,
@@ -1058,7 +1066,7 @@ def create_update_pr(
                 "writes_performed": False,
             }
         manifest_bytes = (
-            json.dumps(existing_update_manifest, indent=2, ensure_ascii=False) + "\\n"
+            json.dumps(existing_update_manifest, indent=2, ensure_ascii=False) + "\n"
         ).encode("utf-8")
         manifest_entry_for_digest = target_tree.get("bootstrap-manifest.json")
         if manifest_entry_for_digest is None:
@@ -1073,6 +1081,11 @@ def create_update_pr(
             "components": existing_update_manifest["desired_state"]["components"],
         }
         plan["manifest_sha256"] = sha256(manifest_bytes, "bootstrap-manifest.json")
+        plan["ownership"]["preserved_destination_owners"] = {
+            path: entry["owner"]
+            for path, entry in target_manifest["desired_state"]["managed_paths"].items()
+            if isinstance(entry, dict) and entry.get("owner") in ("repository-owned", "owner-managed")
+        }
         plan["plan_mode"] = "TEMPLATE_UPDATE"
         plan["repository"] = repository
         plan["source_commit"] = source_commit
