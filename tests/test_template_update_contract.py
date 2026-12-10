@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from github_api_client import current_github_api_client
+from template_update import branch_tree_matches_plan
 from template_update_contract import (
     apply_template_update,
     idempotency_key_for_preview,
@@ -56,6 +57,20 @@ class TemplateUpdateContractTests(unittest.TestCase):
             "no_writes": True,
             "writes_performed": False,
         }
+
+    def test_readback_requires_exact_git_modes_as_well_as_blob_content(self):
+        path = ".github/scripts/check.sh"
+        content = b"#!/bin/sh\\necho ok\\n"
+        entries = {path: {"type": "blob", "mode": "100755"}}
+        self.assertTrue(branch_tree_matches_plan(
+            "b" * 40, "b" * 40, {path: content}, {path: "100755"}, entries, {path: content}
+        ))
+        self.assertFalse(branch_tree_matches_plan(
+            "b" * 40, "b" * 40, {path: content}, {path: "100644"}, entries, {path: content}
+        ))
+        self.assertFalse(branch_tree_matches_plan(
+            "c" * 40, "b" * 40, {path: content}, {path: "100755"}, entries, {path: content}
+        ))
 
     def test_preview_injects_client_and_enforces_read_only_result(self):
         def engine(*args, **kwargs):
