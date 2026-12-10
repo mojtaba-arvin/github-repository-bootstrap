@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from adoption import plan_adoption, plan_agents_guidance
-from adoption_contract import select_gateway_capability_base
+from adoption_contract import select_gateway_capability_base, _is_exact_lockless_legacy_locator
 from adoption_reconciliation import (
     RECONCILIATION_VERSION,
     GATEWAY_CAPABILITY_BASES,
@@ -94,6 +94,25 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             rule=self.rule("legacy-agent-workflow-v1", base))
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["content"], source)
+
+    def test_04c_plan_adoption_accepts_workflow_destination_equal_to_migration_base(self):
+        path = ".github/workflows/agent-task.yml"
+        base = (ROOT / "migration-bases/legacy-agent-workflow-v1.yml").read_bytes()
+        source = (ROOT / path).read_bytes()
+        rule = self.rule("legacy-agent-workflow-v1", base)
+        manifest = {"schema_version": 2, "desired_state": {"managed_paths": {
+            path: {"owner": "bootstrap-managed", "sha256": digest(source), "source_path": path,
+                   "reconciliation": rule | {"base_source_path": "migration-bases/legacy-agent-workflow-v1.yml"}}
+        }}}
+        result = plan_adoption(
+            repository="example/legacy", source_commit="a" * 40, destination_base_sha="b" * 40,
+            source_manifest=manifest, source_files={path: source}, source_modes={path: "100644"},
+            destination_files={path: base}, destination_modes={path: "100644"},
+            reconciliation_bases={path: base}, reconciliation_rules={path: rule},
+        )
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual([item["path"] for item in result["operations"]], [path])
+        self.assertEqual(result["reconciliation_evidence"][0]["kind"], "THREE_WAY_MERGE")
 
     def test_05_customized_gateway_capabilities_receive_only_pinned_routing_section(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
@@ -266,6 +285,25 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 destination_files={".github/agent-capabilities.md": changed, ".github/agent-policy.json": policy},
                 capability_bases={legacy_ref: base},
             )
+
+    def test_13c_exact_minimal_legacy_gateway_locator_requires_matching_policy_pin(self):
+        legacy_ref = "f0a74d0aa000696c2f3c0ccd228e5e228f104890"
+        source = {"repository": "mojtaba-arvin/github-agent-gateway"}
+        locator = {"schema_version": 1, "gateway_repository": source["repository"]}
+        policy = json.dumps({"gateway_ref": legacy_ref}).encode("utf-8")
+        files = {".github/agent-policy.json": policy}
+        self.assertTrue(_is_exact_lockless_legacy_locator(
+            existing_doc=locator, destination_files=files,
+            capability_base_commit=legacy_ref, gateway_source=source,
+        ))
+        self.assertFalse(_is_exact_lockless_legacy_locator(
+            existing_doc=locator | {"custom_field": "preserve"}, destination_files=files,
+            capability_base_commit=legacy_ref, gateway_source=source,
+        ))
+        self.assertFalse(_is_exact_lockless_legacy_locator(
+            existing_doc=locator, destination_files={".github/agent-policy.json": json.dumps({"gateway_ref": "1" * 40}).encode()},
+            capability_base_commit=legacy_ref, gateway_source=source,
+        ))
 
     def test_13_gateway_dev10_historical_pin_remains_supported(self):
         entry = GATEWAY_CAPABILITY_BASES["615e6e0984dedf5e53482ea3496f52fda0089c64"]
