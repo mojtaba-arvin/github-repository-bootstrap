@@ -66,6 +66,15 @@ class SourceCheckoutVerificationTests(unittest.TestCase):
             self.root.resolve(),
         )
 
+    def test_accepts_default_branch_name_with_slash(self):
+        self.git("update-ref", "refs/remotes/origin/release/2026", self.source_sha)
+        self.assertEqual(
+            verify_source_checkout(
+                self.root, "mojtaba-arvin/github-repository-bootstrap", self.source_sha, "release/2026"
+            ),
+            self.root.resolve(),
+        )
+
     def test_rejects_commit_outside_default_branch_history(self):
         self.git("checkout", "--orphan", "unrelated")
         (self.root / "unrelated.txt").write_text("unrelated\n", encoding="utf-8")
