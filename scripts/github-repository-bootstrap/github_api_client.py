@@ -55,9 +55,9 @@ def _safe_diagnostic(stdout: str, stderr: str) -> str:
         )
     else:
         detail = " ".join(part.strip() for part in (stderr, stdout) if part.strip())
-    detail = re.sub(r"(?i)(authorization\\s*:\\s*bearer\\s+)\\S+", r"\\1[REDACTED]", detail)
-    detail = re.sub(r"\\bgh[pousr]_[A-Za-z0-9_]{20,}\\b", "[REDACTED]", detail)
-    detail = re.sub(r"(?i)\\b(token|password|secret)(\\s*[=:]\\s*)[^\\s,;]+", r"\\1\\2[REDACTED]", detail)
+    detail = re.sub(r"(?i)(authorization\s*:\s*bearer\s+)\S+", r"\1[REDACTED]", detail)
+    detail = re.sub(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b", "[REDACTED]", detail)
+    detail = re.sub(r"(?i)\b(token|password|secret)(\s*[=:]\s*)[^\s,;]+", r"\1\2[REDACTED]", detail)
     return detail[:1200] or "GitHub API returned no diagnostic"
 
 
@@ -68,7 +68,7 @@ class GitHubTokenApiClient:
     _ALLOWED_POST = re.compile(
         r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:git/(?:blobs|trees|commits|refs)|pulls)$"
     )
-    _ALLOWED_GET = re.compile(r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:releases|tags)(?:\\?per_page=100)?$")
+    _ALLOWED_GET = re.compile(r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:releases|tags)(?:\?per_page=100)?$")
 
     def __init__(self, token: str | None = None, *, timeout: int = 30) -> None:
         self.token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
