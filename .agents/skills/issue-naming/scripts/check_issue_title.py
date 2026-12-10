@@ -12,8 +12,16 @@ HEADER = re.compile(
     r"(?P<summary>[a-z0-9][a-z0-9 ,:'\"/()+=_-]*)$"
 )
 VAGUE_SUMMARIES = {
-    "updates", "update", "work", "misc", "fix stuff", "wip",
-    "changes", "various updates", "things", "improvements",
+    "updates",
+    "update",
+    "work",
+    "misc",
+    "fix stuff",
+    "wip",
+    "changes",
+    "various updates",
+    "things",
+    "improvements",
 }
 
 
