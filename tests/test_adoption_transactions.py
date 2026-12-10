@@ -207,7 +207,7 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         self.destination_docs = {
             "AGENTS.md": b"# Destination instructions\\n\\n<type>(<scope>): <short, clear description>\\n",
             "CONTRIBUTING.md": b"DCO sign-off is recommended; do not fabricate a sign-off.\\n",
-            "COMMIT_IDENTITY.md": b"<!-- maintainer-directed-ai-work -->\\nDisclose maintainer-directed AI assistance in the PR description.\\n",
+            "COMMIT_IDENTITY.md": b"Use Git author `Mojtaba Arvin <m.arvin@live.com>` only after confirming this exact email is verified on the maintainer GitHub account.\\n<!-- maintainer-directed-ai-work -->\\nDisclose maintainer-directed AI assistance in the PR description.\\n",
         }
         self.manifest = {"schema_version": 2, "repository": self.repository}
         self.manifest_bytes = (json.dumps(self.manifest, indent=2, ensure_ascii=False) + "\n").encode()
