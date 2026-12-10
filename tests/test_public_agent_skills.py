@@ -135,7 +135,7 @@ class PublicAgentSkillTests(unittest.TestCase):
         managed = MANIFEST["desired_state"]["managed_paths"]
         for directory in skill_dirs().values():
             for path in directory.rglob("*"):
-                if not path.is_file():
+                if not path.is_file() or "__pycache__" in path.parts or path.suffix == ".pyc":
                     continue
                 relative = path.relative_to(ROOT).as_posix()
                 entry = managed.get(relative)
