@@ -664,8 +664,6 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertFalse(gateway_child_update_required(source_without_gateway, destination))
         self.assertFalse(gateway_child_plan_enabled(source_without_gateway, destination, {"status": "VERIFIED"}))
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 
@@ -724,4 +722,8 @@ class SelfAdoptionTargetManifestTests(unittest.TestCase):
         for message in (SELF_ADOPTION_COMMIT_MESSAGE, SELF_ADOPTION_PR_TITLE):
             self.assertEqual(message, message.lower())
             self.assertNotIn(".", message)
-            self.assertRegex(message, r"^[a-z]+\\([a-z0-9-]+\\): [a-z0-9][a-z0-9 -]*$")
+            self.assertRegex(message, r"^[a-z]+\([a-z0-9-]+\): [a-z0-9][a-z0-9 -]*$")
+
+
+if __name__ == "__main__":
+    unittest.main()
