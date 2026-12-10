@@ -1064,8 +1064,12 @@ def main(argv: list[str] | None = None, *, github_api_client=None) -> int:
     parser.add_argument("--target-repository", required=True, help="Destination repository in owner/name form")
     parser.add_argument("--source-repository", default=SOURCE_REPOSITORY)
     parser.add_argument("--source-sha", required=True, help="Full immutable Bootstrap source commit SHA")
-    parser.add_argument("--source-root", type=Path, default=ROOT,
-                        help="Bootstrap Git checkout whose HEAD is the requested immutable source SHA")
+    parser.add_argument(
+        "--source-root",
+        type=Path,
+        default=ROOT,
+        help="Bootstrap Git checkout whose HEAD is the requested immutable source SHA",
+    )
     parser.add_argument("--self-adoption-candidate-sha", help="Candidate commit being validated; enables manifest-only self-adoption from the latest published prior release")
     parser.add_argument("--client", choices=["cli"], help="Explicit local maintainer transport; Gateway injects its App-backed client")
     args = parser.parse_args(argv)
