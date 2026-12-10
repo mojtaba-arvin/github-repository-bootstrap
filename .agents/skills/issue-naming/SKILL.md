@@ -13,7 +13,7 @@ Load when creating a human-authored GitHub Issue, reviewing or correcting an Iss
 Use `type(scope): lowercase action-oriented summary`.
 
 ```regex
-^(feat|fix|enhancement|refactor|security|perf|test|docs|ci|build|chore|research|release)\([a-z0-9]+(-[a-z0-9]+)*\\): [a-z0-9][a-z0-9 ,:'"/()+=_-]*$
+^(feat|fix|enhancement|refactor|security|perf|test|docs|ci|build|chore|research|release)\([a-z0-9]+(-[a-z0-9]+)*\): [a-z0-9][a-z0-9 ,:'"/()+=_-]*$
 ```
 
 - Type is required and identifies the nature of the work.
@@ -74,3 +74,6 @@ Do not force machine-generated transport titles into the human-authored grammar.
 
 ## Migration and enforcement
 Apply prospectively by default. Do not mass-rename historical Issues unless the user explicitly requests a separately reviewed migration. Renaming must not alter Issue body payloads, identifiers, labels, links, or workflow semantics. A passing unit test proves validator behavior, not GitHub-side prevention. State whether enforcement is advisory, event-driven, or a required merge check.
+
+## Consumer customization
+If a repository needs additive examples or a local reserved-title exception, document it in `agent-customizations/skills/issue-naming.md`. Keep the canonical grammar and validator authoritative for human-authored titles; never place protocol exceptions in the shared Skill.
