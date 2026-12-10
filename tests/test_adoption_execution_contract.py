@@ -3,12 +3,23 @@ from __future__ import annotations
 import copy
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from adoption_apply import _adopted_managed_path_entry, _destination_issue_title, _manifest_action_for_plan_action  # noqa: E402
+from adoption_apply import (  # noqa: E402
+    _adopted_managed_path_entry,
+    _destination_expected_author_login,
+    _destination_expected_committer_login,
+    _destination_issue_title,
+    _manifest_action_for_plan_action,
+    _validate_actor_commit_identity,
+    _validate_destination_commit_identity,
+    _verify_destination_author_email_binding,
+    _verify_github_resolved_commit_identity,
+)
 from adoption_contract import (  # noqa: E402
     build_apply_request,
     build_gateway_child_plan,
@@ -515,6 +526,136 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             agents, repository="owner/repo", target_tree={}, target_cache={}, contributing_text=""
         )
         self.assertEqual(title, "chore(bootstrap): adopt shared repository baseline")
+
+    def test_actor_commit_identity_preserves_trusted_login_and_rejects_bots(self):
+        identity = _validate_actor_commit_identity({
+            "name": "Mojtaba Arvin",
+            "email": "m.arvin@live.com",
+            "login": "mojtaba-arvin",
+        })
+        self.assertEqual(identity, {
+            "name": "Mojtaba Arvin",
+            "email": "m.arvin@live.com",
+            "login": "mojtaba-arvin",
+        })
+        with self.assertRaisesRegex(ValueError, "COMMIT_IDENTITY_LOGIN_INVALID"):
+            _validate_actor_commit_identity({
+                "name": "Mojtaba Arvin",
+                "email": "m.arvin@live.com",
+                "login": "github-actions[bot]",
+            })
+
+    def test_destination_commit_identity_supports_inline_and_name_email_fields(self):
+        identity = {
+            "name": "Mojtaba Arvin",
+            "email": "m.arvin@live.com",
+            "login": "mojtaba-arvin",
+        }
+        inline_policy = (
+            "<!-- maintainer-directed-ai-work -->\n"
+            "Use Git author \x60Mojtaba Arvin <m.arvin@live.com>\x60.\n"
+            "This identity was checked against the authenticated GitHub profile "
+            "(\x60mojtaba-arvin\x60, matching name and email).\n"
+        )
+        fields_policy = (
+            "<!-- maintainer-directed-ai-work -->\n"
+            "- Name: \x60Mojtaba Arvin\x60\n"
+            "- Email: \x60m.arvin@live.com\x60\n"
+        )
+        self.assertEqual(_validate_destination_commit_identity(identity, inline_policy), identity)
+        self.assertEqual(_validate_destination_commit_identity(identity, fields_policy), identity)
+        self.assertEqual(_destination_expected_author_login(inline_policy, identity), "mojtaba-arvin")
+        self.assertEqual(_destination_expected_author_login(fields_policy, identity), "mojtaba-arvin")
+
+    def test_destination_commit_identity_fails_closed_on_mismatch_or_missing_login(self):
+        policy = (
+            "<!-- maintainer-directed-ai-work -->\n"
+            "Use Git author \x60Mojtaba Arvin <m.arvin@live.com>\x60.\n"
+        )
+        wrong_email = {"name": "Mojtaba Arvin", "email": "wrong@example.com", "login": "mojtaba-arvin"}
+        with self.assertRaisesRegex(ValueError, "DESTINATION_COMMIT_IDENTITY_MISMATCH"):
+            _validate_destination_commit_identity(wrong_email, policy)
+        missing_login = {"name": "Mojtaba Arvin", "email": "m.arvin@live.com"}
+        with self.assertRaisesRegex(ValueError, "DESTINATION_COMMIT_IDENTITY_ACTOR_LOGIN_REQUIRED"):
+            _validate_destination_commit_identity(missing_login, policy)
+
+    def test_destination_author_email_binding_requires_github_resolved_history(self):
+        identity = {"name": "Mojtaba Arvin", "email": "m.arvin@live.com", "login": "mojtaba-arvin"}
+        response = {
+            "repository": {
+                "defaultBranchRef": {
+                    "target": {
+                        "history": {
+                            "nodes": [{
+                                "oid": "a" * 40,
+                                "author": {
+                                    "name": "Mojtaba Arvin",
+                                    "email": "m.arvin@live.com",
+                                    "user": {"login": "mojtaba-arvin"},
+                                },
+                                "committer": {
+                                    "name": "GitHub",
+                                    "email": "noreply@github.com",
+                                    "user": {"login": "web-flow"},
+                                },
+                            }]
+                        }
+                    }
+                }
+            }
+        }
+        with patch("adoption_apply.graphql", return_value=response):
+            evidence = _verify_destination_author_email_binding(
+                "owner/repo", identity, "mojtaba-arvin"
+            )
+        self.assertEqual(evidence["author_commit_sha"], "a" * 40)
+
+        response["repository"]["defaultBranchRef"]["target"]["history"]["nodes"][0]["author"]["user"]["login"] = "another-user"
+        with patch("adoption_apply.graphql", return_value=response):
+            with self.assertRaisesRegex(ValueError, "DESTINATION_COMMIT_IDENTITY_EMAIL_UNVERIFIED"):
+                _verify_destination_author_email_binding("owner/repo", identity, "mojtaba-arvin")
+
+    def test_commit_readback_checks_author_without_assuming_committer_identity(self):
+        identity = {"name": "Mojtaba Arvin", "email": "m.arvin@live.com", "login": "mojtaba-arvin"}
+        response = {
+            "repository": {
+                "object": {
+                    "author": {
+                        "name": "Mojtaba Arvin",
+                        "email": "m.arvin@live.com",
+                        "user": {"login": "mojtaba-arvin"},
+                    },
+                    "committer": {
+                        "name": "GitHub",
+                        "email": "noreply@github.com",
+                        "user": {"login": "web-flow"},
+                    },
+                }
+            }
+        }
+        with patch("adoption_apply.graphql", return_value=response):
+            _verify_github_resolved_commit_identity(
+                "owner/repo", "b" * 40, identity, "mojtaba-arvin"
+            )
+        with patch("adoption_apply.graphql", return_value=response):
+            with self.assertRaisesRegex(ValueError, "GITHUB_COMMIT_COMMITTER_METADATA_IDENTITY_MISMATCH"):
+                _verify_github_resolved_commit_identity(
+                    "owner/repo", "b" * 40, identity, "mojtaba-arvin", "mojtaba-arvin"
+                )
+
+    def test_destination_committer_contract_is_checked_only_when_explicit(self):
+        identity = {"name": "Mojtaba Arvin", "email": "m.arvin@live.com", "login": "mojtaba-arvin"}
+        author_only = "<!-- maintainer-directed-ai-work -->\nGit author \x60Mojtaba Arvin <m.arvin@live.com>\x60."
+        self.assertIsNone(_destination_expected_committer_login(author_only, identity))
+        author_and_committer = (
+            author_only
+            + "\nGit committer \x60Mojtaba Arvin <m.arvin@live.com>\x60."
+            + "\nGitHub-resolved committer is \x60mojtaba-arvin\x60."
+        )
+        self.assertEqual(
+            _destination_expected_committer_login(author_and_committer, identity),
+            "mojtaba-arvin",
+        )
 
 if __name__ == "__main__":
     unittest.main()

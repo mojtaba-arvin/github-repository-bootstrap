@@ -305,6 +305,7 @@ def _validate_actor_commit_identity(identity: dict[str, str] | None) -> dict[str
     if not isinstance(identity, dict):
         raise ValueError("COMMIT_IDENTITY_UNAVAILABLE: Gateway did not supply a trusted actor identity")
     name, email = identity.get("name"), identity.get("email")
+    login = identity.get("login")
     if (
         not isinstance(name, str) or not name.strip()
         or not isinstance(email, str)
@@ -314,46 +315,180 @@ def _validate_actor_commit_identity(identity: dict[str, str] | None) -> dict[str
         or "github-actions" in email.lower()
     ):
         raise ValueError("COMMIT_IDENTITY_INVALID: Gateway actor identity is missing, invalid, or bot-owned")
-    return {"name": name.strip(), "email": email.strip()}
+    result = {"name": name.strip(), "email": email.strip()}
+    if login is not None:
+        if (
+            not isinstance(login, str)
+            or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", login)
+            or "[bot]" in login.lower()
+            or login.lower() == "github-actions"
+        ):
+            raise ValueError("COMMIT_IDENTITY_LOGIN_INVALID: Gateway actor login is invalid or bot-owned")
+        result["login"] = login
+    return result
 
 
 def _validate_destination_commit_identity(
     identity: dict[str, str],
     identity_policy: str,
 ) -> dict[str, str]:
-    """Enforce an exact human identity when the destination policy names one."""
+    """Enforce the destination's exact maintainer author name/email contract."""
     if "<!-- maintainer-directed-ai-work -->" not in identity_policy:
         return identity
-    match = re.search(
-        r"Git author `([^<`]+) <([^>`]+)>` only",
+
+    inline_authors = re.findall(
+        r"Git author \x60([^<\x60]+) <([^>\x60]+)>\x60",
         identity_policy,
         re.IGNORECASE,
     )
-    if match is None:
+    names = re.findall(
+        r"^\s*(?:[-*]\s*)?Name:\s*\x60([^\x60]+)\x60\s*$",
+        identity_policy,
+        re.IGNORECASE | re.MULTILINE,
+    )
+    emails = re.findall(
+        r"^\s*(?:[-*]\s*)?Email:\s*\x60([^\x60]+)\x60\s*$",
+        identity_policy,
+        re.IGNORECASE | re.MULTILINE,
+    )
+
+    if len(inline_authors) == 1 and not names and not emails:
+        expected_name, expected_email = inline_authors[0]
+    elif not inline_authors and len(names) == 1 and len(emails) == 1:
+        expected_name, expected_email = names[0], emails[0]
+    else:
         raise ValueError("DESTINATION_COMMIT_IDENTITY_CONTRACT_UNSUPPORTED")
-    expected = {"name": match.group(1).strip(), "email": match.group(2).strip()}
-    if identity != expected:
+
+    if identity.get("name") != expected_name.strip() or identity.get("email") != expected_email.strip():
         raise ValueError("DESTINATION_COMMIT_IDENTITY_MISMATCH")
+    if not identity.get("login"):
+        raise ValueError("DESTINATION_COMMIT_IDENTITY_ACTOR_LOGIN_REQUIRED")
     return identity
 
 
-
-def _destination_expected_author_login(identity_policy: str) -> str | None:
+def _destination_expected_author_login(
+    identity_policy: str,
+    identity: dict[str, str],
+) -> str | None:
     if "<!-- maintainer-directed-ai-work -->" not in identity_policy:
         return None
-    match = re.search(r"GitHub-resolved author is `([^\`]+)`", identity_policy, re.IGNORECASE)
-    if match is None:
-        raise ValueError("DESTINATION_COMMIT_AUTHOR_LOGIN_CONTRACT_UNSUPPORTED")
-    return match.group(1).strip()
+
+    declared_logins = re.findall(
+        r"GitHub-resolved author is \x60([^\x60]+)\x60",
+        identity_policy,
+        re.IGNORECASE,
+    )
+    declared_logins.extend(
+        re.findall(
+            r"authenticated GitHub profile\s*\(\s*\x60([^\x60]+)\x60\s*,\s*matching name and email\s*\)",
+            identity_policy,
+            re.IGNORECASE,
+        )
+    )
+    if len(set(login.strip() for login in declared_logins)) > 1:
+        raise ValueError("DESTINATION_COMMIT_AUTHOR_LOGIN_CONTRACT_AMBIGUOUS")
+
+    actor_login = identity.get("login")
+    if not actor_login:
+        raise ValueError("DESTINATION_COMMIT_IDENTITY_ACTOR_LOGIN_REQUIRED")
+    if declared_logins and declared_logins[0].strip() != actor_login:
+        raise ValueError("DESTINATION_COMMIT_IDENTITY_MISMATCH")
+    return declared_logins[0].strip() if declared_logins else actor_login
+
+
+def _destination_expected_committer_login(
+    identity_policy: str,
+    identity: dict[str, str],
+) -> str | None:
+    if "<!-- maintainer-directed-ai-work -->" not in identity_policy:
+        return None
+
+    committer_match = re.search(
+        r"Git committer \x60([^<\x60]+) <([^>\x60]+)>\x60",
+        identity_policy,
+        re.IGNORECASE,
+    )
+    explicit_login = re.search(
+        r"GitHub-resolved committer is \x60([^\x60]+)\x60",
+        identity_policy,
+        re.IGNORECASE,
+    )
+    if committer_match is None and explicit_login is None:
+        return None
+    if committer_match is not None and (
+        committer_match.group(1).strip() != identity.get("name")
+        or committer_match.group(2).strip() != identity.get("email")
+    ):
+        raise ValueError("DESTINATION_COMMITTER_IDENTITY_MISMATCH")
+
+    actor_login = identity.get("login")
+    if not actor_login:
+        raise ValueError("DESTINATION_COMMIT_IDENTITY_ACTOR_LOGIN_REQUIRED")
+    if explicit_login is not None and explicit_login.group(1).strip() != actor_login:
+        raise ValueError("DESTINATION_COMMITTER_IDENTITY_MISMATCH")
+    return explicit_login.group(1).strip() if explicit_login is not None else actor_login
+
+
+def _verify_destination_author_email_binding(
+    repository: str,
+    expected_identity: dict[str, str],
+    expected_author_login: str,
+    expected_committer_login: str | None = None,
+) -> dict[str, str]:
+    """Verify the exact author email already resolves to the trusted actor before any write."""
+    if not expected_author_login:
+        raise ValueError("DESTINATION_COMMIT_IDENTITY_ACTOR_LOGIN_REQUIRED")
+    owner, name = repository.split("/", 1)
+    try:
+        result = graphql(
+            "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){defaultBranchRef{target{... on Commit{history(first:100,orderBy:{field:COMMITTED_DATE,direction:DESC}){nodes{oid author{name email user{login}} committer{name email user{login}}}}}}}}}",
+            {"owner": owner, "name": name},
+        )
+    except Exception as exc:
+        raise ValueError("DESTINATION_COMMIT_IDENTITY_HISTORY_UNAVAILABLE") from exc
+
+    repository_data = result.get("repository") or {}
+    default_ref = repository_data.get("defaultBranchRef") or {}
+    target = default_ref.get("target") or {}
+    history = target.get("history") or {}
+    nodes = history.get("nodes") or []
+    author_match = next(
+        (
+            node for node in nodes
+            if (node.get("author") or {}).get("name") == expected_identity["name"]
+            and (node.get("author") or {}).get("email") == expected_identity["email"]
+            and ((node.get("author") or {}).get("user") or {}).get("login") == expected_author_login
+        ),
+        None,
+    )
+    if author_match is None or not re.fullmatch(r"[0-9a-f]{40}", str(author_match.get("oid", ""))):
+        raise ValueError("DESTINATION_COMMIT_IDENTITY_EMAIL_UNVERIFIED")
+
+    evidence = {"author_commit_sha": author_match["oid"]}
+    if expected_committer_login is not None:
+        committer_match = next(
+            (
+                node for node in nodes
+                if (node.get("committer") or {}).get("name") == expected_identity["name"]
+                and (node.get("committer") or {}).get("email") == expected_identity["email"]
+                and ((node.get("committer") or {}).get("user") or {}).get("login") == expected_committer_login
+            ),
+            None,
+        )
+        if committer_match is None or not re.fullmatch(r"[0-9a-f]{40}", str(committer_match.get("oid", ""))):
+            raise ValueError("DESTINATION_COMMITTER_IDENTITY_EMAIL_UNVERIFIED")
+        evidence["committer_commit_sha"] = committer_match["oid"]
+    return evidence
 
 
 def _verify_github_resolved_commit_identity(
     repository: str,
     commit_sha: str,
     expected_identity: dict[str, str],
-    expected_login: str | None,
+    expected_author_login: str | None,
+    expected_committer_login: str | None = None,
 ) -> None:
-    """Verify GitHub resolves both Git metadata identities to the authorized human."""
+    """Verify GitHub resolves each identity field required by the destination policy."""
     owner, name = repository.split("/", 1)
     result = graphql(
         "query($owner:String!,$name:String!,$expression:String!){repository(owner:$owner,name:$name){object(expression:$expression){... on Commit{author{name email user{login}} committer{name email user{login}}}}}}",
@@ -361,19 +496,23 @@ def _verify_github_resolved_commit_identity(
     )
     commit = ((result.get("repository") or {}).get("object") or {})
     author = commit.get("author") or {}
-    committer = commit.get("committer") or {}
     if (
         author.get("name") != expected_identity["name"]
         or author.get("email") != expected_identity["email"]
-        or committer.get("name") != expected_identity["name"]
-        or committer.get("email") != expected_identity["email"]
     ):
-        raise ValueError("GITHUB_COMMIT_METADATA_IDENTITY_MISMATCH")
-    if expected_login and (
-        (author.get("user") or {}).get("login") != expected_login
-        or (committer.get("user") or {}).get("login") != expected_login
-    ):
-        raise ValueError("GITHUB_COMMIT_IDENTITY_NOT_RESOLVED_TO_TRUSTED_ACTOR")
+        raise ValueError("GITHUB_COMMIT_AUTHOR_METADATA_IDENTITY_MISMATCH")
+    if expected_author_login and (author.get("user") or {}).get("login") != expected_author_login:
+        raise ValueError("GITHUB_COMMIT_AUTHOR_IDENTITY_NOT_RESOLVED_TO_TRUSTED_ACTOR")
+
+    if expected_committer_login is not None:
+        committer = commit.get("committer") or {}
+        if (
+            committer.get("name") != expected_identity["name"]
+            or committer.get("email") != expected_identity["email"]
+        ):
+            raise ValueError("GITHUB_COMMIT_COMMITTER_METADATA_IDENTITY_MISMATCH")
+        if (committer.get("user") or {}).get("login") != expected_committer_login:
+            raise ValueError("GITHUB_COMMIT_COMMITTER_IDENTITY_NOT_RESOLVED_TO_TRUSTED_ACTOR")
 
 
 def _destination_issue_title_policy_paths(agents_text: str) -> set[str]:
@@ -559,7 +698,13 @@ def preflight_destination_compatibility(
             identity_policy = decode_blob(repository, identity_entry, target_cache).decode("utf-8")
         ai_marker = "<!-- maintainer-directed-ai-work -->"
         actor_identity = _validate_destination_commit_identity(actor_identity, identity_policy)
-        expected_author_login = _destination_expected_author_login(identity_policy)
+        expected_author_login = _destination_expected_author_login(identity_policy, actor_identity)
+        expected_committer_login = _destination_expected_committer_login(identity_policy, actor_identity)
+        identity_evidence = None
+        if ai_marker in identity_policy:
+            identity_evidence = _verify_destination_author_email_binding(
+                repository, actor_identity, expected_author_login, expected_committer_login
+            )
         ai_disclosure = (
             "AI assistance: AI tools were used to inspect the repository, prepare the adoption plan, "
             "and generate the proposed baseline changes. The maintainer is responsible for reviewing "
@@ -605,6 +750,8 @@ def preflight_destination_compatibility(
         "status": "READY",
         "actor_identity": actor_identity,
         "expected_author_login": expected_author_login,
+        "expected_committer_login": expected_committer_login,
+        "identity_evidence": identity_evidence,
         "issue_title": issue_title,
         "process_label_id": process_label_id,
         "pr_body_template": pr_body_template,
@@ -970,6 +1117,8 @@ def create_adoption_pr(
         }
     actor_identity = preflight["actor_identity"]
     expected_author_login = preflight["expected_author_login"]
+    expected_committer_login = preflight["expected_committer_login"]
+    identity_evidence = preflight["identity_evidence"]
     issue_title = preflight["issue_title"]
     process_label_id = preflight["process_label_id"]
     pr_body_template = preflight["pr_body_template"]
@@ -1031,7 +1180,7 @@ def create_adoption_pr(
             if entry is None or entry.get("type") != "blob" or entry.get("mode") != item["mode"]:
                 raise ValueError(f"existing adoption branch mode differs from the plan for {item['path']}")
         try:
-            _verify_github_resolved_commit_identity(repository, head_sha, actor_identity, expected_author_login)
+            _verify_github_resolved_commit_identity(repository, head_sha, actor_identity, expected_author_login, expected_committer_login)
         except Exception as exc:
             return {
                 "status": "BLOCKED_EXISTING_BRANCH_IDENTITY",
@@ -1065,6 +1214,7 @@ def create_adoption_pr(
                 "destination_base_sha": target_base_sha,
                 "head_sha": head_sha,
                 "verified_paths": changed_paths,
+                "commit_identity_evidence": identity_evidence,
             }
     else:
         base_commit = graphql_commit(repository, target_base_sha)
@@ -1098,8 +1248,9 @@ def create_adoption_pr(
             "tree": tree_sha,
             "parents": [target_base_sha],
         }
-        commit_payload["author"] = actor_identity
-        commit_payload["committer"] = actor_identity
+        commit_identity_metadata = {"name": actor_identity["name"], "email": actor_identity["email"]}
+        commit_payload["author"] = commit_identity_metadata
+        commit_payload["committer"] = commit_identity_metadata
         new_commit = api("POST", f"repos/{repository}/git/commits", commit_payload)
         head_sha = new_commit.get("sha")
         if not isinstance(head_sha, str) or not SHA_RE.fullmatch(head_sha):
@@ -1204,5 +1355,6 @@ def create_adoption_pr(
         "head_sha": head_sha,
         "adoption_profile": profile,
         "verified_paths": changed_paths,
+        "commit_identity_evidence": identity_evidence,
         "excluded_template_initialization_paths": sorted(ADOPTION_EXCLUDED_PATHS),
     }
