@@ -52,6 +52,12 @@ Repository guidance contains the minimum always-on GitHub routing invariants. Th
 | [Commit Message Audit](commit-message-audit/SKILL.md) | Audit commit subjects/PR titles, remediate safe unmerged history, or implement target-adapted enforcement. | Writing one new commit message or rewriting merged history. |
 | [Branch Policy Implementation](branch-policy-implementation/SKILL.md) | A target's branch naming policy is missing, contradictory, or explicitly needs a retrofit. | Routine branch creation or replacing coherent local controls. |
 
+## Code review
+
+| Skill | Trigger | Non-trigger |
+|---|---|---|
+| [Fast Code Review](fast-code-review/SKILL.md) | Review a specified pull request using three senior-level engineering-risk questions; comment only on material, evidence-backed findings. | Portfolio-wide PR discovery, automated lint/format checks, general code explanation, or implementation without a requested review. |
+
 ## Repository engineering governance
 
 | Skill | Trigger | Non-trigger |
