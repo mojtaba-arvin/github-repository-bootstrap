@@ -119,6 +119,8 @@ def canonical_plan_document(
         "requested_outcome": requested_outcome,
         "plan": {field: plan[field] for field in PLAN_FIELDS},
     }
+    if "manifest_update" in plan:
+        document["manifest_update"] = copy.deepcopy(plan["manifest_update"])
     canonical_json_bytes(document)
     return document
 
