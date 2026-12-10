@@ -439,7 +439,7 @@
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/bootstrap-adoption-architecture.md",
-        "sha256": "85a1b7c9ab1f44113118fe34174b5ad415d49b963f5039ea0e3cd226daf1b586"
+        "sha256": "776b42caf7024d0cd0b583607bec7c23c6b4d87318fe8b05da28db009ca06d66"
       },
       "docs/architecture/adoption-execution-contract.md": {
         "owner": "bootstrap-managed",
