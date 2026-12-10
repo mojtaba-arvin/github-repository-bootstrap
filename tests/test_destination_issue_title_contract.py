@@ -54,6 +54,31 @@ Allowed types include feat, fix, docs, refactor, test, ci, build, and chore.
                 self.title,
             )
 
+    def test_linked_policy_path_is_included_in_bounded_preflight_read(self):
+        agents = "Follow the [commit message policy](docs/governance/commit-messages.md).\\n"
+        self.assertEqual(
+            adoption_apply._destination_issue_title_policy_paths(agents),
+            {"docs/governance/commit-messages.md"},
+        )
+
+    def test_ambiguous_policy_links_are_all_inventoried_then_rejected(self):
+        agents = (
+            "See [commit message policy](docs/commit-policy.md) and "
+            "[message policy](docs/messages.md).\\n"
+        )
+        self.assertEqual(
+            adoption_apply._destination_issue_title_policy_paths(agents),
+            {"docs/commit-policy.md", "docs/messages.md"},
+        )
+        with self.assertRaisesRegex(ValueError, "POLICY_LINK_AMBIGUOUS"):
+            self.resolve(agents)
+
+    def test_unsafe_policy_link_does_not_expand_bounded_preflight_read(self):
+        for target in ("../commit-policy.md", "/docs/commit-policy.md", "https://example.com/policy.md"):
+            with self.subTest(target=target):
+                agents = f"See [commit message policy]({target}).\\n"
+                self.assertEqual(adoption_apply._destination_issue_title_policy_paths(agents), set())
+
     def test_linked_policy_must_be_present_and_regular(self):
         agents = "See [commit message policy](docs/governance/commit-messages.md).\n"
         with self.assertRaisesRegex(ValueError, "POLICY_UNREADABLE"):
