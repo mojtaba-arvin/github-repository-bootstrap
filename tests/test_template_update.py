@@ -202,8 +202,23 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
     def test_destination_client_requires_github_token(self):
         with patch.dict("os.environ", {}, clear=True):
-            with self.assertRaisesRegex(RuntimeError, "GITHUB_TOKEN is required"):
+            with self.assertRaisesRegex(RuntimeError, "GITHUB_TOKEN or GH_TOKEN is required"):
                 current_github_api_client()
+
+    def test_destination_client_falls_back_to_legacy_gh_token(self):
+        with patch.dict("os.environ", {"GH_TOKEN": "legacy-workflow-token"}, clear=True):
+            client = current_github_api_client()
+        self.assertIsInstance(client, GitHubTokenApiClient)
+        self.assertEqual(client.token, "legacy-workflow-token")
+
+    def test_destination_client_prefers_github_token_over_legacy_gh_token(self):
+        with patch.dict(
+            "os.environ",
+            {"GITHUB_TOKEN": "current-workflow-token", "GH_TOKEN": "legacy-workflow-token"},
+            clear=True,
+        ):
+            client = current_github_api_client()
+        self.assertEqual(client.token, "current-workflow-token")
 
     def test_destination_client_uses_github_token_and_bounded_graphql_transport(self):
         from unittest.mock import MagicMock
