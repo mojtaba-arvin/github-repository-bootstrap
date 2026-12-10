@@ -197,6 +197,7 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
                 side_effect=lambda root, entry, cache: payloads[entry["path"]],
             ),
             patch("template_update.validate_contract") as validate,
+            patch("adoption.select_adoption_manifest", return_value=source_manifest),
             patch("adoption.load_package_contract", return_value=({}, set())),
             patch("template_update.repository_snapshot", return_value=self.target),
             patch("template_update.tree_map", return_value=("e" * 40, tree)),
