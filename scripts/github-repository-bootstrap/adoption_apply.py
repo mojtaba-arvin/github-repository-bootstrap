@@ -519,6 +519,19 @@ def create_adoption_pr(
             "message": "The recomputed Preview differs from the supplied plan_id; no destination writes were performed.",
         }
 
+    if preview.get("plan_mode") == "TEMPLATE_UPDATE":
+        from template_update import create_update_pr
+        return create_update_pr(
+            repository,
+            source_repository,
+            source_commit,
+            source_root,
+            expected_plan_digest=expected_plan_id,
+            expected_destination_base_sha=preview.get("destination_base_sha"),
+            gateway_child_result=gateway_child_result,
+            commit_identity=commit_identity,
+        )
+
     source_manifest, selected_manifest, schema, matrix, matrix_schema, source_files, source_modes = source_bundle(
         source_repository, source_commit, source_root, profile
     )
