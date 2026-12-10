@@ -329,6 +329,45 @@ def _validate_destination_commit_identity(
     return identity
 
 
+
+def _destination_expected_author_login(identity_policy: str) -> str | None:
+    if "<!-- maintainer-directed-ai-work -->" not in identity_policy:
+        return None
+    match = re.search(r"GitHub-resolved author is `([^\`]+)`", identity_policy, re.IGNORECASE)
+    if match is None:
+        raise ValueError("DESTINATION_COMMIT_AUTHOR_LOGIN_CONTRACT_UNSUPPORTED")
+    return match.group(1).strip()
+
+
+def _verify_github_resolved_commit_identity(
+    repository: str,
+    commit_sha: str,
+    expected_identity: dict[str, str],
+    expected_login: str | None,
+) -> None:
+    """Verify GitHub resolves both Git metadata identities to the authorized human."""
+    owner, name = repository.split("/", 1)
+    result = graphql(
+        "query($owner:String!,$name:String!,$expression:String!){repository(owner:$owner,name:$name){object(expression:$expression){... on Commit{author{name email user{login}} committer{name email user{login}}}}}}",
+        {"owner": owner, "name": name, "expression": commit_sha},
+    )
+    commit = ((result.get("repository") or {}).get("object") or {})
+    author = commit.get("author") or {}
+    committer = commit.get("committer") or {}
+    if (
+        author.get("name") != expected_identity["name"]
+        or author.get("email") != expected_identity["email"]
+        or committer.get("name") != expected_identity["name"]
+        or committer.get("email") != expected_identity["email"]
+    ):
+        raise ValueError("GITHUB_COMMIT_METADATA_IDENTITY_MISMATCH")
+    if expected_login and (
+        (author.get("user") or {}).get("login") != expected_login
+        or (committer.get("user") or {}).get("login") != expected_login
+    ):
+        raise ValueError("GITHUB_COMMIT_IDENTITY_NOT_RESOLVED_TO_TRUSTED_ACTOR")
+
+
 def _destination_issue_title(agents_text: str) -> str:
     """Build the Issue title only when destination AGENTS declares Conventional Commit titles."""
     contract = re.search(
@@ -391,6 +430,7 @@ def preflight_destination_compatibility(
             identity_policy = decode_blob(repository, identity_entry, target_cache).decode("utf-8")
         ai_marker = "<!-- maintainer-directed-ai-work -->"
         actor_identity = _validate_destination_commit_identity(actor_identity, identity_policy)
+        expected_author_login = _destination_expected_author_login(identity_policy)
         ai_disclosure = (
             "AI assistance: AI tools were used to inspect the repository, prepare the adoption plan, "
             "and generate the proposed baseline changes. The maintainer is responsible for reviewing "
@@ -435,6 +475,7 @@ def preflight_destination_compatibility(
     return {
         "status": "READY",
         "actor_identity": actor_identity,
+        "expected_author_login": expected_author_login,
         "issue_title": issue_title,
         "process_label_id": process_label_id,
         "pr_body_template": pr_body_template,
@@ -768,6 +809,7 @@ def create_adoption_pr(
             "no_writes": True,
         }
     actor_identity = preflight["actor_identity"]
+    expected_author_login = preflight["expected_author_login"]
     issue_title = preflight["issue_title"]
     process_label_id = preflight["process_label_id"]
     pr_body_template = preflight["pr_body_template"]
@@ -828,6 +870,20 @@ def create_adoption_pr(
             entry = existing_tree.get(item["path"])
             if entry is None or entry.get("type") != "blob" or entry.get("mode") != item["mode"]:
                 raise ValueError(f"existing adoption branch mode differs from the plan for {item['path']}")
+        try:
+            _verify_github_resolved_commit_identity(repository, head_sha, actor_identity, expected_author_login)
+        except Exception as exc:
+            return {
+                "status": "BLOCKED_EXISTING_BRANCH_IDENTITY",
+                "repository": repository,
+                "issue_number": issue_number,
+                "branch_name": branch_name,
+                "head_sha": head_sha,
+                "reason": type(exc).__name__,
+                "message": str(exc)[:500],
+                "writes_performed": False,
+                "no_writes": True,
+            }
         pulls = graphql_open_pulls(repository, branch_name, target_default)
         for pull in pulls:
             if pull.get("headRefName") != branch_name:
@@ -888,6 +944,23 @@ def create_adoption_pr(
         head_sha = new_commit.get("sha")
         if not isinstance(head_sha, str) or not SHA_RE.fullmatch(head_sha):
             raise ValueError("GitHub did not return a valid adoption commit SHA")
+        try:
+            _verify_github_resolved_commit_identity(repository, head_sha, actor_identity, expected_author_login)
+        except Exception as exc:
+            return {
+                "status": "PARTIAL",
+                "repository": repository,
+                "issue_number": issue_number,
+                "branch_name": branch_name,
+                "commit_sha": head_sha,
+                "reason": "COMMIT_IDENTITY_READBACK_FAILED",
+                "message": str(exc)[:500],
+                "commit_created": True,
+                "branch_created": False,
+                "pull_request_created": False,
+                "writes_performed": True,
+                "no_writes": False,
+            }
         latest_ref = graphql_ref(repository, f"refs/heads/{target_default}")
         latest_sha = ((latest_ref or {}).get("target") or {}).get("oid")
         if latest_sha != target_base_sha:
@@ -919,7 +992,7 @@ def create_adoption_pr(
         "mutation($input:CreatePullRequestInput!){createPullRequest(input:$input){pullRequest{number url headRefOid baseRefName}}}",
         {"input": {
             "repositoryId": repository_snapshot(repository)["id"],
-            "title": "chore(bootstrap): adopt shared repository baseline",
+            "title": issue_title,
             "headRefName": branch_name,
             "baseRefName": target_default,
             "body": pr_body,
