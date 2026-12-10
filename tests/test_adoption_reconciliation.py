@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -10,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from adoption import plan_adoption, plan_agents_guidance
+from adoption_contract import select_gateway_capability_base
 from adoption_reconciliation import (
     RECONCILIATION_VERSION,
     GATEWAY_CAPABILITY_BASES,
@@ -113,6 +115,17 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertIn(b"Preserve this historical consumer note.", result["content"])
         self.assertIn(b"## Required operation routing", result["content"])
 
+    def test_05c_f0a74_legacy_gateway_capabilities_migrate_from_exact_historical_base(self):
+        base = (ROOT / "migration-bases/gateway-capabilities-legacy-f0a74.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        destination = base + b"\\n\\nKeep this consumer-specific preface.\\n"
+        result = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
+            destination=destination, destination_mode="100644", base=base,
+            rule=self.rule("gateway-capabilities-legacy-f0a74-v1", base))
+        self.assertEqual(result["status"], "READY")
+        self.assertIn(b"Keep this consumer-specific preface.", result["content"])
+        self.assertIn(b"<!-- github-agent-gateway:required-operation-routing:start -->", result["content"])
+
     def test_06_agents_pointer_is_idempotent_at_6473_characters_and_never_truncates(self):
         prefix = "# Project instructions\\nCanonical skills live in root .agents/skills/.\\nGitHub operations: .github/agent-capabilities.md\\n"
         existing = (prefix + ("x" * (6473 - len(prefix)))).encode()
@@ -133,6 +146,22 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["action"], "replace")
         self.assertNotIn(heading.encode(), result["content"])
+        self.assertIn(b".github/agent-capabilities.md", result["content"])
+
+    def test_06d_legacy_agents_suffix_is_compacted_only_when_it_matches_the_pinned_capability_file(self):
+        legacy = (ROOT / "migration-bases/gateway-capabilities-legacy-f0a74.md").read_bytes()
+        old_text = legacy.decode("utf-8")
+        heading = "## Required operation routing — do not stop at Connector capability gaps"
+        old_block = old_text[old_text.index(heading):].rstrip()
+        prefix = "# gh-fleet project instructions\\nKeep every local invariant.\\n\\n"
+        existing = (prefix + old_block + "\\n").encode("utf-8")
+        result = plan_agents_guidance(existing, gateway_routing_block="# verified new routing",
+            legacy_gateway_capabilities=legacy)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["action"], "replace")
+        self.assertTrue(result["content"].startswith(prefix.encode("utf-8")))
+        self.assertIn(b"Keep every local invariant.", result["content"])
+        self.assertNotIn(heading.encode("utf-8"), result["content"])
         self.assertIn(b".github/agent-capabilities.md", result["content"])
 
     def test_07_destination_sha_change_invalidates_preview_lease(self):
@@ -209,6 +238,25 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
         self.assertEqual(entry["version"], "0.1.0-dev.14")
         self.assertEqual(digest(base), entry["sha256"])
+
+    def test_13b_lockless_legacy_gateway_base_requires_matching_policy_pin_and_exact_bytes(self):
+        legacy_ref = "f0a74d0aa000696c2f3c0ccd228e5e228f104890"
+        base = (ROOT / "migration-bases/gateway-capabilities-legacy-f0a74.md").read_bytes()
+        policy = json.dumps({"gateway_ref": legacy_ref}).encode("utf-8")
+        selected, selected_ref = select_gateway_capability_base(
+            gateway_source={"repository": "mojtaba-arvin/github-agent-gateway", "commit": "e9920a81af2ca57e0843c494c9241bceb9ee852c"},
+            destination_files={".github/agent-capabilities.md": base, ".github/agent-policy.json": policy},
+            capability_bases={legacy_ref: base},
+        )
+        self.assertEqual(selected, base)
+        self.assertEqual(selected_ref, legacy_ref)
+        changed = base + b"local drift\\n"
+        with self.assertRaisesRegex(ValueError, "lockless legacy capability content"):
+            select_gateway_capability_base(
+                gateway_source={"repository": "mojtaba-arvin/github-agent-gateway", "commit": "e9920a81af2ca57e0843c494c9241bceb9ee852c"},
+                destination_files={".github/agent-capabilities.md": changed, ".github/agent-policy.json": policy},
+                capability_bases={legacy_ref: base},
+            )
 
     def test_13_gateway_dev10_historical_pin_remains_supported(self):
         entry = GATEWAY_CAPABILITY_BASES["615e6e0984dedf5e53482ea3496f52fda0089c64"]
