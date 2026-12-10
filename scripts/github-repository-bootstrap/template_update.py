@@ -705,7 +705,15 @@ def create_update_pr(
             if result.returncode not in (0, 1):
                 raise SourceCheckoutError("SOURCE_CHECKOUT_INVALID", "self-adoption ancestry check failed")
             return result.returncode == 0
-        release = resolve_prior_release_source(source_repository, self_adoption_candidate_sha, is_ancestor=is_ancestor)
+        candidate_created_at = run_source_git(
+            source_root, "show", "-s", "--format=%cI", self_adoption_candidate_sha
+        ).stdout.decode().strip()
+        release = resolve_prior_release_source(
+            source_repository,
+            self_adoption_candidate_sha,
+            candidate_created_at=candidate_created_at,
+            is_ancestor=is_ancestor,
+        )
         if release.get("source_commit") != source_commit:
             raise ValueError("SELF_ADOPTION_SOURCE_NOT_LATEST_PRIOR_RELEASE: requested source does not match the newest eligible published release")
     else:
