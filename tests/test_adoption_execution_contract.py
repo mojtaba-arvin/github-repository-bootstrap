@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
+from adoption_apply import _manifest_action_for_plan_action  # noqa: E402
 from adoption_contract import (  # noqa: E402
     build_apply_request,
     build_gateway_child_plan,
@@ -59,6 +60,13 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "profile": "standard-agent",
             "plan": self.plan,
         }
+
+    def test_manifest_action_normalizes_reconciliation_to_replace(self):
+        self.assertEqual(_manifest_action_for_plan_action("create"), "create")
+        self.assertEqual(_manifest_action_for_plan_action("replace"), "replace")
+        self.assertEqual(_manifest_action_for_plan_action("reconcile_three_way"), "replace")
+        with self.assertRaisesRegex(ValueError, "unsupported adoption plan action"):
+            _manifest_action_for_plan_action("delete")
 
     def test_digest_is_stable_for_equivalent_json_key_order(self):
         first = canonical_plan_document(**self.identity)

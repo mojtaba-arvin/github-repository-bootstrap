@@ -135,6 +135,15 @@ def source_bundle(source_repository: str, source_commit: str, source_root: Path,
     return manifest, selected, schema, matrix, matrix_schema, files, modes
 
 
+def _manifest_action_for_plan_action(action: str) -> str:
+    """Map planner operations to the stable persisted manifest action vocabulary."""
+    if action == "create":
+        return "create"
+    if action in ("replace", "reconcile_three_way"):
+        return "replace"
+    raise ValueError(f"unsupported adoption plan action: {action}")
+
+
 def build_adopted_manifest(
     *,
     source_manifest: dict[str, Any],
@@ -549,7 +558,7 @@ def create_adoption_pr(
             "path": operation["path"],
             "content": operation_content,
             "mode": operation["mode"],
-            "action": operation.get("action", "create"),
+            "action": _manifest_action_for_plan_action(operation.get("action", "create")),
         })
     if agents_plan["action"] != "noop":
         applied_files.append({
