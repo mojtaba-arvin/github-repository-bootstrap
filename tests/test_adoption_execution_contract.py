@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from adoption_apply import _manifest_action_for_plan_action  # noqa: E402
+from adoption_apply import _adopted_managed_path_entry, _manifest_action_for_plan_action  # noqa: E402
 from adoption_contract import (  # noqa: E402
     build_apply_request,
     build_gateway_child_plan,
@@ -60,6 +60,41 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "profile": "standard-agent",
             "plan": self.plan,
         }
+
+    def test_adopted_bootstrap_managed_path_preserves_reconciliation_metadata(self):
+        reconciliation = {
+            "version": 1,
+            "migration_id": "legacy-agent-policy-v1",
+            "base_source_path": "migration-bases/legacy-agent-policy-v1.json",
+            "base_sha256": "f" * 64,
+        }
+        entry = {
+            "owner": "bootstrap-managed",
+            "sha256": "a" * 64,
+            "source_path": ".github/agent-policy.json",
+            "reconciliation": reconciliation,
+        }
+        adopted = _adopted_managed_path_entry(".github/agent-policy.json", entry)
+        self.assertEqual(adopted["owner"], "bootstrap-managed")
+        self.assertEqual(adopted["sha256"], "a" * 64)
+        self.assertEqual(adopted["source_path"], ".github/agent-policy.json")
+        self.assertEqual(adopted["reconciliation"], reconciliation)
+
+    def test_adopted_owner_path_never_copies_source_digest(self):
+        entry = {
+            "owner": "repository-owned",
+            "sha256": "a" * 64,
+            "reconciliation": {
+                "version": 1,
+                "migration_id": "gateway-capabilities-v2",
+                "base_source_path": "migration-bases/gateway-capabilities-v2.md",
+                "base_sha256": "f" * 64,
+            },
+        }
+        adopted = _adopted_managed_path_entry("docs/", entry)
+        self.assertEqual(adopted["owner"], "repository-owned")
+        self.assertNotIn("sha256", adopted)
+        self.assertEqual(adopted["reconciliation"], entry["reconciliation"])
 
     def test_manifest_action_normalizes_reconciliation_to_replace(self):
         self.assertEqual(_manifest_action_for_plan_action("create"), "create")
