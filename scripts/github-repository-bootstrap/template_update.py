@@ -418,6 +418,19 @@ def plan_update(
     }
 
 
+def gateway_child_update_required(source_manifest: dict, destination_manifest: dict) -> bool:
+    """Require Gateway child planning only when the pinned Gateway component changes."""
+    source_state = source_manifest.get("desired_state")
+    destination_state = destination_manifest.get("desired_state")
+    source_components = source_state.get("components") if isinstance(source_state, dict) else None
+    destination_components = destination_state.get("components") if isinstance(destination_state, dict) else None
+    source_gateway = source_components.get("github-agent-gateway") if isinstance(source_components, dict) else None
+    if not isinstance(source_gateway, dict):
+        return False
+    destination_gateway = destination_components.get("github-agent-gateway") if isinstance(destination_components, dict) else None
+    return source_gateway != destination_gateway
+
+
 def merge_source_components(destination_manifest: dict, source_manifest: dict) -> dict:
     """Advance component pins to the validated source baseline without dropping destination-only declarations."""
     destination_state = destination_manifest.get("desired_state")
@@ -810,10 +823,7 @@ def create_update_pr(
         check_component_compatibility=False,
     )
 
-    gateway_child_required = isinstance(
-        ((source_manifest.get("desired_state") or {}).get("components") or {}).get("github-agent-gateway"),
-        dict,
-    )
+    gateway_child_required = gateway_child_update_required(source_manifest, target_manifest)
     gateway_source = None
     gateway_capability_bases: dict[str, bytes] = {}
     gateway_paths: set[str] = set()
@@ -926,7 +936,7 @@ def create_update_pr(
     )
 
     existing_update_manifest = None
-    if not self_adoption and gateway_child_required and plan.get("status") in ("READY", "NOOP"):
+    if not self_adoption and plan.get("status") in ("READY", "NOOP"):
         existing_update_manifest = merge_source_components(plan["updated_manifest"], source_manifest)
         if existing_update_manifest != target_manifest and plan.get("status") == "NOOP":
             plan["status"] = "READY"
@@ -946,7 +956,9 @@ def create_update_pr(
                 "no_writes": True,
                 "writes_performed": False,
             }
+        plan["updated_manifest"] = existing_update_manifest
 
+    if not self_adoption and gateway_child_required and plan.get("status") in ("READY", "NOOP"):
         bootstrap_operations = []
         operation_by_path = {item["path"]: item for item in plan.get("operations", [])}
         for item in plan.get("operations", []):

@@ -1,75 +1,133 @@
-# Target Repository GitHub Agent Capabilities
+# GitHub Agent Capabilities — Standard Contract
 
-## Routine direct GitHub API operations
+This document describes the canonical Gateway installation for this repository. The exact target files are defined by `templates/target-installation-manifest.json` and are copied from one reviewed immutable Gateway commit.
 
-Use the connected GitHub integration for routine Issue/PR collaboration and other non-privileged operations it supports. This does not require Actions and does not depend on the Gateway.
+## Routine GitHub collaboration
+
+Use the connected GitHub integration for ordinary Issue/PR collaboration and other routine operations it supports. These operations do not consume target Actions runners.
 
 ## Privileged repository administration
 
-Check the live central Gateway capability catalog and exact operation registry before any privileged repository-administration mutation. When the user explicitly requests Gateway, or the exact operation is registered and the target is eligible, route the operation through the central Gateway Issue Inbox rather than using a direct connector/API/CLI mutation. This applies to guarded ref deletion, repository metadata/template flags, rulesets, milestones, Environment lifecycle, and workflow dispatch.
+Check the live central Gateway capability catalog and exact operation registry before privileged repository-administration mutations. When the user explicitly requests Gateway, or the exact operation is registered and the target is eligible, use the central Gateway Issue Inbox. Do not silently substitute a direct connector/API/CLI mutation.
 
-The Gateway request must use the exact registered operation and target scope, the user's authenticated actor must be trusted by that Gateway, the target must be installed in its App, and the required permission must be granted. A public Gateway Inbox may receive only positively verified public targets; never submit private, internal, or unknown target identifiers or metadata to a public Gateway. Use an authorized direct integration or a private operator-owned Gateway for private targets.
+Public Gateway Inbox requests are allowed only for independently verified public targets. Never send private, internal, or unknown target identifiers or metadata to a public Gateway. Private targets require an authorized private Gateway instance or an explicitly authorized non-Gateway fallback.
 
-If an operation is not in the live catalog, report the exact gap and implement a bounded Gateway capability when authorized. Do not route privileged mutations through task-v1 or add target-local privileged workflows, PATs, App credentials, or write-capable task permissions.
+The central Gateway API supports only registered, typed operations with operation-specific permissions and resource scope. It is not a generic shell, arbitrary REST/GraphQL proxy, or target-local privileged workflow.
 
-## Repository-local execution
+## Repository-local task-v1 execution
 
-- Status: `AVAILABLE_VERIFIED`
-- Gateway repository: `mojtaba-arvin/github-agent-gateway`
-- Pinned gateway commit: `615e6e0984dedf5e53482ea3496f52fda0089c64` (`.github/agent-gateway.json` `gateway_ref`)
-- Target policy: `.github/agent-policy.json` (actor/task allowlist)
-- Gateway source config: `.github/agent-gateway.json` (repository and immutable source pin)
-- Task workflow source commit: `bootstrap-manifest.gateway.commit` (`615e6e0984dedf5e53482ea3496f52fda0089c64`)
-- Target workflow: `.github/workflows/agent-task.yml`
-- Enabled task types: `inspect`, `test`, `build`
-- Fixed scripts: `.github/agent-tasks/{inspect,test,build}.sh`
-- Task-script integrity: all three installed scripts match their recorded SHA-256 digests.
+The canonical target installation contains:
 
-The task-v1 workflow runs in this target repository's own GitHub Actions context. It checks out the pinned public Gateway parser as source code, validates the request locally, and runs one fixed task script from the target commit. It is not the central Gateway Issue Inbox or the App-backed cross-repository control plane. It does not send target identifiers or task payloads to the public Gateway service and uses no Gateway App credential, PAT, or cross-repository installation. It can be used by Personal-owned and Organization-owned repositories when their own Actions are enabled and can fetch the public source.
+- `.github/agent-policy.json`
+- `.github/workflows/agent-task.yml`
+- `.github/agent-tasks/inspect.sh`
+- `.github/agent-tasks/test.sh`
+- `.github/agent-tasks/build.sh`
 
-## Central Gateway control plane
+The policy uses a reviewed immutable Gateway commit SHA, explicit numeric trusted actor IDs, and exactly `inspect`, `test`, and `build`.
 
-The central Gateway Issue Inbox is a separate optional integration. The public upstream Gateway accepts only targets verified as public. Private targets require a private, operator-owned Gateway fork with its own GitHub App and target installation. Never submit private repository identifiers or operational data to an Issue on the public upstream.
+The target repository's own Actions workflow validates Issue/Issue-comment task envelopes and invokes only the fixed repository-owned script for the selected task type. Generic scripts autodetect supported repository conventions and fail closed when no supported convention is detected. Do not customize the canonical scripts per project.
 
-Organization Projects v2 (GH-018) is optional and central-only. It requires an Organization-owned Project, a target repository owned by that same Organization, and an App installation grant for Organization Projects. This repository-local task-v1 integration does not depend on GH-018. Organization Projects may be configured separately by an operator when needed; no Organization is required for the baseline.
+## Security and permissions
 
-Router and CircleCI are optional capacity integrations. GitHub Actions remains the default execution path; no standalone runtime or external hosted control plane is required.
+- Target task jobs have `contents: read` only.
+- Validation and execution receive no repository or Environment secrets.
+- No PAT, GitHub App key, installation token, write token, central secret, private control repository, external runner, MCP server, hosted service, permanent worker, or cross-repository dispatch is used for task-v1.
+- Authenticated identity comes from `github.actor_id`, not task text.
+- The policy, workflow, and scripts stay on the protected default branch and are changed only through the target repository's normal PR governance.
+- Task requests use the strict `agent-task:v1` JSON contract with a full immutable target commit SHA that is already merged into the protected default branch.
 
-## Verified evidence
+## Operational availability
 
-- `GATEWAY_REPOSITORY_READABLE`: verified
-- `GATEWAY_REF_PINNED`: verified at `615e6e0984dedf5e53482ea3496f52fda0089c64` from `.github/agent-gateway.json` `gateway_ref`
-- `TARGET_POLICY_PRESENT`: verified
-- `TARGET_WORKFLOW_PRESENT`: verified; byte-for-byte identical to the canonical target template at `bootstrap-manifest.gateway.commit` (`615e6e0984dedf5e53482ea3496f52fda0089c64`)
-- `TARGET_TASK_SCRIPTS_PRESENT`: verified for all three task types
-- `TARGET_TASK_SCRIPTS_DIGEST_VERIFIED`: all three installed scripts match their recorded SHA-256 digests
-- `TARGET_ACTIONS_ENABLED`: verified by successful target workflow runs
-- `TARGET_WORKFLOW_RUN_TEST`: run `47686667308`, request `task-20261206-000004`, target SHA `bbf7d61c8c5a03c432f683eccf84252f58c5f35b`, success; all 22 unittest cases passed
-- `TARGET_WORKFLOW_RUN_INSPECT`: run `47686670657`, request `task-20261206-000005`, target SHA `bbf7d61c8c5a03c432f683eccf84252f58c5f35b`, success
-- `POLICY_CI`: run `47686632674`, target SHA `bbf7d61c8c5a03c432f683eccf84252f58c5f35b`, success
-- `END_TO_END_VERIFIED`: verified
+Keep the canonical files and policy identical even when Actions are unavailable. Record the observed state:
 
-The generic build task remains installed and enabled for ecosystem consistency, but this repository does not currently define a distributable build artifact. Its build script therefore fails closed with `UNSUPPORTED_BUILD_LAYOUT`; do not report a successful build until a real build convention is introduced.
+- `AVAILABLE_VERIFIED`: harmless task completed and exact run/result were read back.
+- `AVAILABLE_LIMITED`: standard integration exists but an evidenced organization/plan limitation prevents full operation.
+- `NOT_ENABLED`: GitHub Actions are disabled in this repository or by organization policy.
+- `NOT_GRANTED`: the requester cannot create the request Issue/comment or a required repository permission is denied.
+- `UNVERIFIED`: canonical files exist but no successful end-to-end run/read-back exists.
+- `NOT_IMPLEMENTED`: one or more canonical files are missing or differ from the standard.
 
-## Security boundaries
+Record the Gateway SHA, canonical file hashes, task request ID, exact workflow run ID, requested target SHA, conclusion, and result read-back. A file or template alone is not proof of availability.
 
-- This repository's own Actions workflow executes tasks; no central credential is used.
-- Task jobs have `contents: read` and receive no secrets.
-- Task scripts execute repository code at the requested immutable SHA. Protect policy, workflow, and scripts with PR governance.
-- Reruns may execute scripts again; scripts must be idempotent.
-- Metadata administration and release publication are not installed as task-v1 capabilities.
-- GitHub repository protection/settings remain separate from Gateway execution verification.
+## Task request format
+
+Submit the following as the complete body of a non-PR Issue or Issue comment, replacing only the unique request ID and full target commit SHA:
+
+```text
+agent-task:v1
+{
+  "schema_version": 1,
+  "request_id": "task-20261206-000001",
+  "task_type": "inspect",
+  "ref": "0123456789abcdef0123456789abcdef01234567"
+}
+```
+
+Do not add prose, Markdown fences, shell commands, URLs, actor IDs, or extra fields.
+
+## Current central capability examples
+
+- GH-001 workflow dispatch: exact allowlisted workflow path, typed inputs, Actions:write on the exact target installation, and exact run read-back.
+- GH-005 guarded branch deletion: exact ref and expected SHA; rejects default/protected branches, active ruleset matches, and open PR references; verifies ref absence.
+- GH-006 repository label definitions: list/create/update/delete through the Gateway with Issues:read/write; distinct from applying/removing an existing Issue/PR label.
+- GH-012 repository metadata: `rest.repository.metadata.get/update` for Description, complete Topics list, and boolean `is_template`; template flag is live E2E verified.
+- GH-014 governance: repository rulesets only; Administration:write; no arbitrary repository settings or Organization/Enterprise governance.
+- GH-017 milestones: repository-scoped list/create/update/delete; close via state update; deletion refuses open assigned Issues and verifies absence.
+- GH-018 Projects v2: Organization-owned Projects only; requires Organization Projects read/write on the exact Organization plus relevant repository read permissions. Personal user-owned Projects are excluded and use a separate maintainer-only provisioner.
+
+The Gateway mints a short-lived, least-privilege App installation token for the exact target. No App private key, JWT, installation token, PAT, local policy, or privileged Environment is copied into the target repository. Report each operation's exact target, permission scope, terminal result, and read-back.
+
+### GH-019 — Repository Environment lifecycle
+
+- Supported operations are only `rest.environments.list`, `rest.environments.get`, and `rest.environments.delete`; there is no Environment create/update operation.
+- List/get require Actions: read and return metadata plus visible protection configuration only. Secret and variable values are never read or returned.
+- Delete requires Actions: read, Administration: write, Deployments: read, and Contents: read on the exact target repository installation.
+- Before deletion, inspect the Environment and supply its exact `updated_at` and `config_sha256`, plus both explicit confirmations: `confirm_delete_protection_rules: true` and `confirm_delete_environment_secrets: true`.
+- Deletion removes the Environment, protection rules, deployment-branch restrictions, and all Environment secrets/variables. Never use it to remove an active approval gate; migrate and verify the replacement boundary first.
+- The Gateway scans the target default branch's `.github/workflows/` and `templates/` paths and refuses deletion if the name is referenced or the scan is incomplete. It also refuses while any Deployment records remain.
+- Verify post-delete absence with a GET returning 404. A successful DELETE response alone is not proof of success.
+
+## Optional Python/PyPI release
+
+- Status: `RELEASE_NOT_IMPLEMENTED` until the target-specific release workflow, independent `release-approval` Environment, protected tag rules, single-repository Release App, adversarial checks, and exact publication read-back are verified.
+- Release workflows are not part of standard task-v1 and must be installed only after explicit user authorization.
+- Qualification and approval must bind the exact current protected default-branch SHA; never move or overwrite an existing tag.
+- A template, preview, or successful qualification alone does not prove a published release.
 
 
-## Required central Gateway routing contract
+## Required operation routing — do not stop at Connector capability gaps
 
-See [Gateway operation routing](../docs/gateway-operation-routing.md) for the executable ChatGPT/GitHub Connector procedure, privacy preflight, asynchronous result handling, and GH-005 request example.
+### Canonical Gateway lifecycle Skill
 
-The task-v1 installation recorded above is **not** the central control plane. It cannot perform ref deletion, ruleset changes, repository metadata administration, or other privileged API mutations. Those operations use the operator-configured central Gateway Issue Inbox and its GitHub App. The Gateway is an Issue-based asynchronous workflow, not a native ChatGPT tool or MCP connection.
+For an existing Gateway installation, first read `.github/agent-gateway-skill.json`. Resolve the configured source repository through the exact `repository_config` and `repository_field` in that lock; resolve the pin through `source.ref_field`, then load `source.path` at the exact immutable `source.ref`. Confirm that `source.ref` equals `.github/agent-gateway.json`'s `gateway_ref`, and that the lock's `version` matches `VERSION` at that same source commit. Never load a floating branch/tag or silently substitute a local copy. A missing lock is expected during first-time INSTALL: use only the already-loaded, immutable, qualified Skill source and the operator-selected Gateway repository, then create the lock in the installation PR. Never infer or silently default the source repository. If an existing lock, configured repository, or pin is inconsistent, report the exact audit state and do not perform an upgrade until source qualification succeeds.
 
-Before an Inbox write, the agent must resolve the exact operator-configured `GATEWAY_REPOSITORY`, verify the actual visibility of both Gateway and target, confirm the target is installed in the App, and check the exact operation and required permissions in the live registry. Never guess a Gateway repository or send private/internal/unknown target metadata to a public Inbox. If the active GitHub integration cannot create/read Issues in the configured Inbox, report that transport blocker; do not claim Gateway execution or silently substitute a privileged direct mutation.
+This section is an installed consumer instruction. Follow it even when the canonical Gateway Skill is not loaded in the current conversation.
 
-GH-005 branch deletion is registered as `rest.refs.delete` and requires Contents:write, Administration:read, and Pull requests:read. It accepts `ref: heads/<branch>` and the full expected branch-head SHA; the Gateway rejects default/protected/ruleset-matched branches and branches referenced by open PRs, then verifies absence. GitHub does not provide atomic compare-and-delete, so this retains a documented external race window.
+**Choose the execution path from the requested operation's meaning, not from the list of direct GitHub Connector actions.** A missing direct action for a privileged operation is a reason to use the central Gateway, not a reason to abandon the task or improvise a raw API/CLI mutation.
+
+### Routing decision
+
+1. Classify the requested action before checking tool availability:
+   - Routine collaboration and ordinary reads (read files, inspect Issues/PRs, create/comment on Issues/PRs, apply an existing Issue label) may use the connected GitHub integration when supported and authorized.
+   - Privileged repository administration (delete a branch/ref, change repository metadata/template flag, manage rulesets or milestones, manage Environments, dispatch an allowlisted workflow, or another operation in the Gateway catalog) must be evaluated against the central Gateway catalog first.
+   - Repository-local inspect/test/build execution uses task-v1 only.
+2. For a privileged operation, read `.github/agent-gateway.json`. Its `gateway_repository` is the operator-selected Gateway Issue Inbox. Do not infer it from the target owner, the current repository, a prior unrelated conversation, or the upstream author's repository. If it is null/missing/invalid, stop before any Inbox write and ask the operator for the exact `OWNER/REPOSITORY`; do not silently fall back to upstream.
+3. Inspect the configured Gateway's live `docs/product/capabilities.md` and `gateway/api_contract.py`. If the exact operation is registered, continue through Gateway even when the active direct Connector does not expose a matching delete/admin action. Do not invent a direct tool name or report that the operation is impossible solely because the Connector lacks it.
+4. Before creating an Issue, use the authenticated GitHub integration to read actual metadata and `visibility` for both the configured Gateway and exact target. A public Gateway may receive only a positively verified public target. For private/internal/unknown targets, do not disclose the target identifier, ref, SHA, or payload in a public Inbox. Use an authorized private Gateway if configured; otherwise stop with the precise privacy blocker. Never rely on post-submission redaction.
+5. Confirm the target is included in the Gateway App installation, the current GitHub actor is trusted by that Gateway, and the App has the exact minimum permissions for the operation. Missing grants or unknown state fail closed; never broaden permissions or bypass target protections.
+6. Create exactly one Issue in the configured Gateway repository using `gateway-request:v1`, the exact registered operation and parameters, and a unique request ID. Do not put credentials or actor identity in the body.
+7. Read the same Issue until its `gateway-result:v1` comment contains the same request ID and a terminal result. A preview, dispatch, or queued workflow is not success. Do not create a duplicate request while the original outcome is pending or ambiguous.
+8. Independently perform target read-back by reading the target resource after a mutation when supported. For workflow dispatch, correlate the exact target run and verify its terminal conclusion. Report the exact result and any remaining race/verification limitation.
+
+If the exact operation is not in the live Gateway registry, state the missing capability precisely. Do not substitute a direct connector/API/CLI mutation unless the user explicitly authorizes that fallback or Gateway is ineligible and the operation is not required to pass through Gateway.
+
+### Task-v1 is not the privileged Gateway
+
+The installed target-local task-v1 workflow is limited to `inspect`, `test`, and `build`, with `contents: read` and no secrets. It cannot delete refs or perform repository administration. Never try to extend it for privileged operations.
+
+The Gateway Issue Inbox is not a native ChatGPT tool or MCP endpoint. ChatGPT uses the authenticated GitHub integration to create/read Issues in the configured Gateway repository. If that integration cannot access the configured Inbox, report that exact transport blocker; do not claim the Gateway was invoked.
+
 
 ### GH-022 — Gateway instance qualification
 
@@ -80,10 +138,3 @@ GH-005 branch deletion is registered as `rest.refs.delete` and requires Contents
 - **Result:** require top-level `status: ok` and `data.qualification.status: GATEWAY_INSTANCE_QUALIFIED`; compare the returned Gateway ID/SHA/Skill version, App ID, target ID, installation ID, and explicit permission map. Every failure or mismatch stops the parent flow.
 - **Safety:** GET-only; no target Issue, ref, commit, PR, workflow run, settings, or merge is created. A public Gateway qualifies public targets only; private/internal/unknown targets require an explicitly configured private Gateway and never fall back to a public Inbox.
 - **Boundary:** qualification is not authorization for a later mutation. The parent still applies its own policy and obtains explicit user intent for high-impact actions.
-
-
-## Environment lifecycle and Gateway lifecycle Skill (GH-019)
-
-- The minimum App permission map for the documented Environment lifecycle read path includes `Deployments: read` and `Contents: read`; request only the operation-specific minimum.
-- Read-back must compare the exact target Environment and workflow metadata, including `updated_at` and the canonical `config_sha256` digest where the operation contract defines it.
-- Use the **Canonical Gateway lifecycle Skill** for the supported Environment lifecycle procedure. Privileged operations that are not from the list of direct GitHub Connector actions must be routed through the registered Gateway capability, not approximated with direct connector calls or task-v1.

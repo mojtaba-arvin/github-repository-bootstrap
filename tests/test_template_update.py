@@ -25,6 +25,7 @@ from template_update import (  # noqa: E402
     GitHubAPIError,
     destination_head_is_current,
     plan_update,
+    gateway_child_update_required,
     merge_source_components,
     resolve_commit,
     validate_contract,
@@ -622,6 +623,21 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exact requested source commit"):
                 resolve_commit("owner/repository", "a" * 40)
 
+
+    def test_gateway_child_plan_is_required_only_when_component_pin_changes(self):
+        gateway = {"version": "0.1.0-dev.19", "commit": "4e860a14efc0376661e05930d1394481d61162fd"}
+        source = {"desired_state": {"components": {"github-agent-gateway": gateway}}}
+        destination = copy.deepcopy(source)
+        self.assertFalse(gateway_child_update_required(source, destination))
+
+        destination["desired_state"]["components"]["github-agent-gateway"]["commit"] = "a" * 40
+        self.assertTrue(gateway_child_update_required(source, destination))
+
+        destination["desired_state"]["components"].pop("github-agent-gateway")
+        self.assertTrue(gateway_child_update_required(source, destination))
+
+        source_without_gateway = {"desired_state": {"components": {}}}
+        self.assertFalse(gateway_child_update_required(source_without_gateway, destination))
 
 if __name__ == "__main__":
     unittest.main()
