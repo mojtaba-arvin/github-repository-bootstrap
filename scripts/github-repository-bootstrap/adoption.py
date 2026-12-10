@@ -104,7 +104,7 @@ def select_adoption_manifest(source_manifest: dict[str, Any], profile: str = "st
     return selected
 
 
-def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | None = None) -> dict[str, Any]:
+def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | None = None, legacy_gateway_capabilities: bytes | None = None) -> dict[str, Any]:
     """Plan a compact, lossless AGENTS pointer migration with a hard length ceiling."""
     if existing is None:
         updated = (AGENTS_GUIDANCE + "\n").encode("utf-8")
@@ -126,6 +126,23 @@ def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | No
     if has_start or has_end:
         if not (has_start and has_end and AGENTS_GUIDANCE in text):
             return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_MARKER_CONFLICT"}
+
+    if gateway_routing_block is not None and legacy_gateway_capabilities is not None:
+        try:
+            legacy_text = legacy_gateway_capabilities.decode("utf-8")
+        except (AttributeError, UnicodeDecodeError):
+            return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_LEGACY_GATEWAY_BASE_INVALID"}
+        heading = "## Required operation routing — do not stop at Connector capability gaps"
+        legacy_index = legacy_text.find(heading)
+        if legacy_index < 0 or legacy_text.count(heading) != 1:
+            return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_LEGACY_GATEWAY_BASE_INVALID"}
+        legacy_block = legacy_text[legacy_index:].rstrip()
+        trimmed = text.rstrip()
+        if trimmed.endswith(legacy_block):
+            trailing = text[len(trimmed):]
+            prefix = trimmed[:-len(legacy_block)]
+            text = prefix + GATEWAY_AGENTS_POINTER + trailing
+            action = "replace"
 
     if gateway_routing_block is not None:
         if not isinstance(gateway_routing_block, str) or not gateway_routing_block.strip():
@@ -782,7 +799,7 @@ def inspect_adoption(
         gateway_child_error = str(exc)
     gateway_destination_files: dict[str, bytes] = {}
     gateway_destination_modes: dict[str, str] = {}
-    for child_path in gateway_paths:
+    for child_path in sorted(gateway_paths | {".github/agent-policy.json"}):
         child_entry = target_tree.get(child_path)
         if child_entry is None:
             continue
@@ -799,13 +816,13 @@ def inspect_adoption(
 
     agents_entry = target_tree.get("AGENTS.md")
     if agents_entry is None:
-        agents_plan = plan_agents_guidance(None, gateway_routing_block=gateway_routing_block)
+        agents_plan = plan_agents_guidance(None, gateway_routing_block=gateway_routing_block, legacy_gateway_capabilities=gateway_destination_files.get(".github/agent-capabilities.md"))
     elif agents_entry.get("type") != "blob" or agents_entry.get("mode") not in ("100644", "100755"):
         agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_REGULAR_FILE"}
     else:
         try:
             agents_existing = decode_blob(repository, agents_entry, target_cache)
-            agents_plan = plan_agents_guidance(agents_existing, gateway_routing_block=gateway_routing_block)
+            agents_plan = plan_agents_guidance(agents_existing, gateway_routing_block=gateway_routing_block, legacy_gateway_capabilities=gateway_destination_files.get(".github/agent-capabilities.md"))
             agents_plan["before_sha256"] = sha256(agents_existing, "AGENTS.md")
         except ValueError:
             agents_plan = {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_NOT_READABLE"}
