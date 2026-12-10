@@ -129,6 +129,12 @@ GATEWAY_CAPABILITY_BASES = {
         "source_path": "migration-bases/gateway-capabilities-v2.md",
         "version": "0.1.0-dev.10",
     },
+    "e9920a81af2ca57e0843c494c9241bceb9ee852c": {
+        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-v2.md",
+        "version": "0.1.0-dev.14",
+    },
 }
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
 GATEWAY_ROUTING_END = "<!-- github-agent-gateway:required-operation-routing:end -->"
