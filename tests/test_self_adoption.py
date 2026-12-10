@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import unittest
 
-from self_adoption import select_prior_release_source
+from self_adoption import resolve_prior_release_source, select_prior_release_source
+from github_api_client import use_github_api_client
 
 CANDIDATE = "f" * 40
 OLDER = "a" * 40
@@ -39,6 +40,33 @@ class PriorReleaseSelectionTests(unittest.TestCase):
         )
         self.assertEqual(result["tag_name"], "v0.1.0")
         self.assertEqual(result["source_commit"], OLDER)
+
+
+    def test_release_discovery_uses_the_injected_client_and_returns_a_full_sha(self):
+        class FakeClient:
+            def rest(self, method, endpoint, payload=None):
+                self_calls.append((method, endpoint))
+                if endpoint.endswith("/releases?per_page=100"):
+                    return [{"tag_name": "v0.2.0", "draft": False, "published_at": "2026-12-09T10:00:00Z"}]
+                if endpoint.endswith("/tags?per_page=100"):
+                    return [{"name": "v0.2.0", "commit": {"sha": NEWER}}]
+                raise AssertionError("unexpected endpoint")
+
+            def graphql(self, query, variables):
+                raise AssertionError("release selection does not use GraphQL")
+
+        self_calls = []
+        with use_github_api_client(FakeClient()):
+            result = resolve_prior_release_source(
+                "mojtaba-arvin/github-repository-bootstrap",
+                CANDIDATE,
+                is_ancestor=lambda source, candidate: source == NEWER and candidate == CANDIDATE,
+            )
+        self.assertEqual(result["source_commit"], NEWER)
+        self.assertEqual(self_calls, [
+            ("GET", "repos/mojtaba-arvin/github-repository-bootstrap/releases?per_page=100"),
+            ("GET", "repos/mojtaba-arvin/github-repository-bootstrap/tags?per_page=100"),
+        ])
 
     def test_rejects_moving_candidate_ref(self):
         with self.assertRaisesRegex(ValueError, "full lowercase immutable commit SHA"):
