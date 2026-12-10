@@ -309,6 +309,26 @@ def _validate_actor_commit_identity(identity: dict[str, str] | None) -> dict[str
     return {"name": name.strip(), "email": email.strip()}
 
 
+def _validate_destination_commit_identity(
+    identity: dict[str, str],
+    identity_policy: str,
+) -> dict[str, str]:
+    """Enforce an exact human identity when the destination policy names one."""
+    if "<!-- maintainer-directed-ai-work -->" not in identity_policy:
+        return identity
+    match = re.search(
+        r"Git author `([^<`]+) <([^>`]+)>` only",
+        identity_policy,
+        re.IGNORECASE,
+    )
+    if match is None:
+        raise ValueError("DESTINATION_COMMIT_IDENTITY_CONTRACT_UNSUPPORTED")
+    expected = {"name": match.group(1).strip(), "email": match.group(2).strip()}
+    if identity != expected:
+        raise ValueError("DESTINATION_COMMIT_IDENTITY_MISMATCH")
+    return identity
+
+
 def _destination_issue_title(agents_text: str) -> str:
     """Build the Issue title only when destination AGENTS declares Conventional Commit titles."""
     contract = re.search(
@@ -662,6 +682,7 @@ def create_adoption_pr(
                 raise ValueError("DESTINATION_COMMIT_IDENTITY_UNREADABLE")
             identity_policy = decode_blob(repository, identity_entry, target_cache).decode("utf-8")
         ai_marker = "<!-- maintainer-directed-ai-work -->"
+        actor_identity = _validate_destination_commit_identity(actor_identity, identity_policy)
         ai_disclosure = (
             "AI assistance: AI tools were used to inspect the repository, prepare the adoption plan, "
             "and generate the proposed baseline changes. The maintainer is responsible for reviewing "
