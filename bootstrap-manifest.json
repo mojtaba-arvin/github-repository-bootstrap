@@ -474,6 +474,16 @@
           "base_source_path": "migration-bases/gateway-capabilities-v2.md",
           "base_sha256": "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
         }
+      },
+      ".agents/skills/issue-naming/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "sha256": "b448022a6455c1fe5f567ab4d1bfd49f216415a6e4809dfe04df9c95933aedad",
+        "source_path": ".agents/skills/issue-naming/SKILL.md"
+      },
+      "scripts/check_issue_title.py": {
+        "owner": "bootstrap-managed",
+        "sha256": "5e617fafab3619a054db34a6241b19a3d03a101f5555e60928dcc930de1001c1",
+        "source_path": "scripts/check_issue_title.py"
       }
     }
   },
