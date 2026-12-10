@@ -12,6 +12,7 @@ from typing import Any
 from adoption import (
     ADOPTION_EXCLUDED_PATHS,
     GATEWAY_CHILD_PATHS,
+    GATEWAY_CHILD_CONTEXT_PATHS,
     load_gateway_source_contract,
     gateway_routing_block_from_child_result,
     attach_package_integrity,
@@ -378,7 +379,7 @@ def create_adoption_pr(
 
     gateway_destination_files: dict[str, bytes] = {}
     gateway_destination_modes: dict[str, str] = {}
-    for child_path in gateway_paths:
+    for child_path in sorted(gateway_paths | set(GATEWAY_CHILD_CONTEXT_PATHS)):
         child_entry = target_tree.get(child_path)
         if child_entry is None:
             continue
@@ -461,7 +462,7 @@ def create_adoption_pr(
             agents_existing = decode_blob(repository, agents_entry, target_cache)
         except ValueError:
             return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": "AGENTS_NOT_READABLE"}]}
-    agents_plan = plan_agents_guidance(agents_existing, gateway_routing_block=gateway_routing_block)
+    agents_plan = plan_agents_guidance(agents_existing, gateway_routing_block=gateway_routing_block, legacy_gateway_capabilities=gateway_destination_files.get(".github/agent-capabilities.md"))
     if agents_plan["status"] != "READY":
         return {"status": "BLOCKED", "repository": repository, "conflicts": [{"path": "AGENTS.md", "reason": agents_plan["reason"]}]}
     agents_plan["before_sha256"] = sha256(agents_existing, "AGENTS.md") if agents_existing is not None else None
