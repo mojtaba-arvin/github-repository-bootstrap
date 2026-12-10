@@ -875,7 +875,7 @@ def create_update_pr(
     _target_tree_sha, target_tree = tree_map(repository, target_base_sha, paths_to_read | {"bootstrap-manifest.json"})
     for path in paths_to_read:
         entry = target_tree.get(path)
-        if entry is not None and path not in gateway_paths and path not in gateway_context_paths and path != "AGENTS.md":
+        if entry is not None and path not in gateway_paths and path != "AGENTS.md":
             destination_files[path] = decode_blob(repository, entry, target_cache)
             destination_modes[path] = entry.get("mode", "")
 
