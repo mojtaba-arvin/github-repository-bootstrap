@@ -62,7 +62,7 @@ def _safe_diagnostic(stdout: str, stderr: str) -> str:
 
 
 class GitHubTokenApiClient:
-    """Destination-native transport authenticated only by GITHUB_TOKEN."""
+    """Destination-native transport authenticated by GITHUB_TOKEN or legacy GH_TOKEN."""
 
     API_ROOT = "https://api.github.com"
     _ALLOWED_POST = re.compile(
@@ -71,10 +71,10 @@ class GitHubTokenApiClient:
     _ALLOWED_GET = re.compile(r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:releases|tags)(?:\?per_page=100)?$")
 
     def __init__(self, token: str | None = None, *, timeout: int = 30) -> None:
-        self.token = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
+        self.token = token if token is not None else (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN", ""))
         self.timeout = timeout
         if not isinstance(self.token, str) or not self.token.strip():
-            raise RuntimeError("GITHUB_TOKEN is required for destination-workflow execution")
+            raise RuntimeError("GITHUB_TOKEN or GH_TOKEN is required for destination-workflow execution")
 
     def _request(self, url: str, payload: dict[str, Any] | None = None) -> Any:
         body = json.dumps(payload or {}, separators=(",", ":")).encode("utf-8") if payload is not None else None
@@ -186,6 +186,7 @@ def current_github_api_client() -> GitHubApiClient:
     client = _ACTIVE_CLIENT.get()
     if client is not None:
         return client
-    # Destination Actions expose the short-lived token as GITHUB_TOKEN.
+    # Destination Actions expose the short-lived token as GITHUB_TOKEN; older
+    # installed workflows may expose the same scoped token as GH_TOKEN.
     # No Gateway-specific object injection is required.
     return GitHubTokenApiClient()
