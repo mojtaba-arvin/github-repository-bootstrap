@@ -1213,10 +1213,26 @@ def create_update_pr(
     elif expected_plan_digest or expected_destination_base_sha:
         raise ValueError("expected self-adoption Preview fields are valid only in self-adoption mode")
 
-    changed_paths = ["bootstrap-manifest.json"] if self_adoption else [item["path"] for item in plan["operations"]]
+    if plan.get("plan_mode") == "TEMPLATE_UPDATE":
+        write_operations = []
+        for item in plan["operations"]:
+            encoded = item.get("content_base64")
+            if not isinstance(encoded, str):
+                raise ValueError(f"composite operation is missing base64 content: {item.get('path')}")
+            try:
+                content = base64.b64decode(encoded, validate=True)
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f"composite operation content is invalid for {item.get('path')}") from exc
+            if sha256(content, item["path"]) != item.get("sha256"):
+                raise ValueError(f"composite operation digest mismatch for {item.get('path')}")
+            write_operations.append({"path": item["path"], "content": content, "mode": item["mode"]})
+    else:
+        write_operations = list(plan["operations"])
+
+    changed_paths = ["bootstrap-manifest.json"] if self_adoption else [item["path"] for item in write_operations]
     if not changed_paths and plan["updated_manifest"] == target_manifest:
         return {"status": "NOOP", "repository": repository, "source_commit": source_commit, "target_base_sha": target_base_sha}
-    blobs_to_write = list(plan["operations"]) + [{
+    blobs_to_write = list(write_operations) + [{
         "path": "bootstrap-manifest.json",
         "content": manifest_bytes,
         "mode": manifest_entry["mode"],
