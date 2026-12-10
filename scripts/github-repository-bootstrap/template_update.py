@@ -242,6 +242,25 @@ def branch_content_matches_plan(
     )
 
 
+def branch_tree_matches_plan(
+    parent_sha: str | None,
+    expected_parent_sha: str,
+    expected_files: dict[str, bytes],
+    expected_modes: dict[str, str],
+    actual_entries: dict[str, dict],
+    actual_files: dict[str, bytes],
+) -> bool:
+    """Verify parent, exact blob content, regular-file type, and Git mode."""
+    if not branch_content_matches_plan(parent_sha, expected_parent_sha, expected_files, actual_files):
+        return False
+    return all(
+        isinstance(actual_entries.get(path), dict)
+        and actual_entries[path].get("type") == "blob"
+        and actual_entries[path].get("mode") == expected_modes.get(path)
+        for path in expected_files
+    )
+
+
 def validate_contract(
     manifest: dict,
     schema: dict,
@@ -1349,8 +1368,11 @@ def create_update_pr(
             if entry is not None:
                 existing_files[item["path"]] = decode_blob(repository, entry, {})
         expected_files = {item["path"]: item["content"] for item in blobs_to_write}
-        if not branch_content_matches_plan(parent_sha, target_base_sha, expected_files, existing_files):
-            raise ValueError("existing update branch content differs from the deterministic update plan")
+        expected_modes = {item["path"]: item["mode"] for item in blobs_to_write}
+        if not branch_tree_matches_plan(
+            parent_sha, target_base_sha, expected_files, expected_modes, existing_tree, existing_files
+        ):
+            raise ValueError("existing update branch content or modes differ from the deterministic update plan")
 
         pulls = graphql_open_pulls(repository, branch_name, target_default)
         for pull in pulls:
@@ -1486,6 +1508,8 @@ def create_update_pr(
             entry = verified_tree.get(item["path"])
             if entry is None:
                 raise ValueError(f"PR read-back is missing {item['path']}")
+            if entry.get("type") != "blob" or entry.get("mode") != item["mode"]:
+                raise ValueError(f"PR read-back mode/type mismatch for {item['path']}")
             readback = decode_blob(repository, entry, {})
             if sha256(readback, item["path"]) != sha256(item["content"], item["path"]):
                 raise ValueError(f"PR read-back digest mismatch for {item['path']}")

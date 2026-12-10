@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/schemas/template-update-contract-v1.schema.json",
+  "title": "Bootstrap Template Update Preview/Apply Contract v1",
+  "type": "object",
+  "oneOf": [
+    {
+      "title": "Preview",
+      "type": "object",
+      "required": [
+        "schema_version",
+        "status",
+        "target_repository",
+        "source_repository",
+        "source_commit",
+        "destination_base_sha",
+        "changed_paths",
+        "plan",
+        "no_writes",
+        "writes_performed"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "status": {
+          "enum": [
+            "READY",
+            "BLOCKED",
+            "NOOP",
+            "STALE_DESTINATION",
+            "ERROR"
+          ]
+        },
+        "target_repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "source_repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "source_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "destination_base_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "plan_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "pattern": "^template-update-v1:[0-9a-f]{64}$"
+        },
+        "changed_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "plan": {
+          "type": "object"
+        },
+        "no_writes": {
+          "const": true
+        },
+        "writes_performed": {
+          "const": false
+        }
+      },
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "READY"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "plan_digest",
+              "idempotency_key"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Apply result",
+      "type": "object",
+      "required": [
+        "schema_version",
+        "status",
+        "target_repository",
+        "source_repository",
+        "source_commit",
+        "destination_base_sha",
+        "plan_digest",
+        "idempotency_key",
+        "no_writes",
+        "writes_performed",
+        "result"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "status": {
+          "enum": [
+            "PULL_REQUEST_CREATED",
+            "EXISTING_PR",
+            "NOOP",
+            "STALE_DESTINATION",
+            "STALE_PREVIEW",
+            "BLOCKED",
+            "PARTIAL",
+            "ERROR"
+          ]
+        },
+        "target_repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "source_repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "source_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "destination_base_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "plan_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "pattern": "^template-update-v1:[0-9a-f]{64}$"
+        },
+        "pull_request_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "pull_request_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "head_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "verified_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "no_writes": {
+          "type": "boolean"
+        },
+        "writes_performed": {
+          "type": "boolean"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    }
+  ]
+}
