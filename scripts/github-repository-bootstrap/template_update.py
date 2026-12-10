@@ -1235,14 +1235,22 @@ def create_update_pr(
     else:
         write_operations = list(plan["operations"])
 
-    changed_paths = ["bootstrap-manifest.json"] if self_adoption else [item["path"] for item in write_operations]
+    if plan.get("plan_mode") == "TEMPLATE_UPDATE":
+        changed_paths = [item["path"] for item in write_operations]
+        if manifest_changed:
+            changed_paths.append("bootstrap-manifest.json")
+        changed_paths.sort()
+    else:
+        changed_paths = ["bootstrap-manifest.json"] if self_adoption else [item["path"] for item in write_operations]
     if not changed_paths and plan["updated_manifest"] == target_manifest:
         return {"status": "NOOP", "repository": repository, "source_commit": source_commit, "target_base_sha": target_base_sha}
-    blobs_to_write = list(write_operations) + [{
-        "path": "bootstrap-manifest.json",
-        "content": manifest_bytes,
-        "mode": manifest_entry["mode"],
-    }]
+    blobs_to_write = list(write_operations)
+    if self_adoption or plan.get("plan_mode") != "TEMPLATE_UPDATE" or manifest_changed:
+        blobs_to_write.append({
+            "path": "bootstrap-manifest.json",
+            "content": manifest_bytes,
+            "mode": manifest_entry["mode"],
+        })
     tree_entries = []
     for item in blobs_to_write:
         blob = api("POST", f"repos/{repository}/git/blobs", {
