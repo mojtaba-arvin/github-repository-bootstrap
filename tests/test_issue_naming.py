@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / ".agents/skills/issue-naming/scripts"))
 
 from check_issue_title import validate
 
@@ -47,7 +47,7 @@ class IssueTitleTests(unittest.TestCase):
                 self.assertTrue(validate(title))
 
     def test_cli_exit_codes_and_diagnostics(self):
-        script = ROOT / "scripts" / "check_issue_title.py"
+        script = ROOT / ".agents" / "skills" / "issue-naming" / "scripts" / "check_issue_title.py"
         valid = subprocess.run(
             [sys.executable, str(script), "--title", "feat(api): add request validation"],
             capture_output=True, text=True, check=False,

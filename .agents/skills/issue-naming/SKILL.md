@@ -67,7 +67,7 @@ Invalid:
 - `feat(api): ` — empty summary.
 
 ## Validation
-Run `python3 scripts/check_issue_title.py --title 'feat(api): add request validation'`. The validator is part of the Bootstrap package. Bootstrap CI tests accepted and rejected examples. Consumers should invoke the validator from issue-authoring automation when event-level enforcement is desired.
+Run `python3 .agents/skills/issue-naming/scripts/check_issue_title.py --title 'feat(api): add request validation'`. The validator is part of the Bootstrap package. Bootstrap CI tests accepted and rejected examples. Consumers should invoke the validator from issue-authoring automation when event-level enforcement is desired.
 
 ## Repository-specific machine titles
 Do not force machine-generated transport titles into the human-authored grammar. A repository integration may define narrowly scoped reserved formats only when the exact producer/consumer are documented, the exception is validated separately, human-authored validation remains strict, and payload/schema/identity/authorization checks remain independent. Do not invent prefixes or infer exceptions. Gateway Inbox transport formats are owned by Gateway, not this generic Skill; consult its local policy and validator.

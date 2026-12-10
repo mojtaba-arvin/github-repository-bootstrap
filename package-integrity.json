@@ -66,6 +66,9 @@
           "path": ".agents/skills/issue-creation-decision/SKILL.md"
         },
         {
+          "path": ".agents/skills/issue-naming/scripts/check_issue_title.py"
+        },
+        {
           "path": ".agents/skills/issue-naming/SKILL.md"
         },
         {

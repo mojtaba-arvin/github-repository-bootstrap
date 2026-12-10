@@ -477,13 +477,13 @@
       },
       ".agents/skills/issue-naming/SKILL.md": {
         "owner": "bootstrap-managed",
-        "sha256": "b67c0d0d60f02dc8001c3cd8c8b289b87a2b0c6d8a7112e28971bbc0be85af8c",
+        "sha256": "e6e590c876a3b52352d7c1e6fef2c9fb917ac806e6a9376e0c7d2607b2ac766f",
         "source_path": ".agents/skills/issue-naming/SKILL.md"
       },
-      "scripts/check_issue_title.py": {
+      ".agents/skills/issue-naming/scripts/check_issue_title.py": {
         "owner": "bootstrap-managed",
-        "sha256": "20f19ec9d27e1e3af7c17514303662f8d47556074f1ba4a4e0754896e6dfafb1",
-        "source_path": "scripts/check_issue_title.py"
+        "source_path": ".agents/skills/issue-naming/scripts/check_issue_title.py",
+        "sha256": "20f19ec9d27e1e3af7c17514303662f8d47556074f1ba4a4e0754896e6dfafb1"
       }
     }
   },
