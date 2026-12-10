@@ -82,14 +82,16 @@ Adoption is a one-time ownership-establishment operation. After a successful ado
 |---|---|
 | `bootstrap-manifest.json` absent | This Bootstrap Adoption Skill: read-only Preview, then one reviewed adoption PR. |
 | Supported schema v1 | The registered v1-to-v2 migration, then validate and use the normal updater. |
-| Valid schema v2 | Bootstrap's consumer-installed `.github/workflows/template-update.yml`; do not re-adopt or hand-copy managed files. |
+| Valid schema v2 | Gateway GH-021 Template Update Preview/Apply using the immutable Bootstrap source SHA pinned by Gateway; do not re-adopt or hand-copy managed files. |
 | Invalid/unknown schema or ambiguous ownership | Fail closed and resolve the exact migration/conflict first. |
 
 For a schema-v2 adopter, the agent must:
-1. Read the live manifest and confirm that the target is a valid adopter; resolve the current Bootstrap default-branch HEAD to a full immutable 40-character SHA.
-2. Dispatch the destination's existing `.github/workflows/template-update.yml` through the configured Gateway using `workflow.dispatch` (GH-001), with `ref` set to the destination default branch, `inputs.source_sha` set to that exact Bootstrap SHA, and `request_id_input` set to `gateway_request_id`.
-3. Inspect the correlated workflow run through `workflow.run.get` (GH-002). Dispatch acceptance is not execution success. Verify the run used the requested source SHA, inspect the generated issue-linked PR, review conflicts, and require the destination's exact-head checks and normal merge procedure.
-4. Never write directly to the target default branch, silently resolve a managed-file conflict, or treat a successful updater run as a merged update.
+1. Read the live manifest and confirm that the target is a valid adopter. Use only the immutable Bootstrap source SHA currently approved and pinned by Gateway GH-021; do not substitute a moving branch or caller-selected commit.
+2. Create a Gateway Issue Inbox request with top-level `operation: "bootstrap.adoption"` and params `contract_version: 1`, `operation: "template_update_preview"`, and the exact pinned `source_commit`.
+3. Continue only after a READY, read-only Preview returns the exact destination base SHA, plan digest, idempotency key, changed paths, ownership inventory, and conflicts. Review the entire plan; require `no_writes=true` and `writes_performed=false`.
+4. Create a separate Gateway request with a new request ID and params `operation: "template_update_apply"`, the same source SHA, and the exact Preview `destination_base_sha`, `plan_digest`, and `idempotency_key`. Gateway rebuilds the Child result and Preview before Apply and rejects stale or altered inputs.
+5. Inspect the returned issue-linked PR, exact head SHA, verified paths/modes/content digests, and required CI. Merge only through normal target protections and read back the merged Manifest.
+6. Never write directly to the target default branch, silently resolve a managed-file conflict, dispatch the deprecated target-local workflow, or treat a successful Apply response as a merged update.
 
 Gateway files declared `externally-managed` are outside Bootstrap's updater ownership. When the user requests a Gateway update, invoke the canonical Gateway Skill in `UPGRADE` or `AUDIT` mode. It resolves the configured Gateway repository from the target locator, qualifies a newly reviewed immutable Gateway commit and strictly newer Skill version, reconciles the complete Gateway-owned bundle against its installed source, and updates the Gateway locator/lock plus changed Gateway files in one normal target PR. Keep `.github/agent-gateway.json` `gateway_ref` and `.github/agent-gateway-skill.json` `source.ref` identical. Do not overwrite consumer modifications or install a target-local updater/credential.
 

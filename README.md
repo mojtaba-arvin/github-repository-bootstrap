@@ -34,7 +34,7 @@ After reviewing a ready plan, create a PR that changes only the destination mani
 make template-migrate TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA APPLY=true
 ```
 
-The migration supports only the registered v1-to-v2 transition. It validates the legacy schema, current component compatibility, repository identity, and any existing trusted-actor allowlist against the target agent policy. It clears old verification evidence because a schema migration is not fresh proof about the destination. Unknown/future schemas and inconsistent policy state fail closed. After the migration PR is merged, use the existing template-update workflow for future shared updates.
+The migration supports only the registered v1-to-v2 transition. It validates the legacy schema, current component compatibility, repository identity, and any existing trusted-actor allowlist against the target agent policy. It clears old verification evidence because a schema migration is not fresh proof about the destination. Unknown/future schemas and inconsistent policy state fail closed. After the migration PR is merged, use the Gateway-owned Template Update Preview/Apply API for future shared updates; no target-local update runner is required.
 
 ## Create a new repository
 
@@ -121,7 +121,7 @@ To create a reviewed adoption PR after inspecting a ready plan, add `APPLY=true`
 make template-adopt TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA APPLY=true
 ```
 
-Preview requires read access. Applying requires destination Contents:write, Issues:write, and Pull requests:write. The command uses the authenticated GitHub CLI identity and a Bootstrap checkout at the exact requested source SHA; the destination does not need to be cloned. It never writes to the default branch or changes settings/secrets. The standard-agent profile installs Bootstrap Skills, engineering policies, the Task-v1 read-only workflow, the shared template-update workflow, and the Gateway-owned installation bundle. Bootstrap automatically loads the canonical Gateway Skill from the immutable Gateway repository/ref pinned in its own config and lock; users do not install Gateway or provide a second repository argument. The Gateway Skill itself is not copied into the destination. Gateway-owned files remain externally managed and cannot be overwritten by Bootstrap updates. Template-initialization-only workflows and owner administration scripts are explicitly excluded. Task-v1 remains inactive until a destination owner separately opts into a trusted actor through a reviewed change. Existing schema-v2 adopters are routed to the existing update workflow; supported legacy manifests are routed to migration; unknown or conflicting states fail closed. See the [adoption architecture](docs/architecture/bootstrap-adoption-architecture.md).
+Preview requires read access. Applying requires destination Contents:write, Issues:write, and Pull requests:write. The command uses the authenticated GitHub CLI identity and a Bootstrap checkout at the exact requested source SHA; the destination does not need to be cloned. It never writes to the default branch or changes settings/secrets. The standard-agent profile installs Bootstrap Skills, engineering policies, the Task-v1 read-only workflow, and the Gateway-owned installation bundle. The target-local template-update workflow is now a read-only deprecation shim; all agent-driven shared updates execute through Gateway. Bootstrap automatically loads the canonical Gateway Skill from the immutable Gateway repository/ref pinned in its own config and lock; users do not install Gateway or provide a second repository argument. The Gateway Skill itself is not copied into the destination. Gateway-owned files remain externally managed and cannot be overwritten by Bootstrap updates. Template-initialization-only workflows and owner administration scripts are explicitly excluded. Task-v1 remains inactive until a destination owner separately opts into a trusted actor through a reviewed change. Existing schema-v2 adopters are routed to the existing update workflow; supported legacy manifests are routed to migration; unknown or conflicting states fail closed. See the [adoption architecture](docs/architecture/bootstrap-adoption-architecture.md).
 
 ## Manifest lifecycle and shared baseline updates
 
@@ -133,40 +133,56 @@ Validate the current manifest with `python3 scripts/github-repository-bootstrap/
 
 ### Propose a shared baseline update
 
-**Preferred Agent path — dispatch through the configured Gateway.** Adopting repositories receive the Bootstrap-managed `.github/workflows/template-update.yml` workflow. An agent creates exactly one Issue in the configured Gateway Inbox:
+**Preferred Agent path — Gateway-owned Preview/Apply.** Shared Bootstrap updates are executed by the configured central Gateway. The consumer does not dispatch a local workflow, does not mint a token, and does not use its `GITHUB_TOKEN` to create Issues, branches, commits, or PRs. The old `.github/workflows/template-update.yml` remains only as a read-only deprecation shim that fails with a migration message.
 
-- Title: `[Gateway Request] workflow.dispatch — OWNER/REPOSITORY`
-- Body: first line exactly `gateway-request:v1`; the next content is the complete JSON envelope (not a fenced code block):
+1. Verify the exact target is public before creating a request in a public Gateway Inbox; private targets require the operator's private Gateway.
+2. Submit one Gateway Issue Inbox request using the immutable Bootstrap source SHA currently approved by GH-021:
 
 ```text
 gateway-request:v1
 {
   "schema_version": 1,
-  "request_id": "agent-20261209-template-update-0001",
-  "operation": "workflow.dispatch",
+  "request_id": "agent-20261210-template-preview-0001",
+  "operation": "bootstrap.adoption",
   "target": {
     "repository": "OWNER/REPOSITORY"
   },
   "params": {
-    "workflow": "template-update.yml",
-    "ref": "DEFAULT_BRANCH",
-    "inputs": {
-      "source_sha": "FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA"
-    },
-    "request_id_input": "gateway_request_id"
+    "contract_version": 1,
+    "operation": "template_update_preview",
+    "source_commit": "GATEWAY_APPROVED_FULL_BOOTSTRAP_SHA"
   }
 }
 ```
 
-The top-level `request_id` must be unique for each Gateway request. Gateway injects that value into the workflow input named by `request_id_input`; it is not caller-supplied inside `inputs`. The workflow exposes `inputs.gateway_request_id` in its run name for exact correlation.
+3. Continue only when the Gateway result reports a READY, read-only Preview. Record its exact `destination_base_sha`, `plan_digest`, and `idempotency_key`; review the changed path set and ownership/conflict inventory. Preview must report `no_writes=true` and `writes_performed=false`.
+4. Submit a separate Apply request with a new request ID and the exact values returned by Preview:
 
-The agent then inspects the returned run with `workflow.run.get` (GH-002) and verifies its terminal conclusion and the resulting destination PR. Dispatch acceptance alone is not success. The configured Gateway App needs Actions:write and Contents:read on the destination; the destination workflow uses its own narrowly scoped `GITHUB_TOKEN` with Contents:write, Issues:write, and Pull requests:write. No Gateway token, PAT, or other credential is stored in the consumer.
+```text
+gateway-request:v1
+{
+  "schema_version": 1,
+  "request_id": "agent-20261210-template-apply-0001",
+  "operation": "bootstrap.adoption",
+  "target": {
+    "repository": "OWNER/REPOSITORY"
+  },
+  "params": {
+    "contract_version": 1,
+    "operation": "template_update_apply",
+    "source_commit": "GATEWAY_APPROVED_FULL_BOOTSTRAP_SHA",
+    "destination_base_sha": "EXACT_40_CHARACTER_SHA_FROM_PREVIEW",
+    "plan_digest": "EXACT_SHA256_FROM_PREVIEW",
+    "idempotency_key": "EXACT_TEMPLATE_UPDATE_V1_KEY_FROM_PREVIEW"
+  }
+}
+```
 
-**Existing-consumer upgrade.** Repositories created from the current template receive this workflow automatically. A repository created before this workflow was added does not have it on its default branch, and GitHub cannot dispatch a workflow that is not present there. Install it once by running the local `make template-update` path from a Bootstrap checkout and merging the resulting PR. The destination repository does not need to be cloned; only the Bootstrap source checkout is needed for this one-time upgrade. After that PR is merged, all later agent-driven updates use Gateway dispatch without a local checkout.
+The Apply contract recomputes Preview and rejects a stale base, changed source, digest mismatch, or idempotency-key mismatch before writing. The protected Gateway workflow mints the exact target-scoped GitHub App Installation Token plus a separate read-only Gateway Child token from the same installation. Preview uses Contents:read; Apply uses only Contents:write, Issues:write, and Pull requests:write. The Gateway supplies a trusted actor commit identity; Bootstrap receives only the injected API client and identity data, never a private key, JWT, or token.
 
-The workflow accepts only a full lowercase 40-character source SHA, runs from the destination default branch, fetches and verifies that exact Bootstrap commit against the Bootstrap default branch, and executes the canonical updater from that checked-out source. It uses the target-scoped token only for destination operations; it does not depend on that token having access to the separate Bootstrap repository. The destination must allow GitHub Actions to create pull requests.
+A successful Apply creates or reuses one tracking Issue, branch, and PR. It never writes the default branch or auto-merges. Verify the returned PR head SHA, exact changed paths, Git blob modes and content digests, then run required PR CI and merge only through normal repository protection. A Gateway dispatch or Apply response by itself is not completion.
 
-**Local maintainer and legacy-install path.** The Make target remains supported when the maintainer has a local checkout of this Bootstrap repository and an authenticated GitHub CLI identity with source read access plus **Contents: write, Issues: write, and Pull requests: write** on the destination. A local clone of the destination is not required:
+**Local maintainer fallback.** The Make target remains available only for an explicitly authorized maintainer/developer with a local Bootstrap checkout and an authenticated GitHub CLI identity with source read access plus **Contents: write, Issues: write, and Pull requests: write** on the destination. It is not the normal agent route, and the destination repository does not need to be cloned:
 
 ```bash
 make template-update \
@@ -182,7 +198,7 @@ python3 scripts/github-repository-bootstrap/template_update.py \
   --source-sha FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA
 ```
 
-Both routes require the source SHA to resolve exactly and be an ancestor of the Bootstrap default branch. The destination must have a valid schema-v2 manifest and a component combination supported by the pinned compatibility matrix.
+Both local routes require the source SHA to resolve exactly and be an ancestor of the Bootstrap default branch. The destination must have a valid schema-v2 manifest and a component combination supported by the pinned compatibility matrix.
 
 Update behavior is deliberately conservative:
 
@@ -192,10 +208,10 @@ Update behavior is deliberately conservative:
 - A file whose current digest matches neither its recorded destination baseline nor the source digest blocks the entire update. No local edit is discarded.
 - Removed source-managed paths are reported as conflicts; the updater does not delete files.
 - The destination manifest's managed-file digests are advanced in the same proposed change.
-- The updater rechecks the destination default-branch SHA, creates one issue-linked branch and PR, then reads back the exact PR head and verifies every proposed file digest.
+- The updater rechecks the destination default-branch SHA, creates one issue-linked branch and PR, then reads back the exact PR head and verifies every proposed file digest and mode.
 - Re-running reuses an existing PR only after verifying its source SHA, parent base SHA, branch ref, and file contents. An interrupted branch with the exact planned content can be resumed; a different branch is never overwritten.
 
-A `BLOCKED` result creates no update branch or PR. A stale destination SHA requires a fresh run. The PR is never auto-merged; the destination's own required checks and maintainers control acceptance. The updater does not change repository settings, secrets, collaborators, rulesets, or branch protection.
+A `BLOCKED` result creates no update branch or PR. A stale destination SHA requires a fresh Preview. The PR is never auto-merged; the destination's own required checks and maintainers control acceptance. The updater does not change repository settings, secrets, collaborators, rulesets, or branch protection.
 
 ## Development and validation
 

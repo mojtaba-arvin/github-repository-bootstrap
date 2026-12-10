@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate human-authored GitHub Issue titles against the Bootstrap contract."""
+
 from __future__ import annotations
 
 import argparse
