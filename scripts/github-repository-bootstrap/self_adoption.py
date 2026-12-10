@@ -5,6 +5,7 @@ full commit SHA resolved from the published release and bound to the candidate.
 """
 from __future__ import annotations
 
+import copy
 import re
 from typing import Any, Callable
 
@@ -78,3 +79,45 @@ def resolve_prior_release_source(repository: str, candidate_sha: str, *, is_ance
     releases = client.rest("GET", f"repos/{repository}/releases?per_page=100")
     tags = client.rest("GET", f"repos/{repository}/tags?per_page=100")
     return select_prior_release_source(releases, tags, candidate_sha, is_ancestor=is_ancestor)
+
+
+def validate_self_adoption_base(source_sha: str, destination_base_sha: str, candidate_sha: str) -> None:
+    """Refuse a self-adoption plan that could downgrade a destination."""
+    for name, value in (("source", source_sha), ("destination base", destination_base_sha), ("candidate", candidate_sha)):
+        if not isinstance(value, str) or not SHA_RE.fullmatch(value):
+            raise ValueError(f"{name} revision must be a full lowercase immutable commit SHA")
+    if source_sha == candidate_sha:
+        raise ValueError("SELF_ADOPTION_SOURCE_IS_CANDIDATE: the candidate cannot be its own source")
+    if source_sha != destination_base_sha:
+        raise ValueError("SELF_ADOPTION_SOURCE_NOT_DESTINATION_BASE: self-adoption cannot downgrade a destination ahead of the released source")
+
+
+def prepare_self_adoption_manifest(
+    manifest: dict[str, Any],
+    *,
+    source_repository: str,
+    release: dict[str, str],
+    destination_base_sha: str,
+    candidate_sha: str,
+) -> dict[str, Any]:
+    """Record self-adoption provenance without changing any managed path."""
+    validate_self_adoption_base(release.get("source_commit", ""), destination_base_sha, candidate_sha)
+    if not isinstance(source_repository, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", source_repository):
+        raise ValueError("source repository must use owner/name form")
+    updated = copy.deepcopy(manifest)
+    updated["template_provenance"] = {
+        "used": True,
+        "status": "SELF_ADOPTED",
+        "source_repository": source_repository,
+        "source_commit": release["source_commit"],
+        "source_release_tag": release["tag_name"],
+        "source_release_published_at": release["published_at"],
+        "destination_base_sha": destination_base_sha,
+        "candidate_commit": candidate_sha,
+    }
+    updated["template_distribution"] = {
+        "source": "versioned-self-adoption",
+        "repository_template_setting": "ENABLED",
+        "copy_model": "same-repository self-adoption through a reviewed manifest-only PR; managed file contents and modes are preserved",
+    }
+    return updated
