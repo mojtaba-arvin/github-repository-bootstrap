@@ -47,7 +47,8 @@ class RepositoryTemplateSurfaceTests(unittest.TestCase):
         self.assertIn("The task allowlist is exactly", agents)
         self.assertIn("positively verified public targets", agents)
         self.assertIn("Privileged repository administration", capabilities)
-        self.assertIn("Do not route privileged mutations through task-v1", capabilities)
+        self.assertIn("It is not a generic shell, arbitrary REST/GraphQL proxy, or target-local privileged workflow", capabilities)
+        self.assertIn("Task-v1 is not the privileged Gateway", capabilities)
 
 
 if __name__ == "__main__":

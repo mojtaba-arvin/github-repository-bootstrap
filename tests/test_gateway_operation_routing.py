@@ -65,7 +65,8 @@ class GatewayOperationRoutingContractTests(unittest.TestCase):
 
     def test_entry_points_link_to_the_operating_contract(self):
         self.assertIn("docs/gateway-operation-routing.md", self.agents)
-        self.assertIn("docs/gateway-operation-routing.md", self.capabilities)
+        self.assertIn("Required operation routing", self.capabilities)
+        self.assertIn("gateway.instance.qualify", self.capabilities)
         self.assertIn("docs/gateway-operation-routing.md", self.readme)
 
 

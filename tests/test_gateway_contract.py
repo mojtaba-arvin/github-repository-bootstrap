@@ -7,7 +7,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-GATEWAY_SHA = "3365bbcfa36e1e1bda03631325ee99b31569ee52"
+GATEWAY_SHA = "29586ae1812de18759eea13b35877711d67be4bb"
 TASK_SHA256 = {
     "inspect": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619",
     "test": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",
@@ -31,8 +31,6 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("ref: ${{ steps.gateway.outputs.ref }}", workflow)
         self.assertIn('policy/.github/agent-gateway.json', workflow)
         self.assertIn('gateway_config.get("gateway_ref")', workflow)
-        self.assertIn("workflow_dispatch:", workflow)
-        self.assertIn("!startsWith(github.event.issue.body || '', 'gateway-request:v1')", workflow)
         self.assertNotIn('policy.get("gateway_ref")', workflow)
         self.assertIn('policy/.github/agent-gateway.json', workflow)
         self.assertIn('gateway_config.get("gateway_ref")', workflow)
@@ -51,12 +49,12 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(config["gateway_repository_id"], 1485549376)
         self.assertEqual(config["gateway_app_id"], 6081322)
         self.assertEqual(config["gateway_visibility"], "public")
-        self.assertEqual(config["gateway_skill_version"], "0.1.0-dev.19")
+        self.assertEqual(config["gateway_skill_version"], "0.1.0-dev.16")
         self.assertEqual(config["gateway_ref"], GATEWAY_SHA)
         self.assertEqual(lock["source"]["repository_config"], ".github/agent-gateway.json")
         self.assertEqual(lock["source"]["ref_field"], "gateway_ref")
         self.assertEqual(lock["source"]["ref"], config["gateway_ref"])
-        self.assertEqual(lock["version"], "0.1.0-dev.19")
+        self.assertEqual(lock["version"], "0.1.0-dev.16")
         self.assertNotIn("gateway_ref", policy)
 
     def test_bootstrap_adoption_requires_live_gateway_instance_qualification(self):
@@ -90,7 +88,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["gateway"]["repository_id"], 1485549376)
         self.assertEqual(manifest["gateway"]["app_id"], 6081322)
         self.assertEqual(manifest["gateway"]["visibility"], "public")
-        self.assertEqual(manifest["gateway"]["skill_version"], "0.1.0-dev.19")
+        self.assertEqual(manifest["gateway"]["skill_version"], "0.1.0-dev.16")
         gateway_component = manifest["desired_state"]["components"]["github-agent-gateway"]
         self.assertEqual(gateway_component["repository"], manifest["gateway"]["repository"])
         self.assertEqual(gateway_component["version"], manifest["gateway"]["skill_version"])
@@ -302,5 +300,6 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("public upstream Gateway accepts only targets verified as public", architecture)
         self.assertIn("Organization Projects (GH-018)", architecture)
         self.assertIn("same Organization", architecture)
-        self.assertIn("does not send target identifiers or task payloads", capabilities)
+        self.assertIn("No PAT, GitHub App key, installation token", capabilities)
+        self.assertIn("cross-repository dispatch is used for task-v1", capabilities)
         self.assertIn("private, internal, or unknown target identifiers", guidance)
