@@ -418,18 +418,29 @@ def plan_update(
     }
 
 
-def gateway_child_update_required(source_manifest: dict, destination_manifest: dict) -> bool:
-    """Require Gateway child planning only when the pinned Gateway component changes."""
-    source_state = source_manifest.get("desired_state")
-    destination_state = destination_manifest.get("desired_state")
-    source_components = source_state.get("components") if isinstance(source_state, dict) else None
-    destination_components = destination_state.get("components") if isinstance(destination_state, dict) else None
-    source_gateway = source_components.get("github-agent-gateway") if isinstance(source_components, dict) else None
-    if not isinstance(source_gateway, dict):
-        return False
-    destination_gateway = destination_components.get("github-agent-gateway") if isinstance(destination_components, dict) else None
-    return source_gateway != destination_gateway
+def gateway_component_pinned(manifest: dict) -> bool:
+    state = manifest.get("desired_state")
+    components = state.get("components") if isinstance(state, dict) else None
+    gateway = components.get("github-agent-gateway") if isinstance(components, dict) else None
+    return isinstance(gateway, dict)
 
+
+def gateway_child_update_required(source_manifest: dict, destination_manifest: dict) -> bool:
+    """Require a child result when the source Gateway component pin changes."""
+    if not gateway_component_pinned(source_manifest):
+        return False
+    source_components = source_manifest["desired_state"]["components"]
+    destination_state = destination_manifest.get("desired_state")
+    destination_components = destination_state.get("components") if isinstance(destination_state, dict) else None
+    destination_gateway = destination_components.get("github-agent-gateway") if isinstance(destination_components, dict) else None
+    return source_components["github-agent-gateway"] != destination_gateway
+
+
+def gateway_child_plan_enabled(source_manifest: dict, destination_manifest: dict, gateway_child_result: dict | None) -> bool:
+    """Use a supplied verified child result, or require one when the Gateway pin changes."""
+    return gateway_component_pinned(source_manifest) and (
+        gateway_child_result is not None or gateway_child_update_required(source_manifest, destination_manifest)
+    )
 
 def merge_source_components(destination_manifest: dict, source_manifest: dict) -> dict:
     """Advance component pins to the validated source baseline without dropping destination-only declarations."""
@@ -823,7 +834,8 @@ def create_update_pr(
         check_component_compatibility=False,
     )
 
-    gateway_child_required = gateway_child_update_required(source_manifest, target_manifest)
+    gateway_component_is_pinned = gateway_component_pinned(source_manifest)
+    gateway_child_required = gateway_child_plan_enabled(source_manifest, target_manifest, gateway_child_result)
     gateway_source = None
     gateway_capability_bases: dict[str, bytes] = {}
     gateway_paths: set[str] = set()
@@ -851,7 +863,7 @@ def create_update_pr(
                 "no_writes": True,
                 "writes_performed": False,
             }
-    elif gateway_child_result is not None:
+    elif gateway_child_result is not None and not gateway_component_is_pinned:
         raise ValueError("GATEWAY_CHILD_NOT_CONFIGURED: child result supplied without a pinned Gateway component")
 
     source_files: dict[str, bytes] = {}
