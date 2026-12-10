@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+GATEWAY_CHILD_CONTEXT_PATHS = (".github/agent-policy.json",)
 GATEWAY_CHILD_PATHS = (
     ".github/agent-gateway.json",
     ".github/agent-gateway-skill.json",
@@ -799,7 +800,7 @@ def inspect_adoption(
         gateway_child_error = str(exc)
     gateway_destination_files: dict[str, bytes] = {}
     gateway_destination_modes: dict[str, str] = {}
-    for child_path in sorted(gateway_paths | {".github/agent-policy.json"}):
+    for child_path in sorted(gateway_paths | set(GATEWAY_CHILD_CONTEXT_PATHS)):
         child_entry = target_tree.get(child_path)
         if child_entry is None:
             continue
