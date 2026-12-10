@@ -50,14 +50,14 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
         self.assertIn('"destination_base_sha"', section)
         self.assertIn('"plan_digest"', section)
         self.assertIn('"idempotency_key"', section)
-        self.assertIn("no destination-local workflow", section.lower())
+        self.assertIn("does not dispatch a local workflow", section.lower())
         self.assertNotIn('"operation": "workflow.dispatch"', section)
         self.assertNotIn('"workflow": "template-update.yml"', section)
 
         routing = (ROOT / ".agents/skills/github-operation-routing/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("template_update_preview", routing)
         self.assertIn("template_update_apply", routing)
-        self.assertIn("no destination-local privileged workflow", routing)
+        self.assertIn("target-local privileged workflow", routing)
         self.assertNotIn("params.workflow: \"template-update.yml\"", routing)
 
     def test_policy_still_parses_the_deprecation_shim(self):
