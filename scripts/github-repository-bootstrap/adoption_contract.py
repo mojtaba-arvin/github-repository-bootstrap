@@ -3,7 +3,14 @@
 from __future__ import annotations
 
 from hash_validation import verified_sha256
-from adoption_reconciliation import GATEWAY_CAPABILITY_BASES, reconcile_file
+from adoption_reconciliation import (
+    GATEWAY_CAPABILITY_BASES,
+    GATEWAY_CAPABILITIES_BASE_COMMIT,
+    GATEWAY_ROUTING_START,
+    GATEWAY_ROUTING_END,
+    KNOWN_LEGACY_GATEWAY_REFS,
+    reconcile_file,
+)
 import base64
 import copy
 import json
@@ -315,6 +322,33 @@ def select_gateway_capability_base(
                 and verified_sha256(legacy_base) == legacy_metadata["sha256"]
             ):
                 return legacy_base, legacy_ref
+
+            # For a recognized lockless legacy install, a custom capability
+            # document with no managed routing boundary can be migrated safely
+            # by appending the manifest-pinned v2 section. Never infer a base
+            # when a locator, partial marker, or customized routing heading exists.
+            if (
+                legacy_ref in KNOWN_LEGACY_GATEWAY_REFS
+                and destination_files.get(".github/agent-gateway.json") is None
+            ):
+                try:
+                    legacy_text = existing_capability.decode("utf-8")
+                except UnicodeDecodeError as exc:
+                    raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: custom capability document is not UTF-8") from exc
+                has_routing_boundary = (
+                    "## Required operation routing" in legacy_text
+                    or GATEWAY_ROUTING_START in legacy_text
+                    or GATEWAY_ROUTING_END in legacy_text
+                )
+                migration_metadata = GATEWAY_CAPABILITY_BASES.get(GATEWAY_CAPABILITIES_BASE_COMMIT)
+                migration_base = capability_bases.get(GATEWAY_CAPABILITIES_BASE_COMMIT)
+                if (
+                    not has_routing_boundary
+                    and isinstance(migration_base, bytes)
+                    and migration_metadata is not None
+                    and verified_sha256(migration_base) == migration_metadata["sha256"]
+                ):
+                    return migration_base, GATEWAY_CAPABILITIES_BASE_COMMIT
             raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: lockless legacy capability content and policy pin do not match a registered immutable base")
         candidate = gateway_source.get("commit")
         if candidate in capability_bases:
