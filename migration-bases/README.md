@@ -10,6 +10,6 @@ These files are migration inputs, not consumer installation artifacts. They are 
 
 | `gateway-capabilities-v2` | `mojtaba-arvin/github-agent-gateway` | `bf0f9a8904b66ce827e7790f3b22be2c32b8b141` | `templates/agent-capabilities.md` | `fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e` |
 
-`gateway-capabilities-v1` is retained as a historical snapshot. The current Bootstrap Gateway pin is `bf0f9a8904b66ce827e7790f3b22be2c32b8b141` (`0.1.0-dev.9`) and uses `gateway-capabilities-v2`.
+`gateway-capabilities-v1` is retained as a historical snapshot. The current Bootstrap Gateway pin is `615e6e0984dedf5e53482ea3496f52fda0089c64` (`0.1.0-dev.10`) and uses `gateway-capabilities-v2`. The v2 template blob is byte-identical at the original `bf0f9a8904b66ce827e7790f3b22be2c32b8b141` and current `615e6e0984dedf5e53482ea3496f52fda0089c64` Gateway commits, so the same immutable base remains valid for both pins.
 
 Do not edit these snapshots. A changed historical source requires a new migration ID and a new immutable base file.

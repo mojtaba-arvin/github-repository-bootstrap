@@ -45,7 +45,7 @@ The request target must be the exact destination repository. Its params must con
     "gateway_app_id": 123456,
     "gateway_ref": "FULL_40_CHARACTER_COMMIT_SHA",
     "gateway_visibility": "public",
-    "gateway_skill_version": "0.1.0-dev.9"
+    "gateway_skill_version": "0.1.0-dev.10"
   },
   "required_permissions": {
     "contents": "read"
