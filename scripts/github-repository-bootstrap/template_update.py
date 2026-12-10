@@ -10,6 +10,7 @@ import json
 import re
 import subprocess
 import sys
+from github_api_client import CliGitHubApiClient, current_github_api_client, use_github_api_client
 from pathlib import Path, PurePosixPath
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -23,64 +24,23 @@ class GitHubAPIError(ValueError):
 
 
 def api(method: str, endpoint: str, payload: dict | None = None):
-    """REST fallback restricted to Git Database writes needed to preserve file modes."""
+    """Execute one reviewed Git Database write through the injected client."""
     if method != "POST" or not any(part in endpoint for part in ("/git/blobs", "/git/trees", "/git/commits", "/git/refs")):
         raise ValueError("REST fallback is restricted to Git Database writes needed to preserve file modes")
-    command = ["gh", "api", endpoint]
-    body = None
-    if method != "GET":
-        command.extend(["--method", method, "--input", "-"])
-        body = json.dumps(payload or {}, separators=(",", ":"))
-    result = subprocess.run(command, input=body, capture_output=True, text=True, check=False)
-    if result.returncode:
-        diagnostic = f"{result.stdout} {result.stderr}"
-        if re.search(r"\b(401|403|404|409|422|429)\b", diagnostic):
-            raise GitHubAPIError(f"GitHub API {method} {endpoint} was rejected; no success is assumed")
-        raise GitHubAPIError(f"GitHub API {method} {endpoint} failed; no success is assumed")
     try:
-        return json.loads(result.stdout) if result.stdout.strip() else {}
-    except json.JSONDecodeError as exc:
-        raise GitHubAPIError("GitHub API returned invalid JSON") from exc
-
-
-
-def safe_cli_diagnostic(stdout: str, stderr: str) -> str:
-    """Return bounded CLI diagnostics without echoing credentials or request data."""
-    try:
-        payload = json.loads(stdout) if stdout.strip() else {}
-    except json.JSONDecodeError:
-        payload = {}
-    errors = payload.get("errors") if isinstance(payload, dict) else None
-    if isinstance(errors, list) and errors:
-        detail = "; ".join(
-            str(item.get("message", "GraphQL error"))
-            for item in errors if isinstance(item, dict)
-        )
-    else:
-        detail = " ".join(part.strip() for part in (stderr, stdout) if part.strip())
-    detail = re.sub(r"(?i)(authorization\s*:\s*bearer\s+)\S+", r"\1[REDACTED]", detail)
-    detail = re.sub(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b", "[REDACTED]", detail)
-    detail = re.sub(r"(?i)\b(token|password|secret)(\s*[=:]\s*)[^\s,;]+", r"\1\2[REDACTED]", detail)
-    return detail[:1200] or "GitHub CLI returned no diagnostic"
+        return current_github_api_client().rest(method, endpoint, payload)
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc)) from exc
 
 
 def graphql(query: str, variables: dict) -> dict:
-    """Execute a bounded GitHub GraphQL operation through the authenticated CLI."""
-    payload = json.dumps({"query": query, "variables": variables}, separators=(",", ":"))
-    result = subprocess.run(["gh", "api", "graphql", "--input", "-"], input=payload, capture_output=True, text=True, check=False)
-    if result.returncode:
-        detail = safe_cli_diagnostic(result.stdout, result.stderr)
-        raise GitHubAPIError(f"GitHub GraphQL request failed (exit {result.returncode}): {detail}")
+    """Execute a bounded GraphQL operation through the caller-injected client."""
     try:
-        response = json.loads(result.stdout)
-    except json.JSONDecodeError as exc:
-        raise GitHubAPIError("GitHub GraphQL returned invalid JSON") from exc
-    if response.get("errors"):
-        detail = safe_cli_diagnostic(result.stdout, result.stderr)
-        raise GitHubAPIError(f"GitHub GraphQL rejected the operation: {detail}")
-    data = response.get("data")
+        data = current_github_api_client().graphql(query, variables)
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc)) from exc
     if not isinstance(data, dict):
-        raise GitHubAPIError("GitHub GraphQL response has no data object")
+        raise GitHubAPIError("GitHub GraphQL client returned no data object")
     return data
 
 
@@ -92,41 +52,24 @@ def create_pull_request_rest(
     head: str,
     base: str,
 ) -> dict:
-    """Create a PR through the dedicated REST endpoint and validate its identity."""
+    """Create a PR through the injected client and validate its exact identity."""
     if not valid_repository(repository):
         raise ValueError("repository must use owner/name form")
-    payload = json.dumps(
-        {"title": title, "body": body, "head": head, "base": base},
-        separators=(",", ":"),
-    )
-    result = subprocess.run(
-        ["gh", "api", f"repos/{repository}/pulls", "--method", "POST", "--input", "-"],
-        input=payload,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode:
-        detail = safe_cli_diagnostic(result.stdout, result.stderr)
-        raise GitHubAPIError(
-            f"GitHub REST pull-request creation failed (exit {result.returncode}): {detail}"
-        )
     try:
-        response = json.loads(result.stdout)
-    except json.JSONDecodeError as exc:
-        raise GitHubAPIError("GitHub REST pull-request creation returned invalid JSON") from exc
+        response = current_github_api_client().rest(
+            "POST",
+            f"repos/{repository}/pulls",
+            {"title": title, "body": body, "head": head, "base": base},
+        )
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc)) from exc
     if not isinstance(response, dict):
         raise GitHubAPIError("GitHub REST pull-request creation returned no object")
     number = response.get("number")
     html_url = response.get("html_url")
     head_ref = (response.get("head") or {}).get("ref")
     base_ref = (response.get("base") or {}).get("ref")
-    if (
-        type(number) is not int
-        or not isinstance(html_url, str)
-        or head_ref != head
-        or base_ref != base
-    ):
+    if type(number) is not int or not isinstance(html_url, str) or head_ref != head or base_ref != base:
         raise GitHubAPIError("GitHub REST pull-request response did not match the requested head/base")
     return response
 
@@ -971,31 +914,29 @@ def create_update_pr(
     }
 
 
-def main() -> int:
+def main(argv: list[str] | None = None, *, github_api_client=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target-repository", required=True, help="Destination repository in owner/name form")
     parser.add_argument("--source-repository", default=SOURCE_REPOSITORY)
     parser.add_argument("--source-sha", required=True, help="Full immutable Bootstrap source commit SHA")
-    parser.add_argument(
-        "--source-root",
-        type=Path,
-        default=ROOT,
-        help="Bootstrap Git checkout whose HEAD is the requested immutable source SHA",
-    )
-    args = parser.parse_args()
+    parser.add_argument("--source-root", type=Path, default=ROOT,
+                        help="Bootstrap Git checkout whose HEAD is the requested immutable source SHA")
+    parser.add_argument("--client", choices=["cli"], help="Explicit local maintainer transport; Gateway injects its App-backed client")
+    args = parser.parse_args(argv)
     try:
         if not valid_repository(args.target_repository) or not valid_repository(args.source_repository):
             raise ValueError("repositories must use owner/name form")
-        auth = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, check=False)
-        if auth.returncode:
-            raise ValueError("GitHub CLI is not authenticated")
-        result = create_update_pr(args.target_repository, args.source_repository, args.source_sha, args.source_root)
+        client = github_api_client or (CliGitHubApiClient() if args.client == "cli" else None)
+        if client is None:
+            raise ValueError("GitHub API client is required; Gateway must inject its App-backed client or local maintainers must pass --client cli")
+        with use_github_api_client(client):
+            result = create_update_pr(args.target_repository, args.source_repository, args.source_sha, args.source_root)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 3 if result.get("status") in ("BLOCKED", "STALE_DESTINATION") else 0
     except HashValidationError as exc:
         print(json.dumps({"status": "VALIDATION_ERROR", "error": str(exc), "validation_error": {"path": exc.path, "message": str(exc)}, "file_decisions": ([{"path": exc.path, "status": "VALIDATION_ERROR"}] if exc.path else []), "no_writes": True, "operations": [], "conflicts": []}, sort_keys=True))
         return 4
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
         print(f"TEMPLATE_UPDATE_ERROR: {exc}", file=sys.stderr)
         return 2
 
