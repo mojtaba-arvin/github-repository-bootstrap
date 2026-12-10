@@ -312,7 +312,7 @@ def _validate_actor_commit_identity(identity: dict[str, str] | None) -> dict[str
 def _destination_issue_title(agents_text: str) -> str:
     """Build the Issue title only when destination AGENTS declares Conventional Commit titles."""
     contract = re.search(
-        r"<type>\s*\(\s*<scope>\s*\)\s*:\s*<description>",
+        r"<type>\s*\(\s*<scope>\s*\)\s*:\s*<[^>]*description[^>]*>",
         agents_text,
         re.IGNORECASE,
     )
@@ -708,9 +708,21 @@ def create_adoption_pr(
             "no_writes": True,
         }
 
-    latest_ref = graphql_ref(repository, f"refs/heads/{target_default}")
-    latest_sha = ((latest_ref or {}).get("target") or {}).get("oid")
-    if not destination_head_is_current(target_base_sha, latest_sha):
+    try:
+        latest_ref = graphql_ref(repository, f"refs/heads/{target_default}")
+        latest_sha = ((latest_ref or {}).get("target") or {}).get("oid")
+        is_current = destination_head_is_current(target_base_sha, latest_sha)
+    except Exception as exc:
+        return {
+            "status": "BLOCKED_DESTINATION_PREFLIGHT",
+            "repository": repository,
+            "reason": type(exc).__name__,
+            "message": str(exc)[:500],
+            "destination_base_sha": target_base_sha,
+            "writes_performed": False,
+            "no_writes": True,
+        }
+    if not is_current:
         return {
             "status": "STALE_DESTINATION",
             "repository": repository,
