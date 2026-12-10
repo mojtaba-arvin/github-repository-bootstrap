@@ -86,6 +86,15 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertIn(b"target-local workflow note", result["content"])
         self.assertEqual(result["migration_id"], "legacy-agent-workflow-v1")
 
+    def test_04b_workflow_exactly_at_migration_base_is_replaced_by_source(self):
+        base = (ROOT / "migration-bases/legacy-agent-workflow-v1.yml").read_bytes()
+        source = (ROOT / ".github/workflows/agent-task.yml").read_bytes()
+        result = reconcile_file(path=".github/workflows/agent-task.yml", source=source, source_mode="100644",
+            destination=base, destination_mode="100644", base=base,
+            rule=self.rule("legacy-agent-workflow-v1", base))
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["content"], source)
+
     def test_05_customized_gateway_capabilities_receive_only_pinned_routing_section(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
         source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
