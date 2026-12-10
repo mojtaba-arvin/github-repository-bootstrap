@@ -173,8 +173,11 @@ def classify_branch_inventory(
 def combine_composite_plan(
     bootstrap_plan: dict[str, Any],
     gateway_plan: dict[str, Any],
+    *,
+    destination_base_sha: str,
 ) -> dict[str, Any]:
     """Combine normalized Bootstrap and Gateway child plans with strict path ownership."""
+    _require(destination_base_sha, isinstance(destination_base_sha, str) and SHA_RE.fullmatch(destination_base_sha), "destination base SHA must be a full lowercase 40-character SHA")
     required = set(PLAN_FIELDS) - {"reconciliation_evidence", "gateway_child_validation", "agents_integration", "ownership"}
     for label, candidate in (("Bootstrap", bootstrap_plan), ("Gateway", gateway_plan)):
         _require(candidate, isinstance(candidate, dict) and required.issubset(candidate), f"{label} child plan is missing canonical fields")
@@ -246,6 +249,7 @@ def combine_composite_plan(
     )
     return {
         "status": "BLOCKED" if blocked else "READY",
+        "destination_base_sha": destination_base_sha,
         "operations": operations if not blocked else [],
         "source_verification": source_checks,
         "destination_verification": destination_checks,

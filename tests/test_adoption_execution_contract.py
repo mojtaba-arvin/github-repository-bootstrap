@@ -170,8 +170,9 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "actual_sha256": None,
         }]
         gateway["summary"] = {"create": 1, "adopt_identical": 0, "preserved": 0, "conflicts": 0}
-        result = combine_composite_plan(bootstrap, gateway)
+        result = combine_composite_plan(bootstrap, gateway, destination_base_sha="d" * 40)
         self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["destination_base_sha"], "d" * 40)
         self.assertEqual(
             [item["path"] for item in result["operations"]],
             [".agents/skills/a/SKILL.md", ".agents/skills/b/SKILL.md", ".github/agent-gateway.json"],
@@ -195,7 +196,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         gateway["gateway_child_validation"] = {"status": "READY", "mode": "BOOTSTRAP_CHILD", "files": []}
         gateway["source_verification"] = []
         gateway["destination_verification"] = []
-        result = combine_composite_plan(bootstrap, gateway)
+        result = combine_composite_plan(bootstrap, gateway, destination_base_sha="d" * 40)
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["operations"], [])
         self.assertEqual(result["ownership"]["overlaps"], [".agents/skills/a/SKILL.md"])
