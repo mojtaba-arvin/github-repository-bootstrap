@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from typing import Any, Mapping, Protocol, TypedDict
+from typing import Any, Mapping, TypedDict
 
 from github_api_client import GitHubApiClient, use_github_api_client
 from template_update import SOURCE_REPOSITORY, create_update_pr
