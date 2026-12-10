@@ -270,7 +270,7 @@ def reconcile_agent_policy(source: bytes, destination: bytes) -> bytes | None:
     merged["trusted_actor_ids"] = sorted(set(source_ids) | set(destination_ids))
     if merged == destination_doc:
         return destination
-    return (json.dumps(merged, indent=2) + "\\n").encode("utf-8")
+    return (json.dumps(merged, indent=2) + "\n").encode("utf-8")
 
 
 def destination_head_is_current(expected_sha: str, actual_sha: str | None) -> bool:

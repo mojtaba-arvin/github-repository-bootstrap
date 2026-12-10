@@ -204,8 +204,8 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
     def test_target_trusted_actor_allowlist_is_preserved_and_update_is_idempotent(self):
         path = ".github/agent-policy.json"
-        source_policy = b'{\\n  "schema_version": 1,\\n  "trusted_actor_ids": [],\\n  "enabled_task_types": ["inspect", "test", "build"]\\n}\\n'
-        destination_policy = b'{\\n  "schema_version": 1,\\n  "trusted_actor_ids": [6056661],\\n  "enabled_task_types": ["inspect", "test", "build"]\\n}\\n'
+        source_policy = b'{\n  "schema_version": 1,\n  "trusted_actor_ids": [],\n  "enabled_task_types": ["inspect", "test", "build"]\n}\n'
+        destination_policy = b'{\n  "schema_version": 1,\n  "trusted_actor_ids": [6056661],\n  "enabled_task_types": ["inspect", "test", "build"]\n}\n'
         source = copy.deepcopy(self.source)
         source["desired_state"]["managed_paths"][path] = {
             "owner": "bootstrap-managed", "source_path": path, "sha256": digest(source_policy)
@@ -240,8 +240,8 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
     def test_unrelated_agent_policy_drift_remains_blocked(self):
         path = ".github/agent-policy.json"
-        source_policy = b'{\\n  "schema_version": 1,\\n  "trusted_actor_ids": [],\\n  "enabled_task_types": ["inspect", "test", "build"]\\n}\\n'
-        drifted_policy = b'{\\n  "schema_version": 1,\\n  "trusted_actor_ids": [6056661],\\n  "enabled_task_types": ["inspect", "shell"]\\n}\\n'
+        source_policy = b'{\n  "schema_version": 1,\n  "trusted_actor_ids": [],\n  "enabled_task_types": ["inspect", "test", "build"]\n}\n'
+        drifted_policy = b'{\n  "schema_version": 1,\n  "trusted_actor_ids": [6056661],\n  "enabled_task_types": ["inspect", "shell"]\n}\n'
         source = copy.deepcopy(self.source)
         source["desired_state"]["managed_paths"][path] = {
             "owner": "bootstrap-managed", "source_path": path, "sha256": digest(source_policy)
