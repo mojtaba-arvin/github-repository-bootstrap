@@ -26,6 +26,7 @@ from template_update import (  # noqa: E402
     destination_head_is_current,
     plan_update,
     gateway_child_update_required,
+    gateway_child_plan_enabled,
     merge_source_components,
     resolve_commit,
     validate_contract,
@@ -639,20 +640,26 @@ class TemplateUpdatePlanTests(unittest.TestCase):
                 resolve_commit("owner/repository", "a" * 40)
 
 
-    def test_gateway_child_plan_is_required_only_when_component_pin_changes(self):
+    def test_gateway_child_plan_accepts_verified_result_for_unchanged_pin(self):
         gateway = {"version": "0.1.0-dev.19", "commit": "4e860a14efc0376661e05930d1394481d61162fd"}
         source = {"desired_state": {"components": {"github-agent-gateway": gateway}}}
         destination = copy.deepcopy(source)
+
         self.assertFalse(gateway_child_update_required(source, destination))
+        self.assertFalse(gateway_child_plan_enabled(source, destination, None))
+        self.assertTrue(gateway_child_plan_enabled(source, destination, {"status": "VERIFIED"}))
 
-        destination["desired_state"]["components"]["github-agent-gateway"]["commit"] = "a" * 40
-        self.assertTrue(gateway_child_update_required(source, destination))
+        changed = copy.deepcopy(destination)
+        changed["desired_state"]["components"]["github-agent-gateway"]["commit"] = "a" * 40
+        self.assertTrue(gateway_child_update_required(source, changed))
+        self.assertTrue(gateway_child_plan_enabled(source, changed, None))
 
-        destination["desired_state"]["components"].pop("github-agent-gateway")
-        self.assertTrue(gateway_child_update_required(source, destination))
+        changed["desired_state"]["components"].pop("github-agent-gateway")
+        self.assertTrue(gateway_child_update_required(source, changed))
 
         source_without_gateway = {"desired_state": {"components": {}}}
         self.assertFalse(gateway_child_update_required(source_without_gateway, destination))
+        self.assertFalse(gateway_child_plan_enabled(source_without_gateway, destination, {"status": "VERIFIED"}))
 
 if __name__ == "__main__":
     unittest.main()
