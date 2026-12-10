@@ -26,10 +26,10 @@ NEWER = "b" * 40
 class PriorReleaseSelectionTests(unittest.TestCase):
     def setUp(self):
         self.releases = [
-            {"tag_name": "v0.2.0", "name": "0.2.0", "draft": False, "published_at": "2026-12-09T10:00:00Z", "html_url": "https://example.test/releases/2"},
-            {"tag_name": "v0.1.0", "name": "0.1.0", "draft": False, "published_at": "2026-12-01T10:00:00Z"},
-            {"tag_name": "v0.3.0-draft", "draft": True, "published_at": "2026-12-10T10:00:00Z"},
-            {"tag_name": "v0.4.0-unpublished", "draft": False, "published_at": None},
+            {"tag_name": "v0.2.0", "name": "0.2.0", "draft": False, "immutable": True, "published_at": "2026-12-09T10:00:00Z", "html_url": "https://example.test/releases/2"},
+            {"tag_name": "v0.1.0", "name": "0.1.0", "draft": False, "immutable": True, "published_at": "2026-12-01T10:00:00Z"},
+            {"tag_name": "v0.3.0-draft", "draft": True, "immutable": False, "published_at": "2026-12-10T10:00:00Z"},
+            {"tag_name": "v0.4.0-unpublished", "draft": False, "immutable": True, "published_at": None},
         ]
         self.tags = [
             {"name": "v0.2.0", "commit": {"sha": NEWER}},
@@ -62,7 +62,7 @@ class PriorReleaseSelectionTests(unittest.TestCase):
             def rest(self, method, endpoint, payload=None):
                 self_calls.append((method, endpoint))
                 if endpoint.endswith("/releases?per_page=100"):
-                    return [{"tag_name": "v0.2.0", "draft": False, "published_at": "2026-12-09T10:00:00Z"}]
+                    return [{"tag_name": "v0.2.0", "draft": False, "immutable": True, "published_at": "2026-12-09T10:00:00Z"}]
                 if endpoint.endswith("/tags?per_page=100"):
                     return [{"name": "v0.2.0", "commit": {"sha": NEWER}}]
                 raise AssertionError("unexpected endpoint")
@@ -161,7 +161,7 @@ class PriorReleaseSelectionTests(unittest.TestCase):
 
 
     def test_release_published_after_candidate_commit_is_not_prior(self):
-        releases = [{"tag_name": "too-late", "draft": False, "published_at": "2026-12-10T12:30:00Z"}]
+        releases = [{"tag_name": "too-late", "draft": False, "immutable": True, "published_at": "2026-12-10T12:30:00Z"}]
         tags = [{"name": "too-late", "commit": {"sha": OLDER}}]
         with self.assertRaisesRegex(ValueError, "NO_PRIOR_RELEASE_SOURCE"):
             select_prior_release_source(
@@ -171,7 +171,7 @@ class PriorReleaseSelectionTests(unittest.TestCase):
             )
 
     def test_never_selects_candidate_commit_as_its_own_source(self):
-        releases = [{"tag_name": "candidate", "draft": False, "published_at": "2026-12-10T10:00:00Z"}]
+        releases = [{"tag_name": "candidate", "draft": False, "immutable": True, "published_at": "2026-12-10T10:00:00Z"}]
         tags = [{"name": "candidate", "commit": {"sha": CANDIDATE}}]
         with self.assertRaisesRegex(ValueError, "NO_PRIOR_RELEASE_SOURCE"):
             select_prior_release_source(releases, tags, CANDIDATE, candidate_created_at=CANDIDATE_CREATED_AT, is_ancestor=lambda *_: True)
@@ -186,6 +186,35 @@ class PriorReleaseSelectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "NO_PRIOR_RELEASE_SOURCE"):
             select_prior_release_source([], [], CANDIDATE, candidate_created_at=CANDIDATE_CREATED_AT, is_ancestor=lambda *_: True)
 
+
+    def test_skips_newer_mutable_release_and_selects_older_immutable_release(self):
+        releases = [
+            {"tag_name": "v0.3.0-mutable", "draft": False, "immutable": False, "published_at": "2026-12-10T11:00:00Z"},
+            {"tag_name": "v0.2.0", "draft": False, "immutable": True, "published_at": "2026-12-09T10:00:00Z"},
+        ]
+        tags = [
+            {"name": "v0.3.0-mutable", "commit": {"sha": NEWER}},
+            {"name": "v0.2.0", "commit": {"sha": OLDER}},
+        ]
+        result = select_prior_release_source(
+            releases, tags, CANDIDATE,
+            candidate_created_at=CANDIDATE_CREATED_AT,
+            is_ancestor=lambda source, candidate: candidate == CANDIDATE and source in {OLDER, NEWER},
+        )
+        self.assertEqual(result["tag_name"], "v0.2.0")
+        self.assertEqual(result["source_commit"], OLDER)
+
+    def test_rejects_mutable_only_release_as_self_adoption_source(self):
+        releases = [
+            {"tag_name": "mutable-only", "draft": False, "immutable": False, "published_at": "2026-12-09T10:00:00Z"},
+        ]
+        tags = [{"name": "mutable-only", "commit": {"sha": OLDER}}]
+        with self.assertRaisesRegex(ValueError, "NO_PRIOR_RELEASE_SOURCE"):
+            select_prior_release_source(
+                releases, tags, CANDIDATE,
+                candidate_created_at=CANDIDATE_CREATED_AT,
+                is_ancestor=lambda *_: True,
+            )
 
 if __name__ == "__main__":
     unittest.main()
