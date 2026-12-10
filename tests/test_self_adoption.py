@@ -16,6 +16,7 @@ from self_adoption import (
 from github_api_client import use_github_api_client
 
 CANDIDATE = "f" * 40
+CANDIDATE_CREATED_AT = "2026-12-10T12:00:00Z"
 OLDER = "a" * 40
 NEWER = "b" * 40
 
@@ -38,6 +39,7 @@ class PriorReleaseSelectionTests(unittest.TestCase):
     def test_selects_newest_published_release_ancestral_to_candidate(self):
         result = select_prior_release_source(
             self.releases, self.tags, CANDIDATE,
+            candidate_created_at=CANDIDATE_CREATED_AT,
             is_ancestor=lambda source, candidate: source in {OLDER, NEWER} and candidate == CANDIDATE,
         )
         self.assertEqual(result["tag_name"], "v0.2.0")
@@ -70,6 +72,7 @@ class PriorReleaseSelectionTests(unittest.TestCase):
             result = resolve_prior_release_source(
                 "mojtaba-arvin/github-repository-bootstrap",
                 CANDIDATE,
+                candidate_created_at=CANDIDATE_CREATED_AT,
                 is_ancestor=lambda source, candidate: source == NEWER and candidate == CANDIDATE,
             )
         self.assertEqual(result["source_commit"], NEWER)
@@ -119,13 +122,24 @@ class PriorReleaseSelectionTests(unittest.TestCase):
 
     def test_rejects_moving_candidate_ref(self):
         with self.assertRaisesRegex(ValueError, "full lowercase immutable commit SHA"):
-            select_prior_release_source(self.releases, self.tags, "main", is_ancestor=lambda *_: True)
+            select_prior_release_source(self.releases, self.tags, "main", candidate_created_at=CANDIDATE_CREATED_AT, is_ancestor=lambda *_: True)
+
+
+    def test_release_published_after_candidate_commit_is_not_prior(self):
+        releases = [{"tag_name": "too-late", "draft": False, "published_at": "2026-12-10T12:30:00Z"}]
+        tags = [{"name": "too-late", "commit": {"sha": OLDER}}]
+        with self.assertRaisesRegex(ValueError, "NO_PRIOR_RELEASE_SOURCE"):
+            select_prior_release_source(
+                releases, tags, CANDIDATE,
+                candidate_created_at=CANDIDATE_CREATED_AT,
+                is_ancestor=lambda *_: True,
+            )
 
     def test_never_selects_candidate_commit_as_its_own_source(self):
         releases = [{"tag_name": "candidate", "draft": False, "published_at": "2026-12-10T10:00:00Z"}]
         tags = [{"name": "candidate", "commit": {"sha": CANDIDATE}}]
         with self.assertRaisesRegex(ValueError, "NO_PRIOR_RELEASE_SOURCE"):
-            select_prior_release_source(releases, tags, CANDIDATE, is_ancestor=lambda *_: True)
+            select_prior_release_source(releases, tags, CANDIDATE, candidate_created_at=CANDIDATE_CREATED_AT, is_ancestor=lambda *_: True)
 
     def test_rejects_tags_without_a_resolved_full_commit_sha(self):
         releases = [{"tag_name": "moving", "draft": False, "published_at": "2026-12-10T10:00:00Z"}]
@@ -135,7 +149,7 @@ class PriorReleaseSelectionTests(unittest.TestCase):
 
     def test_rejects_when_no_published_prior_release_is_available(self):
         with self.assertRaisesRegex(ValueError, "NO_PRIOR_RELEASE_SOURCE"):
-            select_prior_release_source([], [], CANDIDATE, is_ancestor=lambda *_: True)
+            select_prior_release_source([], [], CANDIDATE, candidate_created_at=CANDIDATE_CREATED_AT, is_ancestor=lambda *_: True)
 
 
 if __name__ == "__main__":
