@@ -6,6 +6,7 @@ import base64
 import copy
 from hash_validation import HashValidationError, verified_sha256
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -253,7 +254,16 @@ def build_adopted_manifest(
     return manifest
 
 
-def _open_adoption_issue(repository: str, source_commit: str, destination_sha: str, profile: str, paths: list[str]) -> int:
+def _open_adoption_issue(
+    repository: str,
+    source_commit: str,
+    destination_sha: str,
+    profile: str,
+    paths: list[str],
+    *,
+    title: str,
+    process_label_id: str | None,
+) -> int:
     marker = f"bootstrap-adoption-source:{source_commit}:destination:{destination_sha}:profile:{profile}"
     existing = graphql_open_issues(repository, marker)
     if existing:
@@ -276,28 +286,209 @@ def _open_adoption_issue(repository: str, source_commit: str, destination_sha: s
         "- The default branch remains unchanged until this PR is merged.\n\n"
         f"Machine correlation marker: `{marker}`\n"
     )
-    labels = graphql(
-        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){labels(first:100){nodes{id name}}}}",
-        {"owner": repository.split("/", 1)[0], "name": repository.split("/", 1)[1]},
-    )
-    label_nodes = ((labels.get("repository") or {}).get("labels") or {}).get("nodes") or []
-    process_label = next((item.get("id") for item in label_nodes if item.get("name") == "kind:process"), None)
-    if not isinstance(process_label, str) or not process_label:
-        raise ValueError("destination repository is missing the required kind:process label")
+    issue_input: dict[str, Any] = {"repositoryId": snapshot["id"], "title": title, "body": body}
+    if process_label_id is not None:
+        issue_input["labelIds"] = [process_label_id]
     result = graphql(
         "mutation($input:CreateIssueInput!){createIssue(input:$input){issue{number url}}}",
-        {"input": {
-            "repositoryId": snapshot["id"],
-            "title": f"[Bootstrap adoption] Add shared baseline ({source_commit[:12]})",
-            "body": body,
-            "labelIds": [process_label],
-        }},
+        {"input": issue_input},
     )
     issue = (result.get("createIssue") or {}).get("issue") or {}
     number = issue.get("number")
     if type(number) is not int:
         raise ValueError("GitHub GraphQL did not return the adoption tracking Issue number")
     return number
+
+
+def _validate_actor_commit_identity(identity: dict[str, str] | None) -> dict[str, str]:
+    """Fail closed unless Gateway supplied a non-bot identity from its trusted actor map."""
+    if not isinstance(identity, dict):
+        raise ValueError("COMMIT_IDENTITY_UNAVAILABLE: Gateway did not supply a trusted actor identity")
+    name, email = identity.get("name"), identity.get("email")
+    if (
+        not isinstance(name, str) or not name.strip()
+        or not isinstance(email, str)
+        or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
+        or "bot" in name.lower()
+        or "noreply" in email.lower()
+        or "github-actions" in email.lower()
+    ):
+        raise ValueError("COMMIT_IDENTITY_INVALID: Gateway actor identity is missing, invalid, or bot-owned")
+    return {"name": name.strip(), "email": email.strip()}
+
+
+def _validate_destination_commit_identity(
+    identity: dict[str, str],
+    identity_policy: str,
+) -> dict[str, str]:
+    """Enforce an exact human identity when the destination policy names one."""
+    if "<!-- maintainer-directed-ai-work -->" not in identity_policy:
+        return identity
+    match = re.search(
+        r"Git author `([^<`]+) <([^>`]+)>` only",
+        identity_policy,
+        re.IGNORECASE,
+    )
+    if match is None:
+        raise ValueError("DESTINATION_COMMIT_IDENTITY_CONTRACT_UNSUPPORTED")
+    expected = {"name": match.group(1).strip(), "email": match.group(2).strip()}
+    if identity != expected:
+        raise ValueError("DESTINATION_COMMIT_IDENTITY_MISMATCH")
+    return identity
+
+
+
+def _destination_expected_author_login(identity_policy: str) -> str | None:
+    if "<!-- maintainer-directed-ai-work -->" not in identity_policy:
+        return None
+    match = re.search(r"GitHub-resolved author is `([^\`]+)`", identity_policy, re.IGNORECASE)
+    if match is None:
+        raise ValueError("DESTINATION_COMMIT_AUTHOR_LOGIN_CONTRACT_UNSUPPORTED")
+    return match.group(1).strip()
+
+
+def _verify_github_resolved_commit_identity(
+    repository: str,
+    commit_sha: str,
+    expected_identity: dict[str, str],
+    expected_login: str | None,
+) -> None:
+    """Verify GitHub resolves both Git metadata identities to the authorized human."""
+    owner, name = repository.split("/", 1)
+    result = graphql(
+        "query($owner:String!,$name:String!,$expression:String!){repository(owner:$owner,name:$name){object(expression:$expression){... on Commit{author{name email user{login}} committer{name email user{login}}}}}}",
+        {"owner": owner, "name": name, "expression": commit_sha},
+    )
+    commit = ((result.get("repository") or {}).get("object") or {})
+    author = commit.get("author") or {}
+    committer = commit.get("committer") or {}
+    if (
+        author.get("name") != expected_identity["name"]
+        or author.get("email") != expected_identity["email"]
+        or committer.get("name") != expected_identity["name"]
+        or committer.get("email") != expected_identity["email"]
+    ):
+        raise ValueError("GITHUB_COMMIT_METADATA_IDENTITY_MISMATCH")
+    if expected_login and (
+        (author.get("user") or {}).get("login") != expected_login
+        or (committer.get("user") or {}).get("login") != expected_login
+    ):
+        raise ValueError("GITHUB_COMMIT_IDENTITY_NOT_RESOLVED_TO_TRUSTED_ACTOR")
+
+
+def _destination_issue_title(agents_text: str) -> str:
+    """Build the Issue title only when destination AGENTS declares Conventional Commit titles."""
+    contract = re.search(
+        r"<type>\s*\(\s*<scope>\s*\)\s*:\s*<[^>]*description[^>]*>",
+        agents_text,
+        re.IGNORECASE,
+    )
+    if contract is None:
+        raise ValueError("DESTINATION_ISSUE_TITLE_CONTRACT_UNSUPPORTED")
+    title = "chore(bootstrap): adopt shared repository baseline"
+    if not re.fullmatch(r"[a-z]+\([a-z0-9-]+\): [a-z][a-z0-9 -]{0,180}", title) or len(title) > 200:
+        raise ValueError("DESTINATION_ISSUE_TITLE_INVALID")
+    return title
+
+
+def _validate_destination_dco(contributing_text: str) -> None:
+    """Never synthesize DCO sign-off; block only when destination makes it mandatory."""
+    required = re.search(
+        r"(?:\bDCO\b|Developer Certificate of Origin).{0,100}\b(?:required|mandatory|must)\b"
+        r"|\b(?:required|mandatory|must)\b.{0,100}(?:\bDCO\b|Developer Certificate of Origin)",
+        contributing_text,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if required:
+        raise ValueError("DESTINATION_DCO_SIGNOFF_REQUIRED: contributor sign-off is required; Bootstrap will not generate it")
+
+
+
+def preflight_destination_compatibility(
+    *,
+    repository: str,
+    source_repository: str,
+    source_commit: str,
+    profile: str,
+    target_base_sha: str,
+    target_tree: dict[str, dict[str, Any]],
+    agents_existing: bytes | None,
+    target_cache: dict[str, bytes],
+    commit_identity: dict[str, str] | None,
+) -> dict[str, Any]:
+    """Read and validate destination policy before any adoption mutation."""
+    try:
+        actor_identity = _validate_actor_commit_identity(commit_identity)
+        agents_text = agents_existing.decode("utf-8") if agents_existing is not None else ""
+        issue_title = _destination_issue_title(agents_text)
+
+        contributing_entry = target_tree.get("CONTRIBUTING.md")
+        contributing_text = ""
+        if contributing_entry is not None:
+            if contributing_entry.get("type") != "blob" or contributing_entry.get("mode") not in ("100644", "100755"):
+                raise ValueError("DESTINATION_CONTRIBUTING_UNREADABLE")
+            contributing_text = decode_blob(repository, contributing_entry, target_cache).decode("utf-8")
+        _validate_destination_dco(contributing_text)
+
+        identity_entry = target_tree.get("COMMIT_IDENTITY.md")
+        identity_policy = ""
+        if identity_entry is not None:
+            if identity_entry.get("type") != "blob" or identity_entry.get("mode") not in ("100644", "100755"):
+                raise ValueError("DESTINATION_COMMIT_IDENTITY_UNREADABLE")
+            identity_policy = decode_blob(repository, identity_entry, target_cache).decode("utf-8")
+        ai_marker = "<!-- maintainer-directed-ai-work -->"
+        actor_identity = _validate_destination_commit_identity(actor_identity, identity_policy)
+        expected_author_login = _destination_expected_author_login(identity_policy)
+        ai_disclosure = (
+            "AI assistance: AI tools were used to inspect the repository, prepare the adoption plan, "
+            "and generate the proposed baseline changes. The maintainer is responsible for reviewing "
+            "and accepting this pull request."
+        )
+        pr_body_template = (
+            "## Summary\nPropose adoption of the Bootstrap standard-agent capabilities.\n\n"
+            f"- Source repository: {source_repository}\n"
+            f"- Immutable source commit: `{source_commit}`\n"
+            f"- Destination base SHA: `{target_base_sha}`\n"
+            f"- Adoption profile: `{profile}`\n"
+            "- Existing project-owned files and settings are preserved.\n"
+            "- Template-initialization-only workflows and owner administration scripts are excluded.\n"
+            "- The Task-v1 actor allowlist remains empty until the destination owner opts in through a separate reviewed change.\n"
+            "- No repository settings, secrets, rulesets, branch protections, collaborators, or App installations are changed.\n"
+            "- No default-branch write or automatic merge is performed.\n\n"
+            "Review the changed files and run the destination's required checks before merging.\n\n"
+            "Process issue: #<issue_number>\n"
+            "Closes #<issue_number>"
+        )
+        if ai_marker in identity_policy:
+            pr_body_template = ai_marker + "\n\n" + ai_disclosure + "\n\n" + pr_body_template
+        if ai_marker in identity_policy and (ai_marker not in pr_body_template or ai_disclosure not in pr_body_template):
+            raise ValueError("DESTINATION_AI_PR_DISCLOSURE_MISSING")
+
+        labels_result = graphql(
+            "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){labels(first:100){nodes{id name}}}}",
+            {"owner": repository.split("/", 1)[0], "name": repository.split("/", 1)[1]},
+        )
+        label_nodes = ((labels_result.get("repository") or {}).get("labels") or {}).get("nodes") or []
+        process_label_id = next(
+            (item.get("id") for item in label_nodes if item.get("name") == "kind:process"),
+            None,
+        )
+    except Exception as exc:
+        return {
+            "status": "BLOCKED",
+            "reason": type(exc).__name__,
+            "message": str(exc)[:500],
+            "no_writes": True,
+        }
+    return {
+        "status": "READY",
+        "actor_identity": actor_identity,
+        "expected_author_login": expected_author_login,
+        "issue_title": issue_title,
+        "process_label_id": process_label_id,
+        "pr_body_template": pr_body_template,
+        "destination_base_sha": target_base_sha,
+    }
 
 
 def create_adoption_pr(
@@ -367,7 +558,10 @@ def create_adoption_pr(
     package_contract, package_paths = load_package_contract(source_root)
     gateway_paths = set(GATEWAY_CHILD_PATHS) if gateway_child_required else set()
     _target_tree_sha, target_tree = tree_map(
-        repository, target_base_sha, managed_paths | package_paths | gateway_paths | {"bootstrap-manifest.json", "AGENTS.md"}
+        repository,
+        target_base_sha,
+        managed_paths | package_paths | gateway_paths
+        | {"bootstrap-manifest.json", "AGENTS.md", "CONTRIBUTING.md", "COMMIT_IDENTITY.md"},
     )
     if target_tree.get("bootstrap-manifest.json") is not None:
         return {
@@ -600,9 +794,49 @@ def create_adoption_pr(
     expected_files = {item["path"]: item["content"] for item in files_to_write}
     changed_paths = sorted(expected_files)
 
-    latest_ref = graphql_ref(repository, f"refs/heads/{target_default}")
-    latest_sha = ((latest_ref or {}).get("target") or {}).get("oid")
-    if not destination_head_is_current(target_base_sha, latest_sha):
+    # Independent read-only Preflight; mutation authorization is withheld unless READY.
+    preflight = preflight_destination_compatibility(
+        repository=repository,
+        source_repository=source_repository,
+        source_commit=source_commit,
+        profile=profile,
+        target_base_sha=target_base_sha,
+        target_tree=target_tree,
+        agents_existing=agents_existing,
+        target_cache=target_cache,
+        commit_identity=commit_identity,
+    )
+    if preflight.get("status") != "READY":
+        return {
+            "status": "BLOCKED_DESTINATION_PREFLIGHT",
+            "repository": repository,
+            "reason": preflight.get("reason"),
+            "message": preflight.get("message"),
+            "destination_base_sha": target_base_sha,
+            "writes_performed": False,
+            "no_writes": True,
+        }
+    actor_identity = preflight["actor_identity"]
+    expected_author_login = preflight["expected_author_login"]
+    issue_title = preflight["issue_title"]
+    process_label_id = preflight["process_label_id"]
+    pr_body_template = preflight["pr_body_template"]
+
+    try:
+        latest_ref = graphql_ref(repository, f"refs/heads/{target_default}")
+        latest_sha = ((latest_ref or {}).get("target") or {}).get("oid")
+        is_current = destination_head_is_current(target_base_sha, latest_sha)
+    except Exception as exc:
+        return {
+            "status": "BLOCKED_DESTINATION_PREFLIGHT",
+            "repository": repository,
+            "reason": type(exc).__name__,
+            "message": str(exc)[:500],
+            "destination_base_sha": target_base_sha,
+            "writes_performed": False,
+            "no_writes": True,
+        }
+    if not is_current:
         return {
             "status": "STALE_DESTINATION",
             "repository": repository,
@@ -611,7 +845,10 @@ def create_adoption_pr(
             "message": "Destination default branch moved during adoption planning; no branch or PR was created.",
         }
 
-    issue_number = _open_adoption_issue(repository, source_commit, target_base_sha, profile, changed_paths)
+    issue_number = _open_adoption_issue(
+        repository, source_commit, target_base_sha, profile, changed_paths,
+        title=issue_title, process_label_id=process_label_id,
+    )
     branch_name = adoption_branch_name(issue_number, source_commit)
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     head_sha = None
@@ -641,6 +878,20 @@ def create_adoption_pr(
             entry = existing_tree.get(item["path"])
             if entry is None or entry.get("type") != "blob" or entry.get("mode") != item["mode"]:
                 raise ValueError(f"existing adoption branch mode differs from the plan for {item['path']}")
+        try:
+            _verify_github_resolved_commit_identity(repository, head_sha, actor_identity, expected_author_login)
+        except Exception as exc:
+            return {
+                "status": "BLOCKED_EXISTING_BRANCH_IDENTITY",
+                "repository": repository,
+                "issue_number": issue_number,
+                "branch_name": branch_name,
+                "head_sha": head_sha,
+                "reason": type(exc).__name__,
+                "message": str(exc)[:500],
+                "writes_performed": False,
+                "no_writes": True,
+            }
         pulls = graphql_open_pulls(repository, branch_name, target_default)
         for pull in pulls:
             if pull.get("headRefName") != branch_name:
@@ -695,18 +946,29 @@ def create_adoption_pr(
             "tree": tree_sha,
             "parents": [target_base_sha],
         }
-        if commit_identity is not None:
-            author_name = commit_identity.get("name")
-            author_email = commit_identity.get("email")
-            if not isinstance(author_name, str) or not author_name.strip() or not isinstance(author_email, str) or not author_email.strip():
-                raise ValueError("commit_identity requires a non-empty name and email")
-            identity = {"name": author_name.strip(), "email": author_email.strip()}
-            commit_payload["author"] = identity
-            commit_payload["committer"] = identity
+        commit_payload["author"] = actor_identity
+        commit_payload["committer"] = actor_identity
         new_commit = api("POST", f"repos/{repository}/git/commits", commit_payload)
         head_sha = new_commit.get("sha")
         if not isinstance(head_sha, str) or not SHA_RE.fullmatch(head_sha):
             raise ValueError("GitHub did not return a valid adoption commit SHA")
+        try:
+            _verify_github_resolved_commit_identity(repository, head_sha, actor_identity, expected_author_login)
+        except Exception as exc:
+            return {
+                "status": "PARTIAL",
+                "repository": repository,
+                "issue_number": issue_number,
+                "branch_name": branch_name,
+                "commit_sha": head_sha,
+                "reason": "COMMIT_IDENTITY_READBACK_FAILED",
+                "message": str(exc)[:500],
+                "commit_created": True,
+                "branch_created": False,
+                "pull_request_created": False,
+                "writes_performed": True,
+                "no_writes": False,
+            }
         latest_ref = graphql_ref(repository, f"refs/heads/{target_default}")
         latest_sha = ((latest_ref or {}).get("target") or {}).get("oid")
         if latest_sha != target_base_sha:
@@ -733,26 +995,12 @@ def create_adoption_pr(
             "message": "Destination default branch moved before PR creation; adoption branch was left intact for inspection.",
         }
 
-    pr_body = (
-        "## Summary\nPropose adoption of the Bootstrap standard-agent capabilities.\n\n"
-        f"- Source repository: {source_repository}\n"
-        f"- Immutable source commit: `{source_commit}`\n"
-        f"- Destination base SHA: `{target_base_sha}`\n"
-        f"- Adoption profile: `{profile}`\n"
-        "- Existing project-owned files and settings are preserved.\n"
-        "- Template-initialization-only workflows and owner administration scripts are excluded.\n"
-        "- The Task-v1 actor allowlist remains empty until the destination owner opts in through a separate reviewed change.\n"
-        "- No repository settings, secrets, rulesets, branch protections, collaborators, or App installations are changed.\n"
-        "- No default-branch write or automatic merge is performed.\n\n"
-        "Review the changed files and run the destination's required checks before merging.\n\n"
-        f"Process issue: #{issue_number}\n"
-        f"Closes #{issue_number}"
-    )
+    pr_body = pr_body_template.replace("<issue_number>", str(issue_number))
     pr_result = graphql(
         "mutation($input:CreatePullRequestInput!){createPullRequest(input:$input){pullRequest{number url headRefOid baseRefName}}}",
         {"input": {
             "repositoryId": repository_snapshot(repository)["id"],
-            "title": f"chore(bootstrap): adopt shared baseline ({source_commit[:12]})",
+            "title": issue_title,
             "headRefName": branch_name,
             "baseRefName": target_default,
             "body": pr_body,
