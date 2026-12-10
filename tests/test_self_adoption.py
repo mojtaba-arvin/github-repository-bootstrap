@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import sys
 import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from self_adoption import resolve_prior_release_source, select_prior_release_source
 from github_api_client import use_github_api_client
