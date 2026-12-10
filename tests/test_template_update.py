@@ -24,7 +24,7 @@ from template_update import (  # noqa: E402
     validate_contract,
     tree_map,
 )
-from github_api_client import CliGitHubApiClient, current_github_api_client, use_github_api_client
+from github_api_client import CliGitHubApiClient, GitHubTokenApiClient, current_github_api_client, use_github_api_client
 
 
 def digest(value: bytes) -> str:
@@ -192,9 +192,42 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             self.assertEqual(api("POST", "repos/example/project/git/blobs", {"content": "eA=="}), {"ok": True})
         self.assertEqual([call[0] for call in client.calls], ["graphql", "rest"])
 
-    def test_github_engine_fails_closed_without_injected_client(self):
-        with self.assertRaisesRegex(RuntimeError, "No GitHub API client was injected"):
-            current_github_api_client()
+    def test_destination_client_requires_github_token(self):
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "GITHUB_TOKEN is required"):
+                current_github_api_client()
+
+    def test_destination_client_uses_github_token_and_bounded_graphql_transport(self):
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"data":{"viewer":{"login":"workflow"}}}'
+        with patch.dict("os.environ", {"GITHUB_TOKEN": "ghp_abcdefghijklmnopqrstuvwxyz0123456789"}):
+            with patch("github_api_client.urlopen", return_value=response) as mocked:
+                client = current_github_api_client()
+                self.assertIsInstance(client, GitHubTokenApiClient)
+                self.assertEqual(client.graphql("query { viewer { login } }", {}), {"viewer": {"login": "workflow"}})
+        request = mocked.call_args.args[0]
+        self.assertEqual(request.full_url, "https://api.github.com/graphql")
+        self.assertEqual(request.get_header("Authorization"), "Bearer ghp_abcdefghijklmnopqrstuvwxyz0123456789")
+
+    def test_destination_client_rejects_unreviewed_routes(self):
+        client = GitHubTokenApiClient("test-token")
+        with self.assertRaisesRegex(ValueError, "permits only reviewed"):
+            client.rest("DELETE", "repos/example/project/git/refs/heads/main")
+        with self.assertRaisesRegex(ValueError, "permits only reviewed"):
+            client.rest("GET", "repos/example/project/issues")
+
+    def test_destination_client_redacts_token_from_http_errors(self):
+        from urllib.error import HTTPError
+        failure = HTTPError(
+            "https://api.github.com/graphql", 401, "Unauthorized", {},
+            __import__("io").BytesIO(b'{"message":"token=ghp_abcdefghijklmnopqrstuvwxyz0123456789"}'),
+        )
+        with patch("github_api_client.urlopen", side_effect=failure):
+            with self.assertRaises(RuntimeError) as raised:
+                GitHubTokenApiClient("ghp_abcdefghijklmnopqrstuvwxyz0123456789").graphql("query { viewer { login } }", {})
+        self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz0123456789", str(raised.exception))
+        self.assertIn("[REDACTED]", str(raised.exception))
 
     def test_clean_managed_file_is_replaced_and_manifest_baseline_advances(self):
         result = self.plan()
@@ -432,6 +465,8 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         client_source = (ROOT / "scripts/github-repository-bootstrap/github_api_client.py").read_text(encoding="utf-8")
         self.assertIn("class GitHubApiClient(Protocol)", client_source)
         self.assertIn("class CliGitHubApiClient", client_source)
+        self.assertIn("class GitHubTokenApiClient", client_source)
+        self.assertIn("GITHUB_TOKEN", client_source)
         self.assertIn("def use_github_api_client", client_source)
         self.assertIn('f"repos/{repository}/pulls"', source)
         self.assertIn("create_pull_request_rest(", source)
