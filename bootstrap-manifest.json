@@ -477,12 +477,12 @@
       },
       ".agents/skills/issue-naming/SKILL.md": {
         "owner": "bootstrap-managed",
-        "sha256": "b448022a6455c1fe5f567ab4d1bfd49f216415a6e4809dfe04df9c95933aedad",
+        "sha256": "fc3dc7f1b06df79ad72a51458a503b4de47ddd1ecbfeae3fd3f76f91af682b72",
         "source_path": ".agents/skills/issue-naming/SKILL.md"
       },
       "scripts/check_issue_title.py": {
         "owner": "bootstrap-managed",
-        "sha256": "5e617fafab3619a054db34a6241b19a3d03a101f5555e60928dcc930de1001c1",
+        "sha256": "16e88615e8a47357f99eda8af01e6bea7dd336e4c43a45e96e71f9ec186ae084",
         "source_path": "scripts/check_issue_title.py"
       }
     }

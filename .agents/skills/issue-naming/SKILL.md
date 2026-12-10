@@ -13,7 +13,7 @@ Load when creating a human-authored GitHub Issue, reviewing or correcting an Iss
 Use `type(scope): lowercase action-oriented summary`.
 
 ```regex
-^(feat|fix|enhancement|refactor|security|perf|test|docs|ci|build|chore|research|release)\\([a-z0-9]+(-[a-z0-9]+)*\\): [a-z0-9][a-z0-9 ,:'"/()+=_-]*$
+^(feat|fix|enhancement|refactor|security|perf|test|docs|ci|build|chore|research|release)\([a-z0-9]+(-[a-z0-9]+)*\\): [a-z0-9][a-z0-9 ,:'"/()+=_-]*$
 ```
 
 - Type is required and identifies the nature of the work.
