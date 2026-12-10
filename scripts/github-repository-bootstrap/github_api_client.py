@@ -20,7 +20,7 @@ class GitHubApiClient(Protocol):
     def graphql(self, query: str, variables: dict[str, Any]) -> dict[str, Any]:
         ...
 
-    def rest(self, method: str, endpoint: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    def rest(self, method: str, endpoint: str, payload: dict[str, Any] | None = None) -> Any:
         ...
 
 
@@ -74,7 +74,7 @@ class CliGitHubApiClient:
     _ALLOWED_POST = re.compile(
         r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:git/(?:blobs|trees|commits|refs)|pulls)$"
     )
-    _ALLOWED_GET = re.compile(r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:releases|tags)$")
+    _ALLOWED_GET = re.compile(r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:releases|tags)(?:\?per_page=100)?$")
 
     def __init__(self, executable: str = "gh") -> None:
         self.executable = executable
@@ -119,6 +119,6 @@ class CliGitHubApiClient:
             response = json.loads(result.stdout) if result.stdout.strip() else {}
         except json.JSONDecodeError as exc:
             raise RuntimeError("GitHub REST returned invalid JSON") from exc
-        if not isinstance(response, dict):
-            raise RuntimeError("GitHub REST returned no object")
+        if not isinstance(response, (dict, list)):
+            raise RuntimeError("GitHub REST returned no JSON object or list")
         return response
