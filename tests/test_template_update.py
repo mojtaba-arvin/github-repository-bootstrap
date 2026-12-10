@@ -2,8 +2,13 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import sys
+import threading
 import unittest
+from contextlib import redirect_stdout
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -23,6 +28,7 @@ from template_update import (  # noqa: E402
     resolve_commit,
     validate_contract,
     tree_map,
+    main as template_update_main,
 )
 from github_api_client import CliGitHubApiClient, GitHubTokenApiClient, current_github_api_client, use_github_api_client
 
@@ -209,6 +215,69 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         request = mocked.call_args.args[0]
         self.assertEqual(request.full_url, "https://api.github.com/graphql")
         self.assertEqual(request.get_header("Authorization"), "Bearer ghp_abcdefghijklmnopqrstuvwxyz0123456789")
+
+    def test_destination_client_http_integration_uses_real_http_stack(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                self.server.requests.append((self.path, self.headers.get("Authorization"), payload))
+                response = (
+                    {"data": {"viewer": {"login": "workflow"}}}
+                    if self.path == "/graphql"
+                    else {"sha": "a" * 40}
+                )
+                body = json.dumps(response).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format, *args):
+                return
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server.requests = []
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            client = GitHubTokenApiClient("integration-token")
+            client.API_ROOT = f"http://127.0.0.1:{server.server_port}"
+            self.assertEqual(
+                client.graphql("query { viewer { login } }", {}),
+                {"viewer": {"login": "workflow"}},
+            )
+            self.assertEqual(
+                client.rest("POST", "repos/example/project/git/blobs", {"content": "dGVzdA==", "encoding": "base64"}),
+                {"sha": "a" * 40},
+            )
+            self.assertEqual(
+                server.requests,
+                [
+                    ("/graphql", "Bearer integration-token", {"query": "query { viewer { login } }", "variables": {}}),
+                    ("/repos/example/project/git/blobs", "Bearer integration-token", {"content": "dGVzdA==", "encoding": "base64"}),
+                ],
+            )
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=2)
+
+    def test_main_requires_explicit_cli_selection_for_local_maintainer(self):
+        cli_client = CliGitHubApiClient()
+        with (
+            patch("template_update.CliGitHubApiClient", return_value=cli_client),
+            patch("template_update.create_update_pr", return_value={"status": "NOOP"}) as update,
+            redirect_stdout(StringIO()),
+        ):
+            result = template_update_main([
+                "--target-repository", "example/project",
+                "--source-sha", "a" * 40,
+                "--client", "cli",
+            ])
+        self.assertEqual(result, 0)
+        update.assert_called_once()
 
     def test_destination_client_rejects_unreviewed_routes(self):
         client = GitHubTokenApiClient("test-token")
