@@ -31,21 +31,23 @@ class ComponentCompatibilityTests(unittest.TestCase):
 
     def test_gateway_development_versions_advance_from_the_declared_floor(self):
         combo = json.loads(json.dumps(MATRIX["supported_combinations"][0]))
-        for version in ("0.1.0-dev.16", "0.1.0-dev.17", "0.1.0-dev.18"):
+        for version in ("0.1.0-dev.19", "0.1.0-dev.20"):
             with self.subTest(version=version):
                 candidate = json.loads(json.dumps(combo))
                 candidate["components"]["github-agent-gateway"] = version
                 self.assertTrue(is_compatible(candidate, MATRIX["components"]))
-        for version in ("0.1.0-dev.13", "0.1.1-dev.15", "0.2.0-dev.1", "0.1.0"):
+        for version in ("0.1.0-dev.16", "0.1.0-dev.18", "0.1.1-dev.15", "0.2.0-dev.1", "0.1.0"):
             with self.subTest(version=version):
                 candidate = json.loads(json.dumps(combo))
                 candidate["components"]["github-agent-gateway"] = version
                 self.assertFalse(is_compatible(candidate, MATRIX["components"]))
 
-    def test_installed_task_workflow_matches_pinned_gateway_template_blob(self):
+    def test_installed_task_workflow_matches_pinned_gateway_template_normalized_sha1(self):
         workflow = (ROOT / ".github/workflows/agent-task.yml").read_bytes().replace(b"\\r\\n", b"\\n")
-        header = f"blob {len(workflow)}\\0".encode("ascii")
-        digest = hashlib.sha1(header + workflow).hexdigest()
+        digest = hashlib.sha1(workflow).hexdigest()
+        workflow_text = workflow.decode("utf-8")
+        self.assertIn("workflow_dispatch:", workflow_text)
+        self.assertIn("!startsWith(github.event.issue.body || '', 'gateway-request:v1')", workflow_text)
         expected = MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"]
         self.assertEqual(digest, expected)
 
