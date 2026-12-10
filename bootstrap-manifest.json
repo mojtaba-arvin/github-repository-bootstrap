@@ -12,7 +12,7 @@
   },
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "29586ae1812de18759eea13b35877711d67be4bb",
+    "commit": "3365bbcfa36e1e1bda03631325ee99b31569ee52",
     "enabled_task_types": [
       "inspect",
       "test",
@@ -36,7 +36,7 @@
     "repository_id": 1485549376,
     "app_id": 6081322,
     "visibility": "public",
-    "skill_version": "0.1.0-dev.16"
+    "skill_version": "0.1.0-dev.19"
   },
   "identity": {
     "trusted_actor_ids": []
@@ -127,13 +127,13 @@
       },
       "github-agent-gateway": {
         "repository": "mojtaba-arvin/github-agent-gateway",
-        "version": "0.1.0-dev.16",
+        "version": "0.1.0-dev.19",
         "channel": "development",
-        "commit": "29586ae1812de18759eea13b35877711d67be4bb",
+        "commit": "3365bbcfa36e1e1bda03631325ee99b31569ee52",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
-          "task_workflow_normalized_sha1": "923d97778c367fa514d8127c8cf072e924ae3b8c"
+          "task_workflow_normalized_sha1": "39a40e21b6a129fc63aa0425441e23c7759d86ec"
         }
       }
     },
@@ -151,7 +151,7 @@
       },
       ".github/workflows/agent-task.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "9e5e0d9371cf7ea91662839766f96d41daccf0db13ce2b81b6e0b1250129d091",
+        "sha256": "616ca23746c9c534d5d2e72ce4bbad042c55a0573b10ddb88d446fe2e6e06b1e",
         "source_path": ".github/workflows/agent-task.yml",
         "reconciliation": {
           "version": 1,
