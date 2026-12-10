@@ -15,6 +15,7 @@ from adoption_contract import select_gateway_capability_base, _is_exact_lockless
 from adoption_reconciliation import (
     RECONCILIATION_VERSION,
     GATEWAY_CAPABILITY_BASES,
+    GATEWAY_CAPABILITIES_BASE_COMMIT,
     reconcile_file,
     three_way_merge,
     verify_destination_base,
@@ -285,6 +286,50 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 destination_files={".github/agent-capabilities.md": changed, ".github/agent-policy.json": policy},
                 capability_bases={legacy_ref: base},
             )
+
+    def test_13e_known_lockless_legacy_pin_appends_managed_block_to_custom_capabilities(self):
+        legacy_ref = "354fb3ceb133764a8842abcb1f9d8f0879bf51f9"
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        custom = b"# Repository-owned Gateway contract\n\nKeep these local operations and release boundaries.\n"
+        policy = json.dumps({"gateway_ref": legacy_ref}).encode("utf-8")
+        selected, selected_ref = select_gateway_capability_base(
+            gateway_source={"repository": "mojtaba-arvin/github-agent-gateway", "commit": "a" * 40},
+            destination_files={".github/agent-capabilities.md": custom, ".github/agent-policy.json": policy},
+            capability_bases={GATEWAY_CAPABILITIES_BASE_COMMIT: base},
+        )
+        self.assertEqual(selected, base)
+        self.assertEqual(selected_ref, GATEWAY_CAPABILITIES_BASE_COMMIT)
+        merged = reconcile_file(path=".github/agent-capabilities.md", source=base, source_mode="100644",
+            destination=custom, destination_mode="100644", base=selected,
+            rule=self.rule("gateway-capabilities-v2", selected))
+        self.assertEqual(merged["status"], "READY")
+        self.assertTrue(merged["content"].startswith(custom))
+        self.assertIn(b"## Required operation routing", merged["content"])
+        self.assertIn(b"Keep these local operations and release boundaries.", merged["content"])
+
+    def test_13f_unknown_lockless_gateway_pin_remains_blocked(self):
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        custom = b"# Repository-owned Gateway contract\n"
+        policy = json.dumps({"gateway_ref": "1" * 40}).encode("utf-8")
+        with self.assertRaisesRegex(ValueError, "lockless legacy capability content"):
+            select_gateway_capability_base(
+                gateway_source={"repository": "mojtaba-arvin/github-agent-gateway", "commit": "a" * 40},
+                destination_files={".github/agent-capabilities.md": custom, ".github/agent-policy.json": policy},
+                capability_bases={GATEWAY_CAPABILITIES_BASE_COMMIT: base},
+            )
+
+    def test_13g_agents_pointer_preserves_custom_capability_document_without_legacy_heading(self):
+        from adoption import LEGACY_GATEWAY_POINTER_LINE
+        existing = ("# Repository instructions\n\nCanonical skills live in .agents/skills/\n"
+                    + LEGACY_GATEWAY_POINTER_LINE + "\n").encode("utf-8")
+        custom = b"# Custom Gateway contract\nNo canonical routing section exists here.\n"
+        result = plan_agents_guidance(existing, gateway_routing_block="# verified current routing block",
+            legacy_gateway_capabilities=custom)
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["action"], "replace")
+        self.assertIn(b"# Repository instructions", result["content"])
+        self.assertNotIn(LEGACY_GATEWAY_POINTER_LINE.encode("utf-8"), result["content"])
+        self.assertIn(b"Gateway lock/config", result["content"])
 
     def test_13d_apply_and_preview_share_the_legacy_gateway_policy_context(self):
         self.assertEqual(GATEWAY_CHILD_CONTEXT_PATHS, (".github/agent-policy.json",))

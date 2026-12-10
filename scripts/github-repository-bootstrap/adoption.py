@@ -138,15 +138,20 @@ def plan_agents_guidance(existing: bytes | None, gateway_routing_block: str | No
             return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_LEGACY_GATEWAY_BASE_INVALID"}
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         legacy_index = legacy_text.find(heading)
-        if legacy_index < 0 or legacy_text.count(heading) != 1:
-            return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_LEGACY_GATEWAY_BASE_INVALID"}
-        legacy_block = legacy_text[legacy_index:].rstrip()
-        trimmed = text.rstrip()
-        if trimmed.endswith(legacy_block):
-            trailing = text[len(trimmed):]
-            prefix = trimmed[:-len(legacy_block)]
-            text = prefix + GATEWAY_AGENTS_POINTER + trailing
-            action = "replace"
+        if legacy_index >= 0:
+            if legacy_text.count(heading) != 1:
+                return {"status": "BLOCKED", "action": "conflict", "reason": "AGENTS_LEGACY_GATEWAY_BASE_INVALID"}
+            legacy_block = legacy_text[legacy_index:].rstrip()
+            trimmed = text.rstrip()
+            if trimmed.endswith(legacy_block):
+                trailing = text[len(trimmed):]
+                prefix = trimmed[:-len(legacy_block)]
+                text = prefix + GATEWAY_AGENTS_POINTER + trailing
+                action = "replace"
+        # A custom capability document with no canonical routing section has
+        # no legacy block to remove from AGENTS.md. Preserve it and continue
+        # with the exact pointer-only migration below; child reconciliation
+        # separately rejects partial or customized managed routing sections.
 
     if gateway_routing_block is not None:
         if not isinstance(gateway_routing_block, str) or not gateway_routing_block.strip():
