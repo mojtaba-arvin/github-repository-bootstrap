@@ -11,17 +11,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from template_update import (  # noqa: E402
-    decode_local_source_blob,
-    local_source_tree_map,
-    verify_source_checkout,
-)
+from template_update import decode_local_source_blob, local_source_tree_map, verify_source_checkout  # noqa: E402
 
 
 class TemplateUpdateWorkflowTests(unittest.TestCase):
     workflow_path = ".github/workflows/template-update.yml"
 
-    def test_workflow_is_registered_as_bootstrap_managed_with_exact_digest(self):
+    def test_deprecation_shim_remains_managed_with_exact_digest(self):
         manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
         entry = manifest["desired_state"]["managed_paths"][self.workflow_path]
         workflow_bytes = (ROOT / self.workflow_path).read_bytes()
@@ -29,58 +25,50 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
         self.assertEqual(entry["source_path"], self.workflow_path)
         self.assertEqual(entry["sha256"], hashlib.sha256(workflow_bytes).hexdigest())
 
-    def test_workflow_exposes_gateway_dispatch_correlation_and_immutable_source_input(self):
+    def test_deprecation_shim_has_no_target_write_permissions_or_credentials(self):
         workflow = (ROOT / self.workflow_path).read_text(encoding="utf-8")
-        self.assertIn("run-name: Template update / " + "$" + "{{ inputs.gateway_request_id }}", workflow)
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertRegex(workflow, r"(?m)^      gateway_request_id:$")
-        self.assertRegex(workflow, r"(?m)^      source_sha:$")
-        self.assertIn("request_id_input: \"gateway_request_id\"", (ROOT / ".agents/skills/github-operation-routing/SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("Target-local Bootstrap template updates are retired", workflow)
+        self.assertIn("template_update_preview", workflow)
+        self.assertIn("template_update_apply", workflow)
+        self.assertIn("contents: read", workflow)
+        self.assertNotIn("contents: write", workflow)
+        self.assertNotIn("issues: write", workflow)
+        self.assertNotIn("pull-requests: write", workflow)
+        self.assertNotIn("GITHUB_TOKEN", workflow)
+        self.assertNotIn("GH_TOKEN", workflow)
+        self.assertNotIn("github.token", workflow)
+        self.assertNotIn("template_update.py", workflow)
+        self.assertNotIn("actions/checkout", workflow)
+
+    def test_agent_documentation_uses_gateway_preview_apply_without_dispatch(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("gateway-request:v1", readme)
-        self.assertIn('"schema_version": 1', readme)
-        self.assertIn('"request_id": "agent-20261209-template-update-0001"', readme)
-        self.assertIn('"request_id_input": "gateway_request_id"', readme)
-        self.assertIn("Existing-consumer upgrade", readme)
-        self.assertIn("does not need to be cloned", readme)
+        section = readme.split("### Propose a shared baseline update", 1)[1].split("## Development and validation", 1)[0]
+        self.assertIn('"operation": "bootstrap.adoption"', section)
+        self.assertIn('"operation": "template_update_preview"', section)
+        self.assertIn('"operation": "template_update_apply"', section)
+        self.assertIn('"destination_base_sha"', section)
+        self.assertIn('"plan_digest"', section)
+        self.assertIn('"idempotency_key"', section)
+        self.assertIn("no destination-local workflow", section.lower())
+        self.assertNotIn('"operation": "workflow.dispatch"', section)
+        self.assertNotIn('"workflow": "template-update.yml"', section)
+
         routing = (ROOT / ".agents/skills/github-operation-routing/SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("workflow is absent because the consumer predates this feature", routing)
-        self.assertIn("After the workflow is present on the target default branch, use Gateway", routing)
+        self.assertIn("template_update_preview", routing)
+        self.assertIn("template_update_apply", routing)
+        self.assertIn("no destination-local privileged workflow", routing)
+        self.assertNotIn("params.workflow: \"template-update.yml\"", routing)
 
-    def test_workflow_uses_target_scoped_least_privilege_token_and_pinned_action(self):
-        workflow = (ROOT / self.workflow_path).read_text(encoding="utf-8")
-        self.assertRegex(workflow, r"(?m)^permissions:$")
-        self.assertRegex(workflow, r"(?m)^  contents: read$")
-        self.assertIn("      contents: write", workflow)
-        self.assertIn("      issues: write", workflow)
-        self.assertIn("      pull-requests: write", workflow)
-        self.assertIn("GITHUB_TOKEN: " + "$" + "{{ github.token }}", workflow)
-        self.assertRegex(workflow, r"(?m)^        uses: actions/setup-python@[0-9a-f]{40}$")
-        self.assertNotIn("secrets.", workflow)
-        self.assertNotIn("pull_request_target", workflow)
-
-    def test_workflow_verifies_default_branch_and_source_ancestry_then_uses_canonical_engine(self):
-        workflow = (ROOT / self.workflow_path).read_text(encoding="utf-8")
-        updater = (ROOT / "scripts/github-repository-bootstrap/template_update.py").read_text(encoding="utf-8")
-        self.assertIn('GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH"', workflow)
-        self.assertIn('default_ref="$(git -C "$source_dir" ls-remote --symref origin HEAD | awk', workflow)
-        self.assertIn('source_branch="${default_ref#refs/heads/}"', workflow)
-        self.assertIn('default_tracking_ref="refs/remotes/origin/$source_branch"', workflow)
-        self.assertIn('origin "$default_ref:$default_tracking_ref"', workflow)
-        self.assertIn('symbolic-ref refs/remotes/origin/HEAD "$default_tracking_ref"', workflow)
-        self.assertIn('merge-base --is-ancestor "$SOURCE_SHA" "$default_tracking_ref"', workflow)
-        self.assertNotIn("refs/remotes/origin/bootstrap-default", workflow)
-        self.assertNotIn('default_ref="$(git ls-remote --symref origin HEAD', workflow)
-        self.assertIn("--source-root \"$source_dir\"", workflow)
-        self.assertIn('parser.add_argument(\n        "--source-root"', updater)
-        self.assertIn("verify_source_checkout", updater)
+    def test_policy_still_parses_the_deprecation_shim(self):
         policy = (ROOT / ".github/workflows/policy.yml").read_text(encoding="utf-8")
-        self.assertIn(".github/workflows/template-update.yml", policy)
+        self.assertIn(self.workflow_path, policy)
 
     def test_local_make_target_remains_available_as_maintainer_fallback(self):
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
         self.assertIn("template-update:", makefile)
         self.assertIn("--source-sha", makefile)
+        self.assertIn("--client cli", makefile)
 
     def test_local_source_checkout_is_bound_to_exact_origin_head_and_default_branch_ancestry(self):
         with tempfile.TemporaryDirectory() as temporary:
