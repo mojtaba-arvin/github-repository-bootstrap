@@ -315,5 +315,12 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(entry["version"], "0.1.0-dev.10")
         self.assertEqual(digest(base), entry["sha256"])
 
+    def test_14_gateway_dev16_pin_reuses_the_verified_v2_capability_base(self):
+        entry = GATEWAY_CAPABILITY_BASES["29586ae1812de18759eea13b35877711d67be4bb"]
+        base = (ROOT / entry["source_path"]).read_bytes()
+        self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(entry["version"], "0.1.0-dev.16")
+        self.assertEqual(digest(base), entry["sha256"])
+
 if __name__ == "__main__":
     unittest.main()
