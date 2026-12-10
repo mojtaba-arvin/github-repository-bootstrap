@@ -55,6 +55,7 @@ class TemplateUpdateContractTests(unittest.TestCase):
                 source_commit=self.source_sha,
                 source_root=ROOT,
                 github_api_client=self.client,
+                gateway_child_result={"schema_version": 1, "mode": "BOOTSTRAP_CHILD", "status": "READY"},
             )
         self.assertEqual(preview["status"], "READY")
         self.assertEqual(preview["plan_digest"], self.digest)
@@ -74,6 +75,7 @@ class TemplateUpdateContractTests(unittest.TestCase):
                     source_commit=self.source_sha,
                     source_root=ROOT,
                     github_api_client=self.client,
+                    gateway_child_result={"schema_version": 1, "mode": "BOOTSTRAP_CHILD", "status": "READY"},
                 )
 
     def test_apply_recomputes_exact_preview_and_returns_verified_pr(self):
@@ -83,7 +85,7 @@ class TemplateUpdateContractTests(unittest.TestCase):
             source_commit=self.source_sha,
             source_root=ROOT,
             github_api_client=self.client,
-        ) if False else {
+        {
             "schema_version": 1, "status": "READY",
             "target_repository": self.target, "source_repository": self.source,
             "source_commit": self.source_sha, "destination_base_sha": self.base_sha,
