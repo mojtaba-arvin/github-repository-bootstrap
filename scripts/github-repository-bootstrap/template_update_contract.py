@@ -153,7 +153,7 @@ def apply_template_update(
     if commit_identity is not None:
         name = commit_identity.get("name") if isinstance(commit_identity, dict) else None
         email = commit_identity.get("email") if isinstance(commit_identity, dict) else None
-        if not isinstance(name, str) or not name.strip() or not isinstance(email, str) or not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+        if not isinstance(name, str) or not name.strip() or not isinstance(email, str) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
             raise ValueError("trusted commit identity must include a name and verified email")
     expected_key = idempotency_key_for_preview(preview)
     if idempotency_key != expected_key:
