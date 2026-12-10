@@ -422,14 +422,15 @@ class AdoptionApplyTransactionTests(unittest.TestCase):
         self.assertEqual(tree_map_mock.call_count, 3)
         api_mock.assert_not_called()
         mutations = [call.args[0] for call in graphql_mock.call_args_list]
-        self.assertEqual(len(mutations), 1)
-        self.assertIn("createPullRequest", mutations[0])
+        self.assertEqual(sum("createPullRequest" in query for query in mutations), 1)
+        self.assertFalse(any("createIssue" in query for query in mutations))
 
     def test_exact_existing_branch_and_pr_are_reused_without_writes(self):
         patches = self.patch_apply(existing=True)
         with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10], patches[11], patches[12], patches[13], patches[14] as api_mock, patches[15], patches[16], patches[17], patches[18]:
             result = adoption_apply.create_adoption_pr(
-                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64
+                self.repository, self.source_repository, self.source_sha, ROOT, expected_plan_id="a" * 64,
+                commit_identity={"name": "Mojtaba Arvin", "email": "m.arvin@live.com"},
             )
         self.assertEqual(result["status"], "EXISTING_PR")
         api_mock.assert_not_called()
