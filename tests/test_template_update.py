@@ -202,6 +202,64 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertEqual(result["status"], "NOOP")
         self.assertEqual(result["operations"], [])
 
+    def test_target_trusted_actor_allowlist_is_preserved_and_update_is_idempotent(self):
+        path = ".github/agent-policy.json"
+        source_policy = b'{\\n  "schema_version": 1,\\n  "trusted_actor_ids": [],\\n  "enabled_task_types": ["inspect", "test", "build"]\\n}\\n'
+        destination_policy = b'{\\n  "schema_version": 1,\\n  "trusted_actor_ids": [6056661],\\n  "enabled_task_types": ["inspect", "test", "build"]\\n}\\n'
+        source = copy.deepcopy(self.source)
+        source["desired_state"]["managed_paths"][path] = {
+            "owner": "bootstrap-managed", "source_path": path, "sha256": digest(source_policy)
+        }
+        destination = copy.deepcopy(self.destination)
+        destination["desired_state"]["managed_paths"][path] = {
+            "owner": "bootstrap-managed", "source_path": path, "sha256": digest(source_policy)
+        }
+        files = {self.path: self.old, path: destination_policy}
+        source_files = {self.path: self.new, path: source_policy}
+        result = plan_update(
+            destination, source, files, source_files,
+            {self.path: "100644", path: "100644"},
+            {self.path: "100644", path: "100644"},
+            **self.common,
+        )
+        self.assertEqual(result["status"], "READY")
+        self.assertFalse(any(item["path"] == path for item in result["operations"]))
+        self.assertEqual(
+            result["updated_manifest"]["desired_state"]["managed_paths"][path]["sha256"],
+            digest(destination_policy),
+        )
+        second = plan_update(
+            result["updated_manifest"], source,
+            {self.path: self.new, path: destination_policy}, source_files,
+            {self.path: "100644", path: "100644"},
+            {self.path: "100644", path: "100644"},
+            **self.common,
+        )
+        self.assertEqual(second["status"], "NOOP")
+        self.assertEqual(second["operations"], [])
+
+    def test_unrelated_agent_policy_drift_remains_blocked(self):
+        path = ".github/agent-policy.json"
+        source_policy = b'{\\n  "schema_version": 1,\\n  "trusted_actor_ids": [],\\n  "enabled_task_types": ["inspect", "test", "build"]\\n}\\n'
+        drifted_policy = b'{\\n  "schema_version": 1,\\n  "trusted_actor_ids": [6056661],\\n  "enabled_task_types": ["inspect", "shell"]\\n}\\n'
+        source = copy.deepcopy(self.source)
+        source["desired_state"]["managed_paths"][path] = {
+            "owner": "bootstrap-managed", "source_path": path, "sha256": digest(source_policy)
+        }
+        destination = copy.deepcopy(self.destination)
+        destination["desired_state"]["managed_paths"][path] = {
+            "owner": "bootstrap-managed", "source_path": path, "sha256": digest(source_policy)
+        }
+        result = plan_update(
+            destination, source, {self.path: self.old, path: drifted_policy},
+            {self.path: self.new, path: source_policy},
+            {self.path: "100644", path: "100644"},
+            {self.path: "100644", path: "100644"},
+            **self.common,
+        )
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn({"path": path, "reason": "MANAGED_PATH_DRIFT"}, result["conflicts"])
+
     def test_local_drift_blocks_the_entire_update(self):
         result = self.plan(destination_files={self.path: b"local edit\n"})
         self.assertEqual(result["status"], "BLOCKED")
