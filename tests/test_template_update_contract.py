@@ -230,5 +230,112 @@ class TemplateUpdateContractTests(unittest.TestCase):
         engine.assert_not_called()
 
 
+    def test_existing_pr_preview_binds_exact_issue_branch_and_head(self):
+        context = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption-46101c07f463",
+            "head_sha": "d" * 40,
+        }
+        binding = {
+            **context,
+            "base_branch": "develop",
+            "destination_base_sha": self.base_sha,
+            "merge_base_sha": "e" * 40,
+            "pr_delta": [{"path": "AGENTS.md", "action": "merge", "mode": "100644", "sha256": "f" * 64}],
+        }
+        plan = {**self.plan, "existing_pr": binding}
+
+        def engine(*args, **kwargs):
+            self.assertEqual(kwargs["existing_pr_context"], context)
+            return plan
+
+        with patch("template_update_contract.create_update_pr", side_effect=engine):
+            preview = preview_template_update(
+                target_repository=self.target,
+                source_repository=self.source,
+                source_commit=self.source_sha,
+                source_root=ROOT,
+                github_api_client=self.client,
+                gateway_child_result=self.gateway_child,
+                existing_pr_context=context,
+            )
+        self.assertEqual(preview["existing_pr_context"], context)
+        self.assertEqual(preview["plan"]["existing_pr"], binding)
+        self.assertEqual(preview["idempotency_key"], idempotency_key_for_preview(preview))
+
+    def test_existing_pr_apply_updates_the_same_pr_and_marks_write(self):
+        preview = self.ready_preview()
+        context = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption-46101c07f463",
+            "head_sha": "d" * 40,
+        }
+        preview["existing_pr_context"] = context
+        preview["plan"]["existing_pr"] = {
+            **context,
+            "base_branch": "develop",
+            "destination_base_sha": self.base_sha,
+            "merge_base_sha": "e" * 40,
+            "pr_delta": [],
+        }
+        key = idempotency_key_for_preview(preview)
+        applied = {
+            "status": "EXISTING_PR_UPDATED",
+            "pull_request_url": "https://github.com/example/consumer/pull/398",
+            "pull_request_number": 398,
+            "head_sha": "f" * 40,
+            "verified_paths": ["AGENTS.md", "bootstrap-manifest.json"],
+        }
+
+        def engine(*args, **kwargs):
+            self.assertEqual(kwargs["existing_pr_context"], context)
+            self.assertEqual(kwargs["expected_plan_digest"], self.digest)
+            return applied
+
+        with patch("template_update_contract.create_update_pr", side_effect=engine):
+            result = apply_template_update(
+                preview,
+                idempotency_key=key,
+                source_root=ROOT,
+                github_api_client=self.client,
+                gateway_child_result=self.gateway_child,
+            )
+        self.assertEqual(result["status"], "EXISTING_PR_UPDATED")
+        self.assertEqual(result["pull_request_number"], 398)
+        self.assertFalse(result["no_writes"])
+        self.assertTrue(result["writes_performed"])
+
+    def test_existing_pr_apply_rejects_context_tampering(self):
+        preview = self.ready_preview()
+        context = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption-46101c07f463",
+            "head_sha": "d" * 40,
+        }
+        preview["existing_pr_context"] = context
+        preview["plan"]["existing_pr"] = {
+            **context,
+            "base_branch": "develop",
+            "destination_base_sha": self.base_sha,
+            "merge_base_sha": "e" * 40,
+            "pr_delta": [],
+        }
+        preview["existing_pr_context"] = {**context, "head_sha": "a" * 40}
+        with patch("template_update_contract.create_update_pr") as engine:
+            with self.assertRaisesRegex(ValueError, "context does not match"):
+                apply_template_update(
+                    preview,
+                    idempotency_key=idempotency_key_for_preview(preview),
+                    source_root=ROOT,
+                    github_api_client=self.client,
+                    gateway_child_result=self.gateway_child,
+                )
+        engine.assert_not_called()
+
+
+
 if __name__ == "__main__":
     unittest.main()
