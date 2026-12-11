@@ -52,6 +52,12 @@ Repository guidance contains the minimum always-on GitHub routing invariants. Th
 | [Commit Message Audit](commit-message-audit/SKILL.md) | Audit commit subjects/PR titles, remediate safe unmerged history, or implement target-adapted enforcement. | Writing one new commit message or rewriting merged history. |
 | [Branch Policy Implementation](branch-policy-implementation/SKILL.md) | A target's branch naming policy is missing, contradictory, or explicitly needs a retrofit. | Routine branch creation or replacing coherent local controls. |
 
+## CI performance and validation routing
+
+| Skill | Trigger | Non-trigger |
+|---|---|---|
+| [CI Optimization](ci-optimization/SKILL.md) | Diagnose, redesign, measure, or continuously improve CI triggers, path/job selection, duplicated runs, validation cost, or feedback latency. | Fixing an isolated test failure without a CI design/efficiency question, or bypassing required checks. |
+
 ## Code review
 
 | Skill | Trigger | Non-trigger |
