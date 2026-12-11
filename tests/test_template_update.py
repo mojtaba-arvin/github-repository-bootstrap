@@ -32,6 +32,8 @@ from template_update import (  # noqa: E402
     gateway_child_plan_enabled,
     merge_source_components,
     merge_existing_pr_trees,
+    merge_agents_guidance_after_full_file_move,
+    git_blob_sha,
     resolve_commit,
     validate_contract,
     tree_map,
@@ -810,7 +812,7 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
         current = {"script.sh": self.entry(b"echo ok\n", "120000")}
         merged, conflicts = merge_existing_pr_trees(base, pull, current)
         self.assertEqual(merged, {})
-        self.assertEqual(conflicts, [{"path": "script.sh", "reason": "MODE_CONFLICT"}])
+        self.assertEqual(conflicts, [{"path": "script.sh", "reason": "UNSUPPORTED_FILE_MODE"}])
 
     def test_identical_changes_from_both_sides_are_idempotent(self):
         same = self.entry(b"same\n")
@@ -821,6 +823,41 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
         )
         self.assertEqual(conflicts, [])
         self.assertEqual(merged["AGENTS.md"], same)
+
+
+    def test_agents_guidance_is_transplanted_when_full_file_moves(self):
+        base = b"# Full repository guide\\n\\nKeep every existing rule.\\n"
+        skill = (
+            "<!-- github-repository-bootstrap:skill-catalog:start -->\\n"
+            "## Bootstrap Agent Skills\\n\\nLoad the public catalog.\\n"
+            "<!-- github-repository-bootstrap:skill-catalog:end -->"
+        )
+        gateway = (
+            "<!-- github-agent-gateway:required-operation-routing:start -->\\n"
+            "## Required operation routing\\n\\nUse the configured Gateway.\\n"
+            "<!-- github-agent-gateway:required-operation-routing:end -->"
+        )
+        pull = base + b"\\n" + skill.encode() + b"\\n\\n" + gateway.encode() + b"\\n"
+        current = b"# Compact guide\\n\\nRead AGENTS.full.md for the complete policy.\\n"
+        merged = merge_agents_guidance_after_full_file_move(base, pull, current, base)
+        self.assertIsNotNone(merged)
+        self.assertTrue(merged.startswith(current.rstrip() + b"\\n\\n"))
+        self.assertIn(skill.encode(), merged)
+        self.assertIn(gateway.encode(), merged)
+        self.assertNotIn(b"# Full repository guide", merged)
+
+    def test_agents_guidance_move_requires_exact_full_file_preservation(self):
+        base = b"# Original full guide\\n"
+        pull = base + b"\\n<!-- github-repository-bootstrap:skill-catalog:start -->x<!-- github-repository-bootstrap:skill-catalog:end -->"
+        current = b"# Compact guide\\nRead AGENTS.full.md.\\n"
+        self.assertIsNone(
+            merge_agents_guidance_after_full_file_move(base, pull, current, b"# changed full guide\\n")
+        )
+
+    def test_git_blob_sha_matches_git_object_hash(self):
+        content = b"hello\\n"
+        expected = hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\\0" + content).hexdigest()
+        self.assertEqual(git_blob_sha(content), expected)
 
 
 if __name__ == "__main__":
