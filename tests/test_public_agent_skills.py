@@ -32,6 +32,7 @@ SPECIALISTS = {
     "bootstrap-adoption",
     "issue-naming",
     "fast-code-review",
+    "ci-optimization",
 }
 
 def skill_dirs() -> dict[str, Path]:
@@ -250,6 +251,24 @@ class PublicAgentSkillTests(unittest.TestCase):
                 with self.subTest(skill=skill, reference=reference):
                     self.assertRegex(content, rf"\]\([^)]*{re.escape(reference)}[^)]*\)")
 
+
+
+    def test_ci_optimization_skill_covers_safe_selective_validation_and_learning(self):
+        skill = (SKILLS_DIR / "ci-optimization" / "SKILL.md").read_text(encoding="utf-8")
+        matrix = (SKILLS_DIR / "ci-optimization" / "references" / "scenario-matrix.md").read_text(encoding="utf-8")
+        log = (SKILLS_DIR / "ci-optimization" / "references" / "learning-log.md").read_text(encoding="utf-8")
+        for phrase in (
+            "fail closed", "mixed changes", "required aggregate gate",
+            "unknown paths", "exact candidate SHA", "before/after",
+            "Consumer customization",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, skill)
+        for phrase in ("Docs-only", "Workflow/action/policy/classifier/gate", "Empty diff", "Queue time", "Total runner-minutes"):
+            with self.subTest(matrix=phrase):
+                self.assertIn(phrase, matrix)
+        self.assertIn("GHIF: path-selective PR validation", log)
+        self.assertIn("Latency improvement is therefore not yet quantitatively verified.", log)
 
     def test_commit_ci_enforcement_detail_is_loaded_on_demand(self):
         skill = (SKILLS_DIR / "commit-message-audit" / "SKILL.md").read_text(encoding="utf-8")
