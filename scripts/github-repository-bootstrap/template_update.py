@@ -1830,7 +1830,7 @@ def create_update_pr(
     else:
         base_commit = graphql_commit(repository, target_base_sha)
         base_tree_sha = base_commit.get("tree", {}).get("oid")
-        tree_entries_by_path = {item["path"]: item for item in tree_entries}
+        tree_entries_by_path = {}
         if existing_pr_state is not None:
             for merge_item in existing_pr_tree_updates:
                 if merge_item.get("sha") is None:
@@ -1857,6 +1857,8 @@ def create_update_pr(
                     "type": "blob",
                     "sha": merge_blob_sha,
                 }
+        for item in tree_entries:
+            tree_entries_by_path[item["path"]] = item
         tree_entries = [tree_entries_by_path[path] for path in sorted(tree_entries_by_path)]
         new_tree = api("POST", f"repos/{repository}/git/trees", {
             "base_tree": base_tree_sha,
@@ -1907,6 +1909,17 @@ def create_update_pr(
                 "message": "Destination default branch moved before branch creation; no destination ref or pull request was created.",
             }
         if existing_pr_state is not None:
+            latest_pr_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
+            latest_pr_sha = ((latest_pr_ref or {}).get("target") or {}).get("oid")
+            if latest_pr_sha != existing_pr_state["head_sha"]:
+                return {
+                    "status": "STALE_EXISTING_PR_HEAD",
+                    "repository": repository,
+                    "pull_request_number": existing_pr_state["pull_request_number"],
+                    "expected_head_sha": existing_pr_state["head_sha"],
+                    "actual_head_sha": latest_pr_sha,
+                    "no_writes": True,
+                }
             api_patch_ref(repository, branch_name, new_commit_sha)
         else:
             api("POST", f"repos/{repository}/git/refs", {
