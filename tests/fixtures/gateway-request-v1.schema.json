@@ -1,0 +1,419 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mojtaba-arvin/github-agent-gateway/blob/main/schemas/gateway-request-v1.schema.json",
+  "title": "Gateway Issue Inbox request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "operation",
+    "target",
+    "params"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$",
+      "description": "Must be a registered operation in gateway/api_contract.py. GH-021 bootstrap.adoption and bootstrap.self_adoption are Preview-first, immutable-SHA, PR-only operations; Apply requires exact destination_base_sha, plan_digest, and idempotency_key. GH-022 gateway.instance.qualify performs read-only Gateway/App/target instance qualification."
+    },
+    "operation": {
+      "type": "string",
+      "description": "GH-021 bootstrap.adoption uses the legacy approved Bootstrap source pin; bootstrap.self_adoption uses the exact immutable self-adoption Release SHA. Both are Preview-first and PR-only; Apply requires exact destination_base_sha, plan_digest, and idempotency_key. GH-023 rest.installation.repositories.list is a metadata-read-only installation-wide exception that filters to the authenticated personal actor's explicitly public repositories before returning any result.",
+      "enum": [
+        "workflow.dispatch",
+        "workflow.run.get",
+        "workflow.run.cancel",
+        "rest.labels.list",
+        "rest.request",
+        "graphql.request",
+        "rest.labels.create",
+        "rest.labels.update",
+        "rest.labels.delete",
+        "rest.refs.delete",
+        "rest.tags.list",
+        "rest.tags.create",
+        "rest.tags.delete",
+        "rest.releases.list",
+        "rest.releases.create",
+        "rest.releases.update",
+        "rest.releases.publish",
+        "rest.releases.delete",
+        "rest.releases.asset_upload",
+        "rest.releases.asset_upload_from_artifact",
+        "rest.check_runs.list",
+        "rest.deployments.list",
+        "rest.deployments.create",
+        "rest.deployment_statuses.list",
+        "rest.deployment_statuses.create",
+        "rest.deployments.delete",
+        "rest.deployments.cleanup",
+        "rest.repository.metadata.get",
+        "rest.repository.metadata.update",
+        "rest.environments.list",
+        "rest.environments.get",
+        "rest.environments.delete",
+        "rest.rulesets.list",
+        "rest.rulesets.get",
+        "rest.branch_protection.get",
+        "rest.rulesets.create",
+        "rest.rulesets.update",
+        "rest.rulesets.delete",
+        "rest.pull_request.review_comment.create",
+        "rest.pull_requests.update_branch",
+        "rest.milestones.list",
+        "rest.milestones.create",
+        "rest.milestones.update",
+        "rest.milestones.delete",
+        "graphql.projects.list",
+        "graphql.projects.fields",
+        "graphql.projects.add_item",
+        "graphql.projects.update_field",
+        "graphql.projects.remove_item",
+        "bootstrap.adoption",
+        "gateway.instance.qualify",
+        "bootstrap.self_adoption",
+        "rest.installation.repositories.list"
+      ]
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        }
+      }
+    },
+    "params": {
+      "type": "object",
+      "description": "Operation-specific parameters; strict required/optional keys are enforced by the Python registry."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "bootstrap.adoption"
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "params": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "contract_version",
+                  "operation",
+                  "source_commit",
+                  "profile"
+                ],
+                "properties": {
+                  "contract_version": {
+                    "const": 1
+                  },
+                  "operation": {
+                    "const": "preview"
+                  },
+                  "source_commit": {
+                    "const": "7f112af7d1296bf24957535f24d0ce10d912056c"
+                  },
+                  "profile": {
+                    "const": "standard-agent"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "contract_version",
+                  "operation",
+                  "source_commit",
+                  "profile",
+                  "destination_base_sha",
+                  "plan_digest",
+                  "idempotency_key"
+                ],
+                "properties": {
+                  "contract_version": {
+                    "const": 1
+                  },
+                  "operation": {
+                    "const": "apply"
+                  },
+                  "source_commit": {
+                    "const": "7f112af7d1296bf24957535f24d0ce10d912056c"
+                  },
+                  "profile": {
+                    "const": "standard-agent"
+                  },
+                  "destination_base_sha": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  },
+                  "plan_digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "idempotency_key": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "gateway.instance.qualify"
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "instance_config",
+              "required_permissions"
+            ],
+            "properties": {
+              "instance_config": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "schema_version",
+                  "gateway_repository",
+                  "gateway_repository_id",
+                  "gateway_app_id",
+                  "gateway_ref",
+                  "gateway_visibility",
+                  "gateway_skill_version"
+                ],
+                "properties": {
+                  "schema_version": {
+                    "const": 1
+                  },
+                  "gateway_repository": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+                  },
+                  "gateway_repository_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "gateway_app_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "gateway_ref": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  },
+                  "gateway_visibility": {
+                    "enum": [
+                      "public",
+                      "private",
+                      "internal"
+                    ]
+                  },
+                  "gateway_skill_version": {
+                    "type": "string",
+                    "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$"
+                  }
+                }
+              },
+              "required_permissions": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 8,
+                "propertyNames": {
+                  "enum": [
+                    "actions",
+                    "administration",
+                    "checks",
+                    "contents",
+                    "deployments",
+                    "issues",
+                    "organization_projects",
+                    "pull_requests"
+                  ]
+                },
+                "additionalProperties": {
+                  "enum": [
+                    "read",
+                    "write"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "bootstrap.self_adoption"
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "target": {
+            "properties": {
+              "repository": {
+                "const": "mojtaba-arvin/github-repository-bootstrap"
+              }
+            }
+          },
+          "params": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "contract_version",
+                  "operation",
+                  "source_commit",
+                  "candidate_commit"
+                ],
+                "properties": {
+                  "contract_version": {
+                    "const": 1
+                  },
+                  "operation": {
+                    "const": "preview"
+                  },
+                  "source_commit": {
+                    "const": "c56e18560c34a741be2b771f5fe98271614e4653"
+                  },
+                  "candidate_commit": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "contract_version",
+                  "operation",
+                  "source_commit",
+                  "candidate_commit",
+                  "destination_base_sha",
+                  "plan_digest",
+                  "idempotency_key"
+                ],
+                "properties": {
+                  "contract_version": {
+                    "const": 1
+                  },
+                  "operation": {
+                    "const": "apply"
+                  },
+                  "source_commit": {
+                    "const": "c56e18560c34a741be2b771f5fe98271614e4653"
+                  },
+                  "candidate_commit": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$"
+                  },
+                  "destination_base_sha": {
+                    "const": "c56e18560c34a741be2b771f5fe98271614e4653"
+                  },
+                  "plan_digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "idempotency_key": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "rest.installation.repositories.list"
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "owner_id",
+              "owner_login",
+              "observation_id"
+            ],
+            "properties": {
+              "owner_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "owner_login": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 39,
+                "pattern": "^[A-Za-z0-9-]+$"
+              },
+              "observation_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
