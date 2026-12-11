@@ -31,6 +31,7 @@ class PreviewEnvelope(TypedDict, total=False):
     idempotency_key: str
     changed_paths: list[str]
     plan: dict[str, Any]
+    existing_pr_context: dict[str, Any]
     no_writes: bool
     writes_performed: bool
 
@@ -63,6 +64,11 @@ def idempotency_key_for_preview(preview: Mapping[str, Any]) -> str:
     if any(not isinstance(preview.get(key), str) or not preview[key] for key in required):
         raise ValueError("Preview is missing the fields required to derive an idempotency key")
     payload = {key: preview[key] for key in required}
+    if "existing_pr_context" in preview:
+        context = preview["existing_pr_context"]
+        if not isinstance(context, dict) or set(context) != {"pull_request_number", "tracking_issue_number", "head_branch", "head_sha"}:
+            raise ValueError("existing PR Preview context is incomplete")
+        payload["existing_pr_context"] = dict(context)
     return "template-update-v1:" + hashlib.sha256(_canonical_bytes(payload)).hexdigest()
 
 
@@ -83,6 +89,7 @@ def preview_template_update(
     github_api_client: GitHubApiClient,
     source_repository: str = SOURCE_REPOSITORY,
     gateway_child_result: dict[str, Any] | None = None,
+    existing_pr_context: dict[str, Any] | None = None,
 ) -> PreviewEnvelope:
     """Run the canonical composite planner without creating Issues, refs, commits, or PRs."""
     _validate_repositories(target_repository, source_repository, source_commit)
@@ -96,6 +103,7 @@ def preview_template_update(
             Path(source_root),
             preview_only=True,
             gateway_child_result=gateway_child_result,
+            existing_pr_context=existing_pr_context,
         )
 
     if plan.get("no_writes") is not True or plan.get("writes_performed") is not False:
@@ -112,6 +120,8 @@ def preview_template_update(
         "no_writes": True,
         "writes_performed": False,
     }
+    if existing_pr_context is not None:
+        envelope["existing_pr_context"] = dict(existing_pr_context)
     digest = plan.get("plan_id")
     if plan.get("status") == "READY":
         if not isinstance(digest, str) or not _SHA256.fullmatch(digest):
@@ -145,6 +155,14 @@ def apply_template_update(
     plan = preview.get("plan")
     if not isinstance(plan, dict) or plan.get("plan_id") != plan_digest or plan.get("status") != "READY":
         raise ValueError("Preview plan and top-level digest/status do not match")
+    existing_pr_context = preview.get("existing_pr_context")
+    if existing_pr_context is not None:
+        binding = plan.get("existing_pr")
+        if not isinstance(binding, dict) or any(
+            binding.get(key) != existing_pr_context.get(key)
+            for key in ("pull_request_number", "tracking_issue_number", "head_branch", "head_sha")
+        ):
+            raise ValueError("existing PR Preview context does not match the canonical plan binding")
     _validate_repositories(target_repository, source_repository, source_commit)
     if not _SHA40.fullmatch(destination_base_sha or "") or not _SHA256.fullmatch(plan_digest or ""):
         raise ValueError("Preview must bind exact destination base and SHA-256 plan digest")
@@ -169,6 +187,8 @@ def apply_template_update(
             expected_destination_base_sha=destination_base_sha,
             gateway_child_result=gateway_child_result,
             commit_identity=commit_identity,
+            existing_pr_context=existing_pr_context,
+            idempotency_key=expected_key,
         )
 
     status = str(result.get("status", "ERROR"))
@@ -181,14 +201,14 @@ def apply_template_update(
         "destination_base_sha": destination_base_sha,
         "plan_digest": plan_digest,
         "idempotency_key": expected_key,
-        "no_writes": status not in ("PULL_REQUEST_CREATED", "EXISTING_PR"),
-        "writes_performed": status == "PULL_REQUEST_CREATED",
+        "no_writes": status not in ("PULL_REQUEST_CREATED", "EXISTING_PR", "EXISTING_PR_UPDATED"),
+        "writes_performed": status in ("PULL_REQUEST_CREATED", "EXISTING_PR_UPDATED"),
         "result": result,
     }
     for key in ("pull_request_url", "pull_request_number", "head_sha", "verified_paths"):
         if key in result:
             response[key] = result[key]
-    if status in ("PULL_REQUEST_CREATED", "EXISTING_PR"):
+    if status in ("PULL_REQUEST_CREATED", "EXISTING_PR", "EXISTING_PR_UPDATED", "EXISTING_PR_ALREADY_UPDATED"):
         if not isinstance(result.get("head_sha"), str) or not _SHA40.fullmatch(result["head_sha"]):
             raise RuntimeError("successful Apply did not return a verified immutable PR head SHA")
         if not isinstance(result.get("verified_paths"), list):
