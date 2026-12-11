@@ -34,6 +34,7 @@ from template_update import (  # noqa: E402
     merge_existing_pr_trees,
     merge_agents_guidance_after_full_file_move,
     validate_existing_pr_context,
+    resolve_update_pull_request,
     git_blob_sha,
     resolve_commit,
     validate_contract,
@@ -989,6 +990,83 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
                     expected_plan_digest=digest, idempotency_key=idempotency_key,
                 )
 
+
+
+
+class ExistingPullRequestReadbackTests(unittest.TestCase):
+    def setUp(self):
+        self.repository = "example/video-service"
+        self.branch = "chore/issue-397-bootstrap-adoption"
+        self.head = "e" * 40
+        self.pull = {
+            "number": 398,
+            "url": "https://github.com/example/video-service/pull/398",
+            "state": "OPEN",
+            "headRefName": self.branch,
+            "headRefOid": self.head,
+            "baseRefName": "develop",
+        }
+
+    def test_existing_pr_is_read_back_without_creating_a_second_pr(self):
+        existing = {"pull_request_number": 398}
+        with (
+            patch("template_update.graphql_pull", return_value=self.pull) as read_pr,
+            patch("template_update.create_pull_request_rest") as create_pr,
+        ):
+            result = resolve_update_pull_request(
+                self.repository,
+                existing_pr_state=existing,
+                branch_name=self.branch,
+                target_default="develop",
+                new_commit_sha=self.head,
+                title="unused",
+                body="unused",
+            )
+        self.assertEqual(result["number"], 398)
+        read_pr.assert_called_once_with(self.repository, 398)
+        create_pr.assert_not_called()
+
+    def test_existing_pr_readback_fails_closed_on_wrong_head_or_base(self):
+        for changed in (
+            {"headRefOid": "f" * 40},
+            {"baseRefName": "main"},
+            {"state": "CLOSED"},
+            {"headRefName": "other-branch"},
+        ):
+            with self.subTest(changed=changed), (
+                patch("template_update.graphql_pull", return_value={**self.pull, **changed}),
+                patch("template_update.create_pull_request_rest") as create_pr,
+            ):
+                with self.assertRaisesRegex(ValueError, "existing PR read-back"):
+                    resolve_update_pull_request(
+                        self.repository,
+                        existing_pr_state={"pull_request_number": 398},
+                        branch_name=self.branch,
+                        target_default="develop",
+                        new_commit_sha=self.head,
+                        title="unused",
+                        body="unused",
+                    )
+                create_pr.assert_not_called()
+
+    def test_new_update_still_creates_and_reads_back_one_pr(self):
+        created = {"number": 399}
+        with (
+            patch("template_update.create_pull_request_rest", return_value=created) as create_pr,
+            patch("template_update.graphql_pull", return_value={**self.pull, "number": 399}) as read_pr,
+        ):
+            result = resolve_update_pull_request(
+                self.repository,
+                existing_pr_state=None,
+                branch_name=self.branch,
+                target_default="develop",
+                new_commit_sha=self.head,
+                title="new PR",
+                body="body",
+            )
+        self.assertEqual(result["number"], 399)
+        create_pr.assert_called_once()
+        read_pr.assert_called_once_with(self.repository, 399)
 
 
 if __name__ == "__main__":
