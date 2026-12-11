@@ -501,17 +501,17 @@
       ".agents/skills/ci-optimization/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/SKILL.md",
-        "sha256": "c302a0da798322d2fb9f6f56feec7ebd1ef014b63bf720da40af02522676e145"
+        "sha256": "8bb0409c46a34dda2a51bc5353a1dd7d4d7ef359fa4e33e59432531aac191ca6"
       },
       ".agents/skills/ci-optimization/references/scenario-matrix.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/references/scenario-matrix.md",
-        "sha256": "2add778bb72f3487df37482bca8dfd4142b320c216ccf031fc384f27ab9d4be0"
+        "sha256": "b33626cedd89bf441d5b19eb8b36da7befb57bb7626f18add33e2dadb5f72476"
       },
       ".agents/skills/ci-optimization/references/learning-log.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/references/learning-log.md",
-        "sha256": "b32057ed81995a7d010a6ab077ec3fdb1b2f99a101f660af96325e3b0686fe82"
+        "sha256": "2cbe835590a7b15ebf5ce7d823b33835490fbace110138a558cce6ec7cfe62d3"
       }
     }
   },
