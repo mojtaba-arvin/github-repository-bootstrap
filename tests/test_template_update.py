@@ -1033,21 +1033,22 @@ class ExistingPullRequestReadbackTests(unittest.TestCase):
             {"state": "CLOSED"},
             {"headRefName": "other-branch"},
         ):
-            with self.subTest(changed=changed), (
-                patch("template_update.graphql_pull", return_value={**self.pull, **changed}),
-                patch("template_update.create_pull_request_rest") as create_pr,
-            ):
-                with self.assertRaisesRegex(ValueError, "existing PR read-back"):
-                    resolve_update_pull_request(
-                        self.repository,
-                        existing_pr_state={"pull_request_number": 398},
-                        branch_name=self.branch,
-                        target_default="develop",
-                        new_commit_sha=self.head,
-                        title="unused",
-                        body="unused",
-                    )
-                create_pr.assert_not_called()
+            with self.subTest(changed=changed):
+                with (
+                    patch("template_update.graphql_pull", return_value={**self.pull, **changed}),
+                    patch("template_update.create_pull_request_rest") as create_pr,
+                ):
+                    with self.assertRaisesRegex(ValueError, "existing PR read-back"):
+                        resolve_update_pull_request(
+                            self.repository,
+                            existing_pr_state={"pull_request_number": 398},
+                            branch_name=self.branch,
+                            target_default="develop",
+                            new_commit_sha=self.head,
+                            title="unused",
+                            body="unused",
+                        )
+                    create_pr.assert_not_called()
 
     def test_new_update_still_creates_and_reads_back_one_pr(self):
         created = {"number": 399}
