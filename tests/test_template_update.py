@@ -307,17 +307,38 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "permits only reviewed"):
             client.rest("GET", "repos/example/project/issues")
 
-    def test_destination_client_redacts_token_from_http_errors(self):
+    def test_destination_client_redacts_token_and_preserves_http_status(self):
         from urllib.error import HTTPError
+        token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
         failure = HTTPError(
             "https://api.github.com/graphql", 401, "Unauthorized", {},
-            __import__("io").BytesIO(b'{"message":"token=ghp_abcdefghijklmnopqrstuvwxyz0123456789"}'),
+            __import__("io").BytesIO(json.dumps({"message": f"token={token}"}).encode()),
         )
         with patch("github_api_client.urlopen", side_effect=failure):
-            with self.assertRaises(RuntimeError) as raised:
-                GitHubTokenApiClient("ghp_abcdefghijklmnopqrstuvwxyz0123456789").graphql("query { viewer { login } }", {})
-        self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz0123456789", str(raised.exception))
+            with use_github_api_client(GitHubTokenApiClient(token)):
+                with self.assertRaises(GitHubAPIError) as raised:
+                    graphql("query { viewer { login } }", {})
+        self.assertEqual(raised.exception.status_code, 401)
+        self.assertNotIn(token, str(raised.exception))
+        self.assertNotIn('{"message"', str(raised.exception))
         self.assertIn("[REDACTED]", str(raised.exception))
+
+    def test_destination_client_preserves_all_supported_http_status_codes(self):
+        from urllib.error import HTTPError
+        for status_code in (401, 403, 404, 409, 422, 429):
+            with self.subTest(status_code=status_code):
+                failure = HTTPError(
+                    "https://api.github.com/repos/example/project/git/refs",
+                    status_code, "Rejected", {},
+                    __import__("io").BytesIO(b'{"message":"Invalid request"}'),
+                )
+                with patch("github_api_client.urlopen", side_effect=failure):
+                    with use_github_api_client(GitHubTokenApiClient("test-token")):
+                        with self.assertRaises(GitHubAPIError) as raised:
+                            api("POST", "repos/example/project/git/refs", {"ref": "refs/heads/test"})
+                self.assertEqual(raised.exception.status_code, status_code)
+                self.assertNotIn('{"message"', str(raised.exception))
+                self.assertIn(f"HTTP {status_code}", str(raised.exception))
 
     def test_clean_managed_file_is_replaced_and_manifest_baseline_advances(self):
         result = self.plan()
