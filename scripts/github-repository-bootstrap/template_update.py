@@ -1766,20 +1766,24 @@ def create_update_pr(
             "message": "Destination default branch moved during planning; no branch or pull request was created.",
         }
 
-    issue_files = ["bootstrap-manifest.json"] if self_adoption else changed_paths
-    issue_number = open_update_issue(
-        repository, source_commit, issue_files,
-        self_adoption_candidate_sha=self_adoption_candidate_sha,
-        release_tag=release.get("tag_name") if release else None,
-    )
-    branch_name = (
-        f"feat/issue-{issue_number}-bootstrap-self-adoption-{source_commit[:12]}"
-        if self_adoption else f"chore/issue-{issue_number}-template-update-{source_commit[:12]}"
-    )
+    if existing_pr_state is not None:
+        issue_number = existing_pr_state["tracking_issue_number"]
+        branch_name = existing_pr_state["head_branch"]
+    else:
+        issue_files = ["bootstrap-manifest.json"] if self_adoption else changed_paths
+        issue_number = open_update_issue(
+            repository, source_commit, issue_files,
+            self_adoption_candidate_sha=self_adoption_candidate_sha,
+            release_tag=release.get("tag_name") if release else None,
+        )
+        branch_name = (
+            f"feat/issue-{issue_number}-bootstrap-self-adoption-{source_commit[:12]}"
+            if self_adoption else f"chore/issue-{issue_number}-template-update-{source_commit[:12]}"
+        )
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     new_commit_sha = None
 
-    if existing_ref is not None:
+    if existing_ref is not None and existing_pr_state is None:
         new_commit_sha = (existing_ref.get("target") or {}).get("oid")
         if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
             raise ValueError("existing update branch has no valid commit SHA")
@@ -1826,6 +1830,34 @@ def create_update_pr(
     else:
         base_commit = graphql_commit(repository, target_base_sha)
         base_tree_sha = base_commit.get("tree", {}).get("oid")
+        tree_entries_by_path = {item["path"]: item for item in tree_entries}
+        if existing_pr_state is not None:
+            for merge_item in existing_pr_tree_updates:
+                if merge_item.get("sha") is None:
+                    tree_entries_by_path[merge_item["path"]] = {
+                        "path": merge_item["path"],
+                        "mode": merge_item.get("mode") or "100644",
+                        "type": "blob",
+                        "sha": None,
+                    }
+                    continue
+                merge_content = merge_item.get("content")
+                if not isinstance(merge_content, bytes):
+                    raise ValueError(f"existing PR merge is missing verified content for {merge_item['path']}")
+                merge_blob = api("POST", f"repos/{repository}/git/blobs", {
+                    "content": base64.b64encode(merge_content).decode("ascii"),
+                    "encoding": "base64",
+                })
+                merge_blob_sha = merge_blob.get("sha")
+                if merge_blob_sha != merge_item.get("sha"):
+                    raise ValueError(f"existing PR merge blob SHA mismatch for {merge_item['path']}")
+                tree_entries_by_path[merge_item["path"]] = {
+                    "path": merge_item["path"],
+                    "mode": merge_item["mode"],
+                    "type": "blob",
+                    "sha": merge_blob_sha,
+                }
+        tree_entries = [tree_entries_by_path[path] for path in sorted(tree_entries_by_path)]
         new_tree = api("POST", f"repos/{repository}/git/trees", {
             "base_tree": base_tree_sha,
             "tree": tree_entries,
@@ -1836,10 +1868,19 @@ def create_update_pr(
         commit_payload = {
             "message": (
                 SELF_ADOPTION_COMMIT_MESSAGE
-                if self_adoption else f"chore(template): update managed baseline from {source_commit[:12]}"
+                if self_adoption else (
+                    f"chore(template): update existing adoption PR #{existing_pr_state['pull_request_number']} from {source_commit[:12]}\\n\\n"
+                    f"Bootstrap-Existing-PR-Update: {existing_pr_state['pull_request_number']}:{issue_number}:"
+                    f"{existing_pr_state['head_sha']}:{target_base_sha}:{plan.get('plan_id')}"
+                    if existing_pr_state is not None
+                    else f"chore(template): update managed baseline from {source_commit[:12]}"
+                )
             ),
             "tree": tree_sha,
-            "parents": [target_base_sha],
+            "parents": (
+                [existing_pr_state["head_sha"], target_base_sha]
+                if existing_pr_state is not None else [target_base_sha]
+            ),
         }
         if commit_identity is not None:
             name = commit_identity.get("name") if isinstance(commit_identity, dict) else None
@@ -1865,10 +1906,13 @@ def create_update_pr(
                 "actual_base_sha": latest_target_sha,
                 "message": "Destination default branch moved before branch creation; no destination ref or pull request was created.",
             }
-        api("POST", f"repos/{repository}/git/refs", {
-            "ref": f"refs/heads/{branch_name}",
-            "sha": new_commit_sha,
-        })
+        if existing_pr_state is not None:
+            api_patch_ref(repository, branch_name, new_commit_sha)
+        else:
+            api("POST", f"repos/{repository}/git/refs", {
+                "ref": f"refs/heads/{branch_name}",
+                "sha": new_commit_sha,
+            })
 
     latest_target_ref = graphql_ref(repository, f"refs/heads/{target_default}")
     latest_target_sha = ((latest_target_ref or {}).get("target") or {}).get("oid")
@@ -1931,8 +1975,11 @@ def create_update_pr(
     verified_pr = graphql_pull(repository, pr_number)
     if verified_pr.get("headRefOid") != new_commit_sha:
         raise ValueError("pull request head changed before verification")
+    verification_paths = {item["path"] for item in blobs_to_write}
+    if existing_pr_state is not None:
+        verification_paths.update(item["path"] for item in existing_pr_tree_updates)
     verified_tree_sha, verified_tree = tree_map(
-        repository, new_commit_sha, {item["path"] for item in blobs_to_write}
+        repository, new_commit_sha, verification_paths
     )
     try:
         for item in blobs_to_write:
@@ -1944,6 +1991,18 @@ def create_update_pr(
             readback = decode_blob(repository, entry, {})
             if sha256(readback, item["path"]) != sha256(item["content"], item["path"]):
                 raise ValueError(f"PR read-back digest mismatch for {item['path']}")
+        if existing_pr_state is not None:
+            for merge_item in existing_pr_tree_updates:
+                entry = verified_tree.get(merge_item["path"])
+                if merge_item.get("sha") is None:
+                    if entry is not None:
+                        raise ValueError(f"existing PR deletion read-back failed for {merge_item['path']}")
+                    continue
+                if entry is None or entry.get("mode") != merge_item.get("mode") or entry.get("type") != "blob":
+                    raise ValueError(f"existing PR merge read-back mode/type mismatch for {merge_item['path']}")
+                readback = decode_blob(repository, entry, {})
+                if sha256(readback, merge_item["path"]) != sha256(merge_item["content"], merge_item["path"]):
+                    raise ValueError(f"existing PR merge read-back digest mismatch for {merge_item['path']}")
     except HashValidationError as exc:
         return {
             "status": "PARTIAL",
@@ -1959,7 +2018,7 @@ def create_update_pr(
         }
 
     return {
-        "status": "PULL_REQUEST_CREATED",
+        "status": "EXISTING_PR_UPDATED" if existing_pr_state is not None else "PULL_REQUEST_CREATED",
         "repository": repository,
         "issue_number": issue_number,
         "pull_request_number": pr_number,
@@ -1967,7 +2026,11 @@ def create_update_pr(
         "source_commit": source_commit,
         "target_base_sha": target_base_sha,
         "head_sha": new_commit_sha,
-        "verified_paths": [item["path"] for item in blobs_to_write],
+        "verified_paths": sorted(verification_paths),
+        **({
+            "parent_shas": [existing_pr_state["head_sha"], target_base_sha],
+            "updated_existing_pull_request": True,
+        } if existing_pr_state is not None else {}),
     }
 
 
