@@ -523,10 +523,57 @@
     }
   },
   "observed_state": {
-    "status": "NOT_OBSERVED",
-    "observed_at": null,
-    "repository": {},
-    "managed_paths": {}
+    "status": "PARTIAL",
+    "observed_at": "2026-12-11T14:56:35.845Z",
+    "repository": {
+      "full_name": "mojtaba-arvin/github-repository-bootstrap",
+      "repository_id": 1485549376,
+      "default_branch": "main",
+      "ref": "main",
+      "head_sha": "b4b801c73d60da822adf207815f9d1627efd7de8"
+    },
+    "managed_paths": {
+      ".agents/skills/actions-policy-blocker-remediation/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "ad87dfba903bfcb5da6dc3df4b2a672f85d9293e2c917809c68cdbe07290056d"
+      },
+      ".agents/skills/bootstrap-adoption/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "180c386b77a28efdb7402c22641bfabcaf4c508d595768e5ccd2e264c9271a1d"
+      },
+      ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "5f76521a2ec046cfc0d38292d0b2d4c72bef19211c1fad225a9a45fca443583d"
+      },
+      ".agents/skills/branch-lifecycle/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "0be408b605407b140022089d3d7d7a7a4532c199d84618aed89af4d409bd5f4b"
+      },
+      ".agents/skills/branch-policy-implementation/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "6c39e918c07c1f9fdfe5c5aec751b8aaf34fe49efd36862adab16c386ee0f12b"
+      },
+      ".agents/skills/ci-optimization/references/learning-log.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "447112a1c207ef250b32751faac4f841897f5d332d62dca56cb84c19a26d885f"
+      },
+      ".agents/skills/ci-optimization/references/scenario-matrix.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "3799dd5da1b6299d9949078a6b29966424c1f4321d7e2104af24571cfa91ba37"
+      },
+      ".agents/skills/ci-optimization/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "6d99f28f7813aa26d92a57d4886f5c08ec5b5d03fade031a756481b869d84674"
+      }
+    }
   },
   "applied_state": {
     "status": "APPLIED",
