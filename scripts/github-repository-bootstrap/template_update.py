@@ -86,6 +86,46 @@ def api(method: str, endpoint: str, payload: dict | None = None):
         raise GitHubAPIError(str(exc), status_code=getattr(exc, "status_code", None)) from exc
 
 
+def api_get_compare(repository: str, base_sha: str, head_sha: str) -> dict:
+    """Read one exact commit comparison for merge-base and changed-file discovery."""
+    if (
+        not valid_repository(repository)
+        or not SHA_RE.fullmatch(base_sha or "")
+        or not SHA_RE.fullmatch(head_sha or "")
+    ):
+        raise ValueError("commit comparison requires an exact repository and immutable commit SHAs")
+    endpoint = f"repos/{repository}/compare/{base_sha}...{head_sha}"
+    try:
+        result = current_github_api_client().rest("GET", endpoint)
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc), status_code=getattr(exc, "status_code", None)) from exc
+    if not isinstance(result, dict):
+        raise GitHubAPIError("GitHub compare response is not an object")
+    return result
+
+
+def api_patch_ref(repository: str, branch: str, sha: str) -> dict:
+    """Advance one existing branch using GitHub's non-force fast-forward ref update."""
+    if (
+        not valid_repository(repository)
+        or not isinstance(branch, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}", branch)
+        or ".." in branch.split("/")
+        or not SHA_RE.fullmatch(sha or "")
+    ):
+        raise ValueError("fast-forward ref update requires a safe branch name and immutable commit SHA")
+    endpoint = f"repos/{repository}/git/refs/heads/{branch}"
+    try:
+        result = current_github_api_client().rest(
+            "PATCH", endpoint, {"sha": sha, "force": False}
+        )
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc), status_code=getattr(exc, "status_code", None)) from exc
+    if not isinstance(result, dict) or (result.get("object") or {}).get("sha") != sha:
+        raise GitHubAPIError("GitHub did not confirm the requested fast-forward ref update")
+    return result
+
+
 def graphql(query: str, variables: dict) -> dict:
     """Execute a bounded GraphQL operation through the caller-injected client."""
     try:
@@ -142,7 +182,7 @@ def repository_snapshot(repository: str) -> dict:
 def graphql_commit(repository: str, expression: str) -> dict:
     owner, name = repository.split("/", 1)
     data = graphql(
-        "query($owner:String!,$name:String!,$expression:String!){repository(owner:$owner,name:$name){object(expression:$expression){... on Commit{oid tree{oid} parents(first:1){nodes{oid}}}}}}",
+        "query($owner:String!,$name:String!,$expression:String!){repository(owner:$owner,name:$name){object(expression:$expression){... on Commit{oid tree{oid} parents(first:2){nodes{oid}}}}}}",
         {"owner": owner, "name": name, "expression": expression},
     )
     commit = (data.get("repository") or {}).get("object")
@@ -205,13 +245,27 @@ def graphql_open_pulls(repository: str, branch: str, base: str) -> list[dict]:
 def graphql_pull(repository: str, number: int) -> dict:
     owner, name = repository.split("/", 1)
     data = graphql(
-        "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){number url body headRefOid baseRefName headRefName}}}",
+        "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){number url body state isDraft headRefOid baseRefName baseRefOid headRefName headRepository{nameWithOwner} baseRepository{nameWithOwner}}}}",
         {"owner": owner, "name": name, "number": number},
     )
     pull = (data.get("repository") or {}).get("pullRequest")
     if not isinstance(pull, dict):
         raise ValueError("GitHub GraphQL could not read the created pull request")
     return pull
+
+
+def graphql_issue(repository: str, number: int) -> dict:
+    owner, name = repository.split("/", 1)
+    if type(number) is not int or number <= 0:
+        raise ValueError("tracking Issue number must be a positive integer")
+    data = graphql(
+        "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){number state body}}}",
+        {"owner": owner, "name": name, "number": number},
+    )
+    issue = (data.get("repository") or {}).get("issue")
+    if not isinstance(issue, dict):
+        raise ValueError("GitHub GraphQL could not read the tracking Issue")
+    return issue
 
 
 def valid_repository(value: str) -> bool:
