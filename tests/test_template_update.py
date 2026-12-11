@@ -896,7 +896,7 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
 
     def test_git_blob_sha_matches_git_object_hash(self):
         content = b"hello\n"
-        expected = hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\\0" + content).hexdigest()
+        expected = hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\0" + content).hexdigest()
         self.assertEqual(git_blob_sha(content), expected)
 
 
