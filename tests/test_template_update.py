@@ -33,6 +33,7 @@ from template_update import (  # noqa: E402
     merge_source_components,
     merge_existing_pr_trees,
     merge_agents_guidance_after_full_file_move,
+    validate_existing_pr_context,
     git_blob_sha,
     resolve_commit,
     validate_contract,
@@ -897,6 +898,97 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
         content = b"hello\n"
         expected = hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\\0" + content).hexdigest()
         self.assertEqual(git_blob_sha(content), expected)
+
+
+    def test_existing_pr_apply_replay_requires_exact_marker_and_parent_order(self):
+        repository = "example/video-service"
+        context = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption-46101c07f463",
+            "head_sha": "d" * 40,
+        }
+        destination = "b" * 40
+        applied_head = "e" * 40
+        digest = "c" * 64
+        idempotency_key = "template-update-v1:" + "f" * 64
+        marker = (
+            "Bootstrap-Existing-PR-Update: 398:397:"
+            f"{context['head_sha']}:{destination}:{digest}:{idempotency_key}"
+        )
+        pull = {
+            "state": "OPEN",
+            "headRefName": context["head_branch"],
+            "headRefOid": applied_head,
+            "baseRefName": "develop",
+            "headRepository": {"nameWithOwner": repository},
+            "baseRepository": {"nameWithOwner": repository},
+            "body": "Closes #397",
+            "url": "https://github.com/example/video-service/pull/398",
+        }
+        issue = {"state": "OPEN", "body": "Machine correlation marker: adoption"}
+        ref = {"target": {"oid": applied_head}}
+        commit = {
+            "message": marker,
+            "parents": {"nodes": [{"oid": context["head_sha"]}, {"oid": destination}]},
+        }
+        with (
+            patch("template_update.graphql_pull", return_value=pull),
+            patch("template_update.graphql_issue", return_value=issue),
+            patch("template_update.graphql_ref", return_value=ref),
+            patch("template_update.graphql_commit", return_value=commit),
+        ):
+            state = validate_existing_pr_context(
+                repository,
+                "develop",
+                destination,
+                context,
+                expected_plan_digest=digest,
+                idempotency_key=idempotency_key,
+            )
+        self.assertTrue(state["already_applied"])
+        self.assertEqual(state["applied_head_sha"], applied_head)
+        self.assertEqual(state["pull_request_number"], 398)
+
+    def test_existing_pr_replay_rejects_wrong_parent_order(self):
+        repository = "example/video-service"
+        context = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption-46101c07f463",
+            "head_sha": "d" * 40,
+        }
+        destination = "b" * 40
+        applied_head = "e" * 40
+        digest = "c" * 64
+        idempotency_key = "template-update-v1:" + "f" * 64
+        marker = (
+            "Bootstrap-Existing-PR-Update: 398:397:"
+            f"{context['head_sha']}:{destination}:{digest}:{idempotency_key}"
+        )
+        pull = {
+            "state": "OPEN", "headRefName": context["head_branch"],
+            "headRefOid": applied_head, "baseRefName": "develop",
+            "headRepository": {"nameWithOwner": repository},
+            "baseRepository": {"nameWithOwner": repository},
+            "body": "Closes #397", "url": "https://github.com/example/video-service/pull/398",
+        }
+        issue = {"state": "OPEN", "body": "Machine correlation marker: adoption"}
+        with (
+            patch("template_update.graphql_pull", return_value=pull),
+            patch("template_update.graphql_issue", return_value=issue),
+            patch("template_update.graphql_ref", return_value={"target": {"oid": applied_head}}),
+            patch("template_update.graphql_commit", return_value={
+                "message": marker,
+                "parents": {"nodes": [{"oid": destination}, {"oid": context["head_sha"]}]},
+            }),
+        ):
+            with self.assertRaisesRegex(ValueError, "EXISTING_PR_HEAD_SHA_CHANGED"):
+                validate_existing_pr_context(
+                    repository, "develop", destination, context,
+                    expected_plan_digest=digest, idempotency_key=idempotency_key,
+                )
+
 
 
 if __name__ == "__main__":
