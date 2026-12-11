@@ -427,6 +427,9 @@ def merge_existing_pr_trees(
         base_mode = base.get("mode")
         pull_mode = pull.get("mode")
         current_mode = current.get("mode")
+        if any(mode not in ("100644", "100755") for mode in (base_mode, pull_mode, current_mode)):
+            conflicts.append({"path": path, "reason": "UNSUPPORTED_FILE_MODE"})
+            continue
         if (
             pull_mode != base_mode
             and current_mode != base_mode
@@ -724,6 +727,181 @@ def tree_map(repository: str, commit_sha: str, paths: set[str] | None = None) ->
                     break
                 directory_oid = item["oid"]
     return tree_oid, entries
+
+
+def git_blob_sha(content: bytes) -> str:
+    """Return the deterministic Git SHA-1 for an inline blob without writing it."""
+    return hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\\0" + content).hexdigest()
+
+
+def validate_existing_pr_context(
+    repository: str,
+    default_branch: str,
+    destination_base_sha: str,
+    requested: dict,
+) -> dict:
+    """Bind the update to one open adoption PR, its tracking Issue, and exact current refs."""
+    required = {"pull_request_number", "tracking_issue_number", "head_branch", "head_sha"}
+    if not isinstance(requested, dict) or set(requested) != required:
+        raise ValueError("existing_pr must contain exactly pull_request_number, tracking_issue_number, head_branch, and head_sha")
+    pr_number = requested.get("pull_request_number")
+    issue_number = requested.get("tracking_issue_number")
+    branch = requested.get("head_branch")
+    head_sha = requested.get("head_sha")
+    if type(pr_number) is not int or pr_number <= 0 or type(issue_number) is not int or issue_number <= 0:
+        raise ValueError("existing adoption PR and tracking Issue numbers must be positive integers")
+    if (
+        not isinstance(branch, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}", branch)
+        or ".." in branch.split("/")
+        or not SHA_RE.fullmatch(head_sha or "")
+    ):
+        raise ValueError("existing adoption PR branch and head SHA are invalid")
+
+    pull = graphql_pull(repository, pr_number)
+    issue = graphql_issue(repository, issue_number)
+    if (
+        pull.get("state") != "OPEN"
+        or pull.get("headRefName") != branch
+        or pull.get("headRefOid") != head_sha
+        or pull.get("baseRefName") != default_branch
+        or (pull.get("headRepository") or {}).get("nameWithOwner") != repository
+        or (pull.get("baseRepository") or {}).get("nameWithOwner") != repository
+        or not re.search(rf"(?i)\\bcloses\\s+#{issue_number}\\b", pull.get("body") or "")
+    ):
+        raise ValueError("EXISTING_PR_IDENTITY_MISMATCH")
+    if issue.get("state") != "OPEN" or "Machine correlation marker:" not in (issue.get("body") or ""):
+        raise ValueError("EXISTING_PR_TRACKING_ISSUE_MISMATCH")
+    ref = graphql_ref(repository, f"refs/heads/{branch}")
+    actual_ref_sha = ((ref or {}).get("target") or {}).get("oid")
+    if actual_ref_sha != head_sha:
+        raise ValueError("EXISTING_PR_HEAD_REF_MISMATCH")
+
+    comparison = api_get_compare(repository, destination_base_sha, head_sha)
+    merge_base_sha = ((comparison.get("merge_base_commit") or {}).get("sha"))
+    files = comparison.get("files")
+    if not isinstance(merge_base_sha, str) or not SHA_RE.fullmatch(merge_base_sha):
+        raise ValueError("EXISTING_PR_MERGE_BASE_UNAVAILABLE")
+    if not isinstance(files, list) or len(files) >= 300:
+        raise ValueError("EXISTING_PR_CHANGED_FILE_INVENTORY_INCOMPLETE")
+    changed_paths: list[str] = []
+    for item in files:
+        if not isinstance(item, dict):
+            raise ValueError("EXISTING_PR_CHANGED_FILE_INVENTORY_INVALID")
+        if item.get("status") in {"renamed", "copied"}:
+            raise ValueError("EXISTING_PR_RENAME_REQUIRES_EXPLICIT_RECONCILIATION")
+        path = item.get("filename")
+        if not valid_relative_path(path):
+            raise ValueError("EXISTING_PR_CHANGED_PATH_INVALID")
+        changed_paths.append(path)
+    if len(changed_paths) != len(set(changed_paths)):
+        raise ValueError("EXISTING_PR_CHANGED_PATH_DUPLICATE")
+    return {
+        "pull_request_number": pr_number,
+        "tracking_issue_number": issue_number,
+        "head_branch": branch,
+        "head_sha": head_sha,
+        "base_branch": default_branch,
+        "destination_base_sha": destination_base_sha,
+        "merge_base_sha": merge_base_sha,
+        "changed_paths": sorted(changed_paths),
+        "pull_request_url": pull.get("url"),
+    }
+
+
+def build_existing_pr_tree(
+    repository: str,
+    context: dict,
+    destination_base_sha: str,
+    requested_paths: set[str],
+    cache: dict[str, bytes],
+) -> tuple[dict[str, dict], list[dict], list[dict]]:
+    """Build the virtual merged destination view and exact ref-update tree entries."""
+    paths = set(requested_paths) | set(context.get("changed_paths", []))
+    if any(not valid_relative_path(path) for path in paths):
+        raise ValueError("existing adoption PR requested an unsafe path")
+    _base_tree_sha, base_entries = tree_map(repository, context["merge_base_sha"], paths)
+    _head_tree_sha, head_entries = tree_map(repository, context["head_sha"], paths)
+    _current_tree_sha, current_entries = tree_map(repository, destination_base_sha, paths)
+
+    def snapshot(entries: dict[str, dict], path: str):
+        entry = entries.get(path)
+        if entry is None:
+            return None
+        if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
+            raise ValueError(f"EXISTING_PR_UNSUPPORTED_TREE_ENTRY:{path}")
+        oid = entry.get("oid")
+        if not isinstance(oid, str) or not SHA_RE.fullmatch(oid):
+            raise ValueError(f"EXISTING_PR_INVALID_BLOB_OID:{path}")
+        if oid not in cache:
+            cache[oid] = graphql_blob_text(repository, oid)
+        return {"content": cache[oid], "mode": entry["mode"]}
+
+    base_snapshot = {path: snapshot(base_entries, path) for path in paths}
+    head_snapshot = {path: snapshot(head_entries, path) for path in paths}
+    current_snapshot = {path: snapshot(current_entries, path) for path in paths}
+    merged, conflicts = merge_existing_pr_trees(base_snapshot, head_snapshot, current_snapshot)
+    if conflicts:
+        return {}, [], conflicts
+
+    merged_entries: dict[str, dict] = {}
+    tree_updates: list[dict] = []
+    evidence: list[dict] = []
+    for path in sorted(paths):
+        value = merged.get(path)
+        current_value = current_snapshot.get(path)
+        head_value = head_snapshot.get(path)
+        current_entry = current_entries.get(path)
+        head_entry = head_entries.get(path)
+        if value is not None:
+            content = value["content"]
+            mode = value["mode"]
+            if value == current_value and current_entry is not None:
+                entry = dict(current_entry)
+            elif value == head_value and head_entry is not None:
+                entry = dict(head_entry)
+            else:
+                oid = git_blob_sha(content)
+                cache[oid] = content
+                entry = {"path": path, "mode": mode, "type": "blob", "oid": oid}
+            merged_entries[path] = entry
+        else:
+            entry = None
+
+        if value != current_value:
+            if value is None:
+                if current_entry is not None:
+                    tree_updates.append({
+                        "path": path,
+                        "mode": current_entry.get("mode", "100644"),
+                        "type": "blob",
+                        "sha": None,
+                    })
+                evidence.append({"path": path, "action": "delete", "mode": None, "sha256": None})
+            else:
+                content = value["content"]
+                mode = value["mode"]
+                merged_entry = merged_entries[path]
+                tree_updates.append({
+                    "path": path,
+                    "mode": mode,
+                    "type": "blob",
+                    "sha": merged_entry["oid"],
+                })
+                evidence.append({
+                    "path": path,
+                    "action": "merge" if value != head_value else "apply_pr",
+                    "mode": mode,
+                    "sha256": sha256(content, path),
+                })
+        elif path in context.get("changed_paths", []):
+            evidence.append({
+                "path": path,
+                "action": "already_in_base",
+                "mode": value.get("mode") if value else None,
+                "sha256": sha256(value["content"], path) if value else None,
+            })
+    return merged_entries, tree_updates, evidence
 
 
 def load_json_blob(repository: str, entries: dict[str, dict], path: str, cache: dict[str, bytes]) -> dict:
