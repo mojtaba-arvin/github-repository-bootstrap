@@ -817,7 +817,7 @@ def _extract_guidance_block(text: str, start_marker: str, end_marker: str) -> tu
     if start < 0 or end_start < start:
         return None
     end = end_start + len(end_marker)
-    if end < len(text) and text[end:end + 1] == "\\n":
+    if end < len(text) and text[end:end + 1] == "\n":
         end += 1
     return text[start:end], start, end
 
@@ -880,7 +880,7 @@ def merge_agents_guidance_after_full_file_move(
             continue
         if start_marker in current_text or end_marker in current_text:
             return None
-        current_text = current_text.rstrip() + "\\n\\n" + block + "\\n"
+        current_text = current_text.rstrip() + "\n\n" + block + "\n"
     return current_text.encode("utf-8")
 
 
