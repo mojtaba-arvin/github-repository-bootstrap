@@ -237,6 +237,21 @@ class PublicAgentSkillTests(unittest.TestCase):
         self.assertEqual(kinds, {"positive", "negative", "ambiguous", "composition"})
 
 
+    def test_consumer_distributed_entrypoints_link_to_immutable_bootstrap_docs(self):
+        readme = (ROOT / ".agents/skills/README.md").read_text(encoding="utf-8")
+        adoption = (ROOT / ".agents/skills/bootstrap-adoption/SKILL.md").read_text(encoding="utf-8")
+        expected = (
+            "https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/v0.1.0-dev.11/docs/architecture/agent-skill-host-compatibility.md",
+            "https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/v0.1.0-dev.11/docs/architecture/bootstrap-adoption-architecture.md",
+            "https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/v0.1.0-dev.11/docs/architecture/adoption-execution-contract.md",
+        )
+        for link in expected:
+            with self.subTest(link=link):
+                self.assertIn(link, readme + adoption)
+        self.assertNotIn("../../docs/architecture/agent-skill-host-compatibility.md", readme)
+        self.assertNotIn("../../../docs/architecture/bootstrap-adoption-architecture.md", adoption)
+        self.assertNotIn("../../../docs/architecture/adoption-execution-contract.md", adoption)
+
     def test_on_demand_references_are_linked_from_skill_entrypoints(self):
         expected = {
             "issue-creation-decision": ["decision-model.md", "issue-authoring.md", "backlog-reconciliation.md"],
