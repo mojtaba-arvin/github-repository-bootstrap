@@ -657,5 +657,40 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "mojtaba-arvin",
         )
 
+    def test_existing_pr_binding_and_merge_evidence_are_part_of_canonical_digest(self):
+        existing_pr = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption",
+            "head_sha": "4" * 40,
+            "base_branch": "develop",
+            "destination_base_sha": "5" * 40,
+            "merge_base_sha": "6" * 40,
+            "pr_delta": [
+                {"path": "AGENTS.md", "action": "merge_policy_move", "mode": "100644", "sha256": "7" * 64}
+            ],
+        }
+        first = canonical_plan_document(**self.identity, existing_pr=existing_pr)
+        changed = copy.deepcopy(existing_pr)
+        changed["head_sha"] = "8" * 40
+        self.assertNotEqual(
+            plan_digest(first),
+            plan_digest(canonical_plan_document(**self.identity, existing_pr=changed)),
+        )
+        changed = copy.deepcopy(existing_pr)
+        changed["merge_base_sha"] = "9" * 40
+        self.assertNotEqual(
+            plan_digest(first),
+            plan_digest(canonical_plan_document(**self.identity, existing_pr=changed)),
+        )
+        changed = copy.deepcopy(existing_pr)
+        changed["pr_delta"][0]["sha256"] = "a" * 64
+        self.assertNotEqual(
+            plan_digest(first),
+            plan_digest(canonical_plan_document(**self.identity, existing_pr=changed)),
+        )
+
+
+
 if __name__ == "__main__":
     unittest.main()
