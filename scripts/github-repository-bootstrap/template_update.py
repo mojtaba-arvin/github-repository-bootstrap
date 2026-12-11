@@ -182,7 +182,7 @@ def repository_snapshot(repository: str) -> dict:
 def graphql_commit(repository: str, expression: str) -> dict:
     owner, name = repository.split("/", 1)
     data = graphql(
-        "query($owner:String!,$name:String!,$expression:String!){repository(owner:$owner,name:$name){object(expression:$expression){... on Commit{oid tree{oid} parents(first:2){nodes{oid}}}}}}",
+        "query($owner:String!,$name:String!,$expression:String!){repository(owner:$owner,name:$name){object(expression:$expression){... on Commit{oid message tree{oid} parents(first:2){nodes{oid}}}}}}",
         {"owner": owner, "name": name, "expression": expression},
     )
     commit = (data.get("repository") or {}).get("object")
@@ -739,6 +739,9 @@ def validate_existing_pr_context(
     default_branch: str,
     destination_base_sha: str,
     requested: dict,
+    *,
+    expected_plan_digest: str | None = None,
+    idempotency_key: str | None = None,
 ) -> dict:
     """Bind the update to one open adoption PR, its tracking Issue, and exact current refs."""
     required = {"pull_request_number", "tracking_issue_number", "head_branch", "head_sha"}
@@ -774,8 +777,38 @@ def validate_existing_pr_context(
         raise ValueError("EXISTING_PR_TRACKING_ISSUE_MISMATCH")
     ref = graphql_ref(repository, f"refs/heads/{branch}")
     actual_ref_sha = ((ref or {}).get("target") or {}).get("oid")
-    if actual_ref_sha != head_sha:
+    if actual_ref_sha != pull.get("headRefOid"):
         raise ValueError("EXISTING_PR_HEAD_REF_MISMATCH")
+    if actual_ref_sha != head_sha:
+        if not (
+            isinstance(expected_plan_digest, str) and SHA256_RE.fullmatch(expected_plan_digest)
+            and isinstance(idempotency_key, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}", idempotency_key)
+        ):
+            raise ValueError("EXISTING_PR_HEAD_SHA_CHANGED")
+        applied_commit = graphql_commit(repository, actual_ref_sha)
+        applied_parents = [
+            item.get("oid") for item in (applied_commit.get("parents") or {}).get("nodes", [])
+        ]
+        marker = (
+            f"Bootstrap-Existing-PR-Update: {pr_number}:{issue_number}:"
+            f"{head_sha}:{destination_base_sha}:{expected_plan_digest}:{idempotency_key}"
+        )
+        if (
+            marker not in (applied_commit.get("message") or "")
+            or applied_parents != [head_sha, destination_base_sha]
+        ):
+            raise ValueError("EXISTING_PR_HEAD_SHA_CHANGED")
+        return {
+            "pull_request_number": pr_number,
+            "tracking_issue_number": issue_number,
+            "head_branch": branch,
+            "head_sha": head_sha,
+            "applied_head_sha": actual_ref_sha,
+            "base_branch": default_branch,
+            "destination_base_sha": destination_base_sha,
+            "already_applied": True,
+            "pull_request_url": pull.get("url"),
+        }
 
     comparison = api_get_compare(repository, destination_base_sha, head_sha)
     merge_base_sha = ((comparison.get("merge_base_commit") or {}).get("sha"))
@@ -1227,6 +1260,7 @@ def create_update_pr(
     gateway_child_result: dict | None = None,
     commit_identity: dict[str, str] | None = None,
     existing_pr_context: dict | None = None,
+    idempotency_key: str | None = None,
 ) -> dict:
     if not valid_repository(repository) or not valid_repository(source_repository):
         raise ValueError("repositories must use owner/name form")
@@ -1320,8 +1354,23 @@ def create_update_pr(
     existing_pr_merge_evidence: list[dict] = []
     if existing_pr_context is not None:
         existing_pr_state = validate_existing_pr_context(
-            repository, target_default, target_base_sha, existing_pr_context
+            repository, target_default, target_base_sha, existing_pr_context,
+            expected_plan_digest=expected_plan_digest,
+            idempotency_key=idempotency_key,
         )
+        if existing_pr_state.get("already_applied"):
+            return {
+                "status": "EXISTING_PR_ALREADY_UPDATED",
+                "repository": repository,
+                "issue_number": existing_pr_state["tracking_issue_number"],
+                "pull_request_number": existing_pr_state["pull_request_number"],
+                "pull_request_url": existing_pr_state.get("pull_request_url"),
+                "head_sha": existing_pr_state["applied_head_sha"],
+                "verified_paths": [],
+                "no_writes": True,
+                "writes_performed": False,
+                "idempotent_replay": True,
+            }
         target_tree, existing_pr_tree_updates, existing_pr_merge_evidence, merge_conflicts = build_existing_pr_tree(
             repository, existing_pr_state, target_base_sha, {"bootstrap-manifest.json"}, target_cache
         )
@@ -1976,7 +2025,7 @@ def create_update_pr(
                 if self_adoption else (
                     f"chore(template): update existing adoption PR #{existing_pr_state['pull_request_number']} from {source_commit[:12]}\\n\\n"
                     f"Bootstrap-Existing-PR-Update: {existing_pr_state['pull_request_number']}:{issue_number}:"
-                    f"{existing_pr_state['head_sha']}:{target_base_sha}:{plan.get('plan_id')}"
+                    f"{existing_pr_state['head_sha']}:{target_base_sha}:{plan.get('plan_id')}:{idempotency_key}"
                     if existing_pr_state is not None
                     else f"chore(template): update managed baseline from {source_commit[:12]}"
                 )
