@@ -73,6 +73,18 @@ Use the detailed [scenario matrix](references/scenario-matrix.md). A path class 
 - Avoid serial job dependencies that do not represent real prerequisites.
 - Use dependency and build caches with correct keys, restore prefixes, lockfile/toolchain inputs, and safe fallback behavior. A cache miss must affect speed, not correctness.
 - Avoid rebuilding the same artifact in multiple jobs: build once, pass immutable artifacts/digests, and validate/promote the same artifact where practical.
+
+#### Artifact producer/consumer boundaries
+
+Treat a published image or other expensive artifact as its own lifecycle, separate from ordinary CI validation:
+
+- Identify the complete set of inputs that change artifact bytes, including transitive build scripts/helpers, dependency manifests and lockfiles, generated inputs, build configuration, and relevant source. Trigger the producer only when this input closure changes.
+- Distinguish baked inputs from runtime-fetched inputs. A launcher or preflight script fetched at a pinned source SHA does not necessarily require rebuilding an image; validate that script against the appropriate existing immutable image instead.
+- Keep documentation, unrelated source, and workflow-only edits out of artifact publication unless they are actual artifact inputs. Still validate a changed workflow or publisher definition as CI code; self-validation does not imply publishing a new artifact.
+- Publish from the protected post-merge path, tag by immutable commit SHA or digest, and pass that exact identity to downstream smoke/preflight jobs. Do not let a downstream job race against a mutable `latest` tag or silently test a different artifact.
+- Trigger post-publish acceptance only after a successful publish, and make it consume the exact published digest/SHA. Keep manual dispatch for deliberate operator-requested rebuilds or preflights, with explicit inputs and the same safety checks.
+- Test both sides of the boundary: a baked-input change selects the producer and its acceptance; a runtime-only change selects the bounded consumer/preflight; unrelated/docs/workflow-only changes do not publish. If the build-input closure is uncertain, choose the conservative producer path.
+
 - Right-size matrices to supported platforms and actual compatibility risk. Keep required platform coverage; do not remove architectures just to reduce minutes.
 - Avoid unnecessary checkout depth, repeated setup, redundant dependency installs, and repeated service startup.
 - Separate validation from publishing/deployment. PR validation must not publish mutable production artifacts or deploy unless that behavior is explicitly required and safely isolated.
@@ -99,10 +111,10 @@ Treat the classifier as production policy code. Its inputs, outputs, and depende
 - When changing a job's needs graph or check names, update workflow-contract tests that assert that graph. A test failure caused by stale dependency expectations is a signal to update the test contract deliberately—not to remove the new dependency.
 - Workflow definitions, classifier code, output wiring, and aggregate-gate logic are high-risk changes: deliberately exercise the full applicable matrix, including the classifier and gate tests, before merge.
 
-Keep event resolution and job-selection logic separate from test commands. A repository-specific case study is recorded in [the learning log](references/learning-log.md); use it as evidence, not as a copied directory map.
+Keep event resolution and job-selection logic separate from test commands. Artifact producer/consumer routing is a separate decision from test-suite routing. Repository-specific case studies are recorded in [the learning log](references/learning-log.md); use them as evidence, not as copied directory maps.
 6. Open a PR and inspect the complete diff. Ensure required check contexts are still emitted and rulesets still require the intended aggregate gate.
 7. Observe actual ci on the exact PR head SHA. Verify selected jobs—not merely workflow success—and inspect skipped jobs and reasons.
-8. Test representative PR scenarios when feasible: docs-only, source-only, test-only, dependency/build config, workflow change, mixed change, and unknown path. Use safe test branches/PRs; do not manufacture green evidence.
+8. Test representative PR scenarios when feasible: docs-only, source-only, test-only, dependency/build config, workflow change, mixed change, and unknown path. For published artifacts, separately exercise a baked-input change, a runtime-only/launcher change, an unrelated change, and successful publish-to-immutable-artifact acceptance. Use safe test branches/PRs; do not manufacture green evidence.
 9. After merge, verify the default-branch workflow and any separate publish/release flow. Do not confuse PR validation with post-merge publication.
 
 ### 6. Measure and compare
