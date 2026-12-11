@@ -36,7 +36,7 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
         self.assertEqual(self.schema["properties"]["request_id"]["pattern"], "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
         self.assertIn("rest.refs.delete", self.schema["properties"]["operation"]["enum"])
         self.assertIn("gateway.instance.qualify", self.schema["properties"]["operation"]["enum"])
-        git_blob = hashlib.sha1(b"blob " + str(len(self.raw_schema)).encode("ascii") + b"\\0" + self.raw_schema).hexdigest()
+        git_blob = hashlib.sha1(b"blob " + str(len(self.raw_schema)).encode("ascii") + b"\0" + self.raw_schema).hexdigest()
         self.assertEqual(git_blob, SCHEMA_BLOB_SHA)
         self.assertEqual(hashlib.sha256(self.raw_schema).hexdigest(), SCHEMA_SHA256)
 
