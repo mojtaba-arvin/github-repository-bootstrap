@@ -18,7 +18,7 @@ SHARED = {
     "engineering-standards",
     "engineering-evidence",
 }
-SPECIALISTS = {
+SPEciALISTS = {
     "issue-creation-decision",
     "dataset-readiness",
     "data-enablement",
@@ -32,6 +32,7 @@ SPECIALISTS = {
     "bootstrap-adoption",
     "issue-naming",
     "fast-code-review",
+    "ci-optimization",
 }
 
 def skill_dirs() -> dict[str, Path]:
@@ -53,7 +54,7 @@ def relative_links(path: Path, content: str) -> list[Path]:
 class PublicAgentSkillTests(unittest.TestCase):
     def test_catalog_lists_every_canonical_skill_once(self):
         actual = skill_dirs()
-        expected = SHARED | SPECIALISTS
+        expected = SHARED | SPEciALISTS
         self.assertEqual(set(actual), expected)
         for name in expected:
             with self.subTest(skill=name):
@@ -74,7 +75,7 @@ class PublicAgentSkillTests(unittest.TestCase):
                 self.assertTrue(content.endswith("\n"))
 
     def test_specialists_define_trigger_and_non_trigger(self):
-        for name in SPECIALISTS:
+        for name in SPEciALISTS:
             content = (SKILLS_DIR / name / "SKILL.md").read_text(encoding="utf-8")
             with self.subTest(skill=name):
                 self.assertIn("Trigger", content)
@@ -97,7 +98,7 @@ class PublicAgentSkillTests(unittest.TestCase):
 
     def test_routing_is_not_a_universal_skill_load(self):
         self.assertIn("Do not load the full GitHub Operation Routing Skill before every routine action.", AGENTS)
-        for name in SPECIALISTS:
+        for name in SPEciALISTS:
             content = (SKILLS_DIR / name / "SKILL.md").read_text(encoding="utf-8")
             with self.subTest(skill=name):
                 self.assertNotIn("Before any GitHub action, load", content)
@@ -251,10 +252,28 @@ class PublicAgentSkillTests(unittest.TestCase):
                     self.assertRegex(content, rf"\]\([^)]*{re.escape(reference)}[^)]*\)")
 
 
+
+    def test_ci_optimization_skill_covers_safe_selective_validation_and_learning(self):
+        skill = (SKILLS_DIR / "ci-optimization" / "SKILL.md").read_text(encoding="utf-8")
+        matrix = (SKILLS_DIR / "ci-optimization" / "references" / "scenario-matrix.md").read_text(encoding="utf-8")
+        log = (SKILLS_DIR / "ci-optimization" / "references" / "learning-log.md").read_text(encoding="utf-8")
+        for phrase in (
+            "fail closed", "mixed changes", "required aggregate gate",
+            "unknown paths", "exact candidate SHA", "before/after",
+            "Consumer customization",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, skill)
+        for phrase in ("Docs-only", "Workflow/action/policy/classifier/gate", "Empty diff", "Queue time", "Total runner-minutes"):
+            with self.subTest(matrix=phrase):
+                self.assertIn(phrase, matrix)
+        self.assertIn("GHIF: path-selective PR validation", log)
+        self.assertIn("Latency improvement is therefore not yet quantitatively verified.", log)
+
     def test_commit_ci_enforcement_detail_is_loaded_on_demand(self):
         skill = (SKILLS_DIR / "commit-message-audit" / "SKILL.md").read_text(encoding="utf-8")
         reference = (SKILLS_DIR / "commit-message-audit" / "references" / "ci-enforcement-contract.md").read_text(encoding="utf-8")
-        self.assertIn("CI enforcement contract reference", skill)
+        self.assertIn("ci enforcement contract reference", skill)
         self.assertNotIn("Validate both merge inputs", skill)
         self.assertIn("Validate both merge inputs", reference)
 
