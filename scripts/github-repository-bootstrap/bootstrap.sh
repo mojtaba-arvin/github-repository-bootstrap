@@ -10,6 +10,75 @@ import subprocess
 import sys
 
 RULESET_NAME = "standard-main-governance"
+TAG_RULESET_NAME = "protected-semver-tags"
+MANIFEST_PATH = "bootstrap-manifest.json"
+
+def gateway_app_id():
+    with open(MANIFEST_PATH, encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    value = manifest.get("gateway", {}).get("app_id")
+    if type(value) is not int or value <= 0:
+        raise RuntimeError("bootstrap manifest must declare a positive gateway.app_id")
+    return value
+
+def ensure_tag_ruleset(repo, app_id, apply):
+    rulesets = flatten(api("GET", f"repos/{repo}/rulesets?per_page=100", paginate=True))
+    existing = [item for item in rulesets if item.get("name") == TAG_RULESET_NAME]
+    required_rules = [{"type": "creation"}, {"type": "update"}, {"type": "deletion"}]
+    required_bypass = {"actor_id": app_id, "actor_type": "Integration", "bypass_mode": "always"}
+    role_bypass = {"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}
+    if not existing:
+        if not apply:
+            print("Version-tag ruleset: NOT_CONFIGURED (would create protected-semver-tags)")
+            return None
+        created = api("POST", f"repos/{repo}/rulesets", {
+            "name": TAG_RULESET_NAME,
+            "target": "tag",
+            "enforcement": "active",
+            "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
+            "rules": required_rules,
+            "bypass_actors": [role_bypass, required_bypass]
+        })
+        ruleset_id = created["id"]
+    else:
+        ruleset_id = existing[0]["id"]
+        detail = api("GET", f"repos/{repo}/rulesets/{ruleset_id}")
+        conditions = detail.get("conditions", {}).get("ref_name", {})
+        if (detail.get("target") != "tag"
+                or detail.get("enforcement") != "active"
+                or conditions.get("include") != ["refs/tags/v*"]
+                or conditions.get("exclude", [])):
+            raise RuntimeError("existing protected-semver-tags ruleset conflicts; refusing to overwrite it")
+        actual_rules = {item.get("type") for item in detail.get("rules", [])}
+        if not {item["type"] for item in required_rules}.issubset(actual_rules):
+            raise RuntimeError("existing protected-semver-tags ruleset is missing mandatory protections")
+        actors = detail.get("bypass_actors", [])
+        if required_bypass not in actors:
+            if not apply:
+                print("Version-tag ruleset: NEEDS_UPDATE (Gateway App bypass actor missing)")
+                return detail
+            updated_actors = list(actors)
+            updated_actors.append(required_bypass)
+            payload = {
+                "name": detail["name"],
+                "target": detail["target"],
+                "enforcement": detail["enforcement"],
+                "conditions": detail["conditions"],
+                "rules": detail["rules"],
+                "bypass_actors": updated_actors
+            }
+            api("PUT", f"repos/{repo}/rulesets/{ruleset_id}", payload)
+    final = api("GET", f"repos/{repo}/rulesets/{ruleset_id}")
+    final_conditions = final.get("conditions", {}).get("ref_name", {})
+    final_types = {item.get("type") for item in final.get("rules", [])}
+    if (final.get("target") != "tag" or final.get("enforcement") != "active"
+            or final_conditions.get("include") != ["refs/tags/v*"]
+            or final_conditions.get("exclude", [])
+            or not {item["type"] for item in required_rules}.issubset(final_types)
+            or required_bypass not in final.get("bypass_actors", [])):
+        raise RuntimeError("version-tag ruleset read-back failed; Gateway App bypass or protections are not verified")
+    print("Version-tag ruleset: APPLIED_VERIFIED (refs/tags/v*; Gateway App Integration bypass only)")
+    return final
 
 def gh(args, payload=None):
     command = ["gh", "api", *args]
@@ -70,6 +139,8 @@ def main():
             print(endpoint + ": UNVERIFIED (" + str(exc) + ")")
 
     if not args.apply:
+        app_id = gateway_app_id()
+        ensure_tag_ruleset(repo, app_id, False)
         print("PREPARED_NOT_APPLIED: read-only audit completed.")
         return 0
 
@@ -98,6 +169,9 @@ def main():
             f"latest {context!r} check on exact PR head is "
             f"{latest_check.get('status')}/{latest_check.get('conclusion')}; refusing stale success"
         )
+
+    app_id = gateway_app_id()
+    ensure_tag_ruleset(repo, app_id, True)
 
     # Preserve Description, Homepage, Topics, Actions enablement, secrets, variables,
     # App installations, collaborators, and all unspecified repository features.
