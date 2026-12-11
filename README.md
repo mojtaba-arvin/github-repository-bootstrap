@@ -172,14 +172,14 @@ gateway-request:v1
   },
   "params": {
     "contract_version": 1,
-    "operation": "template_update_preview",
+    "operation": "preview",
     "source_commit": "GATEWAY_APPROVED_FULL_BOOTSTRAP_SHA"
   }
 }
 ```
 
-3. Continue only when the Gateway result reports a READY, read-only Preview. Record its exact `destination_base_sha`, `plan_digest`, and `idempotency_key`; review the changed path set and ownership/conflict inventory. Preview must report `no_writes=true` and `writes_performed=false`.
-4. Submit a separate Apply request with a new request ID and the exact values returned by Preview:
+3. Continue only when the Gateway result reports a READY, read-only Preview. Record its exact `destination_base_sha` and `plan_digest`; review the changed path set and ownership/conflict inventory. Preview must report `no_writes=true` and `writes_performed=false`.
+4. Submit a separate Apply request with a new request ID, the exact Preview `destination_base_sha` and `plan_digest`, and a newly generated unique `idempotency_key` (8–128 safe characters):
 
 ```text
 gateway-request:v1
@@ -192,16 +192,16 @@ gateway-request:v1
   },
   "params": {
     "contract_version": 1,
-    "operation": "template_update_apply",
+    "operation": "apply",
     "source_commit": "GATEWAY_APPROVED_FULL_BOOTSTRAP_SHA",
     "destination_base_sha": "EXACT_40_CHARACTER_SHA_FROM_PREVIEW",
     "plan_digest": "EXACT_SHA256_FROM_PREVIEW",
-    "idempotency_key": "EXACT_TEMPLATE_UPDATE_V1_KEY_FROM_PREVIEW"
+    "idempotency_key": "NEW_UNIQUE_APPLY_IDEMPOTENCY_KEY"
   }
 }
 ```
 
-The Apply contract recomputes Preview and rejects a stale base, changed source, digest mismatch, or idempotency-key mismatch before writing. The protected Gateway workflow mints the exact target-scoped GitHub App Installation Token plus a separate read-only Gateway Child token from the same installation. Preview uses Contents:read; Apply uses only Contents:write, Issues:write, and Pull requests:write. The Gateway supplies a trusted actor commit identity; Bootstrap receives only the injected API client and identity data, never a private key, JWT, or token.
+The Apply contract recomputes Preview and rejects a stale base, changed source, or digest mismatch before writing. The caller supplies a new unique idempotency key for each Apply; Gateway rejects reuse of that key across Apply requests. The protected Gateway workflow mints the exact target-scoped GitHub App Installation Token plus a separate read-only Gateway Child token from the same installation. Preview uses Contents:read; Apply uses only Contents:write, Issues:write, and Pull requests:write. The Gateway supplies a trusted actor commit identity; Bootstrap receives only the injected API client and identity data, never a private key, JWT, or token.
 
 A successful Apply creates or reuses one tracking Issue, branch, and PR. It never writes the default branch or auto-merges. Verify the returned PR head SHA, exact changed paths, Git blob modes and content digests, then run required PR CI and merge only through normal repository protection. A Gateway dispatch or Apply response by itself is not completion.
 
