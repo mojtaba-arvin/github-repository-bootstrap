@@ -281,6 +281,76 @@
       "prompt": "Create a brand-new repository from the Bootstrap template.",
       "expected_skills": [],
       "expected_action": "no-skill"
+    },
+    {
+      "id": "gateway-required-operation",
+      "kind": "positive",
+      "prompt": "The connected GitHub integration cannot perform this registered privileged ref operation; use the configured Gateway after preflight.",
+      "expected_skills": [
+        "github-operation-routing"
+      ],
+      "expected_action": "select",
+      "expected_gateway_behavior": "classify-and-select-exact-registered-capability"
+    },
+    {
+      "id": "gateway-instance-from-config",
+      "kind": "positive",
+      "prompt": "Submit a Gateway request for this target; resolve the exact instance from the installed config and lock, not from memory or an upstream default.",
+      "expected_skills": [
+        "github-operation-routing"
+      ],
+      "expected_action": "select",
+      "expected_gateway_behavior": "use-exact-configured-instance-and-pinned-ref"
+    },
+    {
+      "id": "gateway-invalid-timezone-id",
+      "kind": "positive",
+      "prompt": "The proposed request_id contains a raw +04:00 timezone offset and violates the pinned schema; rebuild a safe UTC-based identifier and validate it before creating an Issue.",
+      "expected_skills": [
+        "github-operation-routing"
+      ],
+      "expected_action": "preflight-correct",
+      "expected_gateway_behavior": "rebuild-id-before-inbox-write"
+    },
+    {
+      "id": "gateway-pinned-schema-unavailable",
+      "kind": "positive",
+      "prompt": "The immutable pinned Gateway request schema cannot be fetched or validated; do not submit an Inbox Issue.",
+      "expected_skills": [
+        "github-operation-routing"
+      ],
+      "expected_action": "stop-no-write",
+      "expected_gateway_behavior": "fail-closed-without-inbox-issue"
+    },
+    {
+      "id": "gateway-request-rejected",
+      "kind": "positive",
+      "prompt": "Gateway rejects the submitted request; inspect the exact terminal reason and do not claim the target operation succeeded.",
+      "expected_skills": [
+        "github-operation-routing"
+      ],
+      "expected_action": "diagnose-no-success",
+      "expected_gateway_behavior": "inspect-rejection-and-preserve-failure"
+    },
+    {
+      "id": "gateway-capability-missing",
+      "kind": "positive",
+      "prompt": "The requested operation is absent from the pinned Gateway schema or live registry; report the missing capability and do not use an unapproved API fallback.",
+      "expected_skills": [
+        "github-operation-routing"
+      ],
+      "expected_action": "stop-no-fallback",
+      "expected_gateway_behavior": "report-missing-capability-no-alternate-api"
+    },
+    {
+      "id": "gateway-success-readback",
+      "kind": "positive",
+      "prompt": "Gateway reports a successful mutation; independently read back the exact target resource and verify the postcondition before claiming completion.",
+      "expected_skills": [
+        "github-operation-routing"
+      ],
+      "expected_action": "verify-readback",
+      "expected_gateway_behavior": "require-terminal-result-and-target-readback"
     }
   ]
 }
