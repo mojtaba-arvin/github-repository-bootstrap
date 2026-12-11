@@ -31,6 +31,7 @@ from template_update import (  # noqa: E402
     gateway_child_update_required,
     gateway_child_plan_enabled,
     merge_source_components,
+    merge_existing_pr_trees,
     resolve_commit,
     validate_contract,
     tree_map,
@@ -744,6 +745,82 @@ class SelfAdoptionTargetManifestTests(unittest.TestCase):
             self.assertEqual(message, message.lower())
             self.assertNotIn(".", message)
             self.assertRegex(message, r"^[a-z]+\([a-z0-9-]+\): [a-z0-9][a-z0-9 -]*$")
+
+
+
+class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
+    @staticmethod
+    def entry(content: bytes, mode: str = "100644"):
+        return {"content": content, "mode": mode}
+
+    def test_pr_only_change_is_preserved(self):
+        base = {"new-file.md": None}
+        pull = {"new-file.md": self.entry(b"adoption\n")}
+        current = {"new-file.md": None}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(conflicts, [])
+        self.assertEqual(merged["new-file.md"], pull["new-file.md"])
+
+    def test_default_only_change_is_preserved(self):
+        base = {"AGENTS.md": self.entry(b"base\n")}
+        pull = {"AGENTS.md": self.entry(b"base\n")}
+        current = {"AGENTS.md": self.entry(b"default policy\n")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(conflicts, [])
+        self.assertEqual(merged["AGENTS.md"], current["AGENTS.md"])
+
+    def test_non_overlapping_text_changes_merge_without_conflict(self):
+        base = {"AGENTS.md": self.entry(b"first\nsecond\nthird\n")}
+        pull = {"AGENTS.md": self.entry(b"first\nadoption guidance\nthird\n")}
+        current = {"AGENTS.md": self.entry(b"default policy\nsecond\nthird\n")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(conflicts, [])
+        self.assertEqual(
+            merged["AGENTS.md"]["content"],
+            b"default policy\nadoption guidance\nthird\n",
+        )
+
+    def test_overlapping_text_changes_are_blocked(self):
+        base = {"AGENTS.md": self.entry(b"policy\n")}
+        pull = {"AGENTS.md": self.entry(b"adoption policy\n")}
+        current = {"AGENTS.md": self.entry(b"new default policy\n")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertNotIn("AGENTS.md", merged)
+        self.assertEqual(conflicts, [{"path": "AGENTS.md", "reason": "CONTENT_CONFLICT"}])
+
+    def test_delete_modify_conflict_is_blocked(self):
+        base = {"AGENTS.md": self.entry(b"base\n")}
+        pull = {"AGENTS.md": None}
+        current = {"AGENTS.md": self.entry(b"updated\n")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(merged, {})
+        self.assertEqual(conflicts, [{"path": "AGENTS.md", "reason": "DELETE_MODIFY_CONFLICT"}])
+
+    def test_binary_overlap_is_blocked(self):
+        base = {"artifact.bin": self.entry(b"\x00base")}
+        pull = {"artifact.bin": self.entry(b"\x00pull")}
+        current = {"artifact.bin": self.entry(b"\x00current")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(merged, {})
+        self.assertEqual(conflicts, [{"path": "artifact.bin", "reason": "CONTENT_CONFLICT"}])
+
+    def test_divergent_mode_changes_are_blocked(self):
+        base = {"script.sh": self.entry(b"echo ok\n", "100644")}
+        pull = {"script.sh": self.entry(b"echo ok\n", "100755")}
+        current = {"script.sh": self.entry(b"echo ok\n", "120000")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(merged, {})
+        self.assertEqual(conflicts, [{"path": "script.sh", "reason": "MODE_CONFLICT"}])
+
+    def test_identical_changes_from_both_sides_are_idempotent(self):
+        same = self.entry(b"same\n")
+        merged, conflicts = merge_existing_pr_trees(
+            {"AGENTS.md": self.entry(b"base\n")},
+            {"AGENTS.md": same},
+            {"AGENTS.md": same},
+        )
+        self.assertEqual(conflicts, [])
+        self.assertEqual(merged["AGENTS.md"], same)
 
 
 if __name__ == "__main__":
