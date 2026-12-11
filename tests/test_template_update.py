@@ -750,6 +750,45 @@ class SelfAdoptionTargetManifestTests(unittest.TestCase):
 
 
 
+    def test_destination_client_reads_exact_commit_compare_route(self):
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"status":"diverged"}'
+        base = "a" * 40
+        head = "b" * 40
+        with patch("github_api_client.urlopen", return_value=response) as mocked:
+            result = GitHubTokenApiClient("test-token").rest(
+                "GET", f"repos/example/project/compare/{base}...{head}"
+            )
+        self.assertEqual(result["status"], "diverged")
+        request = mocked.call_args.args[0]
+        self.assertEqual(request.get_method(), "GET")
+        self.assertTrue(request.full_url.endswith(f"/compare/{base}...{head}"))
+
+    def test_destination_client_only_allows_non_force_existing_branch_updates(self):
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"object":{"sha":"' + b"c" * 40 + b'"}}'
+        with patch("github_api_client.urlopen", return_value=response) as mocked:
+            result = GitHubTokenApiClient("test-token").rest(
+                "PATCH",
+                "repos/example/project/git/refs/heads/feat/issue-1-update",
+                {"sha": "c" * 40, "force": False},
+            )
+        self.assertEqual(result["object"]["sha"], "c" * 40)
+        request = mocked.call_args.args[0]
+        self.assertEqual(request.get_method(), "PATCH")
+        self.assertIn(b'"force":false', request.data)
+        client = GitHubTokenApiClient("test-token")
+        with self.assertRaisesRegex(ValueError, "reviewed"):
+            client.rest(
+                "PATCH",
+                "repos/example/project/git/refs/heads/feat/issue-1-update",
+                {"sha": "c" * 40, "force": True},
+            )
+
+
+
 class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
     @staticmethod
     def entry(content: bytes, mode: str = "100644"):
