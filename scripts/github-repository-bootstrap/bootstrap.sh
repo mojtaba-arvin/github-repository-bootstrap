@@ -138,10 +138,9 @@ def main():
         except RuntimeError as exc:
             print(endpoint + ": UNVERIFIED (" + str(exc) + ")")
 
-    app_id = gateway_app_id()
-    ensure_tag_ruleset(repo, app_id, args.apply)
-
     if not args.apply:
+        app_id = gateway_app_id()
+        ensure_tag_ruleset(repo, app_id, False)
         print("PREPARED_NOT_APPLIED: read-only audit completed.")
         return 0
 
@@ -170,6 +169,9 @@ def main():
             f"latest {context!r} check on exact PR head is "
             f"{latest_check.get('status')}/{latest_check.get('conclusion')}; refusing stale success"
         )
+
+    app_id = gateway_app_id()
+    ensure_tag_ruleset(repo, app_id, True)
 
     # Preserve Description, Homepage, Topics, Actions enablement, secrets, variables,
     # App installations, collaborators, and all unspecified repository features.
