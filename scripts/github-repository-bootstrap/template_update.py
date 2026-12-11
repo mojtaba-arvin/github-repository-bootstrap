@@ -809,6 +809,81 @@ def validate_existing_pr_context(
     }
 
 
+def _extract_guidance_block(text: str, start_marker: str, end_marker: str) -> tuple[str, int, int] | None:
+    if text.count(start_marker) != 1 or text.count(end_marker) != 1:
+        return None
+    start = text.find(start_marker)
+    end_start = text.find(end_marker)
+    if start < 0 or end_start < start:
+        return None
+    end = end_start + len(end_marker)
+    if end < len(text) and text[end:end + 1] == "\\n":
+        end += 1
+    return text[start:end], start, end
+
+
+def merge_agents_guidance_after_full_file_move(
+    merge_base_agents: bytes,
+    pull_head_agents: bytes,
+    current_agents: bytes,
+    current_full_agents: bytes,
+) -> bytes | None:
+    """Carry only Bootstrap's marked guidance into a compact AGENTS.md after its full-file move."""
+    try:
+        base_text = merge_base_agents.decode("utf-8")
+        pull_text = pull_head_agents.decode("utf-8")
+        current_text = current_agents.decode("utf-8")
+        full_text = current_full_agents.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if (
+        full_text != base_text
+        or "AGENTS.full.md" not in current_text
+        or not pull_text.startswith(base_text)
+    ):
+        return None
+    suffix = pull_text[len(base_text):]
+    markers = (
+        (
+            "<!-- github-repository-bootstrap:skill-catalog:start -->",
+            "<!-- github-repository-bootstrap:skill-catalog:end -->",
+        ),
+        (
+            "<!-- github-agent-gateway:required-operation-routing:start -->",
+            "<!-- github-agent-gateway:required-operation-routing:end -->",
+        ),
+    )
+    blocks: list[str] = []
+    remaining = suffix
+    last_end = 0
+    positions: list[tuple[int, int]] = []
+    for start_marker, end_marker in markers:
+        extracted = _extract_guidance_block(suffix, start_marker, end_marker)
+        if extracted is None:
+            return None
+        block, start, end = extracted
+        positions.append((start, end))
+        blocks.append(block)
+    if positions != sorted(positions) or any(
+        suffix[positions[index][1]:positions[index + 1][0]].strip()
+        for index in range(len(positions) - 1)
+    ):
+        return None
+    if suffix[:positions[0][0]].strip() or suffix[positions[-1][1]:].strip():
+        return None
+
+    for block, (start_marker, end_marker) in zip(blocks, markers):
+        existing = _extract_guidance_block(current_text, start_marker, end_marker)
+        if existing is not None:
+            if existing[0] != block:
+                return None
+            continue
+        if start_marker in current_text or end_marker in current_text:
+            return None
+        current_text = current_text.rstrip() + "\\n\\n" + block + "\\n"
+    return current_text.encode("utf-8")
+
+
 def build_existing_pr_tree(
     repository: str,
     context: dict,
@@ -818,6 +893,8 @@ def build_existing_pr_tree(
 ) -> tuple[dict[str, dict], list[dict], list[dict], list[dict]]:
     """Build the virtual merged destination view and exact ref-update tree entries."""
     paths = set(requested_paths) | set(context.get("changed_paths", []))
+    if "AGENTS.md" in context.get("changed_paths", []):
+        paths.add("AGENTS.full.md")
     if any(not valid_relative_path(path) for path in paths):
         raise ValueError("existing adoption PR requested an unsafe path")
     _base_tree_sha, base_entries = tree_map(repository, context["merge_base_sha"], paths)
@@ -840,9 +917,32 @@ def build_existing_pr_tree(
     base_snapshot = {path: snapshot(base_entries, path) for path in paths}
     head_snapshot = {path: snapshot(head_entries, path) for path in paths}
     current_snapshot = {path: snapshot(current_entries, path) for path in paths}
-    merged, conflicts = merge_existing_pr_trees(base_snapshot, head_snapshot, current_snapshot)
+    special_agents_merge = None
+    if "AGENTS.md" in context.get("changed_paths", []):
+        base_agents = base_snapshot.get("AGENTS.md")
+        pull_agents = head_snapshot.get("AGENTS.md")
+        current_agents = current_snapshot.get("AGENTS.md")
+        current_full_agents = current_snapshot.get("AGENTS.full.md")
+        if all(isinstance(item, dict) for item in (base_agents, pull_agents, current_agents, current_full_agents)):
+            special_agents_merge = merge_agents_guidance_after_full_file_move(
+                base_agents["content"], pull_agents["content"],
+                current_agents["content"], current_full_agents["content"],
+            )
+    merge_base_for_plan = dict(base_snapshot)
+    pull_for_plan = dict(head_snapshot)
+    current_for_plan = dict(current_snapshot)
+    if special_agents_merge is not None:
+        merge_base_for_plan.pop("AGENTS.md", None)
+        pull_for_plan.pop("AGENTS.md", None)
+        current_for_plan.pop("AGENTS.md", None)
+    merged, conflicts = merge_existing_pr_trees(merge_base_for_plan, pull_for_plan, current_for_plan)
     if conflicts:
         return {}, [], [], conflicts
+    if special_agents_merge is not None:
+        merged["AGENTS.md"] = {
+            "content": special_agents_merge,
+            "mode": current_snapshot["AGENTS.md"]["mode"],
+        }
 
     merged_entries: dict[str, dict] = {}
     tree_updates: list[dict] = []
@@ -891,7 +991,10 @@ def build_existing_pr_tree(
                 })
                 evidence.append({
                     "path": path,
-                    "action": "merge" if value != head_value else "apply_pr",
+                    "action": (
+                        "merge_policy_move" if path == "AGENTS.md" and special_agents_merge is not None
+                        else "merge" if value != head_value else "apply_pr"
+                    ),
                     "mode": mode,
                     "sha256": sha256(content, path),
                 })
