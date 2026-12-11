@@ -87,9 +87,9 @@ Adoption is a one-time ownership-establishment operation. After a successful ado
 
 For a schema-v2 adopter, the agent must:
 1. Read the live manifest and confirm that the target is a valid adopter. Use only the immutable Bootstrap source SHA currently approved and pinned by Gateway GH-021; do not substitute a moving branch or caller-selected commit.
-2. Create a Gateway Issue Inbox request with top-level `operation: "bootstrap.adoption"` and params `contract_version: 1`, `operation: "template_update_preview"`, and the exact pinned `source_commit`.
-3. Continue only after a READY, read-only Preview returns the exact destination base SHA, plan digest, idempotency key, changed paths, ownership inventory, and conflicts. Review the entire plan; require `no_writes=true` and `writes_performed=false`.
-4. Create a separate Gateway request with a new request ID and params `operation: "template_update_apply"`, the same source SHA, and the exact Preview `destination_base_sha`, `plan_digest`, and `idempotency_key`. Gateway rebuilds the Child result and Preview before Apply and rejects stale or altered inputs.
+2. Create a Gateway Issue Inbox request with top-level `operation: "bootstrap.adoption"` and params `contract_version: 1`, `operation: "preview"`, and the exact pinned `source_commit`.
+3. Continue only after a READY, read-only Preview returns the exact destination base SHA, plan digest, changed paths, ownership inventory, and conflicts. Review the entire plan; require `no_writes=true` and `writes_performed=false`.
+4. Create a separate Gateway request with a new request ID and params `operation: "apply"`, the same source SHA, the exact Preview `destination_base_sha` and `plan_digest`, and a newly generated unique `idempotency_key` (8–128 safe characters). Gateway rebuilds the Child result and Preview before Apply and rejects stale or altered inputs; it rejects reuse of an idempotency key across Apply requests.
 5. Inspect the returned issue-linked PR, exact head SHA, verified paths/modes/content digests, and required CI. Merge only through normal target protections and read back the merged Manifest.
 6. Never write directly to the target default branch, silently resolve a managed-file conflict, dispatch the deprecated target-local workflow, or treat a successful Apply response as a merged update.
 
