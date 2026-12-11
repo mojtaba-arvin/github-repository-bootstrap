@@ -766,7 +766,6 @@ def validate_existing_pr_context(
     if (
         pull.get("state") != "OPEN"
         or pull.get("headRefName") != branch
-        or pull.get("headRefOid") != head_sha
         or pull.get("baseRefName") != default_branch
         or (pull.get("headRepository") or {}).get("nameWithOwner") != repository
         or (pull.get("baseRepository") or {}).get("nameWithOwner") != repository
