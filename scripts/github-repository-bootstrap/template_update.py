@@ -1245,6 +1245,52 @@ def open_update_issue(
     return number
 
 
+def resolve_update_pull_request(
+    repository: str,
+    *,
+    existing_pr_state: dict | None,
+    branch_name: str,
+    target_default: str,
+    new_commit_sha: str,
+    title: str,
+    body: str,
+) -> dict:
+    """Read back the existing PR after an in-place update, or create a new PR."""
+    if existing_pr_state is not None:
+        pull_number = existing_pr_state.get("pull_request_number")
+        if type(pull_number) is not int or pull_number <= 0:
+            raise ValueError("existing PR update has no verified pull request number")
+        verified = graphql_pull(repository, pull_number)
+        if (
+            verified.get("state") != "OPEN"
+            or verified.get("headRefName") != branch_name
+            or verified.get("baseRefName") != target_default
+            or verified.get("headRefOid") != new_commit_sha
+        ):
+            raise ValueError("existing PR read-back did not match the updated branch, head, and base")
+        return verified
+
+    created = create_pull_request_rest(
+        repository,
+        title=title,
+        body=body,
+        head=branch_name,
+        base=target_default,
+    )
+    pull_number = created.get("number")
+    if type(pull_number) is not int or pull_number <= 0:
+        raise ValueError("GitHub did not return the created pull request number")
+    verified = graphql_pull(repository, pull_number)
+    if (
+        verified.get("state") != "OPEN"
+        or verified.get("headRefName") != branch_name
+        or verified.get("baseRefName") != target_default
+        or verified.get("headRefOid") != new_commit_sha
+    ):
+        raise ValueError("new pull request read-back did not match the updated branch, head, and base")
+    return verified
+
+
 def create_update_pr(
     repository: str,
     source_repository: str,
@@ -2131,21 +2177,19 @@ def create_update_pr(
         + "Review the changed files and destination CI before merging.\n\n"
         + f"Closes #{issue_number}"
     )
-    pr = create_pull_request_rest(
+    verified_pr = resolve_update_pull_request(
         repository,
+        existing_pr_state=existing_pr_state,
+        branch_name=branch_name,
+        target_default=target_default,
+        new_commit_sha=new_commit_sha,
         title=(
             SELF_ADOPTION_PR_TITLE
             if self_adoption else f"chore(template): update managed baseline ({source_commit[:12]})"
         ),
         body=pr_body,
-        head=branch_name,
-        base=target_default,
     )
-    pr_number = pr["number"]
-
-    verified_pr = graphql_pull(repository, pr_number)
-    if verified_pr.get("headRefOid") != new_commit_sha:
-        raise ValueError("pull request head changed before verification")
+    pr_number = verified_pr["number"]
     verification_paths = {item["path"] for item in blobs_to_write}
     if existing_pr_state is not None:
         verification_paths.update(item["path"] for item in existing_pr_tree_updates)
