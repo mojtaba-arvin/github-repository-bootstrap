@@ -72,7 +72,7 @@ def _safe_diagnostic(stdout: str, stderr: str) -> str:
 
     raw_diagnostics = f"{stderr} {stdout}"
     sensitive = re.search(
-        r"(?i)authorization\\s*:\\s*bearer\\s+\\S+|\\bgh[pousr]_[A-Za-z0-9_]{20,}\\b|\\b(token|password|secret)\\s*[=:]\\s*\\S+",
+        r"(?i)authorization\s*:\s*bearer\s+\S+|\bgh[pousr]_[A-Za-z0-9_]{20,}\b|\b(token|password|secret)\s*[=:]\s*\S+",
         raw_diagnostics,
     )
     if sensitive and "[REDACTED]" not in detail:
