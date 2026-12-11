@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import unittest
+
+from jsonschema import Draft202012Validator, ValidationError
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA_PATH = ROOT / "tests/fixtures/gateway-request-v1.schema.json"
+GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
+GATEWAY_REF = "02f80f6c40089e7689b4e470c49b1b3289a13084"
+SCHEMA_BLOB_SHA = "8454bdefff536f093d733de6f761e1f0e10bb617"
+SCHEMA_SHA256 = "71412214ce9ce2159db2b452dd2635d76e123cbd9fa6d8d5927ecbeeeb3d0dcf"
+
+
+class GatewayPinnedRequestSchemaTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.raw_schema = SCHEMA_PATH.read_bytes()
+        cls.schema = json.loads(cls.raw_schema)
+        Draft202012Validator.check_schema(cls.schema)
+        cls.validator = Draft202012Validator(cls.schema)
+
+    def test_fixture_is_the_real_schema_from_the_exact_configured_immutable_pin(self):
+        config = json.loads((ROOT / ".github/agent-gateway.json").read_text(encoding="utf-8"))
+        lock = json.loads((ROOT / ".github/agent-gateway-skill.json").read_text(encoding="utf-8"))
+        self.assertEqual(config["gateway_repository"], GATEWAY_REPOSITORY)
+        self.assertEqual(config["gateway_ref"], GATEWAY_REF)
+        self.assertEqual(lock["source"]["repository_config"], ".github/agent-gateway.json")
+        self.assertEqual(lock["source"]["ref_field"], "gateway_ref")
+        self.assertEqual(lock["source"]["ref"], GATEWAY_REF)
+        self.assertEqual(lock["source"]["path"], "skills/github-agent-gateway/SKILL.md")
+        self.assertEqual(self.schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertEqual(self.schema["properties"]["request_id"]["pattern"], "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
+        self.assertIn("rest.refs.delete", self.schema["properties"]["operation"]["enum"])
+        self.assertIn("gateway.instance.qualify", self.schema["properties"]["operation"]["enum"])
+        git_blob = hashlib.sha1(b"blob " + str(len(self.raw_schema)).encode("ascii") + b"\0" + self.raw_schema).hexdigest()
+        self.assertEqual(git_blob, SCHEMA_BLOB_SHA)
+        self.assertEqual(hashlib.sha256(self.raw_schema).hexdigest(), SCHEMA_SHA256)
+
+    def test_generated_ref_delete_envelope_passes_the_pinned_gateway_schema(self):
+        envelope = {
+            "schema_version": 1,
+            "request_id": "bootstrap-ref-delete-20261211-174200-a1b2c3d4",
+            "operation": "rest.refs.delete",
+            "target": {"repository": "mojtaba-arvin/github-repository-bootstrap"},
+            "params": {
+                "ref": "heads/obsolete-branch",
+                "expected_sha": "1" * 40,
+            },
+        }
+        self.validator.validate(envelope)
+
+    def test_generated_gateway_qualification_envelope_passes_the_pinned_schema(self):
+        envelope = {
+            "schema_version": 1,
+            "request_id": "bootstrap-qualify-20261211-174200-a1b2c3d4",
+            "operation": "gateway.instance.qualify",
+            "target": {"repository": "mojtaba-arvin/github-repository-bootstrap"},
+            "params": {
+                "instance_config": {
+                    "schema_version": 1,
+                    "gateway_repository": GATEWAY_REPOSITORY,
+                    "gateway_repository_id": 1485549376,
+                    "gateway_app_id": 6081322,
+                    "gateway_ref": GATEWAY_REF,
+                    "gateway_visibility": "public",
+                    "gateway_skill_version": "0.1.0-dev.24",
+                },
+                "required_permissions": {
+                    "contents": "write",
+                    "issues": "write",
+                    "pull_requests": "read",
+                },
+            },
+        }
+        self.validator.validate(envelope)
+
+    def test_timezone_offset_is_rejected_in_identifier_and_must_be_rebuilt(self):
+        envelope = {
+            "schema_version": 1,
+            "request_id": "openstrategist-portfolio-20261211-1742+04:00",
+            "operation": "rest.refs.delete",
+            "target": {"repository": "mojtaba-arvin/github-repository-bootstrap"},
+            "params": {"ref": "heads/obsolete-branch", "expected_sha": "1" * 40},
+        }
+        with self.assertRaises(ValidationError):
+            self.validator.validate(envelope)
+
+    def test_unknown_operation_and_extra_envelope_fields_fail_closed(self):
+        base = {
+            "schema_version": 1,
+            "request_id": "bootstrap-ref-delete-20261211-174200-a1b2c3d4",
+            "operation": "not.registered",
+            "target": {"repository": "mojtaba-arvin/github-repository-bootstrap"},
+            "params": {},
+        }
+        with self.assertRaises(Exception):
+            self.validator.validate(base)
+        base["operation"] = "rest.refs.delete"
+        base["actor_id"] = "6056661"
+        with self.assertRaises(Exception):
+            self.validator.validate(base)
+
+    def test_skill_routing_fixtures_cover_every_gateway_preflight_outcome(self):
+        fixture = json.loads((ROOT / "tests/fixtures/agent-skill-routing.json").read_text(encoding="utf-8"))
+        cases = {item["id"]: item for item in fixture["cases"]}
+        expected = {
+            "gateway-required-operation": "classify-and-select-exact-registered-capability",
+            "gateway-instance-from-config": "use-exact-configured-instance-and-pinned-ref",
+            "gateway-invalid-timezone-id": "rebuild-id-before-inbox-write",
+            "gateway-pinned-schema-unavailable": "fail-closed-without-inbox-issue",
+            "gateway-request-rejected": "inspect-rejection-and-preserve-failure",
+            "gateway-capability-missing": "report-missing-capability-no-alternate-api",
+            "gateway-success-readback": "require-terminal-result-and-target-readback",
+        }
+        for case_id, behavior in expected.items():
+            with self.subTest(case=case_id):
+                self.assertEqual(cases[case_id]["expected_skills"], ["github-operation-routing"])
+                self.assertEqual(cases[case_id]["expected_gateway_behavior"], behavior)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -57,6 +57,22 @@ class GatewayOperationRoutingContractTests(unittest.TestCase):
         ):
             self.assertIn(required, self.routing)
 
+    def test_gateway_request_preflight_is_mandatory_for_every_gateway_operation(self):
+        skill = (ROOT / ".agents/skills/github-operation-routing/SKILL.md").read_text()
+        section = skill.split("## Gateway request construction and preflight validation", 1)[1].split("## Execution rules", 1)[0]
+        for required in (
+            "every central Gateway Issue Inbox operation",
+            "exact immutable pin",
+            "gateway-request:v1",
+            "Draft 2020-12",
+            "stop without creating an Inbox Issue",
+            "Do not repair an invalid ID by deleting characters",
+            "terminal `gateway-result:v1`",
+            "independently read back the target resource",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, section)
+
     def test_keeps_gateway_credentials_out_of_targets(self):
         self.assertIn("GATEWAY_APP_PRIVATE_KEY", self.routing)
         self.assertIn("only in the Gateway repository", self.routing)
