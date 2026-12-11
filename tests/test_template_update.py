@@ -31,6 +31,10 @@ from template_update import (  # noqa: E402
     gateway_child_update_required,
     gateway_child_plan_enabled,
     merge_source_components,
+    merge_existing_pr_trees,
+    merge_agents_guidance_after_full_file_move,
+    validate_existing_pr_context,
+    git_blob_sha,
     resolve_commit,
     validate_contract,
     tree_map,
@@ -744,6 +748,247 @@ class SelfAdoptionTargetManifestTests(unittest.TestCase):
             self.assertEqual(message, message.lower())
             self.assertNotIn(".", message)
             self.assertRegex(message, r"^[a-z]+\([a-z0-9-]+\): [a-z0-9][a-z0-9 -]*$")
+
+
+
+    def test_destination_client_reads_exact_commit_compare_route(self):
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"status":"diverged"}'
+        base = "a" * 40
+        head = "b" * 40
+        with patch("github_api_client.urlopen", return_value=response) as mocked:
+            result = GitHubTokenApiClient("test-token").rest(
+                "GET", f"repos/example/project/compare/{base}...{head}"
+            )
+        self.assertEqual(result["status"], "diverged")
+        request = mocked.call_args.args[0]
+        self.assertEqual(request.get_method(), "GET")
+        self.assertTrue(request.full_url.endswith(f"/compare/{base}...{head}"))
+
+    def test_destination_client_only_allows_non_force_existing_branch_updates(self):
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"object":{"sha":"' + b"c" * 40 + b'"}}'
+        with patch("github_api_client.urlopen", return_value=response) as mocked:
+            result = GitHubTokenApiClient("test-token").rest(
+                "PATCH",
+                "repos/example/project/git/refs/heads/feat/issue-1-update",
+                {"sha": "c" * 40, "force": False},
+            )
+        self.assertEqual(result["object"]["sha"], "c" * 40)
+        request = mocked.call_args.args[0]
+        self.assertEqual(request.get_method(), "PATCH")
+        self.assertIn(b'"force":false', request.data)
+        client = GitHubTokenApiClient("test-token")
+        with self.assertRaisesRegex(ValueError, "reviewed"):
+            client.rest(
+                "PATCH",
+                "repos/example/project/git/refs/heads/feat/issue-1-update",
+                {"sha": "c" * 40, "force": True},
+            )
+
+
+
+class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
+    @staticmethod
+    def entry(content: bytes, mode: str = "100644"):
+        return {"content": content, "mode": mode}
+
+    def test_pr_only_change_is_preserved(self):
+        base = {"new-file.md": None}
+        pull = {"new-file.md": self.entry(b"adoption\n")}
+        current = {"new-file.md": None}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(conflicts, [])
+        self.assertEqual(merged["new-file.md"], pull["new-file.md"])
+
+    def test_default_only_change_is_preserved(self):
+        base = {"AGENTS.md": self.entry(b"base\n")}
+        pull = {"AGENTS.md": self.entry(b"base\n")}
+        current = {"AGENTS.md": self.entry(b"default policy\n")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(conflicts, [])
+        self.assertEqual(merged["AGENTS.md"], current["AGENTS.md"])
+
+    def test_non_overlapping_text_changes_merge_without_conflict(self):
+        base = {"AGENTS.md": self.entry(b"first\nsecond\nthird\nfourth\nfifth\n")}
+        pull = {"AGENTS.md": self.entry(b"first\nadoption guidance\nthird\nfourth\nfifth\n")}
+        current = {"AGENTS.md": self.entry(b"first\nsecond\nthird\ndefault policy\nfifth\n")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(conflicts, [])
+        self.assertEqual(
+            merged["AGENTS.md"]["content"],
+            b"first\nadoption guidance\nthird\ndefault policy\nfifth\n",
+        )
+
+    def test_overlapping_text_changes_are_blocked(self):
+        base = {"AGENTS.md": self.entry(b"policy\n")}
+        pull = {"AGENTS.md": self.entry(b"adoption policy\n")}
+        current = {"AGENTS.md": self.entry(b"new default policy\n")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertNotIn("AGENTS.md", merged)
+        self.assertEqual(conflicts, [{"path": "AGENTS.md", "reason": "CONTENT_CONFLICT"}])
+
+    def test_delete_modify_conflict_is_blocked(self):
+        base = {"AGENTS.md": self.entry(b"base\n")}
+        pull = {"AGENTS.md": None}
+        current = {"AGENTS.md": self.entry(b"updated\n")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(merged, {})
+        self.assertEqual(conflicts, [{"path": "AGENTS.md", "reason": "DELETE_MODIFY_CONFLICT"}])
+
+    def test_binary_overlap_is_blocked(self):
+        base = {"artifact.bin": self.entry(b"\x00base")}
+        pull = {"artifact.bin": self.entry(b"\x00pull")}
+        current = {"artifact.bin": self.entry(b"\x00current")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(merged, {})
+        self.assertEqual(conflicts, [{"path": "artifact.bin", "reason": "CONTENT_CONFLICT"}])
+
+    def test_divergent_mode_changes_are_blocked(self):
+        base = {"script.sh": self.entry(b"echo ok\n", "100644")}
+        pull = {"script.sh": self.entry(b"echo ok\n", "100755")}
+        current = {"script.sh": self.entry(b"echo ok\n", "120000")}
+        merged, conflicts = merge_existing_pr_trees(base, pull, current)
+        self.assertEqual(merged, {})
+        self.assertEqual(conflicts, [{"path": "script.sh", "reason": "UNSUPPORTED_FILE_MODE"}])
+
+    def test_identical_changes_from_both_sides_are_idempotent(self):
+        same = self.entry(b"same\n")
+        merged, conflicts = merge_existing_pr_trees(
+            {"AGENTS.md": self.entry(b"base\n")},
+            {"AGENTS.md": same},
+            {"AGENTS.md": same},
+        )
+        self.assertEqual(conflicts, [])
+        self.assertEqual(merged["AGENTS.md"], same)
+
+
+    def test_agents_guidance_is_transplanted_when_full_file_moves(self):
+        base = b"# Full repository guide\n\nKeep every existing rule.\n"
+        skill = (
+            "<!-- github-repository-bootstrap:skill-catalog:start -->\n"
+            "## Bootstrap Agent Skills\n\nLoad the public catalog.\n"
+            "<!-- github-repository-bootstrap:skill-catalog:end -->"
+        )
+        gateway = (
+            "<!-- github-agent-gateway:required-operation-routing:start -->\n"
+            "## Required operation routing\n\nUse the configured Gateway.\n"
+            "<!-- github-agent-gateway:required-operation-routing:end -->"
+        )
+        pull = base + b"\n" + skill.encode() + b"\n\n" + gateway.encode() + b"\n"
+        current = b"# Compact guide\n\nRead AGENTS.full.md for the complete policy.\n"
+        merged = merge_agents_guidance_after_full_file_move(base, pull, current, base)
+        self.assertIsNotNone(merged)
+        self.assertTrue(merged.startswith(current.rstrip() + b"\n\n"))
+        self.assertIn(skill.encode(), merged)
+        self.assertIn(gateway.encode(), merged)
+        self.assertNotIn(b"# Full repository guide", merged)
+
+    def test_agents_guidance_move_requires_exact_full_file_preservation(self):
+        base = b"# Original full guide\n"
+        pull = base + b"\n<!-- github-repository-bootstrap:skill-catalog:start -->x<!-- github-repository-bootstrap:skill-catalog:end -->"
+        current = b"# Compact guide\nRead AGENTS.full.md.\n"
+        self.assertIsNone(
+            merge_agents_guidance_after_full_file_move(base, pull, current, b"# changed full guide\n")
+        )
+
+    def test_git_blob_sha_matches_git_object_hash(self):
+        content = b"hello\n"
+        expected = hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\\0" + content).hexdigest()
+        self.assertEqual(git_blob_sha(content), expected)
+
+
+    def test_existing_pr_apply_replay_requires_exact_marker_and_parent_order(self):
+        repository = "example/video-service"
+        context = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption-46101c07f463",
+            "head_sha": "d" * 40,
+        }
+        destination = "b" * 40
+        applied_head = "e" * 40
+        digest = "c" * 64
+        idempotency_key = "template-update-v1:" + "f" * 64
+        marker = (
+            "Bootstrap-Existing-PR-Update: 398:397:"
+            f"{context['head_sha']}:{destination}:{digest}:{idempotency_key}"
+        )
+        pull = {
+            "state": "OPEN",
+            "headRefName": context["head_branch"],
+            "headRefOid": applied_head,
+            "baseRefName": "develop",
+            "headRepository": {"nameWithOwner": repository},
+            "baseRepository": {"nameWithOwner": repository},
+            "body": "Closes #397",
+            "url": "https://github.com/example/video-service/pull/398",
+        }
+        issue = {"state": "OPEN", "body": "Machine correlation marker: adoption"}
+        ref = {"target": {"oid": applied_head}}
+        commit = {
+            "message": marker,
+            "parents": {"nodes": [{"oid": context["head_sha"]}, {"oid": destination}]},
+        }
+        with (
+            patch("template_update.graphql_pull", return_value=pull),
+            patch("template_update.graphql_issue", return_value=issue),
+            patch("template_update.graphql_ref", return_value=ref),
+            patch("template_update.graphql_commit", return_value=commit),
+        ):
+            state = validate_existing_pr_context(
+                repository,
+                "develop",
+                destination,
+                context,
+                expected_plan_digest=digest,
+                idempotency_key=idempotency_key,
+            )
+        self.assertTrue(state["already_applied"])
+        self.assertEqual(state["applied_head_sha"], applied_head)
+        self.assertEqual(state["pull_request_number"], 398)
+
+    def test_existing_pr_replay_rejects_wrong_parent_order(self):
+        repository = "example/video-service"
+        context = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption-46101c07f463",
+            "head_sha": "d" * 40,
+        }
+        destination = "b" * 40
+        applied_head = "e" * 40
+        digest = "c" * 64
+        idempotency_key = "template-update-v1:" + "f" * 64
+        marker = (
+            "Bootstrap-Existing-PR-Update: 398:397:"
+            f"{context['head_sha']}:{destination}:{digest}:{idempotency_key}"
+        )
+        pull = {
+            "state": "OPEN", "headRefName": context["head_branch"],
+            "headRefOid": applied_head, "baseRefName": "develop",
+            "headRepository": {"nameWithOwner": repository},
+            "baseRepository": {"nameWithOwner": repository},
+            "body": "Closes #397", "url": "https://github.com/example/video-service/pull/398",
+        }
+        issue = {"state": "OPEN", "body": "Machine correlation marker: adoption"}
+        with (
+            patch("template_update.graphql_pull", return_value=pull),
+            patch("template_update.graphql_issue", return_value=issue),
+            patch("template_update.graphql_ref", return_value={"target": {"oid": applied_head}}),
+            patch("template_update.graphql_commit", return_value={
+                "message": marker,
+                "parents": {"nodes": [{"oid": destination}, {"oid": context["head_sha"]}]},
+            }),
+        ):
+            with self.assertRaisesRegex(ValueError, "EXISTING_PR_HEAD_SHA_CHANGED"):
+                validate_existing_pr_context(
+                    repository, "develop", destination, context,
+                    expected_plan_digest=digest, idempotency_key=idempotency_key,
+                )
+
 
 
 if __name__ == "__main__":
