@@ -85,6 +85,21 @@ Use the detailed [scenario matrix](references/scenario-matrix.md). A path class 
 3. Add table-driven tests for each change class, mixed changes, renames/deletions, unknown paths, empty input, and classifier failure. Assert the exact output flags.
 4. Test the aggregate gate with success, failure, cancelled, skipped, and missing dependency scenarios.
 5. Validate workflow syntax, expressions, permissions, dependency graph, output wiring, and job names. Run focused local tests and repository ci tests available.
+
+#### Classifier contract and event semantics
+
+Treat the classifier as production policy code. Its inputs, outputs, and dependency graph are part of the CI contract:
+
+- Resolve changed paths with the correct event-specific source: pull-request file enumeration for PRs; an explicit before → after comparison for pushes. Do not assume one event's payload or API response shape applies to another.
+- Enumerate every page and validate the response shape. Preserve both the old and new path for renames; classify deleted paths even though they no longer exist at the head. Never filter the diff by checking whether a path exists in the checkout.
+- Treat empty, truncated, malformed, unavailable, or unauthenticated diff data as unknown. Select full validation or fail classification so the required gate fails; never reinterpret an API failure as an empty docs-only diff.
+- Emit a fixed, explicit set of machine-readable outputs (for example, one boolean per validation dimension). Test exact outputs, not only whether a classifier command exits successfully. Keep dimensions independent so mixed changes select the union of checks.
+- Pass event-specific base/head values explicitly. First pushes with an all-zero base, manual dispatch, unsupported events, and missing comparison inputs must use the conservative full plan.
+- Every conditional validation job must consume the classifier's declared outputs. The required gate must fail if classification itself fails. If the gate is intended to aggregate product validation, it must also evaluate every selected validation result; otherwise verify that the individual selected job contexts are independently required by the active ruleset. A gate that checks only classifier success and policy checks is not evidence that product tests passed.
+- When changing a job's needs graph or check names, update workflow-contract tests that assert that graph. A test failure caused by stale dependency expectations is a signal to update the test contract deliberately—not to remove the new dependency.
+- Workflow definitions, classifier code, output wiring, and aggregate-gate logic are high-risk changes: deliberately exercise the full applicable matrix, including the classifier and gate tests, before merge.
+
+Keep event resolution and job-selection logic separate from test commands. A repository-specific case study is recorded in [the learning log](references/learning-log.md); use it as evidence, not as a copied directory map.
 6. Open a PR and inspect the complete diff. Ensure required check contexts are still emitted and rulesets still require the intended aggregate gate.
 7. Observe actual ci on the exact PR head SHA. Verify selected jobs—not merely workflow success—and inspect skipped jobs and reasons.
 8. Test representative PR scenarios when feasible: docs-only, source-only, test-only, dependency/build config, workflow change, mixed change, and unknown path. Use safe test branches/PRs; do not manufacture green evidence.
