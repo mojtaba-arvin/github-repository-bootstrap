@@ -283,7 +283,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "04e69be88b4d61b654a3c38c33caa60c61a6d5e9e2cab1b43ba1373c9e46e8a7"
+        "sha256": "9839ad8886d0399ccda8b7961dc08979699b7bcb6161a009a852672f81f622a6"
       },
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -497,6 +497,21 @@
       },
       "docs/architecture/bootstrap-self-adoption.md": {
         "owner": "repository-owned"
+      },
+      ".agents/skills/ci-optimization/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/ci-optimization/SKILL.md",
+        "sha256": "8bb0409c46a34dda2a51bc5353a1dd7d4d7ef359fa4e33e59432531aac191ca6"
+      },
+      ".agents/skills/ci-optimization/references/scenario-matrix.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/ci-optimization/references/scenario-matrix.md",
+        "sha256": "b33626cedd89bf441d5b19eb8b36da7befb57bb7626f18add33e2dadb5f72476"
+      },
+      ".agents/skills/ci-optimization/references/learning-log.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/ci-optimization/references/learning-log.md",
+        "sha256": "2cbe835590a7b15ebf5ce7d823b33835490fbace110138a558cce6ec7cfe62d3"
       }
     }
   },
