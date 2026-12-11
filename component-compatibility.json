@@ -5,7 +5,7 @@
   "components": {
     "github-repository-bootstrap": {
       "repository": "mojtaba-arvin/github-repository-bootstrap",
-      "version": "0.1.0-dev.9",
+      "version": "0.1.0-dev.10",
       "channel": "development",
       "commit": "cf77438ce8bf0e04de75a2867ab0aa1fe6f07a0b",
       "contracts": {
@@ -28,9 +28,9 @@
   },
   "supported_combinations": [
     {
-      "id": "development-baseline-20261210-bootstrap-dev9-gateway-dev24",
+      "id": "development-baseline-20261211-bootstrap-dev10-gateway-dev24",
       "components": {
-        "github-repository-bootstrap": "0.1.0-dev.9",
+        "github-repository-bootstrap": "0.1.0-dev.10",
         "github-agent-gateway": "0.1.0-dev.24"
       },
       "manifest_schema": 2,
