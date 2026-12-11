@@ -1,10 +1,33 @@
 # GitHub Repository Bootstrap
 
-A reusable, Personal-first GitHub repository baseline and the canonical template for creating new repositories.
+**A GitHub-native foundation for creating repositories, adopting existing projects, and safely evolving shared engineering practices.**
 
-This repository is both the maintained bootstrap implementation and the GitHub template source. Do not create a second project-template repository.
+A conventional repository template solves the first day of a project. Bootstrap addresses the harder lifecycle problem: how to reuse engineering standards across independent repositories without overwriting local work or introducing a central runtime dependency.
+
+This repository is both the maintained implementation and the canonical GitHub template source. It supports three deliberate workflows:
+
+- **Initialize** new repositories from a reusable engineering baseline.
+- **Adopt** existing repositories through read-only assessment and a reviewable pull request, without recreating the project.
+- **Update** shared, explicitly managed files from an immutable Bootstrap revision through a deterministic plan and destination pull request.
+
+The design is ownership-aware: shared files can evolve, while project-owned files, owner-managed settings, and independently managed components remain outside the updater's write authority.
+
+## Why this exists
+
+Templates are useful scaffolding, but copying files does not provide a safe update lifecycle. A broad synchronization script can overwrite project-specific decisions; a mandatory central service can make otherwise independent repositories operationally dependent on it. Bootstrap takes a different approach: versioned shared capabilities, explicit file ownership, conflict detection, reviewed changes, and destination-owned acceptance.
+
+## Engineering principles
+
+- **Independent repositories:** a destination remains buildable and maintainable without a live dependency on Bootstrap or Gateway.
+- **Explicit ownership:** only paths marked `bootstrap-managed` are eligible for shared updates.
+- **Immutable inputs:** updates use a pinned 40-character source commit rather than a floating branch.
+- **Plan before mutation:** preview and apply are separate; stale state, digest mismatches, and conflicts stop the operation.
+- **Pull-request governance:** changes are proposed on a branch, checked by the destination's own CI, and merged by its maintainers.
+- **Verified outcomes:** the updater reads back the resulting PR head and checks the expected file content and modes.
 
 ## Product scope
+
+See [project positioning and repository metadata](docs/project-positioning.md) for the product problem, intended audience, evidence-based category positioning, and recommended GitHub About metadata.
 
 The product is a **repository template with a safe maintenance path**, not a repository fleet manager.
 
@@ -81,9 +104,9 @@ A generated repository is a starting point, not a claim that its settings, CI, o
 
 ## Shared public Agent Skills
 
-The public Agent Skills architecture has been redesigned before first consumer adoption. The canonical 12-Skill library is in [.agents/skills/](.agents/skills/), with a [discovery catalog](.agents/skills/README.md), [host compatibility guide](docs/architecture/agent-skill-host-compatibility.md), and [architecture decision](docs/architecture/agent-skills-architecture-redesign.md).
+The public Agent Skills architecture has been redesigned before first consumer adoption. The canonical 16-Skill library is in [.agents/skills/](.agents/skills/), with a [discovery catalog](.agents/skills/README.md), [host compatibility guide](docs/architecture/agent-skill-host-compatibility.md), and [architecture decision](docs/architecture/agent-skills-architecture-redesign.md).
 
-This repository maintains 12 canonical public Agent Skills spanning GitHub operations, engineering standards/evidence, backlog management, data enablement, developer tooling, OCI acceptance, change governance, and repository engineering governance. The destination AGENTS.md points agents to the [public Skill catalog](.agents/skills/README.md), which defines conditional invocation and immutable snapshot selection. These files are versioned together at a full Bootstrap commit SHA and digest-checked as Bootstrap-managed paths; a consumer adopts a new snapshot only through an explicit, reviewed update PR.
+This repository maintains 16 canonical public Agent Skills spanning GitHub operations, engineering standards/evidence, backlog management, data enablement, developer tooling, OCI acceptance, change governance, and repository engineering governance. The destination AGENTS.md points agents to the [public Skill catalog](.agents/skills/README.md), which defines conditional invocation and immutable snapshot selection. These files are versioned together at a full Bootstrap commit SHA and digest-checked as Bootstrap-managed paths; a consumer adopts a new snapshot only through an explicit, reviewed update PR.
 
 The Skills define portable contracts; target repositories retain their own governance and stronger controls. Gateway-specific privileged-operation procedures remain owned by the [GitHub Agent Gateway](https://github.com/mojtaba-arvin/github-agent-gateway).
 
