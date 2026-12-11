@@ -815,7 +815,7 @@ def build_existing_pr_tree(
     destination_base_sha: str,
     requested_paths: set[str],
     cache: dict[str, bytes],
-) -> tuple[dict[str, dict], list[dict], list[dict]]:
+) -> tuple[dict[str, dict], list[dict], list[dict], list[dict]]:
     """Build the virtual merged destination view and exact ref-update tree entries."""
     paths = set(requested_paths) | set(context.get("changed_paths", []))
     if any(not valid_relative_path(path) for path in paths):
@@ -842,7 +842,7 @@ def build_existing_pr_tree(
     current_snapshot = {path: snapshot(current_entries, path) for path in paths}
     merged, conflicts = merge_existing_pr_trees(base_snapshot, head_snapshot, current_snapshot)
     if conflicts:
-        return {}, [], conflicts
+        return {}, [], [], conflicts
 
     merged_entries: dict[str, dict] = {}
     tree_updates: list[dict] = []
@@ -887,6 +887,7 @@ def build_existing_pr_tree(
                     "mode": mode,
                     "type": "blob",
                     "sha": merged_entry["oid"],
+                    "content": content,
                 })
                 evidence.append({
                     "path": path,
@@ -901,7 +902,7 @@ def build_existing_pr_tree(
                 "mode": value.get("mode") if value else None,
                 "sha256": sha256(value["content"], path) if value else None,
             })
-    return merged_entries, tree_updates, evidence
+    return merged_entries, tree_updates, evidence, []
 
 
 def load_json_blob(repository: str, entries: dict[str, dict], path: str, cache: dict[str, bytes]) -> dict:
@@ -1122,6 +1123,7 @@ def create_update_pr(
     preview_only: bool = False,
     gateway_child_result: dict | None = None,
     commit_identity: dict[str, str] | None = None,
+    existing_pr_context: dict | None = None,
 ) -> dict:
     if not valid_repository(repository) or not valid_repository(source_repository):
         raise ValueError("repositories must use owner/name form")
@@ -1132,6 +1134,8 @@ def create_update_pr(
         raise ValueError("self-update is disabled; use a verified prior-release self-adoption candidate")
     if not self_adoption and self_adoption_candidate_sha:
         raise ValueError("self-adoption candidate is valid only when source and destination are the same repository")
+    if existing_pr_context is not None and self_adoption:
+        raise ValueError("existing-PR update mode cannot be combined with self-adoption")
 
     if source_root is None:
         source_root = ROOT
@@ -1208,7 +1212,30 @@ def create_update_pr(
             }
 
     target_cache: dict[str, bytes] = {}
-    _target_tree_sha, target_tree = tree_map(repository, target_base_sha, {"bootstrap-manifest.json"})
+    existing_pr_state = None
+    existing_pr_tree_updates: list[dict] = []
+    existing_pr_merge_evidence: list[dict] = []
+    if existing_pr_context is not None:
+        existing_pr_state = validate_existing_pr_context(
+            repository, target_default, target_base_sha, existing_pr_context
+        )
+        target_tree, existing_pr_tree_updates, existing_pr_merge_evidence, merge_conflicts = build_existing_pr_tree(
+            repository, existing_pr_state, target_base_sha, {"bootstrap-manifest.json"}, target_cache
+        )
+        if merge_conflicts:
+            return {
+                "status": "BLOCKED_EXISTING_PR_MERGE_CONFLICT",
+                "repository": repository,
+                "pull_request_number": existing_pr_state["pull_request_number"],
+                "tracking_issue_number": existing_pr_state["tracking_issue_number"],
+                "destination_base_sha": target_base_sha,
+                "merge_base_sha": existing_pr_state["merge_base_sha"],
+                "conflicts": merge_conflicts,
+                "no_writes": True,
+                "writes_performed": False,
+            }
+    else:
+        _target_tree_sha, target_tree = tree_map(repository, target_base_sha, {"bootstrap-manifest.json"})
     source_manifest = source_json("bootstrap-manifest.json")
     source_schema = source_json("bootstrap-manifest.schema.json")
     source_matrix = source_json("component-compatibility.json")
@@ -1282,7 +1309,25 @@ def create_update_pr(
         )
     )
     paths_to_read.update(gateway_paths | gateway_context_paths | {"AGENTS.md"})
-    _target_tree_sha, target_tree = tree_map(repository, target_base_sha, paths_to_read | {"bootstrap-manifest.json"})
+    if existing_pr_state is not None:
+        target_tree, existing_pr_tree_updates, existing_pr_merge_evidence, merge_conflicts = build_existing_pr_tree(
+            repository, existing_pr_state, target_base_sha,
+            paths_to_read | {"bootstrap-manifest.json"}, target_cache,
+        )
+        if merge_conflicts:
+            return {
+                "status": "BLOCKED_EXISTING_PR_MERGE_CONFLICT",
+                "repository": repository,
+                "pull_request_number": existing_pr_state["pull_request_number"],
+                "tracking_issue_number": existing_pr_state["tracking_issue_number"],
+                "destination_base_sha": target_base_sha,
+                "merge_base_sha": existing_pr_state["merge_base_sha"],
+                "conflicts": merge_conflicts,
+                "no_writes": True,
+                "writes_performed": False,
+            }
+    else:
+        _target_tree_sha, target_tree = tree_map(repository, target_base_sha, paths_to_read | {"bootstrap-manifest.json"})
     for path in paths_to_read:
         entry = target_tree.get(path)
         if entry is not None and path not in gateway_paths and path != "AGENTS.md":
@@ -1503,9 +1548,24 @@ def create_update_pr(
         plan["source_commit"] = source_commit
         plan["destination_base_sha"] = target_base_sha
         plan["default_branch"] = target_default
-        plan["next_action"] = (
-            "Review the read-only composite Template Update Preview. Apply requires its exact digest and destination base SHA and creates one PR only."
-        )
+        if existing_pr_state is not None:
+            plan["existing_pr"] = {
+                "pull_request_number": existing_pr_state["pull_request_number"],
+                "tracking_issue_number": existing_pr_state["tracking_issue_number"],
+                "head_branch": existing_pr_state["head_branch"],
+                "head_sha": existing_pr_state["head_sha"],
+                "base_branch": existing_pr_state["base_branch"],
+                "destination_base_sha": existing_pr_state["destination_base_sha"],
+                "merge_base_sha": existing_pr_state["merge_base_sha"],
+                "pr_delta": existing_pr_merge_evidence,
+            }
+            plan["next_action"] = (
+                "Review the read-only three-way plan. Apply updates this exact existing PR branch in place with a fast-forward merge commit; no new Issue, branch, or PR is created."
+            )
+        else:
+            plan["next_action"] = (
+                "Review the read-only composite Template Update Preview. Apply requires its exact digest and destination base SHA and creates one PR only."
+            )
         canonical = canonical_plan_document(
             target_repository=repository,
             default_branch=target_default,
@@ -1515,6 +1575,7 @@ def create_update_pr(
             gateway_source=gateway_source,
             profile="standard-agent",
             plan=plan,
+            existing_pr=plan.get("existing_pr"),
         )
         plan["composite_plan_digest"] = plan_digest(canonical)
         from preview_audit import finalize_preview
@@ -1526,10 +1587,11 @@ def create_update_pr(
                     {key: value for key, value in item.items() if key != "content_base64"}
                     for item in plan.get("operations", [])
                 ],
-                "changed_paths": sorted(
+                "changed_paths": sorted(set(
                     [item["path"] for item in plan.get("operations", [])]
                     + (["bootstrap-manifest.json"] if manifest_changed else [])
-                ),
+                    + (existing_pr_state["changed_paths"] if existing_pr_state is not None else [])
+                )),
                 "writes_performed": False,
                 "no_writes": True,
             }
