@@ -63,15 +63,15 @@ Task-v1 installation and central Gateway availability are independent. Never inf
 For an existing schema-v2 Bootstrap adopter, agents MUST use the configured central Gateway's GH-021 Template Update Preview/Apply mode. Do not dispatch `.github/workflows/template-update.yml`; it is a read-only deprecation shim. Do not use the destination's `GITHUB_TOKEN`, a target-local privileged workflow, or an improvised CLI/API fallback for agent-driven updates.
 
 1. Complete the Gateway privacy preflight for the exact target. A public Gateway Inbox may receive only positively verified public target identifiers and metadata; use the operator's private Gateway for private targets.
-2. Verify that the exact target is installed in the configured Gateway App and that GH-021 `bootstrap.adoption` is enabled for `template_update_preview` and `template_update_apply`.
+2. Verify that the exact target is installed in the configured Gateway App and that GH-021 `bootstrap.adoption` is enabled for `preview` and `apply`.
 3. Resolve the Gateway-approved immutable Bootstrap source SHA. Callers cannot select an arbitrary source revision.
 4. Create exactly one Gateway Issue Inbox Preview request:
    - Title: `[Gateway Request] bootstrap.adoption — OWNER/REPOSITORY`
    - Body first line: `gateway-request:v1`; next content is the complete JSON envelope, not a fenced code block.
    - Top-level operation: `bootstrap.adoption`.
-   - Params: exactly `contract_version: 1`, `operation: "template_update_preview"`, and the Gateway-approved `source_commit`.
-5. Wait for the terminal Gateway result. Continue only when it reports READY and `no_writes=true`, `writes_performed=false`. Review the exact changed path set, ownership, conflicts, destination base SHA, plan digest, and payload-bound idempotency key.
-6. Create a separate Apply request with a new request ID and exactly `contract_version`, `operation: "template_update_apply"`, the same source commit, and the exact Preview `destination_base_sha`, `plan_digest`, and `idempotency_key`. Do not recompute or substitute these values.
+   - Params: exactly `contract_version: 1`, `operation: "preview"`, and the Gateway-approved `source_commit`.
+5. Wait for the terminal Gateway result. Continue only when it reports READY and `no_writes=true`, `writes_performed=false`. Review the exact changed path set, ownership, conflicts, destination base SHA, plan digest, and caller-generated unique idempotency key.
+6. Create a separate Apply request with a new request ID and exactly `contract_version`, `operation: "apply"`, the same source commit, and the exact Preview `destination_base_sha` and `plan_digest`, plus a new unique `idempotency_key` (8–128 safe characters). Do not recompute or substitute the Preview values; never reuse an Apply idempotency key.
 7. Gateway rebuilds the read-only Gateway Child result and Preview before Apply. It rejects stale base/digest/key and injects commit identity only from the trusted actor map. Apply uses the exact target-scoped App Installation Token plus a separate read-only child token; it requests Contents:write, Issues:write, and Pull requests:write only.
 8. Verify the returned PR number, exact head SHA, changed paths, Git blob type/mode/content digests, and all required checks. Merge only after normal target protections pass; then read back the merged Manifest and exact default-branch SHA.
 
