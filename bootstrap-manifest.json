@@ -103,13 +103,20 @@
     }
   },
   "template_provenance": {
-    "used": false,
-    "status": "OWNER_CREATED"
+    "used": true,
+    "status": "SELF_ADOPTED",
+    "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+    "source_commit": "fd1af8ba3a066d4865f911d6440b937f97395802",
+    "source_release_tag": "v0.1.0-dev.10",
+    "source_release_published_at": "2026-12-11T11:38:52Z",
+    "destination_base_sha": "fd1af8ba3a066d4865f911d6440b937f97395802",
+    "candidate_commit": "6310b3d3a9095cf39df05c605b27d5bc5f9665cd"
   },
   "template_distribution": {
-    "source": "repository-root",
+    "source": "versioned-self-adoption",
     "repository_template_setting": "ENABLED",
-    "copy_model": "GitHub template repository; new repository receives a fresh Git history"
+    "copy_model": "same-repository self-adoption through a reviewed manifest-only PR; managed file contents and modes are preserved",
+    "status": "SELF_ADOPTED"
   },
   "desired_state": {
     "profile": "standard-agent",
@@ -522,7 +529,10 @@
     "managed_paths": {}
   },
   "applied_state": {
-    "status": "NOT_RECORDED",
+    "status": "APPLIED",
+    "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+    "source_commit": "fd1af8ba3a066d4865f911d6440b937f97395802",
+    "destination_base_sha": "fd1af8ba3a066d4865f911d6440b937f97395802",
     "operations": []
   },
   "migration_state": {
