@@ -73,6 +73,7 @@ def canonical_plan_document(
     profile: str,
     plan: dict[str, Any],
     requested_outcome: str = "pr_only",
+    existing_pr: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build the exact immutable plan identity shared by every execution adapter."""
     _require(target_repository, isinstance(target_repository, str) and REPOSITORY_RE.fullmatch(target_repository), "target repository must be owner/name")
@@ -128,6 +129,20 @@ def canonical_plan_document(
     }
     if "manifest_update" in plan:
         document["manifest_update"] = copy.deepcopy(plan["manifest_update"])
+    if existing_pr is not None:
+        required_existing_pr = {
+            "pull_request_number", "tracking_issue_number", "head_branch", "head_sha",
+            "base_branch", "destination_base_sha", "merge_base_sha", "pr_delta",
+        }
+        _require(existing_pr, isinstance(existing_pr, dict) and set(existing_pr) == required_existing_pr, "existing PR binding is incomplete")
+        _require(existing_pr.get("pull_request_number"), type(existing_pr.get("pull_request_number")) is int and existing_pr["pull_request_number"] > 0, "existing PR number is invalid")
+        _require(existing_pr.get("tracking_issue_number"), type(existing_pr.get("tracking_issue_number")) is int and existing_pr["tracking_issue_number"] > 0, "tracking Issue number is invalid")
+        _require(existing_pr.get("head_branch"), isinstance(existing_pr.get("head_branch"), str) and bool(existing_pr["head_branch"]), "existing PR head branch is invalid")
+        for field in ("head_sha", "destination_base_sha", "merge_base_sha"):
+            _require(existing_pr.get(field), isinstance(existing_pr.get(field), str) and SHA_RE.fullmatch(existing_pr[field]), f"existing PR {field} is invalid")
+        _require(existing_pr.get("base_branch"), isinstance(existing_pr.get("base_branch"), str) and bool(existing_pr["base_branch"]), "existing PR base branch is invalid")
+        _require(existing_pr.get("pr_delta"), isinstance(existing_pr.get("pr_delta"), list), "existing PR merge evidence is invalid")
+        document["existing_pr"] = copy.deepcopy(existing_pr)
     canonical_json_bytes(document)
     return document
 

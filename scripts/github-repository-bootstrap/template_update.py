@@ -11,6 +11,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 from github_api_client import CliGitHubApiClient, GitHubTokenApiClient, current_github_api_client, use_github_api_client
 from self_adoption import (
     prepare_self_adoption_manifest,
@@ -85,6 +86,46 @@ def api(method: str, endpoint: str, payload: dict | None = None):
         raise GitHubAPIError(str(exc), status_code=getattr(exc, "status_code", None)) from exc
 
 
+def api_get_compare(repository: str, base_sha: str, head_sha: str) -> dict:
+    """Read one exact commit comparison for merge-base and changed-file discovery."""
+    if (
+        not valid_repository(repository)
+        or not SHA_RE.fullmatch(base_sha or "")
+        or not SHA_RE.fullmatch(head_sha or "")
+    ):
+        raise ValueError("commit comparison requires an exact repository and immutable commit SHAs")
+    endpoint = f"repos/{repository}/compare/{base_sha}...{head_sha}"
+    try:
+        result = current_github_api_client().rest("GET", endpoint)
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc), status_code=getattr(exc, "status_code", None)) from exc
+    if not isinstance(result, dict):
+        raise GitHubAPIError("GitHub compare response is not an object")
+    return result
+
+
+def api_patch_ref(repository: str, branch: str, sha: str) -> dict:
+    """Advance one existing branch using GitHub's non-force fast-forward ref update."""
+    if (
+        not valid_repository(repository)
+        or not isinstance(branch, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}", branch)
+        or ".." in branch.split("/")
+        or not SHA_RE.fullmatch(sha or "")
+    ):
+        raise ValueError("fast-forward ref update requires a safe branch name and immutable commit SHA")
+    endpoint = f"repos/{repository}/git/refs/heads/{branch}"
+    try:
+        result = current_github_api_client().rest(
+            "PATCH", endpoint, {"sha": sha, "force": False}
+        )
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc), status_code=getattr(exc, "status_code", None)) from exc
+    if not isinstance(result, dict) or (result.get("object") or {}).get("sha") != sha:
+        raise GitHubAPIError("GitHub did not confirm the requested fast-forward ref update")
+    return result
+
+
 def graphql(query: str, variables: dict) -> dict:
     """Execute a bounded GraphQL operation through the caller-injected client."""
     try:
@@ -141,7 +182,7 @@ def repository_snapshot(repository: str) -> dict:
 def graphql_commit(repository: str, expression: str) -> dict:
     owner, name = repository.split("/", 1)
     data = graphql(
-        "query($owner:String!,$name:String!,$expression:String!){repository(owner:$owner,name:$name){object(expression:$expression){... on Commit{oid tree{oid} parents(first:1){nodes{oid}}}}}}",
+        "query($owner:String!,$name:String!,$expression:String!){repository(owner:$owner,name:$name){object(expression:$expression){... on Commit{oid message tree{oid} parents(first:2){nodes{oid}}}}}}",
         {"owner": owner, "name": name, "expression": expression},
     )
     commit = (data.get("repository") or {}).get("object")
@@ -204,13 +245,27 @@ def graphql_open_pulls(repository: str, branch: str, base: str) -> list[dict]:
 def graphql_pull(repository: str, number: int) -> dict:
     owner, name = repository.split("/", 1)
     data = graphql(
-        "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){number url body headRefOid baseRefName headRefName}}}",
+        "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){number url body state isDraft headRefOid baseRefName baseRefOid headRefName headRepository{nameWithOwner} baseRepository{nameWithOwner}}}}",
         {"owner": owner, "name": name, "number": number},
     )
     pull = (data.get("repository") or {}).get("pullRequest")
     if not isinstance(pull, dict):
         raise ValueError("GitHub GraphQL could not read the created pull request")
     return pull
+
+
+def graphql_issue(repository: str, number: int) -> dict:
+    owner, name = repository.split("/", 1)
+    if type(number) is not int or number <= 0:
+        raise ValueError("tracking Issue number must be a positive integer")
+    data = graphql(
+        "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){number state body}}}",
+        {"owner": owner, "name": name, "number": number},
+    )
+    issue = (data.get("repository") or {}).get("issue")
+    if not isinstance(issue, dict):
+        raise ValueError("GitHub GraphQL could not read the tracking Issue")
+    return issue
 
 
 def valid_repository(value: str) -> bool:
@@ -303,6 +358,100 @@ def branch_tree_matches_plan(
         and actual_entries[path].get("mode") == expected_modes.get(path)
         for path in expected_files
     )
+
+
+def _three_way_merge_bytes(base: bytes, pull_head: bytes, current_base: bytes) -> bytes | None:
+    """Merge text changes from an adoption PR and a moved default branch without choosing a side."""
+    if pull_head == base:
+        return current_base
+    if current_base == base:
+        return pull_head
+    if pull_head == current_base:
+        return pull_head
+    try:
+        base.decode("utf-8")
+        pull_head.decode("utf-8")
+        current_base.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+    with tempfile.TemporaryDirectory(prefix="bootstrap-three-way-") as directory:
+        root = Path(directory)
+        current_path = root / "current"
+        base_path = root / "base"
+        pull_path = root / "pull"
+        current_path.write_bytes(current_base)
+        base_path.write_bytes(base)
+        pull_path.write_bytes(pull_head)
+        result = subprocess.run(
+            [
+                "git", "merge-file", "-p",
+                "-L", "current-default",
+                "-L", "merge-base",
+                "-L", "existing-adoption",
+                str(current_path), str(base_path), str(pull_path),
+            ],
+            capture_output=True,
+            check=False,
+        )
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
+def merge_existing_pr_trees(
+    merge_base_tree: dict[str, dict[str, object] | None],
+    pull_head_tree: dict[str, dict[str, object] | None],
+    current_base_tree: dict[str, dict[str, object] | None],
+) -> tuple[dict[str, dict[str, object] | None], list[dict[str, str]]]:
+    """Three-way merge PR changes onto the live default tree; never silently resolve conflicts."""
+    merged: dict[str, dict[str, object] | None] = {}
+    conflicts: list[dict[str, str]] = []
+    paths = set(merge_base_tree) | set(pull_head_tree) | set(current_base_tree)
+    for path in sorted(paths):
+        base = merge_base_tree.get(path)
+        pull = pull_head_tree.get(path)
+        current = current_base_tree.get(path)
+        if pull == base:
+            merged[path] = current
+            continue
+        if current == base:
+            merged[path] = pull
+            continue
+        if pull == current:
+            merged[path] = pull
+            continue
+        if base is None or pull is None or current is None:
+            conflicts.append({"path": path, "reason": "DELETE_MODIFY_CONFLICT"})
+            continue
+        base_mode = base.get("mode")
+        pull_mode = pull.get("mode")
+        current_mode = current.get("mode")
+        if any(mode not in ("100644", "100755") for mode in (base_mode, pull_mode, current_mode)):
+            conflicts.append({"path": path, "reason": "UNSUPPORTED_FILE_MODE"})
+            continue
+        if (
+            pull_mode != base_mode
+            and current_mode != base_mode
+            and pull_mode != current_mode
+        ):
+            conflicts.append({"path": path, "reason": "MODE_CONFLICT"})
+            continue
+        base_content = base.get("content")
+        pull_content = pull.get("content")
+        current_content = current.get("content")
+        if not all(isinstance(value, bytes) for value in (base_content, pull_content, current_content)):
+            conflicts.append({"path": path, "reason": "TREE_CONTENT_INVALID"})
+            continue
+        merged_content = _three_way_merge_bytes(base_content, pull_content, current_content)
+        if merged_content is None:
+            conflicts.append({"path": path, "reason": "CONTENT_CONFLICT"})
+            continue
+        merged[path] = {
+            "content": merged_content,
+            "mode": pull_mode if pull_mode != base_mode else current_mode,
+        }
+    return merged, conflicts
 
 
 def validate_contract(
@@ -580,6 +729,317 @@ def tree_map(repository: str, commit_sha: str, paths: set[str] | None = None) ->
     return tree_oid, entries
 
 
+def git_blob_sha(content: bytes) -> str:
+    """Return the deterministic Git SHA-1 for an inline blob without writing it."""
+    return hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\0" + content).hexdigest()
+
+
+def validate_existing_pr_context(
+    repository: str,
+    default_branch: str,
+    destination_base_sha: str,
+    requested: dict,
+    *,
+    expected_plan_digest: str | None = None,
+    idempotency_key: str | None = None,
+) -> dict:
+    """Bind the update to one open adoption PR, its tracking Issue, and exact current refs."""
+    required = {"pull_request_number", "tracking_issue_number", "head_branch", "head_sha"}
+    if not isinstance(requested, dict) or set(requested) != required:
+        raise ValueError("existing_pr must contain exactly pull_request_number, tracking_issue_number, head_branch, and head_sha")
+    pr_number = requested.get("pull_request_number")
+    issue_number = requested.get("tracking_issue_number")
+    branch = requested.get("head_branch")
+    head_sha = requested.get("head_sha")
+    if type(pr_number) is not int or pr_number <= 0 or type(issue_number) is not int or issue_number <= 0:
+        raise ValueError("existing adoption PR and tracking Issue numbers must be positive integers")
+    if (
+        not isinstance(branch, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}", branch)
+        or ".." in branch.split("/")
+        or not SHA_RE.fullmatch(head_sha or "")
+    ):
+        raise ValueError("existing adoption PR branch and head SHA are invalid")
+
+    pull = graphql_pull(repository, pr_number)
+    issue = graphql_issue(repository, issue_number)
+    if (
+        pull.get("state") != "OPEN"
+        or pull.get("headRefName") != branch
+        or pull.get("baseRefName") != default_branch
+        or (pull.get("headRepository") or {}).get("nameWithOwner") != repository
+        or (pull.get("baseRepository") or {}).get("nameWithOwner") != repository
+        or not re.search(rf"(?i)\bcloses\s+#{issue_number}\b", pull.get("body") or "")
+    ):
+        raise ValueError("EXISTING_PR_IDENTITY_MISMATCH")
+    if issue.get("state") != "OPEN" or "Machine correlation marker:" not in (issue.get("body") or ""):
+        raise ValueError("EXISTING_PR_TRACKING_ISSUE_MISMATCH")
+    ref = graphql_ref(repository, f"refs/heads/{branch}")
+    actual_ref_sha = ((ref or {}).get("target") or {}).get("oid")
+    if actual_ref_sha != pull.get("headRefOid"):
+        raise ValueError("EXISTING_PR_HEAD_REF_MISMATCH")
+    if actual_ref_sha != head_sha:
+        if not (
+            isinstance(expected_plan_digest, str) and re.fullmatch(r"[0-9a-f]{64}", expected_plan_digest)
+            and isinstance(idempotency_key, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}", idempotency_key)
+        ):
+            raise ValueError("EXISTING_PR_HEAD_SHA_CHANGED")
+        applied_commit = graphql_commit(repository, actual_ref_sha)
+        applied_parents = [
+            item.get("oid") for item in (applied_commit.get("parents") or {}).get("nodes", [])
+        ]
+        marker = (
+            f"Bootstrap-Existing-PR-Update: {pr_number}:{issue_number}:"
+            f"{head_sha}:{destination_base_sha}:{expected_plan_digest}:{idempotency_key}"
+        )
+        if (
+            marker not in (applied_commit.get("message") or "")
+            or applied_parents != [head_sha, destination_base_sha]
+        ):
+            raise ValueError("EXISTING_PR_HEAD_SHA_CHANGED")
+        return {
+            "pull_request_number": pr_number,
+            "tracking_issue_number": issue_number,
+            "head_branch": branch,
+            "head_sha": head_sha,
+            "applied_head_sha": actual_ref_sha,
+            "base_branch": default_branch,
+            "destination_base_sha": destination_base_sha,
+            "already_applied": True,
+            "pull_request_url": pull.get("url"),
+        }
+
+    comparison = api_get_compare(repository, destination_base_sha, head_sha)
+    merge_base_sha = ((comparison.get("merge_base_commit") or {}).get("sha"))
+    files = comparison.get("files")
+    if not isinstance(merge_base_sha, str) or not SHA_RE.fullmatch(merge_base_sha):
+        raise ValueError("EXISTING_PR_MERGE_BASE_UNAVAILABLE")
+    if not isinstance(files, list) or len(files) >= 300:
+        raise ValueError("EXISTING_PR_CHANGED_FILE_INVENTORY_INCOMPLETE")
+    changed_paths: list[str] = []
+    for item in files:
+        if not isinstance(item, dict):
+            raise ValueError("EXISTING_PR_CHANGED_FILE_INVENTORY_INVALID")
+        if item.get("status") in {"renamed", "copied"}:
+            raise ValueError("EXISTING_PR_RENAME_REQUIRES_EXPLICIT_RECONCILIATION")
+        path = item.get("filename")
+        if not valid_relative_path(path):
+            raise ValueError("EXISTING_PR_CHANGED_PATH_INVALID")
+        changed_paths.append(path)
+    if len(changed_paths) != len(set(changed_paths)):
+        raise ValueError("EXISTING_PR_CHANGED_PATH_DUPLICATE")
+    return {
+        "pull_request_number": pr_number,
+        "tracking_issue_number": issue_number,
+        "head_branch": branch,
+        "head_sha": head_sha,
+        "base_branch": default_branch,
+        "destination_base_sha": destination_base_sha,
+        "merge_base_sha": merge_base_sha,
+        "changed_paths": sorted(changed_paths),
+        "pull_request_url": pull.get("url"),
+    }
+
+
+def _extract_guidance_block(text: str, start_marker: str, end_marker: str) -> tuple[str, int, int] | None:
+    if text.count(start_marker) != 1 or text.count(end_marker) != 1:
+        return None
+    start = text.find(start_marker)
+    end_start = text.find(end_marker)
+    if start < 0 or end_start < start:
+        return None
+    end = end_start + len(end_marker)
+    if end < len(text) and text[end:end + 1] == "\n":
+        end += 1
+    return text[start:end], start, end
+
+
+def merge_agents_guidance_after_full_file_move(
+    merge_base_agents: bytes,
+    pull_head_agents: bytes,
+    current_agents: bytes,
+    current_full_agents: bytes,
+) -> bytes | None:
+    """Carry only Bootstrap's marked guidance into a compact AGENTS.md after its full-file move."""
+    try:
+        base_text = merge_base_agents.decode("utf-8")
+        pull_text = pull_head_agents.decode("utf-8")
+        current_text = current_agents.decode("utf-8")
+        full_text = current_full_agents.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if (
+        full_text != base_text
+        or "AGENTS.full.md" not in current_text
+        or not pull_text.startswith(base_text)
+    ):
+        return None
+    suffix = pull_text[len(base_text):]
+    markers = (
+        (
+            "<!-- github-repository-bootstrap:skill-catalog:start -->",
+            "<!-- github-repository-bootstrap:skill-catalog:end -->",
+        ),
+        (
+            "<!-- github-agent-gateway:required-operation-routing:start -->",
+            "<!-- github-agent-gateway:required-operation-routing:end -->",
+        ),
+    )
+    blocks: list[str] = []
+    remaining = suffix
+    last_end = 0
+    positions: list[tuple[int, int]] = []
+    for start_marker, end_marker in markers:
+        extracted = _extract_guidance_block(suffix, start_marker, end_marker)
+        if extracted is None:
+            return None
+        block, start, end = extracted
+        positions.append((start, end))
+        blocks.append(block)
+    if positions != sorted(positions) or any(
+        suffix[positions[index][1]:positions[index + 1][0]].strip()
+        for index in range(len(positions) - 1)
+    ):
+        return None
+    if suffix[:positions[0][0]].strip() or suffix[positions[-1][1]:].strip():
+        return None
+
+    for block, (start_marker, end_marker) in zip(blocks, markers):
+        existing = _extract_guidance_block(current_text, start_marker, end_marker)
+        if existing is not None:
+            if existing[0] != block:
+                return None
+            continue
+        if start_marker in current_text or end_marker in current_text:
+            return None
+        current_text = current_text.rstrip() + "\n\n" + block + "\n"
+    return current_text.encode("utf-8")
+
+
+def build_existing_pr_tree(
+    repository: str,
+    context: dict,
+    destination_base_sha: str,
+    requested_paths: set[str],
+    cache: dict[str, bytes],
+) -> tuple[dict[str, dict], list[dict], list[dict], list[dict]]:
+    """Build the virtual merged destination view and exact ref-update tree entries."""
+    paths = set(requested_paths) | set(context.get("changed_paths", []))
+    if "AGENTS.md" in context.get("changed_paths", []):
+        paths.add("AGENTS.full.md")
+    if any(not valid_relative_path(path) for path in paths):
+        raise ValueError("existing adoption PR requested an unsafe path")
+    _base_tree_sha, base_entries = tree_map(repository, context["merge_base_sha"], paths)
+    _head_tree_sha, head_entries = tree_map(repository, context["head_sha"], paths)
+    _current_tree_sha, current_entries = tree_map(repository, destination_base_sha, paths)
+
+    def snapshot(entries: dict[str, dict], path: str):
+        entry = entries.get(path)
+        if entry is None:
+            return None
+        if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):
+            raise ValueError(f"EXISTING_PR_UNSUPPORTED_TREE_ENTRY:{path}")
+        oid = entry.get("oid")
+        if not isinstance(oid, str) or not SHA_RE.fullmatch(oid):
+            raise ValueError(f"EXISTING_PR_INVALID_BLOB_OID:{path}")
+        if oid not in cache:
+            cache[oid] = graphql_blob_text(repository, oid)
+        return {"content": cache[oid], "mode": entry["mode"]}
+
+    base_snapshot = {path: snapshot(base_entries, path) for path in paths}
+    head_snapshot = {path: snapshot(head_entries, path) for path in paths}
+    current_snapshot = {path: snapshot(current_entries, path) for path in paths}
+    special_agents_merge = None
+    if "AGENTS.md" in context.get("changed_paths", []):
+        base_agents = base_snapshot.get("AGENTS.md")
+        pull_agents = head_snapshot.get("AGENTS.md")
+        current_agents = current_snapshot.get("AGENTS.md")
+        current_full_agents = current_snapshot.get("AGENTS.full.md")
+        if all(isinstance(item, dict) for item in (base_agents, pull_agents, current_agents, current_full_agents)):
+            special_agents_merge = merge_agents_guidance_after_full_file_move(
+                base_agents["content"], pull_agents["content"],
+                current_agents["content"], current_full_agents["content"],
+            )
+    merge_base_for_plan = dict(base_snapshot)
+    pull_for_plan = dict(head_snapshot)
+    current_for_plan = dict(current_snapshot)
+    if special_agents_merge is not None:
+        merge_base_for_plan.pop("AGENTS.md", None)
+        pull_for_plan.pop("AGENTS.md", None)
+        current_for_plan.pop("AGENTS.md", None)
+    merged, conflicts = merge_existing_pr_trees(merge_base_for_plan, pull_for_plan, current_for_plan)
+    if conflicts:
+        return {}, [], [], conflicts
+    if special_agents_merge is not None:
+        merged["AGENTS.md"] = {
+            "content": special_agents_merge,
+            "mode": current_snapshot["AGENTS.md"]["mode"],
+        }
+
+    merged_entries: dict[str, dict] = {}
+    tree_updates: list[dict] = []
+    evidence: list[dict] = []
+    for path in sorted(paths):
+        value = merged.get(path)
+        current_value = current_snapshot.get(path)
+        head_value = head_snapshot.get(path)
+        current_entry = current_entries.get(path)
+        head_entry = head_entries.get(path)
+        if value is not None:
+            content = value["content"]
+            mode = value["mode"]
+            if value == current_value and current_entry is not None:
+                entry = dict(current_entry)
+            elif value == head_value and head_entry is not None:
+                entry = dict(head_entry)
+            else:
+                oid = git_blob_sha(content)
+                cache[oid] = content
+                entry = {"path": path, "mode": mode, "type": "blob", "oid": oid}
+            merged_entries[path] = entry
+        else:
+            entry = None
+
+        if value != current_value:
+            if value is None:
+                if current_entry is not None:
+                    tree_updates.append({
+                        "path": path,
+                        "mode": current_entry.get("mode", "100644"),
+                        "type": "blob",
+                        "sha": None,
+                    })
+                evidence.append({"path": path, "action": "delete", "mode": None, "sha256": None})
+            else:
+                content = value["content"]
+                mode = value["mode"]
+                merged_entry = merged_entries[path]
+                tree_updates.append({
+                    "path": path,
+                    "mode": mode,
+                    "type": "blob",
+                    "sha": merged_entry["oid"],
+                    "content": content,
+                })
+                evidence.append({
+                    "path": path,
+                    "action": (
+                        "merge_policy_move" if path == "AGENTS.md" and special_agents_merge is not None
+                        else "merge" if value != head_value else "apply_pr"
+                    ),
+                    "mode": mode,
+                    "sha256": sha256(content, path),
+                })
+        elif path in context.get("changed_paths", []):
+            evidence.append({
+                "path": path,
+                "action": "already_in_base",
+                "mode": value.get("mode") if value else None,
+                "sha256": sha256(value["content"], path) if value else None,
+            })
+    return merged_entries, tree_updates, evidence, []
+
+
 def load_json_blob(repository: str, entries: dict[str, dict], path: str, cache: dict[str, bytes]) -> dict:
     entry = entries.get(path)
     if entry is None:
@@ -798,6 +1258,8 @@ def create_update_pr(
     preview_only: bool = False,
     gateway_child_result: dict | None = None,
     commit_identity: dict[str, str] | None = None,
+    existing_pr_context: dict | None = None,
+    idempotency_key: str | None = None,
 ) -> dict:
     if not valid_repository(repository) or not valid_repository(source_repository):
         raise ValueError("repositories must use owner/name form")
@@ -808,6 +1270,15 @@ def create_update_pr(
         raise ValueError("self-update is disabled; use a verified prior-release self-adoption candidate")
     if not self_adoption and self_adoption_candidate_sha:
         raise ValueError("self-adoption candidate is valid only when source and destination are the same repository")
+    if existing_pr_context is not None and self_adoption:
+        raise ValueError("existing-PR update mode cannot be combined with self-adoption")
+    if existing_pr_context is not None and not preview_only and (
+        not isinstance(idempotency_key, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}", idempotency_key)
+        or not isinstance(expected_plan_digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", expected_plan_digest)
+    ):
+        raise ValueError("existing-PR Apply requires the exact Preview digest and idempotency key")
 
     if source_root is None:
         source_root = ROOT
@@ -884,7 +1355,45 @@ def create_update_pr(
             }
 
     target_cache: dict[str, bytes] = {}
-    _target_tree_sha, target_tree = tree_map(repository, target_base_sha, {"bootstrap-manifest.json"})
+    existing_pr_state = None
+    existing_pr_tree_updates: list[dict] = []
+    existing_pr_merge_evidence: list[dict] = []
+    if existing_pr_context is not None:
+        existing_pr_state = validate_existing_pr_context(
+            repository, target_default, target_base_sha, existing_pr_context,
+            expected_plan_digest=expected_plan_digest,
+            idempotency_key=idempotency_key,
+        )
+        if existing_pr_state.get("already_applied"):
+            return {
+                "status": "EXISTING_PR_ALREADY_UPDATED",
+                "repository": repository,
+                "issue_number": existing_pr_state["tracking_issue_number"],
+                "pull_request_number": existing_pr_state["pull_request_number"],
+                "pull_request_url": existing_pr_state.get("pull_request_url"),
+                "head_sha": existing_pr_state["applied_head_sha"],
+                "verified_paths": [],
+                "no_writes": True,
+                "writes_performed": False,
+                "idempotent_replay": True,
+            }
+        target_tree, existing_pr_tree_updates, existing_pr_merge_evidence, merge_conflicts = build_existing_pr_tree(
+            repository, existing_pr_state, target_base_sha, {"bootstrap-manifest.json"}, target_cache
+        )
+        if merge_conflicts:
+            return {
+                "status": "BLOCKED_EXISTING_PR_MERGE_CONFLICT",
+                "repository": repository,
+                "pull_request_number": existing_pr_state["pull_request_number"],
+                "tracking_issue_number": existing_pr_state["tracking_issue_number"],
+                "destination_base_sha": target_base_sha,
+                "merge_base_sha": existing_pr_state["merge_base_sha"],
+                "conflicts": merge_conflicts,
+                "no_writes": True,
+                "writes_performed": False,
+            }
+    else:
+        _target_tree_sha, target_tree = tree_map(repository, target_base_sha, {"bootstrap-manifest.json"})
     source_manifest = source_json("bootstrap-manifest.json")
     source_schema = source_json("bootstrap-manifest.schema.json")
     source_matrix = source_json("component-compatibility.json")
@@ -958,7 +1467,25 @@ def create_update_pr(
         )
     )
     paths_to_read.update(gateway_paths | gateway_context_paths | {"AGENTS.md"})
-    _target_tree_sha, target_tree = tree_map(repository, target_base_sha, paths_to_read | {"bootstrap-manifest.json"})
+    if existing_pr_state is not None:
+        target_tree, existing_pr_tree_updates, existing_pr_merge_evidence, merge_conflicts = build_existing_pr_tree(
+            repository, existing_pr_state, target_base_sha,
+            paths_to_read | {"bootstrap-manifest.json"}, target_cache,
+        )
+        if merge_conflicts:
+            return {
+                "status": "BLOCKED_EXISTING_PR_MERGE_CONFLICT",
+                "repository": repository,
+                "pull_request_number": existing_pr_state["pull_request_number"],
+                "tracking_issue_number": existing_pr_state["tracking_issue_number"],
+                "destination_base_sha": target_base_sha,
+                "merge_base_sha": existing_pr_state["merge_base_sha"],
+                "conflicts": merge_conflicts,
+                "no_writes": True,
+                "writes_performed": False,
+            }
+    else:
+        _target_tree_sha, target_tree = tree_map(repository, target_base_sha, paths_to_read | {"bootstrap-manifest.json"})
     for path in paths_to_read:
         entry = target_tree.get(path)
         if entry is not None and path not in gateway_paths and path != "AGENTS.md":
@@ -1179,9 +1706,24 @@ def create_update_pr(
         plan["source_commit"] = source_commit
         plan["destination_base_sha"] = target_base_sha
         plan["default_branch"] = target_default
-        plan["next_action"] = (
-            "Review the read-only composite Template Update Preview. Apply requires its exact digest and destination base SHA and creates one PR only."
-        )
+        if existing_pr_state is not None:
+            plan["existing_pr"] = {
+                "pull_request_number": existing_pr_state["pull_request_number"],
+                "tracking_issue_number": existing_pr_state["tracking_issue_number"],
+                "head_branch": existing_pr_state["head_branch"],
+                "head_sha": existing_pr_state["head_sha"],
+                "base_branch": existing_pr_state["base_branch"],
+                "destination_base_sha": existing_pr_state["destination_base_sha"],
+                "merge_base_sha": existing_pr_state["merge_base_sha"],
+                "pr_delta": existing_pr_merge_evidence,
+            }
+            plan["next_action"] = (
+                "Review the read-only three-way plan. Apply updates this exact existing PR branch in place with a fast-forward merge commit; no new Issue, branch, or PR is created."
+            )
+        else:
+            plan["next_action"] = (
+                "Review the read-only composite Template Update Preview. Apply requires its exact digest and destination base SHA and creates one PR only."
+            )
         canonical = canonical_plan_document(
             target_repository=repository,
             default_branch=target_default,
@@ -1191,6 +1733,7 @@ def create_update_pr(
             gateway_source=gateway_source,
             profile="standard-agent",
             plan=plan,
+            existing_pr=plan.get("existing_pr"),
         )
         plan["composite_plan_digest"] = plan_digest(canonical)
         from preview_audit import finalize_preview
@@ -1202,10 +1745,11 @@ def create_update_pr(
                     {key: value for key, value in item.items() if key != "content_base64"}
                     for item in plan.get("operations", [])
                 ],
-                "changed_paths": sorted(
+                "changed_paths": sorted(set(
                     [item["path"] for item in plan.get("operations", [])]
                     + (["bootstrap-manifest.json"] if manifest_changed else [])
-                ),
+                    + (existing_pr_state["changed_paths"] if existing_pr_state is not None else [])
+                )),
                 "writes_performed": False,
                 "no_writes": True,
             }
@@ -1380,20 +1924,24 @@ def create_update_pr(
             "message": "Destination default branch moved during planning; no branch or pull request was created.",
         }
 
-    issue_files = ["bootstrap-manifest.json"] if self_adoption else changed_paths
-    issue_number = open_update_issue(
-        repository, source_commit, issue_files,
-        self_adoption_candidate_sha=self_adoption_candidate_sha,
-        release_tag=release.get("tag_name") if release else None,
-    )
-    branch_name = (
-        f"feat/issue-{issue_number}-bootstrap-self-adoption-{source_commit[:12]}"
-        if self_adoption else f"chore/issue-{issue_number}-template-update-{source_commit[:12]}"
-    )
+    if existing_pr_state is not None:
+        issue_number = existing_pr_state["tracking_issue_number"]
+        branch_name = existing_pr_state["head_branch"]
+    else:
+        issue_files = ["bootstrap-manifest.json"] if self_adoption else changed_paths
+        issue_number = open_update_issue(
+            repository, source_commit, issue_files,
+            self_adoption_candidate_sha=self_adoption_candidate_sha,
+            release_tag=release.get("tag_name") if release else None,
+        )
+        branch_name = (
+            f"feat/issue-{issue_number}-bootstrap-self-adoption-{source_commit[:12]}"
+            if self_adoption else f"chore/issue-{issue_number}-template-update-{source_commit[:12]}"
+        )
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     new_commit_sha = None
 
-    if existing_ref is not None:
+    if existing_ref is not None and existing_pr_state is None:
         new_commit_sha = (existing_ref.get("target") or {}).get("oid")
         if not isinstance(new_commit_sha, str) or not SHA_RE.fullmatch(new_commit_sha):
             raise ValueError("existing update branch has no valid commit SHA")
@@ -1440,6 +1988,36 @@ def create_update_pr(
     else:
         base_commit = graphql_commit(repository, target_base_sha)
         base_tree_sha = base_commit.get("tree", {}).get("oid")
+        tree_entries_by_path = {}
+        if existing_pr_state is not None:
+            for merge_item in existing_pr_tree_updates:
+                if merge_item.get("sha") is None:
+                    tree_entries_by_path[merge_item["path"]] = {
+                        "path": merge_item["path"],
+                        "mode": merge_item.get("mode") or "100644",
+                        "type": "blob",
+                        "sha": None,
+                    }
+                    continue
+                merge_content = merge_item.get("content")
+                if not isinstance(merge_content, bytes):
+                    raise ValueError(f"existing PR merge is missing verified content for {merge_item['path']}")
+                merge_blob = api("POST", f"repos/{repository}/git/blobs", {
+                    "content": base64.b64encode(merge_content).decode("ascii"),
+                    "encoding": "base64",
+                })
+                merge_blob_sha = merge_blob.get("sha")
+                if merge_blob_sha != merge_item.get("sha"):
+                    raise ValueError(f"existing PR merge blob SHA mismatch for {merge_item['path']}")
+                tree_entries_by_path[merge_item["path"]] = {
+                    "path": merge_item["path"],
+                    "mode": merge_item["mode"],
+                    "type": "blob",
+                    "sha": merge_blob_sha,
+                }
+        for item in tree_entries:
+            tree_entries_by_path[item["path"]] = item
+        tree_entries = [tree_entries_by_path[path] for path in sorted(tree_entries_by_path)]
         new_tree = api("POST", f"repos/{repository}/git/trees", {
             "base_tree": base_tree_sha,
             "tree": tree_entries,
@@ -1450,10 +2028,19 @@ def create_update_pr(
         commit_payload = {
             "message": (
                 SELF_ADOPTION_COMMIT_MESSAGE
-                if self_adoption else f"chore(template): update managed baseline from {source_commit[:12]}"
+                if self_adoption else (
+                    f"chore(template): update existing adoption PR #{existing_pr_state['pull_request_number']} from {source_commit[:12]}\\n\\n"
+                    f"Bootstrap-Existing-PR-Update: {existing_pr_state['pull_request_number']}:{issue_number}:"
+                    f"{existing_pr_state['head_sha']}:{target_base_sha}:{plan.get('plan_id')}:{idempotency_key}"
+                    if existing_pr_state is not None
+                    else f"chore(template): update managed baseline from {source_commit[:12]}"
+                )
             ),
             "tree": tree_sha,
-            "parents": [target_base_sha],
+            "parents": (
+                [existing_pr_state["head_sha"], target_base_sha]
+                if existing_pr_state is not None else [target_base_sha]
+            ),
         }
         if commit_identity is not None:
             name = commit_identity.get("name") if isinstance(commit_identity, dict) else None
@@ -1479,10 +2066,24 @@ def create_update_pr(
                 "actual_base_sha": latest_target_sha,
                 "message": "Destination default branch moved before branch creation; no destination ref or pull request was created.",
             }
-        api("POST", f"repos/{repository}/git/refs", {
-            "ref": f"refs/heads/{branch_name}",
-            "sha": new_commit_sha,
-        })
+        if existing_pr_state is not None:
+            latest_pr_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
+            latest_pr_sha = ((latest_pr_ref or {}).get("target") or {}).get("oid")
+            if latest_pr_sha != existing_pr_state["head_sha"]:
+                return {
+                    "status": "STALE_EXISTING_PR_HEAD",
+                    "repository": repository,
+                    "pull_request_number": existing_pr_state["pull_request_number"],
+                    "expected_head_sha": existing_pr_state["head_sha"],
+                    "actual_head_sha": latest_pr_sha,
+                    "no_writes": True,
+                }
+            api_patch_ref(repository, branch_name, new_commit_sha)
+        else:
+            api("POST", f"repos/{repository}/git/refs", {
+                "ref": f"refs/heads/{branch_name}",
+                "sha": new_commit_sha,
+            })
 
     latest_target_ref = graphql_ref(repository, f"refs/heads/{target_default}")
     latest_target_sha = ((latest_target_ref or {}).get("target") or {}).get("oid")
@@ -1545,8 +2146,11 @@ def create_update_pr(
     verified_pr = graphql_pull(repository, pr_number)
     if verified_pr.get("headRefOid") != new_commit_sha:
         raise ValueError("pull request head changed before verification")
+    verification_paths = {item["path"] for item in blobs_to_write}
+    if existing_pr_state is not None:
+        verification_paths.update(item["path"] for item in existing_pr_tree_updates)
     verified_tree_sha, verified_tree = tree_map(
-        repository, new_commit_sha, {item["path"] for item in blobs_to_write}
+        repository, new_commit_sha, verification_paths
     )
     try:
         for item in blobs_to_write:
@@ -1558,6 +2162,18 @@ def create_update_pr(
             readback = decode_blob(repository, entry, {})
             if sha256(readback, item["path"]) != sha256(item["content"], item["path"]):
                 raise ValueError(f"PR read-back digest mismatch for {item['path']}")
+        if existing_pr_state is not None:
+            for merge_item in existing_pr_tree_updates:
+                entry = verified_tree.get(merge_item["path"])
+                if merge_item.get("sha") is None:
+                    if entry is not None:
+                        raise ValueError(f"existing PR deletion read-back failed for {merge_item['path']}")
+                    continue
+                if entry is None or entry.get("mode") != merge_item.get("mode") or entry.get("type") != "blob":
+                    raise ValueError(f"existing PR merge read-back mode/type mismatch for {merge_item['path']}")
+                readback = decode_blob(repository, entry, {})
+                if sha256(readback, merge_item["path"]) != sha256(merge_item["content"], merge_item["path"]):
+                    raise ValueError(f"existing PR merge read-back digest mismatch for {merge_item['path']}")
     except HashValidationError as exc:
         return {
             "status": "PARTIAL",
@@ -1573,7 +2189,7 @@ def create_update_pr(
         }
 
     return {
-        "status": "PULL_REQUEST_CREATED",
+        "status": "EXISTING_PR_UPDATED" if existing_pr_state is not None else "PULL_REQUEST_CREATED",
         "repository": repository,
         "issue_number": issue_number,
         "pull_request_number": pr_number,
@@ -1581,7 +2197,11 @@ def create_update_pr(
         "source_commit": source_commit,
         "target_base_sha": target_base_sha,
         "head_sha": new_commit_sha,
-        "verified_paths": [item["path"] for item in blobs_to_write],
+        "verified_paths": sorted(verification_paths),
+        **({
+            "parent_shas": [existing_pr_state["head_sha"], target_base_sha],
+            "updated_existing_pull_request": True,
+        } if existing_pr_state is not None else {}),
     }
 
 
