@@ -44,3 +44,35 @@ result = apply_template_update(
 ```
 
 The stable JSON envelope is defined in [template-update-contract-v1.schema.json](../../schemas/template-update-contract-v1.schema.json). Contract tests run with `python -m unittest discover -s tests -p 'test_template_update_contract.py'`.
+
+
+## Existing-adoption PR example
+
+For an initial adoption PR, pass the exact identity captured from the open PR and its linked tracking Issue. The same object must be supplied to Apply through the Preview envelope:
+
+```python
+existing_pr_context = {
+    "pull_request_number": 398,
+    "tracking_issue_number": 397,
+    "head_branch": "chore/issue-397-bootstrap-adoption",
+    "head_sha": "<exact-40-character-pr-head-sha>",
+}
+
+preview = preview_template_update(
+    target_repository="owner/consumer",
+    source_commit="<40-character-source-sha>",
+    source_root=Path("/workspace/bootstrap-at-source-sha"),
+    github_api_client=app_backed_client,
+    gateway_child_result=verified_gateway_child_result,
+    existing_pr_context=existing_pr_context,
+)
+# Review the exact PR delta, merge-base evidence, and changed paths.
+# Apply only the returned READY Preview and its exact idempotency key.
+result = apply_template_update(
+    preview,
+    idempotency_key=preview["idempotency_key"],
+    source_root=Path("/workspace/bootstrap-at-source-sha"),
+    github_api_client=app_backed_client,
+    gateway_child_result=verified_gateway_child_result,
+)
+```
