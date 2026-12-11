@@ -87,3 +87,21 @@ Before editing, write expected job selection for:
 - unavailable diff
 
 After implementation, verify actual selected jobs for the scenarios feasible to exercise. If some cannot be exercised safely, report them as unverified rather than inferred.
+
+
+## Artifact build, publish, and preflight lifecycle
+
+Classify artifact-producing workflows by the inputs that affect the artifact, not by broad repository activity.
+
+| Change / event | Expected action | Boundary |
+|---|---|---|
+| Baked runtime source, Dockerfile, dependency/lockfile, generated input, build config, or transitively imported build helper | Build and validate the affected artifact; publish only on the protected release/default-branch path | Maintain an explicit build-input closure. Unknown build dependencies select the conservative producer path. |
+| Runtime-only launcher/preflight fetched at a pinned source revision | Run bounded preflight against the appropriate existing immutable artifact | Do not rebuild an image if the changed file is not baked into it. |
+| Docs, unrelated source, or workflow-only edit | Run relevant docs/CI-definition validation; no artifact publication | A workflow definition may need self-validation without triggering its artifact producer. |
+| Successful protected publish | Trigger post-publish acceptance against the exact immutable commit tag or digest | Pass artifact identity explicitly; never resolve a mutable tag later. |
+| Manual dispatch | Run the explicitly requested build or preflight mode | Preserve operator intent, validate inputs, and apply the same permissions and artifact-identity checks. |
+| Missing/uncertain build-input classification | Conservative artifact build/validation or fail classification | Never silently skip a potentially affected artifact. |
+
+For every artifact, document: (1) baked inputs and transitive helper dependencies, (2) runtime-fetched inputs, (3) producer trigger, (4) publication boundary, (5) immutable output identity, and (6) downstream acceptance trigger. Validate producer and consumer paths independently. A green PR test suite does not prove a published image is correct, and a successful image build does not prove the launcher/preflight works against that image.
+
+When a workflow publishes an artifact and another workflow consumes it, prefer a successful-publish event or explicit workflow output carrying the immutable artifact identity. Avoid a second checkout of a moving default branch or a mutable registry tag as the source of truth.
