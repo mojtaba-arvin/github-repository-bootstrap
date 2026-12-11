@@ -731,7 +731,7 @@ def tree_map(repository: str, commit_sha: str, paths: set[str] | None = None) ->
 
 def git_blob_sha(content: bytes) -> str:
     """Return the deterministic Git SHA-1 for an inline blob without writing it."""
-    return hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\\0" + content).hexdigest()
+    return hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\0" + content).hexdigest()
 
 
 def validate_existing_pr_context(
@@ -767,7 +767,7 @@ def validate_existing_pr_context(
         or pull.get("baseRefName") != default_branch
         or (pull.get("headRepository") or {}).get("nameWithOwner") != repository
         or (pull.get("baseRepository") or {}).get("nameWithOwner") != repository
-        or not re.search(rf"(?i)\\bcloses\\s+#{issue_number}\\b", pull.get("body") or "")
+        or not re.search(rf"(?i)\bcloses\s+#{issue_number}\b", pull.get("body") or "")
     ):
         raise ValueError("EXISTING_PR_IDENTITY_MISMATCH")
     if issue.get("state") != "OPEN" or "Machine correlation marker:" not in (issue.get("body") or ""):
