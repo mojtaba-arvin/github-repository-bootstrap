@@ -1273,6 +1273,13 @@ def create_update_pr(
         raise ValueError("self-adoption candidate is valid only when source and destination are the same repository")
     if existing_pr_context is not None and self_adoption:
         raise ValueError("existing-PR update mode cannot be combined with self-adoption")
+    if existing_pr_context is not None and not preview_only and (
+        not isinstance(idempotency_key, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}", idempotency_key)
+        or not isinstance(expected_plan_digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", expected_plan_digest)
+    ):
+        raise ValueError("existing-PR Apply requires the exact Preview digest and idempotency key")
 
     if source_root is None:
         source_root = ROOT
