@@ -772,14 +772,14 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
         self.assertEqual(merged["AGENTS.md"], current["AGENTS.md"])
 
     def test_non_overlapping_text_changes_merge_without_conflict(self):
-        base = {"AGENTS.md": self.entry(b"first\nsecond\nthird\n")}
-        pull = {"AGENTS.md": self.entry(b"first\nadoption guidance\nthird\n")}
-        current = {"AGENTS.md": self.entry(b"default policy\nsecond\nthird\n")}
+        base = {"AGENTS.md": self.entry(b"first\nsecond\nthird\nfourth\nfifth\n")}
+        pull = {"AGENTS.md": self.entry(b"first\nadoption guidance\nthird\nfourth\nfifth\n")}
+        current = {"AGENTS.md": self.entry(b"first\nsecond\nthird\ndefault policy\nfifth\n")}
         merged, conflicts = merge_existing_pr_trees(base, pull, current)
         self.assertEqual(conflicts, [])
         self.assertEqual(
             merged["AGENTS.md"]["content"],
-            b"default policy\nadoption guidance\nthird\n",
+            b"first\nadoption guidance\nthird\ndefault policy\nfifth\n",
         )
 
     def test_overlapping_text_changes_are_blocked(self):
@@ -826,36 +826,36 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
 
 
     def test_agents_guidance_is_transplanted_when_full_file_moves(self):
-        base = b"# Full repository guide\\n\\nKeep every existing rule.\\n"
+        base = b"# Full repository guide\n\nKeep every existing rule.\n"
         skill = (
-            "<!-- github-repository-bootstrap:skill-catalog:start -->\\n"
-            "## Bootstrap Agent Skills\\n\\nLoad the public catalog.\\n"
+            "<!-- github-repository-bootstrap:skill-catalog:start -->\n"
+            "## Bootstrap Agent Skills\n\nLoad the public catalog.\n"
             "<!-- github-repository-bootstrap:skill-catalog:end -->"
         )
         gateway = (
-            "<!-- github-agent-gateway:required-operation-routing:start -->\\n"
-            "## Required operation routing\\n\\nUse the configured Gateway.\\n"
+            "<!-- github-agent-gateway:required-operation-routing:start -->\n"
+            "## Required operation routing\n\nUse the configured Gateway.\n"
             "<!-- github-agent-gateway:required-operation-routing:end -->"
         )
-        pull = base + b"\\n" + skill.encode() + b"\\n\\n" + gateway.encode() + b"\\n"
-        current = b"# Compact guide\\n\\nRead AGENTS.full.md for the complete policy.\\n"
+        pull = base + b"\n" + skill.encode() + b"\n\n" + gateway.encode() + b"\n"
+        current = b"# Compact guide\n\nRead AGENTS.full.md for the complete policy.\n"
         merged = merge_agents_guidance_after_full_file_move(base, pull, current, base)
         self.assertIsNotNone(merged)
-        self.assertTrue(merged.startswith(current.rstrip() + b"\\n\\n"))
+        self.assertTrue(merged.startswith(current.rstrip() + b"\n\n"))
         self.assertIn(skill.encode(), merged)
         self.assertIn(gateway.encode(), merged)
         self.assertNotIn(b"# Full repository guide", merged)
 
     def test_agents_guidance_move_requires_exact_full_file_preservation(self):
-        base = b"# Original full guide\\n"
-        pull = base + b"\\n<!-- github-repository-bootstrap:skill-catalog:start -->x<!-- github-repository-bootstrap:skill-catalog:end -->"
-        current = b"# Compact guide\\nRead AGENTS.full.md.\\n"
+        base = b"# Original full guide\n"
+        pull = base + b"\n<!-- github-repository-bootstrap:skill-catalog:start -->x<!-- github-repository-bootstrap:skill-catalog:end -->"
+        current = b"# Compact guide\nRead AGENTS.full.md.\n"
         self.assertIsNone(
-            merge_agents_guidance_after_full_file_move(base, pull, current, b"# changed full guide\\n")
+            merge_agents_guidance_after_full_file_move(base, pull, current, b"# changed full guide\n")
         )
 
     def test_git_blob_sha_matches_git_object_hash(self):
-        content = b"hello\\n"
+        content = b"hello\n"
         expected = hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\\0" + content).hexdigest()
         self.assertEqual(git_blob_sha(content), expected)
 
