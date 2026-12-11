@@ -268,6 +268,9 @@ class PublicAgentSkillTests(unittest.TestCase):
             with self.subTest(matrix=phrase):
                 self.assertIn(phrase, matrix)
         self.assertIn("GHIF: path-selective PR validation", log)
+        self.assertIn("resilient-delivery: path-selective validation and workstation artifact lifecycle", log)
+        self.assertIn("Artifact producer/consumer boundaries", skill)
+        self.assertIn("Artifact build, publish, and preflight lifecycle", matrix)
         self.assertIn("Latency improvement is therefore not yet quantitatively verified.", log)
 
     def test_commit_ci_enforcement_detail_is_loaded_on_demand(self):
