@@ -501,7 +501,7 @@
       ".agents/skills/ci-optimization/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/SKILL.md",
-        "sha256": "8bb0409c46a34dda2a51bc5353a1dd7d4d7ef359fa4e33e59432531aac191ca6"
+        "sha256": "1c06a22f26eaba759c62211f40f91f6239c365a0621f0e69ae2d61c1eb777d31"
       },
       ".agents/skills/ci-optimization/references/scenario-matrix.md": {
         "owner": "bootstrap-managed",
@@ -511,7 +511,7 @@
       ".agents/skills/ci-optimization/references/learning-log.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/references/learning-log.md",
-        "sha256": "2cbe835590a7b15ebf5ce7d823b33835490fbace110138a558cce6ec7cfe62d3"
+        "sha256": "8057cff00e23b1da32acc6617c86b05e6ff4e974c70b4a04ab4507a49f518504"
       }
     }
   },
