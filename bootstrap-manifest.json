@@ -524,7 +524,7 @@
   },
   "observed_state": {
     "status": "PARTIAL",
-    "observed_at": "2026-12-11T14:56:35.845Z",
+    "observed_at": "2026-12-11T14:56:56.061Z",
     "repository": {
       "full_name": "mojtaba-arvin/github-repository-bootstrap",
       "repository_id": 1485549376,
@@ -572,6 +572,46 @@
         "exists": true,
         "readable": true,
         "sha256": "6d99f28f7813aa26d92a57d4886f5c08ec5b5d03fade031a756481b869d84674"
+      },
+      ".agents/skills/cli-data-efficiency/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "1ec8db0cc316a2447a250ebf183292ad66fc44eed4aa668f752b0cf8c3dd66df"
+      },
+      ".agents/skills/commit-message-audit/references/ci-enforcement-contract.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "4e522a78ea4c931c6e2db1ec242104da9c985786d904e05c3b2caf8c57d154b8"
+      },
+      ".agents/skills/commit-message-audit/references/conventional-commit-baseline.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "bb30ffa84258aeb7bad25e6abf3f230d0752fc9fa71209ad251338a1b679b7b3"
+      },
+      ".agents/skills/commit-message-audit/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "79fe93b9e0901dca48f0432f735638d74499c5dd05567d8131c7890390a92bb1"
+      },
+      ".agents/skills/data-enablement/ADOPTION-PLAN-TEMPLATE.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "f1b060e7d7beeaf5a607d2816aa4e23b43a5e93d499c787a7922ce449f47e2bd"
+      },
+      ".agents/skills/data-enablement/references/domain-adaptation.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "5d247c931bf5a20b7ef654b8d8d9152564418de679989901ac747f3da5101e05"
+      },
+      ".agents/skills/data-enablement/references/new-repository-onboarding.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "a55e31fe93099667509689feaf2094a61f7e68cdf0bdacc6787f69b291666071"
+      },
+      ".agents/skills/data-enablement/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "5262a909a063bc12c394090f22492a17dc7aa00429581251c1f9f4d60ef1c84f"
       }
     }
   },
