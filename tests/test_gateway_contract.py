@@ -84,6 +84,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         applied = manifest["applied_state"]
         if provenance.get("status") == "SELF_ADOPTED":
             self.assertTrue(provenance["used"])
+            self.assertEqual(provenance["source_repository"], "mojtaba-arvin/github-repository-bootstrap")
             self.assertEqual(applied["status"], "APPLIED")
             self.assertEqual(applied["source_commit"], provenance["source_commit"])
             self.assertEqual(applied["destination_base_sha"], provenance["destination_base_sha"])
@@ -149,7 +150,6 @@ class GatewayInstallContractTests(unittest.TestCase):
                          TASK_SHA256["test"])
         self.assertEqual(manifest["desired_state"]["managed_paths"]["Makefile"]["owner"], "repository-owned")
         serialized = json.dumps(manifest).lower()
-        self.assertNotIn("source_repository", serialized)
         self.assertTrue(manifest["verification"]["evidence"]["task_scripts"]["all_three_sha256_verified"])
         for forbidden in ("private_key", "token_value", "ghp_", "github_pat_", "secret_value"):
             self.assertNotIn(forbidden, serialized)
