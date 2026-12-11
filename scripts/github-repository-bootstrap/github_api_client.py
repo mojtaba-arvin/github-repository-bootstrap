@@ -43,23 +43,37 @@ def use_github_api_client(client: GitHubApiClient) -> Iterator[GitHubApiClient]:
 
 
 def _safe_diagnostic(stdout: str, stderr: str) -> str:
+    """Return bounded error details without exposing raw GitHub response bodies."""
     try:
         payload = json.loads(stdout) if stdout.strip() else {}
     except json.JSONDecodeError:
-        payload = {}
-    errors = payload.get("errors") if isinstance(payload, dict) else None
-    if isinstance(errors, list) and errors:
-        detail = "; ".join(
-            str(item.get("message", "GitHub API error"))
-            for item in errors if isinstance(item, dict)
-        )
+        payload = None
+
+    if isinstance(payload, dict):
+        errors = payload.get("errors")
+        if isinstance(errors, list) and errors:
+            detail = "; ".join(
+                str(item.get("message", "GitHub API request failed"))
+                for item in errors if isinstance(item, dict)
+            )
+        elif isinstance(payload.get("message"), str) and payload["message"].strip():
+            detail = payload["message"].strip()
+        else:
+            detail = "GitHub API request failed"
     else:
-        detail = " ".join(part.strip() for part in (stderr, stdout) if part.strip())
+        detail = "GitHub API request failed"
+
+    status = re.search(
+        r"\bHTTP\s+(401|403|404|409|422|429)\b(?:\s*:\s*[A-Za-z][A-Za-z ]{0,80})?",
+        f"{stderr} {stdout}",
+    )
+    if status and status.group(0) not in detail:
+        detail = f"{status.group(0)}: {detail}"
+
     detail = re.sub(r"(?i)(authorization\s*:\s*bearer\s+)\S+", r"\1[REDACTED]", detail)
     detail = re.sub(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b", "[REDACTED]", detail)
     detail = re.sub(r"(?i)\b(token|password|secret)(\s*[=:]\s*)[^\s,;]+", r"\1\2[REDACTED]", detail)
-    return detail[:1200] or "GitHub API returned no diagnostic"
-
+    return detail[:1200] or "GitHub API request failed"
 
 class GitHubTokenApiClient:
     """Destination-native transport authenticated by GITHUB_TOKEN or legacy GH_TOKEN."""
