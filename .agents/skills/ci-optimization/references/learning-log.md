@@ -56,3 +56,24 @@ Each entry must record: date, repository visibility, issue/PR, exact commit SHA,
 - **Limitations and follow-up:** The reviewed classifier tests cover docs-only, backend-only, shared Swift/iOS, iOS app/package, Terraform, audio, policy, workflow, unknown, and empty-path cases. They do not yet demonstrate rename-old-path coverage or an end-to-end docs-only Actions run; add those before treating those scenarios as empirically verified in this repository.
 - **Confidence:** High for the exact run outcomes, selected jobs, and workflow-contract regression; medium for portable routing lessons; no quantitative confidence in latency improvement.
 - **Supersedes:** None. This case study complements GHIF's path-selective PR validation entry; it does not replace it.
+
+
+## 2026-12-11 — resilient-delivery: path-selective validation and workstation artifact lifecycle
+
+- **Repository:** [mojtaba-arvin/resilient-delivery](https://github.com/mojtaba-arvin/resilient-delivery) (public).
+- **Tracking:** [PR #139](https://github.com/mojtaba-arvin/resilient-delivery/pull/139) (path-scoped validation), [PR #141](https://github.com/mojtaba-arvin/resilient-delivery/pull/141) (workstation image/preflight lifecycle).
+- **Merged commits:** `c2de9626c33f34f53a5479eac1bd29b3bc9eea57` and `8d48173110c554efca9a648e700f84d3a5a8d474`.
+- **Observed problem:** Documentation and unrelated changes were triggering broad product validation and multi-architecture workstation image work. Image build and launcher preflight were coupled to broad push activity rather than their actual inputs.
+- **Implemented:** Complete changed-path classification for PRs and default-branch pushes; focused docs/governance validation; component-specific suites; conservative full baseline for unknown/shared/high-risk paths; stable required aggregate check; image build selection based on baked runtime inputs; bounded launcher preflight against an existing image; post-publish preflight against the immutable commit-SHA image; retained intentional manual dispatch.
+- **Scenario evidence:** [PR #142](https://github.com/mojtaba-arvin/resilient-delivery/pull/142) exercised Markdown-only routing: the shared classifier and docs validation ran while the full baseline did not; the temporary test PR was closed and its fixture removed. [PR #143](https://github.com/mojtaba-arvin/resilient-delivery/pull/143) exercised governance-only routing: governance/policy parsing validation ran without the full baseline; that temporary PR was also closed and its fixture removed.
+- **Workflow/run evidence limitation:** PR links and merged commit SHAs are retained. Exact Actions run IDs/log URLs and comparable pre/post duration samples are not present in the evidence snapshot used for this entry; do not invent them or claim a quantified latency reduction. Smoke-test observations are qualitative selection evidence, not complete proof of every event path.
+- **Portable lessons:**
+  - **Invariant:** The same change classifier should apply to PR and default-branch push semantics, but each event needs its own correct diff source and explicit base/head resolution.
+  - **Invariant:** A required aggregate gate must remain stable and evaluate selected suite results; classifier success alone is not product validation.
+  - **Strong default:** Keep docs and narrow governance checks cheap and independent; preserve the union for mixed changes and fail closed for unknown/shared inputs.
+  - **Strong default:** Treat image build, publication, and post-publish acceptance as an artifact lifecycle with a separate input closure; workflow self-validation must not automatically rebuild the artifact.
+  - **Context-dependent:** A runtime launcher fetched at a pinned source SHA can be tested against an existing image without rebuilding it, provided the launcher is not baked into the image and the image identity is explicit.
+  - **Context-dependent:** Trigger downstream preflight only after successful publication and pass the immutable SHA-tag/digest, rather than resolving a mutable tag.
+- **Validation and limitations:** Docs-only and governance-only PR routing were exercised. The case study does not retain evidence for all product-area combinations, a push-to-main matrix exercise, all shared/unknown edge cases, or a full image publish/preflight run in the available snapshot. These remain explicit follow-up scenarios; do not infer them from the two smoke tests.
+- **Confidence:** High for recorded merged changes and qualitative docs/governance selection observations; medium for portable artifact lifecycle patterns; performance improvement and complete event-matrix coverage remain unmeasured/unverified.
+- **Supersedes:** None. Complements the GHIF and iOS case studies; does not replace them.
