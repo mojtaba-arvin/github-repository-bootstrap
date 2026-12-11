@@ -188,6 +188,7 @@ def apply_template_update(
             gateway_child_result=gateway_child_result,
             commit_identity=commit_identity,
             existing_pr_context=existing_pr_context,
+            idempotency_key=expected_key,
         )
 
     status = str(result.get("status", "ERROR"))
@@ -207,7 +208,7 @@ def apply_template_update(
     for key in ("pull_request_url", "pull_request_number", "head_sha", "verified_paths"):
         if key in result:
             response[key] = result[key]
-    if status in ("PULL_REQUEST_CREATED", "EXISTING_PR", "EXISTING_PR_UPDATED"):
+    if status in ("PULL_REQUEST_CREATED", "EXISTING_PR", "EXISTING_PR_UPDATED", "EXISTING_PR_ALREADY_UPDATED"):
         if not isinstance(result.get("head_sha"), str) or not _SHA40.fullmatch(result["head_sha"]):
             raise RuntimeError("successful Apply did not return a verified immutable PR head SHA")
         if not isinstance(result.get("verified_paths"), list):
