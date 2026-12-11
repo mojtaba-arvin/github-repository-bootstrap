@@ -90,7 +90,12 @@ class GitHubTokenApiClient:
     _ALLOWED_POST = re.compile(
         r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:git/(?:blobs|trees|commits|refs)|pulls)$"
     )
-    _ALLOWED_GET = re.compile(r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:releases|tags)(?:\?per_page=100)?$")
+    _ALLOWED_GET = re.compile(
+        r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:releases|tags|compare/[0-9a-f]{40}\.\.\.[0-9a-f]{40})(?:\?per_page=100)?$"
+    )
+    _ALLOWED_PATCH = re.compile(
+        r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/git/refs/heads/[A-Za-z0-9._/-]+$"
+    )
 
     def __init__(self, token: str | None = None, *, timeout: int = 30) -> None:
         self.token = token if token is not None else (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN", ""))
@@ -98,7 +103,9 @@ class GitHubTokenApiClient:
         if not isinstance(self.token, str) or not self.token.strip():
             raise RuntimeError("GITHUB_TOKEN or GH_TOKEN is required for destination-workflow execution")
 
-    def _request(self, url: str, payload: dict[str, Any] | None = None) -> Any:
+    def _request(
+        self, url: str, payload: dict[str, Any] | None = None, *, method: str | None = None
+    ) -> Any:
         body = json.dumps(payload or {}, separators=(",", ":")).encode("utf-8") if payload is not None else None
         request = Request(
             url,
@@ -109,7 +116,7 @@ class GitHubTokenApiClient:
                 "X-GitHub-Api-Version": "2022-11-28",
                 **({"Content-Type": "application/json"} if body is not None else {}),
             },
-            method="POST" if body is not None else "GET",
+            method=method or ("POST" if body is not None else "GET"),
         )
         try:
             with urlopen(request, timeout=self.timeout) as response:
@@ -147,7 +154,17 @@ class GitHubTokenApiClient:
             return self._request(f"{self.API_ROOT}/{endpoint}", payload or {})
         if method == "GET" and payload is None and self._ALLOWED_GET.fullmatch(endpoint):
             return self._request(f"{self.API_ROOT}/{endpoint}")
-        raise ValueError("GITHUB_TOKEN REST adapter permits only reviewed release/tag reads and Git Database/pull-request POST routes")
+        if (
+            method == "PATCH"
+            and self._ALLOWED_PATCH.fullmatch(endpoint)
+            and isinstance(payload, dict)
+            and set(payload) == {"sha", "force"}
+            and isinstance(payload.get("sha"), str)
+            and re.fullmatch(r"[0-9a-f]{40}", payload["sha"])
+            and payload.get("force") is False
+        ):
+            return self._request(f"{self.API_ROOT}/{endpoint}", payload, method="PATCH")
+        raise ValueError("GITHUB_TOKEN REST adapter permits only reviewed release/compare reads, Git Database/pull-request writes, and fast-forward ref updates")
 
 
 class CliGitHubApiClient:
@@ -188,8 +205,19 @@ class CliGitHubApiClient:
         elif method == "POST" and self._ALLOWED_POST.fullmatch(endpoint):
             command = [self.executable, "api", endpoint, "--method", method, "--input", "-"]
             body = json.dumps(payload or {}, separators=(",", ":"))
+        elif (
+            method == "PATCH"
+            and self._ALLOWED_PATCH.fullmatch(endpoint)
+            and isinstance(payload, dict)
+            and set(payload) == {"sha", "force"}
+            and isinstance(payload.get("sha"), str)
+            and re.fullmatch(r"[0-9a-f]{40}", payload["sha"])
+            and payload.get("force") is False
+        ):
+            command = [self.executable, "api", endpoint, "--method", method, "--input", "-"]
+            body = json.dumps(payload, separators=(",", ":"))
         else:
-            raise ValueError("CLI REST adapter permits only reviewed release/tag reads and Git Database/pull-request POST routes")
+            raise ValueError("CLI REST adapter permits only reviewed release/compare reads, Git Database/pull-request writes, and fast-forward ref updates")
         result = subprocess.run(command, input=body, capture_output=True, text=True, check=False)
         if result.returncode:
             raise RuntimeError(
