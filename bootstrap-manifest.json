@@ -497,6 +497,21 @@
       },
       "docs/architecture/bootstrap-self-adoption.md": {
         "owner": "repository-owned"
+      },
+      ".agents/skills/ci-optimization/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/ci-optimization/SKILL.md",
+        "sha256": "c302a0da798322d2fb9f6f56feec7ebd1ef014b63bf720da40af02522676e145"
+      },
+      ".agents/skills/ci-optimization/references/scenario-matrix.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/ci-optimization/references/scenario-matrix.md",
+        "sha256": "2add778bb72f3487df37482bca8dfd4142b320c216ccf031fc384f27ab9d4be0"
+      },
+      ".agents/skills/ci-optimization/references/learning-log.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/ci-optimization/references/learning-log.md",
+        "sha256": "b32057ed81995a7d010a6ab077ec3fdb1b2f99a101f660af96325e3b0686fe82"
       }
     }
   },
