@@ -524,7 +524,7 @@
   },
   "observed_state": {
     "status": "PARTIAL",
-    "observed_at": "2026-12-11T14:56:56.061Z",
+    "observed_at": "2026-12-11T14:57:13.230Z",
     "repository": {
       "full_name": "mojtaba-arvin/github-repository-bootstrap",
       "repository_id": 1485549376,
@@ -612,6 +612,46 @@
         "exists": true,
         "readable": true,
         "sha256": "5262a909a063bc12c394090f22492a17dc7aa00429581251c1f9f4d60ef1c84f"
+      },
+      ".agents/skills/dataset-readiness/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "6e703c4f72c41001d8923dde73e94499e6e42a43f7a7234f280ae1971ff08c48"
+      },
+      ".agents/skills/engineering-evidence/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "2b3d253a2bda8d9b5770440683400f23aec703492aea38575f256b89b6478bb0"
+      },
+      ".agents/skills/engineering-standards/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "482fa1e1e1b837b3f89ac40345ecf26d47a81a4403e80a8c9f7f780f8096a9eb"
+      },
+      ".agents/skills/fast-code-review/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "73375881c32f72a67fb7c7ea7ae3868ad08abde518aa82bfffa842fef3935ce4"
+      },
+      ".agents/skills/github-operation-routing/SKILL.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "a7dc9e643a2a0b0b1a34a66ebd2e08d01bcf692fc4a5586b99f9ffbdfb220158"
+      },
+      ".agents/skills/issue-creation-decision/references/backlog-reconciliation.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "7ade744bea934e39dfa5b33651e01bee878348b0681e2a94cbaa85d7eaff6c3e"
+      },
+      ".agents/skills/issue-creation-decision/references/decision-model.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "b7627b9faf4dbeeaf1f1aaa096a4eefa38dd47d76c64fd46ef12423139a4625f"
+      },
+      ".agents/skills/issue-creation-decision/references/issue-authoring.md": {
+        "exists": true,
+        "readable": true,
+        "sha256": "9a0294510a0a75e981227ce8d7feb75575d0086d8620119f165cb20bfa913952"
       }
     }
   },
