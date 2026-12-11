@@ -172,6 +172,7 @@ class CliGitHubApiClient:
 
     _ALLOWED_POST = GitHubTokenApiClient._ALLOWED_POST
     _ALLOWED_GET = GitHubTokenApiClient._ALLOWED_GET
+    _ALLOWED_PATCH = GitHubTokenApiClient._ALLOWED_PATCH
 
     def __init__(self, executable: str = "gh") -> None:
         self.executable = executable
