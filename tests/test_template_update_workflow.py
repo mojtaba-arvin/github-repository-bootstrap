@@ -61,6 +61,14 @@ class TemplateUpdateWorkflowTests(unittest.TestCase):
         self.assertNotIn('"workflow": "template-update.yml"', section)
 
         routing = (ROOT / ".agents/skills/github-operation-routing/SKILL.md").read_text(encoding="utf-8")
+        adoption = (ROOT / ".agents/skills/bootstrap-adoption/SKILL.md").read_text(encoding="utf-8")
+        maintenance = (ROOT / "docs/architecture/template-maintenance.md").read_text(encoding="utf-8")
+        for document in (readme, routing, adoption, maintenance):
+            self.assertNotIn("template_update_preview", document)
+            self.assertNotIn("template_update_apply", document)
+            self.assertNotIn("idempotency key returned by Preview", document)
+        self.assertIn("newly generated unique", adoption.lower())
+        self.assertIn("caller-generated idempotency key", maintenance.lower())
         self.assertIn('operation: "preview"', routing)
         self.assertIn('operation: "apply"', routing)
         self.assertIn("new unique", routing.lower())
