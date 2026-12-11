@@ -781,7 +781,7 @@ def validate_existing_pr_context(
         raise ValueError("EXISTING_PR_HEAD_REF_MISMATCH")
     if actual_ref_sha != head_sha:
         if not (
-            isinstance(expected_plan_digest, str) and SHA256_RE.fullmatch(expected_plan_digest)
+            isinstance(expected_plan_digest, str) and re.fullmatch(r"[0-9a-f]{64}", expected_plan_digest)
             and isinstance(idempotency_key, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}", idempotency_key)
         ):
             raise ValueError("EXISTING_PR_HEAD_SHA_CHANGED")
