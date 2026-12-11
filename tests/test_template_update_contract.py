@@ -337,5 +337,45 @@ class TemplateUpdateContractTests(unittest.TestCase):
 
 
 
+    def test_existing_pr_apply_replay_is_success_without_additional_writes(self):
+        preview = self.ready_preview()
+        context = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption-46101c07f463",
+            "head_sha": "d" * 40,
+        }
+        preview["existing_pr_context"] = context
+        preview["plan"]["existing_pr"] = {
+            **context,
+            "base_branch": "develop",
+            "destination_base_sha": self.base_sha,
+            "merge_base_sha": "e" * 40,
+            "pr_delta": [],
+        }
+        replay = {
+            "status": "EXISTING_PR_ALREADY_UPDATED",
+            "pull_request_url": "https://github.com/example/consumer/pull/398",
+            "pull_request_number": 398,
+            "head_sha": "f" * 40,
+            "verified_paths": [],
+            "no_writes": True,
+            "writes_performed": False,
+        }
+        with patch("template_update_contract.create_update_pr", return_value=replay) as engine:
+            result = apply_template_update(
+                preview,
+                idempotency_key=idempotency_key_for_preview(preview),
+                source_root=ROOT,
+                github_api_client=self.client,
+                gateway_child_result=self.gateway_child,
+            )
+        self.assertEqual(result["status"], "EXISTING_PR_ALREADY_UPDATED")
+        self.assertTrue(result["no_writes"])
+        self.assertFalse(result["writes_performed"])
+        self.assertEqual(engine.call_args.kwargs["idempotency_key"], idempotency_key_for_preview(preview))
+
+
+
 if __name__ == "__main__":
     unittest.main()
