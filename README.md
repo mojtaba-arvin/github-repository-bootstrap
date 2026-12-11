@@ -27,6 +27,8 @@ Templates are useful scaffolding, but copying files does not provide a safe upda
 
 ## Product scope
 
+See [project positioning and repository metadata](docs/project-positioning.md) for the product problem, intended audience, evidence-based category positioning, and recommended GitHub About metadata.
+
 The product is a **repository template with a safe maintenance path**, not a repository fleet manager.
 
 - Each destination repository remains independent and does not need this repository or the Gateway at runtime.
