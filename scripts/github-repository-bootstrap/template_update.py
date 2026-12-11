@@ -11,6 +11,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 from github_api_client import CliGitHubApiClient, GitHubTokenApiClient, current_github_api_client, use_github_api_client
 from self_adoption import (
     prepare_self_adoption_manifest,
@@ -303,6 +304,97 @@ def branch_tree_matches_plan(
         and actual_entries[path].get("mode") == expected_modes.get(path)
         for path in expected_files
     )
+
+
+def _three_way_merge_bytes(base: bytes, pull_head: bytes, current_base: bytes) -> bytes | None:
+    """Merge text changes from an adoption PR and a moved default branch without choosing a side."""
+    if pull_head == base:
+        return current_base
+    if current_base == base:
+        return pull_head
+    if pull_head == current_base:
+        return pull_head
+    try:
+        base.decode("utf-8")
+        pull_head.decode("utf-8")
+        current_base.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+    with tempfile.TemporaryDirectory(prefix="bootstrap-three-way-") as directory:
+        root = Path(directory)
+        current_path = root / "current"
+        base_path = root / "base"
+        pull_path = root / "pull"
+        current_path.write_bytes(current_base)
+        base_path.write_bytes(base)
+        pull_path.write_bytes(pull_head)
+        result = subprocess.run(
+            [
+                "git", "merge-file", "-p",
+                "-L", "current-default",
+                "-L", "merge-base",
+                "-L", "existing-adoption",
+                str(current_path), str(base_path), str(pull_path),
+            ],
+            capture_output=True,
+            check=False,
+        )
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
+def merge_existing_pr_trees(
+    merge_base_tree: dict[str, dict[str, object] | None],
+    pull_head_tree: dict[str, dict[str, object] | None],
+    current_base_tree: dict[str, dict[str, object] | None],
+) -> tuple[dict[str, dict[str, object] | None], list[dict[str, str]]]:
+    """Three-way merge PR changes onto the live default tree; never silently resolve conflicts."""
+    merged: dict[str, dict[str, object] | None] = {}
+    conflicts: list[dict[str, str]] = []
+    paths = set(merge_base_tree) | set(pull_head_tree) | set(current_base_tree)
+    for path in sorted(paths):
+        base = merge_base_tree.get(path)
+        pull = pull_head_tree.get(path)
+        current = current_base_tree.get(path)
+        if pull == base:
+            merged[path] = current
+            continue
+        if current == base:
+            merged[path] = pull
+            continue
+        if pull == current:
+            merged[path] = pull
+            continue
+        if base is None or pull is None or current is None:
+            conflicts.append({"path": path, "reason": "DELETE_MODIFY_CONFLICT"})
+            continue
+        base_mode = base.get("mode")
+        pull_mode = pull.get("mode")
+        current_mode = current.get("mode")
+        if (
+            pull_mode != base_mode
+            and current_mode != base_mode
+            and pull_mode != current_mode
+        ):
+            conflicts.append({"path": path, "reason": "MODE_CONFLICT"})
+            continue
+        base_content = base.get("content")
+        pull_content = pull.get("content")
+        current_content = current.get("content")
+        if not all(isinstance(value, bytes) for value in (base_content, pull_content, current_content)):
+            conflicts.append({"path": path, "reason": "TREE_CONTENT_INVALID"})
+            continue
+        merged_content = _three_way_merge_bytes(base_content, pull_content, current_content)
+        if merged_content is None:
+            conflicts.append({"path": path, "reason": "CONTENT_CONFLICT"})
+            continue
+        merged[path] = {
+            "content": merged_content,
+            "mode": pull_mode if pull_mode != base_mode else current_mode,
+        }
+    return merged, conflicts
 
 
 def validate_contract(
