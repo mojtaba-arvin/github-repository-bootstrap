@@ -30,7 +30,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 
 class GitHubAPIError(ValueError):
-    pass
+    """Safe, stable API failure carrying an allowlisted HTTP status code."""
+
+    def __init__(self, message: str, status_code: int | None = None):
+        if status_code is None:
+            match = re.search(r"\bHTTP\s+(401|403|404|409|422|429)\b", str(message))
+            status_code = int(match.group(1)) if match else None
+        self.status_code = status_code
+        super().__init__(str(message))
 
 
 def prepare_self_adoption_target_manifest(
@@ -75,7 +82,7 @@ def api(method: str, endpoint: str, payload: dict | None = None):
     try:
         return current_github_api_client().rest(method, endpoint, payload)
     except (RuntimeError, ValueError) as exc:
-        raise GitHubAPIError(str(exc)) from exc
+        raise GitHubAPIError(str(exc), status_code=getattr(exc, "status_code", None)) from exc
 
 
 def graphql(query: str, variables: dict) -> dict:
@@ -83,7 +90,7 @@ def graphql(query: str, variables: dict) -> dict:
     try:
         data = current_github_api_client().graphql(query, variables)
     except (RuntimeError, ValueError) as exc:
-        raise GitHubAPIError(str(exc)) from exc
+        raise GitHubAPIError(str(exc), status_code=getattr(exc, "status_code", None)) from exc
     if not isinstance(data, dict):
         raise GitHubAPIError("GitHub GraphQL client returned no data object")
     return data
@@ -107,7 +114,7 @@ def create_pull_request_rest(
             {"title": title, "body": body, "head": head, "base": base},
         )
     except (RuntimeError, ValueError) as exc:
-        raise GitHubAPIError(str(exc)) from exc
+        raise GitHubAPIError(str(exc), status_code=getattr(exc, "status_code", None)) from exc
     if not isinstance(response, dict):
         raise GitHubAPIError("GitHub REST pull-request creation returned no object")
     number = response.get("number")
