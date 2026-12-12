@@ -1291,6 +1291,26 @@ def resolve_update_pull_request(
     return verified
 
 
+def existing_pr_update_commit_message(
+    pull_request_number: int,
+    tracking_issue_number: int,
+    source_commit: str,
+    head_sha: str,
+    destination_base_sha: str,
+    plan_id: str,
+    idempotency_key: str,
+) -> str:
+    subject = (
+        f"chore(template): update existing pull request "
+        f"{pull_request_number} from {source_commit[:12]}"
+    )
+    marker = (
+        f"Bootstrap-Existing-PR-Update: {pull_request_number}:{tracking_issue_number}:"
+        f"{head_sha}:{destination_base_sha}:{plan_id}:{idempotency_key}"
+    )
+    return f"{subject}\n\n{marker}"
+
+
 def create_update_pr(
     repository: str,
     source_repository: str,
@@ -2075,9 +2095,15 @@ def create_update_pr(
             "message": (
                 SELF_ADOPTION_COMMIT_MESSAGE
                 if self_adoption else (
-                    f"chore(template): update existing adoption PR #{existing_pr_state['pull_request_number']} from {source_commit[:12]}\\n\\n"
-                    f"Bootstrap-Existing-PR-Update: {existing_pr_state['pull_request_number']}:{issue_number}:"
-                    f"{existing_pr_state['head_sha']}:{target_base_sha}:{plan.get('plan_id')}:{idempotency_key}"
+                    existing_pr_update_commit_message(
+                        existing_pr_state["pull_request_number"],
+                        issue_number,
+                        source_commit,
+                        existing_pr_state["head_sha"],
+                        target_base_sha,
+                        plan.get("plan_id"),
+                        idempotency_key,
+                    )
                     if existing_pr_state is not None
                     else f"chore(template): update managed baseline from {source_commit[:12]}"
                 )
