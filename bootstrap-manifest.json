@@ -305,7 +305,7 @@
       ".agents/skills/branch-lifecycle/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/SKILL.md",
-        "sha256": "2823063fadbb891d4416ce888ca68b4e01d9828857142d79afad9d849b0daabb"
+        "sha256": "180ffb3b18363867f1df1a3e7ee58c797555f29eac58474d62d47b4d61682986"
       },
       ".agents/skills/branch-policy-implementation/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -500,7 +500,7 @@
       ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md",
-        "sha256": "c7d6f98d98573e6094dd9e78ac4a8df8ec5f0ca137753374bd356da365bbbad3"
+        "sha256": "cdd7bd677bd72fa0953a2a76a35265a0976493a70b73da8367a48e1e41dfdc05"
       },
       "docs/architecture/bootstrap-self-adoption.md": {
         "owner": "repository-owned"
