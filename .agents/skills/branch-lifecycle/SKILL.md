@@ -84,7 +84,7 @@ For each non-default branch, choose exactly one primary disposition:
 | REPAIR_THEN_REVIEW | Wanted work has conflicts, failing checks, missing evidence, or incomplete implementation; preserve it and specify repairs. |
 | CLOSE_OBSOLETE | Work is superseded, abandoned, duplicated, invalidated, or no longer desired; close PR with reason, then decide branch retention separately. |
 | PRESERVE_ACTIVE | A current Issue, PR, workflow, release, checkpoint, or owner-confirmed task depends on it. |
-| ARCHIVE_THEN_DELETE | Terminal branch contains unique audit/evaluation/provenance evidence; preserve the exact commit via verified annotated tag or accepted PR before deletion. |
+| ARCHIVE_THEN_DELETE | Terminal branch contains specific, still-needed unique information that cannot reasonably be integrated into the default branch or an existing durable record; preserve only that material via a verified annotated tag or accepted PR before deletion. |
 | DELETE | Terminal branch has no unique material to preserve, no active dependency, and deletion is authorized. |
 | UNRESOLVED | Evidence is incomplete, contradictory, inaccessible, or purpose/ownership is unclear; no destructive action. |
 
@@ -110,6 +110,21 @@ Use the detailed [Branch Disposition Playbook](references/branch-disposition-pla
 For every branch without an open PR, resolve its exact head SHA, compare unique commits and changed files against the default branch and plausible task base, and inspect linked Issues, active workflows, release/evaluation checkpoints, and documented handoffs.
 
 Decide whether it is active work needing a PR, reusable work needing a new PR, superseded work, evidence-only work, or unresolved. If the user asked to finish cleanup, do not stop at an inventory. Do not invent a PR solely to reduce branch count.
+
+## Information preservation principle
+
+Preserve information, not branch objects. A branch is a temporary working reference; its continued existence is not itself an audit requirement.
+
+Before cleanup, inspect the branch's unique commits, changed files, metadata, and linked work, then ask whether each useful item is already retained in a durable, discoverable place (for example: the default-branch history, merged PR and review discussion, Issues, release records, manifests, reports, or indexed evidence).
+
+- Integrate wanted, unique, reusable changes into the default branch through the normal reviewed PR path when they belong in the product or shared documentation.
+- Record necessary provenance or decisions in the relevant existing Issue, PR, manifest, report, or evidence index. Keep exact commit SHAs where they add traceability.
+- A commit being reachable from a merged PR/default-branch history, or its SHA being recorded in a manifest/PR/Issue, does not create a need for a second archive tag or a retained branch.
+- If all useful information is already durably represented and no active dependency remains, choose `DELETE` directly when cleanup is authorized. Do not archive, tag, or retain the branch merely for ceremony, to preserve a redundant commit pointer, or to make the inventory look more complete.
+- Choose `ARCHIVE_THEN_DELETE` only when a specific unique artifact or state must remain recoverable, cannot reasonably be integrated into the default branch or an existing durable record, and repository policy permits an archive tag. Name the exact material and why ordinary records are insufficient. Prefer extracting the material into an appropriate durable record over archiving an entire branch.
+- If useful unique information exists but its destination is unclear, keep the branch `UNRESOLVED` while deciding where that information belongs; do not silently discard it.
+
+Archiving is an exceptional preservation mechanism, not a mandatory intermediate step before deletion. A tag is not a substitute for integrating wanted work or recording its meaning.
 
 ## Evidence preservation
 
