@@ -4,6 +4,8 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.19] - 2026-12-12
+
 ### Fixed
 - Register the immutable Gateway dev32 capability base so composite updates can safely recognize consumers on that exact Gateway ref.
 - Preserve the required-operation-routing marker block during capability reconciliation and fail closed on malformed marker pairs.

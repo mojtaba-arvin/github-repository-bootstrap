@@ -1,7 +1,7 @@
 # Component versioning and compatibility policy
 
 **Policy version:** 1.0.0  
-**Current Bootstrap source version:** 0.1.0-dev.19 (development pre-release candidate)
+**Current Bootstrap source version:** 0.1.0-dev.19 (development pre-release candidate; publication pending)
 
 ## Independent release streams
 
@@ -52,11 +52,17 @@ For example, Bootstrap v0.1.0-dev.18 records source snapshot 93b357f8cd25280e12f
 - A component must publish its minimum supported peer-contract versions and maximum versions where forward compatibility is not proven.
 - Keep the current major and the immediately previous major compatible during the deprecation window when technically safe. Security fixes may be backported independently.
 
-## Supported combination semantics\n\nThe top-level components in component-compatibility.json record the current component baselines and immutable source pins. The supported_combinations array is an explicit allowlist of exact version pairs and their public contract tuple. Historical pairs may remain supported when their manifest, Gateway protocol, and task contracts remain compatible; they are not rejected merely because they are below the latest development baseline. Unknown pairs are not implicitly supported. The manifest's desired component pins must still meet the current baseline policy.\n\n## Manifest requirements
+## Supported combination semantics
+
+The top-level components in component-compatibility.json record the current component baselines and immutable source pins. The supported_combinations array is an explicit allowlist of exact version pairs and their public contract tuple. Historical pairs may remain supported when their manifest, Gateway protocol, and task contracts remain compatible; they are not rejected merely because they are below the latest development baseline. Unknown pairs are not implicitly supported. The manifest's desired component pins must still meet the current baseline policy.
+
+## Manifest requirements
 
 A target manifest records each installed component's repository, release version, immutable source commit, relevant contract/schema version, and artifact digest where applicable. A manifest never stores credentials. The observed installed state and candidate desired state remain distinct; updating a matrix does not claim that any target repository has been upgraded.
 
 ## Development baseline
 
 The current development baseline is pinned to exact source commits in `component-compatibility.json` (`github-repository-bootstrap` 0.1.0-dev.19 with Gateway 0.1.0-dev.39). The historical 0.1.0-dev.18 + 0.1.0-dev.31 pair remains explicitly supported. Both are development pre-releases, not stable releases. Bootstrap dev19 must not be presented as a stable-channel release while its Gateway dependency remains on a development pre-release. The matrix deliberately includes an incompatible protocol-v2 example to prove that a mismatched client/server contract is rejected.
-\n\nSee also the [operational release lifecycle](release-lifecycle.md).\n
+
+
+See also the [operational release lifecycle](release-lifecycle.md).
