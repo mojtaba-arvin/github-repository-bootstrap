@@ -148,6 +148,12 @@ GATEWAY_CAPABILITY_BASES = {
         "source_path": "migration-bases/gateway-capabilities-legacy-f0a74.md",
         "version": "0.1.0-dev.1",
     },
+    "9fa3901e16c99b66569ca147c78c8c567ef2677c": {
+        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-v2.md",
+        "version": "0.1.0-dev.31",
+    },
     "c62ece165bd211888192e6f3bed0569536b40568": {
         "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
         "sha256": "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e",
