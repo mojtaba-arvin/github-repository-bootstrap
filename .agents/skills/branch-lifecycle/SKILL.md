@@ -92,6 +92,32 @@ A branch with an open PR is not automatically mergeable. A merged or closed PR i
 
 Use the detailed [Branch Disposition Playbook](references/branch-disposition-playbook.md) for the full decision matrix, PR readiness, dependency ordering, evidence preservation, safe mutation, stop conditions, and final report contract.
 
+
+## Decision table: PR, useful work, evidence, and active dependencies
+
+Use this table as the primary decision aid after classification. Record the observed state and the expected action for every non-default branch; do not treat branch presence or divergence as a disposition by itself.
+
+| وضعیت | اقدام مورد انتظار |
+|---|---|
+| PR ادغام‌شده | ادغام و SHA ادغام را ثبت کن؛ سپس وضعیت ref را بررسی کن. اگر GitHub حذف خودکار شاخه را انجام داده، نبود ref را تأیید کن؛ در غیر این صورت فقط با مسیر حذف کنترل‌شده و مجوز دقیق اقدام کن. |
+| حذف خودکار یا حذف کنترل‌شدهٔ شاخه | برای PR ادغام‌شده، ابتدا تنظیم/نتیجهٔ auto-delete را بررسی کن. برای حذف دستی، تمام پیش‌شرط‌ها، ref و SHA دقیق، عدم وابستگی فعال و تأیید صریح ریسک GH-005 را احراز کن؛ سپس نبود ref را از GitHub بخوان. |
+| تغییرات مفید و هنوز لازم | تغییرات منحصربه‌فرد را با default و کارهای جاری مقایسه کن؛ فقط مواردی را که هنوز معتبر و مطلوب‌اند به PR مستقل و کوچک منتقل کن. |
+| انتقال به PR جدید و ادغام پس از تست | از شاخهٔ تازه بر پایهٔ SHA جاری default استفاده کن؛ تغییرات منتخب را منتقل کن، تست‌ها و review لازم را روی head دقیق اجرا کن و فقط پس از سبزشدن همهٔ gateها merge کن. سپس شاخهٔ موقت را حذف/تأیید کن. |
+| تلاش منسوخ و بدون ارزش مستقل | اگر کار superseded، نامعتبر یا تکراری است و هیچ دادهٔ یکتای لازم ندارد، PR مرتبط را با دلیل ببند و پس از بررسی وابستگی‌ها شاخه را حذف کن؛ صرفاً برای حفظ تعداد commit شاخه را نگه ندار. |
+| آرشیو provenance در صورت نیاز و حذف شاخه | فقط اگر artifact یا state یکتای لازم را نمی‌توان در PR، Issue، manifest، report یا evidence index رسمی ثبت کرد، حداقل provenance لازم را در محل مجاز آرشیو کن؛ صحت و قابلیت بازیابی آن را تأیید و سپس شاخه را حذف کن. آرشیو کامل شاخه پیش‌فرض نیست. |
+| شواهد آزمایش لازم | manifest، raw trace، test inventory، suite summary، workflow conclusion، artifact و publication/index را بررسی کن. اجرای موفق یا صفر failure به‌تنهایی اثبات کامل‌بودن evidence نیست. |
+| نگهداری شواهد در مسیر رسمی و حذف شاخهٔ موقت پس از اطمینان | شواهد پذیرفته‌شده را در مسیر رسمی پروژه و index مربوط ثبت کن؛ وجود آن‌ها را در SHA دقیق default بررسی کن؛ بعد از اطمینان از کامل‌بودن و دسترس‌پذیری، شاخهٔ موقت را با مسیر مجاز حذف کن. شواهد ناموفق/ناقص را success معرفی نکن. |
+| کار واقعاً فعال | اگر Issue باز، PR، workflow غیرنهایی، milestone، checkpoint یا وابستگی صریح مالک وجود دارد، ref را نگه دار و مدرک و milestone بعدی را ثبت کن. |
+| نگهداری تا تکمیل وابستگی | اگر تکمیل کار به upstream، runner، oracle custody، environment protection، داده یا تصمیم مالک وابسته است، شاخه فقط تا رفع همان وابستگی نگهداری شود؛ وابستگی، مالک/مرجع و شرط پایان نگهداری را دقیق ثبت کن و پس از رفع آن دوباره disposition را ارزیابی کن. |
+
+### Required decision record
+
+For each branch, record at minimum: `ref`, exact head SHA, associated PR and merge state, linked Issue/checkpoint, unique useful changes, evidence completeness and official destination, active dependencies, selected disposition, expected action, authorization/route, and post-action verification. The decision must distinguish **PR merged**, **source ref deleted**, and **evidence preserved** as three separate facts.
+
+### Automatic deletion is not the same as merge completion
+
+A merged PR is complete only after the merge SHA and resulting source-ref state are verified. Prefer GitHub auto-delete for merged source branches when enabled. If auto-delete did not occur, do not assume failure or delete immediately: check branch protection, PR head repository, repository setting, and whether the source branch advanced. Manual deletion remains subject to the exact-SHA and Gateway authorization rules below. Never delete an unmerged branch merely because its PR was closed.
+
 ## PR completion and dependency handling
 
 - Inspect the exact current PR head; an earlier successful workflow does not validate a newer SHA.
