@@ -28,7 +28,7 @@ Every non-default branch receives exactly one primary disposition and may have s
 | REPAIR_THEN_REVIEW | The PR has correct intent but has conflicts, failing checks, missing evidence, or incomplete implementation. | Keep the PR/branch; identify concrete repair steps and evidence. Make changes only through an authorized branch/PR workflow; do not merge or delete while unresolved. |
 | CLOSE_OBSOLETE | The PR/work is explicitly superseded, abandoned, duplicated, invalidated, or no longer desired. | Close dependent/stacked child PRs before their parent where needed; explain why and link the replacement/superseding work. Then assess branch retention separately. |
 | PRESERVE_ACTIVE | A current Issue, open PR, non-terminal workflow, release, checkpoint, or owner-confirmed task depends on it. | Leave the ref intact; report the exact evidence and next milestone. |
-| ARCHIVE_THEN_DELETE | Work is terminal and deletion is authorized, but the branch contains unique audit, evaluation, release, or provenance evidence that must remain recoverable. | Create an immutable annotated tag pointing to the exact branch commit (or preserve it through an accepted PR); verify tag target and required evidence files before guarded ref deletion. |
+| ARCHIVE_THEN_DELETE | Work is terminal and deletion is authorized, but it contains specific, still-needed unique information that cannot reasonably be integrated into the default branch or an existing durable record. | Name the exact unique material and why ordinary records are insufficient; preserve only what is needed via an annotated tag or accepted PR, verify it, then perform guarded ref deletion. |
 | DELETE | The branch is terminal, no unique information needs preservation, deletion is authorized, and no open PR/workflow/checkpoint depends on it. | Delete only the exact ref at the exact observed SHA; verify it is absent afterward. |
 | UNRESOLVED | Evidence is incomplete, contradictory, inaccessible, or the branch's owner/purpose cannot safely be determined. | Do not merge, close, rewrite, archive, or delete. Name the missing lookup or conflict and continue read-only investigation. |
 
@@ -79,8 +79,93 @@ For each such branch:
 5. If the user asked to finish branch cleanup, do not stop at an inventory. For terminal obsolete work, close related work records where appropriate and delete only after all deletion guards pass.
 6. If work is still wanted, create or update a PR only when scope, owner intent, naming rules, and validation are clear. Never invent a PR solely to make the branch count smaller.
 
-## 6. Evidence and artifact preservation
+## 6. Information preservation principle
 
+Preserve useful information, not branch refs. A branch is a temporary pointer, not a durable deliverable by default.
+
+For each terminal branch, compare its unique commits and changed files with the default branch and inspect its linked PRs, Issues, manifests, reports, release records, and evidence indexes.
+
+- Merge wanted unique changes into the default branch through the normal reviewed PR path when they belong in the product or shared documentation.
+- Put necessary provenance and decisions in the existing durable record that best owns them. Include exact commit SHAs when they materially improve traceability.
+- If the useful information is already present in merged history, a PR/review, an Issue, a manifest/report, or an evidence index, do not treat the branch or its commit pointer as unique material.
+- When no unique material or active dependency remains, use `DELETE` directly if cleanup is authorized. Do not create an archive tag or retain a branch merely for ceremony, redundant history, or inventory appearance.
+- Use `ARCHIVE_THEN_DELETE` only for specific unique material that must remain recoverable and cannot reasonably be integrated into the default branch or an existing durable record. Explain what it is and why the ordinary record is insufficient; archive only the minimum necessary.
+- If unique information has no clear destination, keep the branch unresolved until its preservation path is decided. Do not discard it or archive the whole branch by reflex.
+
+Archiving is exceptional, not a mandatory step before deletion. A tag cannot replace integrating wanted work or recording its meaning.
+
+Treat evidence as a first-class deliverable. Inspect manifest, report, test inventory, workflow run conclusion, suite summaries, artifact upload, and publication/index state.
+
+- failed: 0 does not prove completeness. Compare observed inventory counts with the authoritative suite summaries and declared test inventory.
+- complete_against_suite_summaries: false, missing suite entries, truncated logs, incomplete pagination, or run_conclusion: incomplete means the evidence is incomplete even when all observed tests passed.
+- A successful workflow run is not proof that its evidence is on the default branch. Verify the manifest/report/inventory files and index entry at the exact default-branch SHA.
+- Never put an incomplete or failed run into a success-only evidence index or describe it as a successful evaluation.
+- When a terminal evidence-only branch must be removed, create an annotated tag with a clear archive-... name pointing to the exact branch commit. Include a message that states why it is archived and whether it is incomplete. Verify the tag object resolves to the intended commit and that the preserved commit remains fetchable before deleting the branch.
+- If the repository's policy disallows tags or requires evidence to be merged, use an accepted PR or retain the branch. Do not invent an archive mechanism.
+- Keep successful replacement evidence distinct from the old incomplete run; a newer success does not retroactively change the old run's status.
+
+## 7. Safe mutation and verification
+
+### Before merge/close/delete
+
+- Confirm the user authorized the relevant action. "Clean up/resolve branches" authorizes disposition within the stated repository/scope, not arbitrary merge of unrelated or unreviewed work.
+- Re-read the exact PR/ref/SHA immediately before mutation.
+- Confirm the target is not the default/protected branch.
+- Confirm no active workflow or dependent checkpoint requires the branch.
+- Confirm target policy and the exact operation route.
+
+### Route
+
+- Use the authenticated GitHub integration for ordinary supported PR collaboration and reads.
+- For privileged or unsupported ref deletion, branch administration, or workflow operations, load the repository's GitHub Operation Routing Skill and use the configured Gateway only when the exact capability is live, the target is eligible, and App permissions are sufficient.
+- Never submit private, internal, or unknown target identifiers/metadata to a public Gateway Inbox.
+- Task-v1 is not a privileged GitHub API proxy and cannot be used to delete refs.
+- Do not fall back to raw REST, arbitrary GraphQL mutations, shell, or CLI when a required Gateway capability is missing and Gateway is required.
+
+### Exact-SHA deletion
+
+1. Confirm the branch is not default/protected and its disposition is DELETE or ARCHIVE_THEN_DELETE.
+2. If archiving, create and verify the annotated tag first.
+3. Re-read the branch ref. If its SHA differs from the planned SHA, stop and re-evaluate.
+4. Delete with an exact expected-SHA guard (expected_sha_guard=true where Gateway GH-005 is used).
+5. Read the exact ref again and verify authoritative not-found. A successful dispatch or preview is not proof of deletion.
+6. Re-enumerate the full branch inventory and open PR inventory; verify the final result and pagination completion.
+7. Keep tags, merged PRs, Issues, and evidence records as the durable audit trail.
+
+Gateway GH-005 documents a non-atomic preflight SHA comparison: GitHub's delete-ref endpoint has no atomic compare-and-delete. Treat the expected SHA as a best-effort race check, never as an atomic lease. Before any GH-005 deletion, obtain explicit operator confirmation naming the exact repository, ref, expected SHA, and acknowledging the race window; broad branch-cleanup authorization does not imply this acknowledgement. If the exact live Gateway contract, expected SHA, or explicit acknowledgement is unavailable, stop and preserve the branch. Never claim atomicity or fall back to raw REST/GraphQL/CLI deletion.
+
+## 8. Stop conditions
+
+Stop destructive actions and mark the branch UNRESOLVED if any of the following applies:
+
+- Branch or PR inventory is incomplete or a relevant page failed.
+- Exact ref lookup failed, head repository is uncertain, or the observed SHA changed.
+- Required checks are pending, skipped, missing, failed, or belong to another SHA.
+- Required review is missing or requested changes remain.
+- Mergeability is unknown or conflicts have not been resolved.
+- A dependent PR/workflow/checkpoint is still active.
+- Evidence is incomplete and no verified preservation path exists.
+- Gateway/connector route, target eligibility, or required permission is unverified.
+- The branch may contain uncommitted-to-PR unique work and its disposition is unclear.
+
+Do not turn a stop condition into a numeric branch-capacity rule. Continue with independent branches whose evidence is complete.
+
+## 9. Final report contract
+
+Provide a compact but complete reconciliation:
+
+- Repository and exact default-branch SHA.
+- Whether branch and PR inventories are fully paginated.
+- Final branch count, with default branch distinguished.
+- One row per non-default branch: ref, exact head SHA, associated PR, disposition, reason/evidence, and action result.
+- PR merges/closes with PR number and merge SHA or close reason.
+- Branch updates with old/new head SHA and checks rerun on the new SHA.
+- Archived evidence tags with exact target SHA and completeness status.
+- Deleted refs with expected SHA and verified absence.
+- Preserved/unresolved branches with the exact remaining blocker.
+- Confirmation that no protected default branch was rewritten and no required checks were bypassed.
+
+Never report "all branches resolved" if any branch is UNRESOLVED or inventory is incomplete. Separate completed actions from proposed next actions.
 Treat evidence as a first-class deliverable. Inspect manifest, report, test inventory, workflow run conclusion, suite summaries, artifact upload, and publication/index state.
 
 - failed: 0 does not prove completeness. Compare observed inventory counts with the authoritative suite summaries and declared test inventory.
