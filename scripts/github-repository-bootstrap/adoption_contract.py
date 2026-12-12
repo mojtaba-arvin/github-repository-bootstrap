@@ -409,13 +409,34 @@ def select_gateway_capability_base(
         raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination locator and Skill lock disagree")
 
     metadata = GATEWAY_CAPABILITY_BASES.get(base_commit)
+    if metadata is None and base_commit == gateway_source.get("commit") and lock.get("version") == gateway_source.get("version") and locator.get("gateway_skill_version") == gateway_source.get("version"):
+        return None, base_commit
+
+    if metadata is not None and lock.get("version") == metadata["version"] and locator.get("gateway_skill_version") == metadata["version"]:
+        return capability_bases[base_commit], base_commit
+
+    # A stale but internally consistent locator/lock may lag behind a separately
+    # migrated capability document. Resolve only by exact bytes against the
+    # immutable bases pinned in this Bootstrap source; never by version/name or
+    # partial-text similarity. This is safe only when exactly one base matches.
+    if isinstance(existing_capability, bytes):
+        destination_digest = verified_sha256(existing_capability)
+        matches = [
+            (candidate_commit, candidate_base)
+            for candidate_commit, candidate_metadata in GATEWAY_CAPABILITY_BASES.items()
+            if isinstance(candidate_base := capability_bases.get(candidate_commit), bytes)
+            and candidate_metadata.get("sha256") == destination_digest
+            and candidate_base == existing_capability
+            and verified_sha256(candidate_base) == candidate_metadata.get("sha256")
+        ]
+        if len(matches) == 1:
+            return matches[0][1], matches[0][0]
+        if len(matches) > 1:
+            raise ValueError("GATEWAY_CAPABILITY_BASE_AMBIGUOUS: destination bytes match multiple registered immutable migration bases")
+
     if metadata is None:
-        if base_commit == gateway_source.get("commit") and lock.get("version") == gateway_source.get("version") and locator.get("gateway_skill_version") == gateway_source.get("version"):
-            return None, base_commit
         raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination Gateway ref has no verified immutable migration base")
-    if lock.get("version") != metadata["version"] or locator.get("gateway_skill_version") != metadata["version"]:
-        raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination lock version does not match its immutable source")
-    return capability_bases[base_commit], base_commit
+    raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination lock version does not match its immutable source")
 
 
 def _is_exact_lockless_legacy_locator(
