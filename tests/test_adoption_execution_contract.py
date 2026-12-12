@@ -500,7 +500,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         )
         self.assertEqual(selected, base)
         self.assertEqual(selected_commit, commit)
-        self.assertEqual(GATEWAY_CAPABILITY_BASES[commit]["sha256"], digest(base))
+        self.assertEqual(GATEWAY_CAPABILITY_BASES[commit]["sha256"], __import__("hashlib").sha256(base).hexdigest())
         self.assertEqual(GATEWAY_CAPABILITY_BASES[commit]["version"], "0.1.0-dev.30")
 
     def test_branch_inventory_classifies_lifecycle_without_numeric_limits(self):
