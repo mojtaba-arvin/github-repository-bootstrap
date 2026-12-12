@@ -1302,7 +1302,7 @@ def existing_pr_update_commit_message(
 ) -> str:
     subject = (
         f"chore(template): update existing pull request "
-        f"#{pull_request_number} from {source_commit[:12]}"
+        f"{pull_request_number} from {source_commit[:12]}"
     )
     marker = (
         f"Bootstrap-Existing-PR-Update: {pull_request_number}:{tracking_issue_number}:"
