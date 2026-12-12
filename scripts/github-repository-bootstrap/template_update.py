@@ -1863,6 +1863,8 @@ def create_update_pr(
                 for item in plan["operations"]
             ],
             "conflicts": plan["conflicts"],
+            "no_writes": True,
+            "writes_performed": False,
         }
 
     if self_adoption and plan["operations"]:
