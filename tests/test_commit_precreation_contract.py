@@ -37,6 +37,19 @@ class CommitPrecreationContractTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertIn(required, skill)
 
+    def test_canonical_policy_documents_agent_precreation_gate(self):
+        policy = (ROOT / "docs/commit-message-policy.md").read_text(encoding="utf-8")
+        for required in (
+            "mandatory **pre-creation gate**",
+            "GitHub Connector",
+            "Gateway",
+            "REST/GraphQL",
+            "If validation is unavailable or fails",
+            "exact text validated must be the text submitted",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, policy)
+
     def test_manifest_digest_matches_canonical_skill(self):
         skill_path = ".agents/skills/commit-message-audit/SKILL.md"
         skill = (ROOT / skill_path).read_bytes()
