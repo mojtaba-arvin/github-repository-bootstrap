@@ -1008,7 +1008,7 @@ class ExistingPRCommitMessageTests(unittest.TestCase):
         )
         subject, marker = message.split("\n\n")
         self.assertLessEqual(len(subject), 100)
-        self.assertTrue(subject.startswith("chore(template): update existing pull request #398"))
+        self.assertTrue(subject.startswith("chore(template): update existing pull request 398"))
         self.assertNotIn("\\n", message)
         self.assertEqual(validate_commit_message(message), [])
         self.assertTrue(marker.startswith("Bootstrap-Existing-PR-Update: 398:397:"))
