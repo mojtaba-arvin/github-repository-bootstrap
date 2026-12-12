@@ -1,7 +1,7 @@
 # Component versioning and compatibility policy
 
 **Policy version:** 1.0.0  
-**Current Bootstrap source version:** 0.1.0-dev.1 (development pre-release)
+**Current Bootstrap source version:** 0.1.0-dev.15 (development pre-release)
 
 ## Independent release streams
 
@@ -48,4 +48,4 @@ A target manifest records each installed component's repository, release version
 
 ## Development baseline
 
-The current development combination is pinned to exact source commits in `component-compatibility.json`. Its `0.1.0-dev.1` markers are pre-release identifiers only; they are not published stable tags. The matrix deliberately includes an incompatible protocol-v2 example to prove that a mismatched client/server contract is rejected.
+The current development combination is pinned to exact source commits in `component-compatibility.json` (`github-repository-bootstrap` 0.1.0-dev.15 with Gateway 0.1.0-dev.31). These `-dev.N` markers are pre-release identifiers only; they are not stable releases. The matrix deliberately includes an incompatible protocol-v2 example to prove that a mismatched client/server contract is rejected.
