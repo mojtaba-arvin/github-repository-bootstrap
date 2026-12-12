@@ -34,6 +34,14 @@ Bootstrap v0.1.0-dev.19 demonstrates the squash case:
 
 The source snapshot is an ancestor of the reviewed PR head, and the final release commit has the identical tree. The source snapshot's absence from the squash-created release commit's ancestry is expected.
 
+Bootstrap v0.1.0-dev.20 is the next verified squash case:
+- Source snapshot: 84cf1e419d6e34411a0ed8896745b6cd78534dec.
+- Reviewed release PR head: 93c44242d4cc64898a4ee4d17ee638b623df60af.
+- Final release commit and immutable tag target: 5823737a69b219fdfa87b52071c522dbf3940d95.
+- Reviewed PR-head tree and final release-commit tree: caafcb87fc0f8cb1bbaaa9f259ed591af1811c99.
+
+The source snapshot is an ancestor of the reviewed PR head, and the final release commit has the identical tree. The tag is an immutable development pre-release; its publication does not satisfy the stable-channel gate.
+
 ## Release stages
 
 1. **Plan.** Create or reuse an issue with scope, affected contracts, acceptance criteria, release channel, and consumer impact. Determine whether the change is PATCH, MINOR, MAJOR, or pre-release work.
@@ -63,7 +71,7 @@ A development release is a pre-release, regardless of how complete its implement
 - An active tag ruleset that prevents release-tag mutation and deletion.
 - Dated release notes and verified publication evidence.
 
-While the selected Gateway dependency remains at 0.1.0-dev.39, Bootstrap 0.1.0-dev.19 remains a development pre-release. Do not publish v0.1.0 as stable on this dependency pair.
+While the selected Gateway dependency remains at 0.1.0-dev.39, Bootstrap 0.1.0-dev.20 remains a development pre-release. Do not publish v0.1.0 as stable on this dependency pair.
 
 ## Security and rollback
 

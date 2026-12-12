@@ -1,7 +1,7 @@
 # Component versioning and compatibility policy
 
 **Policy version:** 1.0.0  
-**Latest published Bootstrap release:** 0.1.0-dev.19 (immutable development pre-release; tag target 5a970416f0ad503f5f91aca231ab87ec5e30e6cb; component source snapshot a2d59f3cfa687eb3da24f9ae28bccb322c350db2)
+**Latest published Bootstrap release:** 0.1.0-dev.20 (immutable development pre-release; tag target 5823737a69b219fdfa87b52071c522dbf3940d95; component source snapshot 84cf1e419d6e34411a0ed8896745b6cd78534dec)
 
 ## Independent release streams
 
@@ -44,6 +44,8 @@ A component source SHA and a release tag target are different, intentional refer
 
 Bootstrap v0.1.0-dev.19 demonstrates the squash case: source snapshot a2d59f3cfa687eb3da24f9ae28bccb322c350db2 is an ancestor of reviewed PR head 3cc3eb94f99035b4282225a28e3caa473502e77c. The immutable tag v0.1.0-dev.19 resolves to release commit 5a970416f0ad503f5f91aca231ab87ec5e30e6cb; both the reviewed PR head and release commit have tree SHA d3731243333816489357d750153406a43bbcab69. The squash merge intentionally does not preserve the source snapshot as an ancestor of the release commit. See the [release lifecycle](release-lifecycle.md) for the full verification procedure.
 
+Bootstrap v0.1.0-dev.20 demonstrates the subsequent squash case: source snapshot 84cf1e419d6e34411a0ed8896745b6cd78534dec is an ancestor of reviewed PR head 93c44242d4cc64898a4ee4d17ee638b623df60af. The immutable tag v0.1.0-dev.20 resolves to release commit 5823737a69b219fdfa87b52071c522dbf3940d95; both the reviewed PR head and release commit have tree SHA caafcb87fc0f8cb1bbaaa9f259ed591af1811c99.
+
 ## Compatibility and deprecation
 
 - The machine-readable `component-compatibility.json` is authoritative for supported component, manifest-schema, request-protocol, and task-contract combinations.
@@ -63,7 +65,7 @@ A target manifest records each installed component's repository, release version
 
 ## Development baseline
 
-The current development baseline is pinned to exact source commits in `component-compatibility.json` (`github-repository-bootstrap` 0.1.0-dev.19 with Gateway 0.1.0-dev.39). The historical 0.1.0-dev.18 + 0.1.0-dev.31 pair remains explicitly supported. Both are development pre-releases, not stable releases. Bootstrap dev19 must not be presented as a stable-channel release while its Gateway dependency remains on a development pre-release. The matrix deliberately includes an incompatible protocol-v2 example to prove that a mismatched client/server contract is rejected.
+The current development baseline is pinned to exact source commits in `component-compatibility.json` (`github-repository-bootstrap` 0.1.0-dev.20 with Gateway 0.1.0-dev.39). The historical 0.1.0-dev.18 + 0.1.0-dev.31 and 0.1.0-dev.19 + 0.1.0-dev.39 pairs remain explicitly supported. Both current components are development pre-releases, not stable releases. Bootstrap dev20 must not be presented as a stable-channel release while its Gateway dependency remains on a development pre-release. The matrix deliberately includes an incompatible protocol-v2 example to prove that a mismatched client/server contract is rejected.
 
 
 See also the [operational release lifecycle](release-lifecycle.md).
