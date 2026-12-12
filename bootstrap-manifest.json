@@ -430,7 +430,7 @@
       ".agents/skills/repository-engineering-governance/references/governance-repair.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/repository-engineering-governance/references/governance-repair.md",
-        "sha256": "b9bc07f15b7aaa11828078314f7ed94126f8369839fe1e2fc2976787a6b48b1c"
+        "sha256": "ef4f1b2b04822ebe19b161451854427cdb6ce7db20a129565ca6429a742dec61"
       },
       ".github/agent-gateway.json": {
         "owner": "externally-managed"
