@@ -204,6 +204,18 @@ class PublicAgentSkillTests(unittest.TestCase):
         self.assertIn("sort | sed -n '1,200p'", script)
         self.assertNotIn("sort | head -200", script)
 
+    def test_branch_lifecycle_preserves_information_not_branch_objects(self):
+        skill = (SKILLS_DIR / "branch-lifecycle" / "SKILL.md").read_text(encoding="utf-8")
+        playbook = (SKILLS_DIR / "branch-lifecycle" / "references" / "branch-disposition-playbook.md").read_text(encoding="utf-8")
+        for content in (skill, playbook):
+            with self.subTest(source="branch-lifecycle"):
+                self.assertIn("not branch", content)
+                self.assertIn("merely for ceremony", content)
+                self.assertIn("Archiving is", content)
+                self.assertIn("cannot reasonably be integrated into the default branch or an existing durable record", content)
+        self.assertIn("choose `DELETE` directly", skill)
+        self.assertIn("use `DELETE` directly", playbook)
+
     def test_no_private_consumer_dependency_in_public_skills(self):
         for path in SKILLS_DIR.rglob("*.md"):
             content = path.read_text(encoding="utf-8").lower()
