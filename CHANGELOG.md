@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.20] - 2026-12-12
+
+### Changed
+- Make branch cleanup preserve useful information in durable records rather than retaining branch refs; archive only irreplaceable unique evidence.
+
 ## [0.1.0-dev.19] - 2026-12-12
 
 ### Fixed
