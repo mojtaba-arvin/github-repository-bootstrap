@@ -458,6 +458,8 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         commit = "c62ece165bd211888192e6f3bed0569536b40568"
         base = (root / "migration-bases/gateway-capabilities-dev30.md").read_bytes()
+        template_base = (root / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        self.assertEqual(base, template_base)
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
             "commit": "02f80f6c40089e7689b4e470c49b1b3289a13084",
