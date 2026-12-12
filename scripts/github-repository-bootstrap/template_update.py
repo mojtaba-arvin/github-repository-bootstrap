@@ -1858,10 +1858,15 @@ def create_update_pr(
             "repository": repository,
             "source_commit": source_commit,
             "target_base_sha": target_base_sha,
+            "destination_base_sha": target_base_sha,
             "operations": [
                 {key: value for key, value in item.items() if key != "content"}
                 for item in plan["operations"]
             ],
+            "changed_paths": sorted(set(
+                item["path"] for item in plan["operations"]
+                if isinstance(item, dict) and isinstance(item.get("path"), str)
+            )),
             "conflicts": plan["conflicts"],
             "no_writes": True,
             "writes_performed": False,
