@@ -451,6 +451,58 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(selected_current, v2)
         self.assertEqual(commit_current, GATEWAY_CAPABILITIES_BASE_COMMIT)
 
+    def test_gateway_dev30_capability_base_is_selected_from_destination_lock(self):
+        import json
+        from adoption_reconciliation import GATEWAY_CAPABILITY_BASES
+
+        root = Path(__file__).resolve().parents[1]
+        commit = "c62ece165bd211888192e6f3bed0569536b40568"
+        base = (root / "migration-bases/gateway-capabilities-dev30.md").read_bytes()
+        gateway_source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "commit": "02f80f6c40089e7689b4e470c49b1b3289a13084",
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "version": "0.1.0-dev.24",
+        }
+        locator = {
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_repository_id": gateway_source["repository_id"],
+            "gateway_app_id": gateway_source["app_id"],
+            "gateway_visibility": "public",
+            "gateway_ref": commit,
+            "gateway_skill_version": "0.1.0-dev.30",
+        }
+        lock = {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "ref": commit,
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+            },
+            "version": "0.1.0-dev.30",
+        }
+        selected, selected_commit = select_gateway_capability_base(
+            gateway_source=gateway_source,
+            destination_files={
+                ".github/agent-gateway.json": json.dumps(locator).encode(),
+                ".github/agent-gateway-skill.json": json.dumps(lock).encode(),
+                ".github/agent-capabilities.md": base,
+            },
+            capability_bases={commit: base},
+        )
+        self.assertEqual(selected, base)
+        self.assertEqual(selected_commit, commit)
+        self.assertEqual(GATEWAY_CAPABILITY_BASES[commit]["sha256"], digest(base))
+        self.assertEqual(GATEWAY_CAPABILITY_BASES[commit]["version"], "0.1.0-dev.30")
+
     def test_branch_inventory_classifies_lifecycle_without_numeric_limits(self):
         result = classify_branch_inventory(
             branches=["main", "old/a", "old/b", "old/c", "active/d", "active/e"],
