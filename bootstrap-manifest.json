@@ -39,7 +39,9 @@
     "skill_version": "0.1.0-dev.39"
   },
   "identity": {
-    "trusted_actor_ids": []
+    "trusted_actor_ids": [
+      6056661
+    ]
   },
   "verification": {
     "last_verified_at": "2026-12-06T18:42:19Z",
@@ -147,7 +149,7 @@
     "managed_paths": {
       ".github/agent-policy.json": {
         "owner": "bootstrap-managed",
-        "sha256": "3d69b216de4471775ecb00a542654b53bd670db2e194776f39d79fc99b6f6e32",
+        "sha256": "5832f9fb8b2a68e017b2db428b358c0569d866defdf109e5b2214b02d4a4ad48",
         "source_path": ".github/agent-policy.json",
         "reconciliation": {
           "version": 1,
