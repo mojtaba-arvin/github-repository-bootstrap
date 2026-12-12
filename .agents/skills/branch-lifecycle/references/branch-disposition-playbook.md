@@ -94,6 +94,8 @@ For each terminal branch, compare its unique commits and changed files with the 
 
 Archiving is exceptional, not a mandatory step before deletion. A tag cannot replace integrating wanted work or recording its meaning.
 
+## 7. Evidence and artifact preservation
+
 Treat evidence as a first-class deliverable. Inspect manifest, report, test inventory, workflow run conclusion, suite summaries, artifact upload, and publication/index state.
 
 - failed: 0 does not prove completeness. Compare observed inventory counts with the authoritative suite summaries and declared test inventory.
@@ -104,7 +106,7 @@ Treat evidence as a first-class deliverable. Inspect manifest, report, test inve
 - If the repository's policy disallows tags or requires evidence to be merged, use an accepted PR or retain the branch. Do not invent an archive mechanism.
 - Keep successful replacement evidence distinct from the old incomplete run; a newer success does not retroactively change the old run's status.
 
-## 7. Safe mutation and verification
+## 8. Safe mutation and verification
 
 ### Before merge/close/delete
 
@@ -134,7 +136,7 @@ Treat evidence as a first-class deliverable. Inspect manifest, report, test inve
 
 Gateway GH-005 documents a non-atomic preflight SHA comparison: GitHub's delete-ref endpoint has no atomic compare-and-delete. Treat the expected SHA as a best-effort race check, never as an atomic lease. Before any GH-005 deletion, obtain explicit operator confirmation naming the exact repository, ref, expected SHA, and acknowledging the race window; broad branch-cleanup authorization does not imply this acknowledgement. If the exact live Gateway contract, expected SHA, or explicit acknowledgement is unavailable, stop and preserve the branch. Never claim atomicity or fall back to raw REST/GraphQL/CLI deletion.
 
-## 8. Stop conditions
+## 9. Stop conditions
 
 Stop destructive actions and mark the branch UNRESOLVED if any of the following applies:
 
@@ -150,79 +152,7 @@ Stop destructive actions and mark the branch UNRESOLVED if any of the following 
 
 Do not turn a stop condition into a numeric branch-capacity rule. Continue with independent branches whose evidence is complete.
 
-## 9. Final report contract
-
-Provide a compact but complete reconciliation:
-
-- Repository and exact default-branch SHA.
-- Whether branch and PR inventories are fully paginated.
-- Final branch count, with default branch distinguished.
-- One row per non-default branch: ref, exact head SHA, associated PR, disposition, reason/evidence, and action result.
-- PR merges/closes with PR number and merge SHA or close reason.
-- Branch updates with old/new head SHA and checks rerun on the new SHA.
-- Archived evidence tags with exact target SHA and completeness status.
-- Deleted refs with expected SHA and verified absence.
-- Preserved/unresolved branches with the exact remaining blocker.
-- Confirmation that no protected default branch was rewritten and no required checks were bypassed.
-
-Never report "all branches resolved" if any branch is UNRESOLVED or inventory is incomplete. Separate completed actions from proposed next actions.
-Treat evidence as a first-class deliverable. Inspect manifest, report, test inventory, workflow run conclusion, suite summaries, artifact upload, and publication/index state.
-
-- failed: 0 does not prove completeness. Compare observed inventory counts with the authoritative suite summaries and declared test inventory.
-- complete_against_suite_summaries: false, missing suite entries, truncated logs, incomplete pagination, or run_conclusion: incomplete means the evidence is incomplete even when all observed tests passed.
-- A successful workflow run is not proof that its evidence is on the default branch. Verify the manifest/report/inventory files and index entry at the exact default-branch SHA.
-- Never put an incomplete or failed run into a success-only evidence index or describe it as a successful evaluation.
-- When a terminal evidence-only branch must be removed, create an annotated tag with a clear archive-... name pointing to the exact branch commit. Include a message that states why it is archived and whether it is incomplete. Verify the tag object resolves to the intended commit and that the preserved commit remains fetchable before deleting the branch.
-- If the repository's policy disallows tags or requires evidence to be merged, use an accepted PR or retain the branch. Do not invent an archive mechanism.
-- Keep successful replacement evidence distinct from the old incomplete run; a newer success does not retroactively change the old run's status.
-
-## 7. Safe mutation and verification
-
-### Before merge/close/delete
-
-- Confirm the user authorized the relevant action. "Clean up/resolve branches" authorizes disposition within the stated repository/scope, not arbitrary merge of unrelated or unreviewed work.
-- Re-read the exact PR/ref/SHA immediately before mutation.
-- Confirm the target is not the default/protected branch.
-- Confirm no active workflow or dependent checkpoint requires the branch.
-- Confirm target policy and the exact operation route.
-
-### Route
-
-- Use the authenticated GitHub integration for ordinary supported PR collaboration and reads.
-- For privileged or unsupported ref deletion, branch administration, or workflow operations, load the repository's GitHub Operation Routing Skill and use the configured Gateway only when the exact capability is live, the target is eligible, and App permissions are sufficient.
-- Never submit private, internal, or unknown target identifiers/metadata to a public Gateway Inbox.
-- Task-v1 is not a privileged GitHub API proxy and cannot be used to delete refs.
-- Do not fall back to raw REST, arbitrary GraphQL mutations, shell, or CLI when a required Gateway capability is missing and Gateway is required.
-
-### Exact-SHA deletion
-
-1. Confirm the branch is not default/protected and its disposition is DELETE or ARCHIVE_THEN_DELETE.
-2. If archiving, create and verify the annotated tag first.
-3. Re-read the branch ref. If its SHA differs from the planned SHA, stop and re-evaluate.
-4. Delete with an exact expected-SHA guard (expected_sha_guard=true where Gateway GH-005 is used).
-5. Read the exact ref again and verify authoritative not-found. A successful dispatch or preview is not proof of deletion.
-6. Re-enumerate the full branch inventory and open PR inventory; verify the final result and pagination completion.
-7. Keep tags, merged PRs, Issues, and evidence records as the durable audit trail.
-
-Gateway GH-005 documents a non-atomic preflight SHA comparison: GitHub's delete-ref endpoint has no atomic compare-and-delete. Treat the expected SHA as a best-effort race check, never as an atomic lease. Before any GH-005 deletion, obtain explicit operator confirmation naming the exact repository, ref, expected SHA, and acknowledging the race window; broad branch-cleanup authorization does not imply this acknowledgement. If the exact live Gateway contract, expected SHA, or explicit acknowledgement is unavailable, stop and preserve the branch. Never claim atomicity or fall back to raw REST/GraphQL/CLI deletion.
-
-## 8. Stop conditions
-
-Stop destructive actions and mark the branch UNRESOLVED if any of the following applies:
-
-- Branch or PR inventory is incomplete or a relevant page failed.
-- Exact ref lookup failed, head repository is uncertain, or the observed SHA changed.
-- Required checks are pending, skipped, missing, failed, or belong to another SHA.
-- Required review is missing or requested changes remain.
-- Mergeability is unknown or conflicts have not been resolved.
-- A dependent PR/workflow/checkpoint is still active.
-- Evidence is incomplete and no verified preservation path exists.
-- Gateway/connector route, target eligibility, or required permission is unverified.
-- The branch may contain uncommitted-to-PR unique work and its disposition is unclear.
-
-Do not turn a stop condition into a numeric branch-capacity rule. Continue with independent branches whose evidence is complete.
-
-## 9. Final report contract
+## 10. Final report contract
 
 Provide a compact but complete reconciliation:
 
