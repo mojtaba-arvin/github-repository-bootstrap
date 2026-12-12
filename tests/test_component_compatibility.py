@@ -31,7 +31,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
 
     def test_gateway_development_versions_advance_from_the_declared_floor(self):
         combo = json.loads(json.dumps(MATRIX["supported_combinations"][0]))
-        for version in ("0.1.0-dev.24", "0.1.0-dev.25"):
+        for version in ("0.1.0-dev.31", "0.1.0-dev.32"):
             with self.subTest(version=version):
                 candidate = json.loads(json.dumps(combo))
                 candidate["components"]["github-agent-gateway"] = version
@@ -70,7 +70,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_manifest_accepts_newer_gateway_version_with_immutable_commit(self):
         manifest = json.loads(json.dumps(MANIFEST))
         gateway = manifest["desired_state"]["components"]["github-agent-gateway"]
-        gateway["version"] = "0.1.0-dev.25"
+        gateway["version"] = "0.1.0-dev.32"
         gateway["commit"] = "a" * 40
         self.assertEqual(validate_manifest_compatibility(manifest, MATRIX), [])
 
