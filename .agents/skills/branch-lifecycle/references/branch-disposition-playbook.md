@@ -102,7 +102,7 @@ Treat evidence as a first-class deliverable. Inspect manifest, report, test inve
 - complete_against_suite_summaries: false, missing suite entries, truncated logs, incomplete pagination, or run_conclusion: incomplete means the evidence is incomplete even when all observed tests passed.
 - A successful workflow run is not proof that its evidence is on the default branch. Verify the manifest/report/inventory files and index entry at the exact default-branch SHA.
 - Never put an incomplete or failed run into a success-only evidence index or describe it as a successful evaluation.
-- When a terminal evidence-only branch must be removed, create an annotated tag with a clear archive-... name pointing to the exact branch commit. Include a message that states why it is archived and whether it is incomplete. Verify the tag object resolves to the intended commit and that the preserved commit remains fetchable before deleting the branch.
+- When a terminal evidence-only branch contains specific unique evidence not already retained in a durable record, preserve only the necessary material (preferably by integrating it into the evidence index/report; use an annotated tag only when integration is not reasonable). Verify the preservation target before deleting the branch.
 - If the repository's policy disallows tags or requires evidence to be merged, use an accepted PR or retain the branch. Do not invent an archive mechanism.
 - Keep successful replacement evidence distinct from the old incomplete run; a newer success does not retroactively change the old run's status.
 
