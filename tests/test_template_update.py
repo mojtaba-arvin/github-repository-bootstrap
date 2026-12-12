@@ -22,6 +22,7 @@ from template_update import (  # noqa: E402
     api,
     graphql,
     create_pull_request_rest,
+    existing_pr_update_commit_message,
     GitHubAPIError,
     destination_head_is_current,
     plan_update,
@@ -42,6 +43,7 @@ from template_update import (  # noqa: E402
     main as template_update_main,
 )
 from github_api_client import CliGitHubApiClient, GitHubTokenApiClient, current_github_api_client, use_github_api_client
+from check_commit_message import validate as validate_commit_message
 
 
 def digest(value: bytes) -> str:
@@ -991,6 +993,26 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
                 )
 
 
+
+
+class ExistingPRCommitMessageTests(unittest.TestCase):
+    def test_existing_pr_update_message_has_bounded_subject_and_real_newlines(self):
+        message = existing_pr_update_commit_message(
+            398,
+            397,
+            "6e261c9d717a64349d7d1c0fc95abc30c60bd9c8",
+            "56c81a9490ee870126adc4c5443c04064cd2054e",
+            "8e125087ab69009c58f6016bb5e5f2d0cc457609",
+            "babb1aa20df75169f7b91d3187eaf01e15b265473a6f331a23367021e7300f42",
+            "template-update-v1:410852998ddcf7caf7d852823b5b33d9ab232d6f20ca6234cb0b3092c911647d",
+        )
+        subject, marker = message.split("\n\n")
+        self.assertLessEqual(len(subject), 100)
+        self.assertTrue(subject.startswith("chore(template): update existing pull request #398"))
+        self.assertNotIn("\\n", message)
+        self.assertEqual(validate_commit_message(message), [])
+        self.assertTrue(marker.startswith("Bootstrap-Existing-PR-Update: 398:397:"))
+        self.assertIn("template-update-v1:", marker)
 
 
 class ExistingPullRequestReadbackTests(unittest.TestCase):
