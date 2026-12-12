@@ -144,7 +144,7 @@ To create a reviewed adoption PR after inspecting a ready plan, add `APPLY=true`
 make template-adopt TARGET_REPOSITORY=OWNER/REPOSITORY SOURCE_SHA=FULL_40_CHARACTER_BOOTSTRAP_COMMIT_SHA APPLY=true
 ```
 
-Preview requires read access. Applying requires destination Contents:write, Issues:write, and Pull requests:write. The command uses the authenticated GitHub CLI identity and a Bootstrap checkout at the exact requested source SHA; the destination does not need to be cloned. It never writes to the default branch or changes settings/secrets. The standard-agent profile installs Bootstrap Skills, engineering policies, the Task-v1 read-only workflow, and the Gateway-owned installation bundle. The target-local template-update workflow is now a read-only deprecation shim; all agent-driven shared updates execute through Gateway. Bootstrap automatically loads the canonical Gateway Skill from the immutable Gateway repository/ref pinned in its own config and lock; users do not install Gateway or provide a second repository argument. The Gateway Skill itself is not copied into the destination. Gateway-owned files remain externally managed and cannot be overwritten by Bootstrap updates. Template-initialization-only workflows and owner administration scripts are explicitly excluded. Task-v1 remains inactive until a destination owner separately opts into a trusted actor through a reviewed change. Existing schema-v2 adopters are routed to the existing update workflow; supported legacy manifests are routed to migration; unknown or conflicting states fail closed. See the [adoption architecture](docs/architecture/bootstrap-adoption-architecture.md).
+Preview requires read access. Applying requires destination Contents:write, Workflows:write, Issues:write, and Pull requests:write. The command uses the authenticated GitHub CLI identity and a Bootstrap checkout at the exact requested source SHA; the destination does not need to be cloned. It never writes to the default branch or changes settings/secrets. The standard-agent profile installs Bootstrap Skills, engineering policies, the Task-v1 read-only workflow, and the Gateway-owned installation bundle. The target-local template-update workflow is now a read-only deprecation shim; all agent-driven shared updates execute through Gateway. Bootstrap automatically loads the canonical Gateway Skill from the immutable Gateway repository/ref pinned in its own config and lock; users do not install Gateway or provide a second repository argument. The Gateway Skill itself is not copied into the destination. Gateway-owned files remain externally managed and cannot be overwritten by Bootstrap updates. Template-initialization-only workflows and owner administration scripts are explicitly excluded. Task-v1 remains inactive until a destination owner separately opts into a trusted actor through a reviewed change. Existing schema-v2 adopters are routed to the existing update workflow; supported legacy manifests are routed to migration; unknown or conflicting states fail closed. See the [adoption architecture](docs/architecture/bootstrap-adoption-architecture.md).
 
 ## Manifest lifecycle and shared baseline updates
 
@@ -172,7 +172,7 @@ gateway-request:v1
   },
   "params": {
     "contract_version": 1,
-    "operation": "preview",
+    "operation": "template_update_preview",
     "source_commit": "GATEWAY_APPROVED_FULL_BOOTSTRAP_SHA"
   }
 }
@@ -192,20 +192,20 @@ gateway-request:v1
   },
   "params": {
     "contract_version": 1,
-    "operation": "apply",
+    "operation": "template_update_apply",
     "source_commit": "GATEWAY_APPROVED_FULL_BOOTSTRAP_SHA",
     "destination_base_sha": "EXACT_40_CHARACTER_SHA_FROM_PREVIEW",
     "plan_digest": "EXACT_SHA256_FROM_PREVIEW",
-    "idempotency_key": "NEW_UNIQUE_APPLY_IDEMPOTENCY_KEY"
+    "idempotency_key": "EXACT_IDEMPOTENCY_KEY_FROM_PREVIEW"
   }
 }
 ```
 
-The Apply contract recomputes Preview and rejects a stale base, changed source, or digest mismatch before writing. The caller supplies a new unique idempotency key for each Apply; Gateway rejects reuse of that key across Apply requests. The protected Gateway workflow mints the exact target-scoped GitHub App Installation Token plus a separate read-only Gateway Child token from the same installation. Preview uses Contents:read; Apply uses only Contents:write, Issues:write, and Pull requests:write. The Gateway supplies a trusted actor commit identity; Bootstrap receives only the injected API client and identity data, never a private key, JWT, or token.
+For an existing-PR update, include the same exact `existing_pr` object in Preview and Apply: `pull_request_number`, `tracking_issue_number`, `head_branch`, and `head_sha`. The Preview plan digest and deterministic idempotency key bind this context. The Apply contract recomputes Preview and rejects a stale base, changed source, or digest mismatch before writing. Gateway returns the deterministic `idempotency_key` in Preview; Apply must use that exact value and must not generate or substitute a key. The protected Gateway workflow mints the exact target-scoped GitHub App Installation Token plus a separate read-only Gateway Child token from the same installation. New-PR Preview uses Contents:read only; existing-PR Preview also uses Issues:read and Pull requests:read. New-PR Apply uses Contents:write, Workflows:write, Issues:write, and Pull requests:write; existing-PR Apply uses Contents:write, Workflows:write, Issues:read, and Pull requests:read. The Gateway supplies a trusted actor commit identity; Bootstrap receives only the injected API client and identity data, never a private key, JWT, or token.
 
 A successful Apply creates or reuses one tracking Issue, branch, and PR. It never writes the default branch or auto-merges. Verify the returned PR head SHA, exact changed paths, Git blob modes and content digests, then run required PR CI and merge only through normal repository protection. A Gateway dispatch or Apply response by itself is not completion.
 
-**Local maintainer fallback.** The Make target remains available only for an explicitly authorized maintainer/developer with a local Bootstrap checkout and an authenticated GitHub CLI identity with source read access plus **Contents: write, Issues: write, and Pull requests: write** on the destination. It is not the normal agent route, and the destination repository does not need to be cloned:
+**Local maintainer fallback.** The Make target remains available only for an explicitly authorized maintainer/developer with a local Bootstrap checkout and an authenticated GitHub CLI identity with source read access plus **Contents: write, Workflows: write, Issues: write, and Pull requests: write** on the destination. It is not the normal agent route, and the destination repository does not need to be cloned:
 
 ```bash
 make template-update \

@@ -9,7 +9,7 @@ manifest-validate:
 manifest-migrate:
 	python3 scripts/github-repository-bootstrap/manifest_state.py migrate --write
 
-# Requires gh auth with Contents:write, Issues:write, and Pull requests:write on the destination.
+# Requires gh auth with Contents:write, Workflows:write, Issues:write, and Pull requests:write on the destination.
 # SOURCE_SHA must equal HEAD of this Bootstrap checkout; the updater verifies origin and ancestry.
 template-update:
 	@test -n "$(TARGET_REPOSITORY)" || (echo "Set TARGET_REPOSITORY=OWNER/REPOSITORY" >&2; exit 2)
@@ -17,6 +17,7 @@ template-update:
 	python3 scripts/github-repository-bootstrap/template_update.py --target-repository "$(TARGET_REPOSITORY)" --source-sha "$(SOURCE_SHA)" --client cli
 
 # Preview is read-only. APPLY=true creates an issue-linked destination PR.
+# Apply requires destination Contents:write, Workflows:write, Issues:write, and Pull requests:write.
 PROFILE ?= standard-agent
 APPLY ?= false
 template-adopt:

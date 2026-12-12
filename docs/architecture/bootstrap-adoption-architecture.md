@@ -103,7 +103,7 @@ Manifest migration remains the responsibility of the existing ordered schema mig
 
 ## Security and independence
 
-- Use the authenticated maintainer's GitHub CLI identity and least privilege: destination Contents:write, Issues:write, and Pull requests:write for apply; read-only permissions for preview.
+- Use the authenticated maintainer's GitHub CLI identity and least privilege: destination Contents:write, Workflows:write, Issues:write, and Pull requests:write for apply; read-only permissions for preview.
 - No destination PAT, Gateway secret, credential, or privileged identity is copied into repository content.
 - Do not modify GitHub settings that are outside repository contents, including Actions permissions, secrets, variables, environments, App installations, collaborators, rulesets, and branch protection.
 - Preserve stronger target-local governance and let the destination's own required checks and maintainers decide whether to merge.
