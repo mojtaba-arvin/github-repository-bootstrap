@@ -16,6 +16,8 @@ from adoption_reconciliation import (
     RECONCILIATION_VERSION,
     GATEWAY_CAPABILITY_BASES,
     GATEWAY_CAPABILITIES_BASE_COMMIT,
+    GATEWAY_ROUTING_START,
+    GATEWAY_ROUTING_END,
     reconcile_file,
     three_way_merge,
     verify_destination_base,
@@ -414,6 +416,94 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
         self.assertEqual(entry["version"], "0.1.0-dev.31")
         self.assertEqual(digest(base), entry["sha256"])
+
+    def test_16_gateway_dev32_pin_resolves_verified_base_and_preserves_routing_markers(self):
+        ref = "397ab4a217b91487d6952e60f715c0f719fb3758"
+        entry = GATEWAY_CAPABILITY_BASES[ref]
+        base = (ROOT / entry["source_path"]).read_bytes()
+        self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(entry["version"], "0.1.0-dev.32")
+        self.assertEqual(digest(base), entry["sha256"])
+
+        gateway_source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "commit": "2c05d343d76b5b9e471a19e5457df49227f9c3e4",
+            "version": "0.1.0-dev.39",
+        }
+        locator = {
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_repository_id": gateway_source["repository_id"],
+            "gateway_app_id": gateway_source["app_id"],
+            "gateway_ref": ref,
+            "gateway_visibility": gateway_source["visibility"],
+            "gateway_skill_version": entry["version"],
+        }
+        lock = {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "ref": ref,
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+            },
+            "version": entry["version"],
+        }
+        base_text = base.decode("utf-8")
+        heading = "## Required operation routing — do not stop at Connector capability gaps"
+        self.assertEqual(base_text.count(heading), 1)
+        destination_text = (
+            base_text.replace(heading, GATEWAY_ROUTING_START + "\n" + heading, 1).rstrip()
+            + "\n" + GATEWAY_ROUTING_END + "\n"
+        )
+        destination = destination_text.encode("utf-8")
+        destination_files = {
+            ".github/agent-capabilities.md": destination,
+            ".github/agent-gateway.json": json.dumps(locator).encode("utf-8"),
+            ".github/agent-gateway-skill.json": json.dumps(lock).encode("utf-8"),
+        }
+
+        selected_base, selected_ref = select_gateway_capability_base(
+            gateway_source=gateway_source,
+            destination_files=destination_files,
+            capability_bases={ref: base},
+        )
+        self.assertEqual(selected_base, base)
+        self.assertEqual(selected_ref, ref)
+
+        result = reconcile_file(
+            path=".github/agent-capabilities.md",
+            source=base,
+            source_mode="100644",
+            destination=destination,
+            destination_mode="100644",
+            base=base,
+            rule=self.rule(entry["migration_id"], base),
+        )
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["content"], destination)
+        self.assertIn(GATEWAY_ROUTING_START.encode("utf-8"), result["content"])
+        self.assertIn(GATEWAY_ROUTING_END.encode("utf-8"), result["content"])
+
+        malformed = destination_text.replace(GATEWAY_ROUTING_END + "\n", "").encode("utf-8")
+        blocked = reconcile_file(
+            path=".github/agent-capabilities.md",
+            source=base,
+            source_mode="100644",
+            destination=malformed,
+            destination_mode="100644",
+            base=base,
+            rule=self.rule(entry["migration_id"], base),
+        )
+        self.assertEqual(blocked["status"], "BLOCKED")
+        self.assertEqual(blocked["reason"], "GATEWAY_ROUTING_MARKER_CONFLICT")
 
 if __name__ == "__main__":
     unittest.main()

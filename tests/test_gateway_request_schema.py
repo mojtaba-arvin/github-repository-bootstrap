@@ -10,9 +10,11 @@ from jsonschema import Draft202012Validator, ValidationError
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "tests/fixtures/gateway-request-v1.schema.json"
 GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
-GATEWAY_REF = "9fa3901e16c99b66569ca147c78c8c567ef2677c"
-SCHEMA_BLOB_SHA = "8454bdefff536f093d733de6f761e1f0e10bb617"
-SCHEMA_SHA256 = "71412214ce9ce2159db2b452dd2635d76e123cbd9fa6d8d5927ecbeeeb3d0dcf"
+GATEWAY_SKILL_VERSION = "0.1.0-dev.39"
+BOOTSTRAP_TEMPLATE_SOURCE = "70fe8321b15999ddafae07677ed96e60736e9b53"
+GATEWAY_REF = "2c05d343d76b5b9e471a19e5457df49227f9c3e4"
+SCHEMA_BLOB_SHA = "298a29f6ec8752b05c8e5b7362b918c27466775b"
+SCHEMA_SHA256 = "3cd7990bdeea4d93ce5c9f5dc1f133f3deb0f3d0cad3e278e39df55ad88ab567"
 
 
 class GatewayPinnedRequestSchemaTests(unittest.TestCase):
@@ -28,9 +30,11 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
         lock = json.loads((ROOT / ".github/agent-gateway-skill.json").read_text(encoding="utf-8"))
         self.assertEqual(config["gateway_repository"], GATEWAY_REPOSITORY)
         self.assertEqual(config["gateway_ref"], GATEWAY_REF)
+        self.assertEqual(config["gateway_skill_version"], GATEWAY_SKILL_VERSION)
         self.assertEqual(lock["source"]["repository_config"], ".github/agent-gateway.json")
         self.assertEqual(lock["source"]["ref_field"], "gateway_ref")
         self.assertEqual(lock["source"]["ref"], GATEWAY_REF)
+        self.assertEqual(lock["version"], GATEWAY_SKILL_VERSION)
         self.assertEqual(lock["source"]["path"], "skills/github-agent-gateway/SKILL.md")
         self.assertEqual(self.schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
         self.assertEqual(self.schema["properties"]["request_id"]["pattern"], "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
@@ -67,12 +71,55 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
                     "gateway_app_id": 6081322,
                     "gateway_ref": GATEWAY_REF,
                     "gateway_visibility": "public",
-                    "gateway_skill_version": "0.1.0-dev.31",
+                    "gateway_skill_version": GATEWAY_SKILL_VERSION,
                 },
                 "required_permissions": {
                     "contents": "write",
                     "issues": "write",
                     "pull_requests": "read",
+                },
+            },
+        }
+        self.validator.validate(envelope)
+
+    def test_existing_pr_template_update_preview_envelope_passes(self):
+        envelope = {
+            "schema_version": 1,
+            "request_id": "prefetchguard-template-preview-dev18-existing-pr",
+            "operation": "bootstrap.adoption",
+            "target": {"repository": "mojtaba-arvin/prefetchguard"},
+            "params": {
+                "contract_version": 1,
+                "operation": "template_update_preview",
+                "source_commit": BOOTSTRAP_TEMPLATE_SOURCE,
+                "existing_pr": {
+                    "pull_request_number": 359,
+                    "tracking_issue_number": 358,
+                    "head_branch": "chore/issue-358-template-update-81f72f0ed35a",
+                    "head_sha": "05f34a158bfe51c94133d769f335feaaca93b996",
+                },
+            },
+        }
+        self.validator.validate(envelope)
+
+    def test_existing_pr_template_update_apply_envelope_passes(self):
+        envelope = {
+            "schema_version": 1,
+            "request_id": "prefetchguard-template-apply-dev18-existing-pr",
+            "operation": "bootstrap.adoption",
+            "target": {"repository": "mojtaba-arvin/prefetchguard"},
+            "params": {
+                "contract_version": 1,
+                "operation": "template_update_apply",
+                "source_commit": BOOTSTRAP_TEMPLATE_SOURCE,
+                "destination_base_sha": "9eaa000000000000000000000000000000000000",
+                "plan_digest": "a" * 64,
+                "idempotency_key": "prefetchguard-template-update-apply-dev19-20261212",
+                "existing_pr": {
+                    "pull_request_number": 359,
+                    "tracking_issue_number": 358,
+                    "head_branch": "chore/issue-358-template-update-81f72f0ed35a",
+                    "head_sha": "05f34a158bfe51c94133d769f335feaaca93b996",
                 },
             },
         }

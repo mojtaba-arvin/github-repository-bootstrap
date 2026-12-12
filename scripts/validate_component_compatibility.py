@@ -106,10 +106,17 @@ def component_version_compatible(name: str, actual: Any, baseline: Any) -> bool:
 
 
 def is_compatible(combination: dict[str, Any], components: dict[str, Any]) -> bool:
+    """Check the declared contract tuple; version pairs are explicit matrix entries.
+
+    The top-level components record the current baseline. Historical releases may
+    remain supported when their exact pair is listed and the public contracts
+    remain compatible; they must not be rejected merely for being below today's
+    development baseline.
+    """
     versions = combination.get("components")
     if not isinstance(versions, dict):
         return False
-    if any(not component_version_compatible(name, versions.get(name), components[name].get("version")) for name in COMPONENTS):
+    if any(not isinstance(versions.get(name), str) or not SEMVER_RE.fullmatch(versions[name]) for name in COMPONENTS):
         return False
     bootstrap_contracts = components["github-repository-bootstrap"].get("contracts", {})
     gateway_contracts = components["github-agent-gateway"].get("contracts", {})
@@ -137,6 +144,13 @@ def validate_matrix(matrix: dict[str, Any], schema: dict[str, Any]) -> list[str]
             errors.append(f"components.{name}: stable channel cannot use a pre-release version")
     supported = matrix["supported_combinations"]
     unsupported = matrix["unsupported_combinations"]
+    for collection_name, collection in (("supported_combinations", supported), ("unsupported_combinations", unsupported)):
+        for index, combination in enumerate(collection):
+            versions = combination.get("components", {})
+            for name in COMPONENTS:
+                version = versions.get(name) if isinstance(versions, dict) else None
+                if not isinstance(version, str) or not SEMVER_RE.fullmatch(version):
+                    errors.append(f"{collection_name}[{index}].components.{name} is not valid SemVer")
     if not any(is_compatible(item, components) for item in supported):
         errors.append("matrix must contain at least one supported combination")
     if any(not is_compatible(item, components) for item in supported):

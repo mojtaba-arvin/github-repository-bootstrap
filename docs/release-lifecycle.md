@@ -1,0 +1,63 @@
+# Release lifecycle
+
+This document defines the GitHub-native release process for GitHub Repository Bootstrap. It separates source readiness, release metadata, publication, and consumer acceptance.
+
+## Component and artifact model
+
+Bootstrap and Gateway have independent SemVer streams. Their version numbers are not synchronized and do not imply compatibility by themselves.
+
+- VERSION is the component's single version marker.
+- component-compatibility.json is the authoritative allowlist of supported Bootstrap/Gateway version pairs and their public contract tuple.
+- bootstrap-manifest.json records desired and applied component state separately. Updating a compatibility matrix never claims that a consumer has already upgraded.
+- A Bootstrap release is distributed as source through an immutable Git commit, tag, and GitHub Release. Bootstrap is a repository template and maintenance tool, not a PyPI package; no Python package publication is implied.
+- Every install, update, and release binding uses a full immutable commit SHA. Branch names and moving refs are never accepted as release inputs.
+
+## Source snapshot versus release commit
+
+A release has two distinct commit identities:
+
+1. The source snapshot SHA identifies the exact component content being released. It is recorded in component-compatibility.json and in the manifest's desired component state.
+2. The release commit SHA is the final reviewed commit containing release metadata, including VERSION, CHANGELOG.md, bootstrap-manifest.json, and component-compatibility.json. The release tag points to this commit.
+
+The source snapshot must be an ancestor of the release commit. The release metadata commit must not contain later functional changes that were absent from the source snapshot. This avoids an impossible self-reference in which a commit attempts to store its own SHA.
+
+Bootstrap v0.1.0-dev.18 is the concrete example: source snapshot 93b357f8cd25280e12fb14d0779297814857cb2d is recorded in the component metadata, while tag v0.1.0-dev.18 resolves to release commit 70fe8321b15999ddafae07677ed96e60736e9b53. These SHAs serve different purposes and are both correct.
+
+## Release stages
+
+1. **Plan.** Create or reuse an issue with scope, affected contracts, acceptance criteria, release channel, and consumer impact. Determine whether the change is PATCH, MINOR, MAJOR, or pre-release work.
+2. **Implement.** Make code, tests, and documentation changes on an issue-linked branch. Keep VERSION at the intended candidate version. Run the full test suite and all local validators.
+3. **Freeze the source snapshot.** Identify the exact source commit that contains the complete candidate implementation. Verify it is reachable from main and that its exact-head checks pass. Do not change functional files after this snapshot.
+4. **Bind release metadata.** In a separate release-metadata commit, update the component source SHA in component-compatibility.json and bootstrap-manifest.json to the frozen source snapshot. Update the current component versions, exact supported combinations, policy version, and CHANGELOG.md. Keep historical supported combinations only when their contract tuple remains valid.
+5. **Review and merge.** Open or update the release PR. Require the exact PR-head policy tests, compatibility validator, package-integrity validator, workflow parsing, branch-name and commit-message checks, and trusted-actor policy. Merge only through the configured ruleset; no bypass, direct push to main, or weakened check.
+6. **Create the protected tag.** Resolve the final merge/release commit SHA. Use the configured Gateway's GH-007 tag capability to create the exact vVERSION tag only after verifying the v* tag ruleset blocks updates and deletion. The current Gateway dev39 capability catalog marks protected-tag creation E2E as pending; treat it as unverified until the exact target repository returns successful tag read-back. Never weaken the ruleset, add bypass actors, move a tag, or reuse an existing tag.
+7. **Publish the GitHub Release.** Use Gateway GH-008 to create and publish the Release for that exact tag. Set the prerelease flag for a -dev.N, -alpha.N, -beta.N, or -rc.N version. Stable versions use a non-prerelease Release. Release notes must match the dated CHANGELOG.md section. Do not publish from a moving branch.
+8. **Verify publication.** Read back the tag object and dereference it to the exact release commit. Verify the Release URL, tag name, immutable flag, prerelease flag, notes, and target SHA. A successful tag or Release API response alone is not final evidence.
+9. **Prove consumer acceptance.** Use GH-021 Template Update Preview before Apply. Preview must be read-only and bind the exact source commit, destination base SHA, changed path set, ownership map, per-path content SHA-256 and modes, and composite plan digest. Apply must reuse the exact Preview digest and idempotency key. For an existing PR, bind the exact PR number, tracking Issue, branch, and head SHA in both operations. Verify the resulting PR head and read back every changed path before relying on destination CI and merge governance.
+
+## Compatibility rules
+
+The components object in component-compatibility.json records the current component baselines and immutable source pins. supported_combinations is an explicit allowlist of exact version pairs and contract tuples; it can retain older releases when their public contracts remain compatible. The validator checks each listed pair's SemVer values and contract tuple. It does not infer support from matching version numbers or from a newer Gateway version alone.
+
+The manifest's desired component pins must meet the current baseline policy. A target with an older Gateway lock is upgraded only when its exact immutable ref and capability base are registered and the child plan can safely reconcile its files. Unknown, ambiguous, malformed, or conflicting bases fail closed. Never bypass a capability-base failure by weakening hash checks or forcing a version downgrade.
+
+## Stable-channel gate
+
+A development release is a pre-release, regardless of how complete its implementation or tests are. A stable Bootstrap release requires:
+
+- A stable Bootstrap version and immutable release tag.
+- A stable Gateway dependency pin and an explicitly supported stable component pair.
+- Full exact-head regression and compatibility checks.
+- A successful live consumer Preview/Apply and read-back acceptance for the relevant update contract.
+- An active tag ruleset that prevents release-tag mutation and deletion.
+- Dated release notes and verified publication evidence.
+
+While the selected Gateway dependency remains at 0.1.0-dev.39, Bootstrap 0.1.0-dev.19 remains a development pre-release. Do not publish v0.1.0 as stable on this dependency pair.
+
+## Security and rollback
+
+- Never include tokens, App credentials, private keys, or installation secrets in manifests, changelogs, release notes, or test evidence.
+- Never force-update, move, or delete a published release tag. Correct a release by publishing a new version.
+- Prefer reverting to a previously published immutable commit for rollback; do not rewrite history.
+- A failed Preview creates no target writes. A failed Apply must be reconciled by reading the exact branch and PR state before any retry.
+- A Gateway dispatch, a merged source PR, or a release tag alone does not prove consumer acceptance.
