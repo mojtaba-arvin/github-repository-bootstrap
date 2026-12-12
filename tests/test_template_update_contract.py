@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from github_api_client import current_github_api_client
+import template_update
 from template_update import branch_tree_matches_plan
 from template_update_contract import (
     apply_template_update,
@@ -19,10 +20,15 @@ from template_update_contract import (
 
 
 class FakeClient:
+    def __init__(self):
+        self.calls = []
+
     def graphql(self, query, variables):
+        self.calls.append(("graphql", query, variables))
         return {}
 
     def rest(self, method, endpoint, payload=None):
+        self.calls.append((method, endpoint, payload))
         return {}
 
 
@@ -95,6 +101,71 @@ class TemplateUpdateContractTests(unittest.TestCase):
         self.assertTrue(preview["no_writes"])
         self.assertFalse(preview["writes_performed"])
         self.assertEqual(preview["idempotency_key"], idempotency_key_for_preview(preview))
+
+    def test_non_ready_preview_outcomes_are_explicitly_read_only(self):
+        manifest = {
+            "schema_version": 2,
+            "desired_state": {"managed_paths": {}, "components": {}},
+        }
+        source_documents = {
+            "bootstrap-manifest.json": manifest,
+            "bootstrap-manifest.schema.json": {},
+            "component-compatibility.json": {},
+            "component-compatibility.schema.json": {},
+        }
+        source_snapshot = {"defaultBranchRef": {"name": "main"}}
+        target_snapshot = {
+            "isArchived": False,
+            "isDisabled": False,
+            "defaultBranchRef": {"name": "main", "target": {"oid": self.base_sha}},
+        }
+        target_tree = {
+            "bootstrap-manifest.json": {"type": "blob", "mode": "100644", "sha": "d" * 40},
+            "AGENTS.md": {"type": "blob", "mode": "100644", "sha": "e" * 40},
+        }
+
+        for status in ("BLOCKED", "NOOP"):
+            with self.subTest(status=status):
+                self.client.calls.clear()
+                plan = {
+                    "status": status,
+                    "operations": [],
+                    "conflicts": [{"path": "managed.txt", "reason": "MANAGED_PATH_DRIFT"}]
+                    if status == "BLOCKED" else [],
+                    "updated_manifest": manifest,
+                }
+                with (
+                    patch("template_update.verify_source_checkout", return_value=ROOT),
+                    patch("template_update.repository_snapshot",
+                          side_effect=[source_snapshot, target_snapshot]),
+                    patch("template_update.local_source_tree_map", return_value=("c" * 40, {})),
+                    patch("template_update.load_local_source_json",
+                          side_effect=lambda _root, _tree, path, _cache: source_documents[path]),
+                    patch("template_update.tree_map", return_value=("f" * 40, target_tree)),
+                    patch("template_update.load_json_blob", return_value=manifest),
+                    patch("template_update.validate_contract"),
+                    patch("template_update.gateway_component_is_pinned", return_value=False),
+                    patch("template_update.gateway_child_plan_enabled", return_value=False),
+                    patch("template_update.decode_blob", return_value=b"# Consumer guidance\\n"),
+                    patch("template_update.plan_update", return_value=plan),
+                    patch("template_update.merge_source_components", return_value=manifest),
+                    patch("template_update_contract.create_update_pr",
+                          wraps=template_update.create_update_pr),
+                ):
+                    preview = preview_template_update(
+                        target_repository=self.target,
+                        source_repository=self.source,
+                        source_commit=self.source_sha,
+                        source_root=ROOT,
+                        github_api_client=self.client,
+                        gateway_child_result=self.gateway_child,
+                    )
+
+                self.assertEqual(preview["status"], status)
+                self.assertEqual(preview["destination_base_sha"], self.base_sha)
+                self.assertTrue(preview["no_writes"])
+                self.assertFalse(preview["writes_performed"])
+                self.assertEqual(self.client.calls, [])
 
     def test_preview_requires_gateway_child_before_calling_engine(self):
         with patch("template_update_contract.create_update_pr") as engine:
