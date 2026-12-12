@@ -34,7 +34,7 @@
         "github-agent-gateway": "0.1.0-dev.31"
       },
       "manifest_schema": 2,
-      "gateway_protocol": "github-agent-gateway-request-v1",
+      "gateway_protocol": "gateway-request:v1",
       "task_contract": "task-v1"
     },
     {
@@ -44,7 +44,7 @@
         "github-agent-gateway": "0.1.0-dev.39"
       },
       "manifest_schema": 2,
-      "gateway_protocol": "github-agent-gateway-request-v1",
+      "gateway_protocol": "gateway-request:v1",
       "task_contract": "task-v1"
     }
   ],
