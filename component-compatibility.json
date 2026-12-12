@@ -60,6 +60,5 @@
       "task_contract": "task-v1",
       "reason": "The current Bootstrap adapter implements gateway-request:v1 only; protocol v2 requires a reviewed adapter and migration."
     }
-  ],
-  "id": "development-baseline-20261212-bootstrap-dev19-gateway-dev39"
+  ]
 }
