@@ -121,6 +121,32 @@ class TemplateUpdateContractTests(unittest.TestCase):
                     gateway_child_result=self.gateway_child,
                 )
 
+    def test_non_ready_preview_outcomes_remain_explicitly_read_only(self):
+        for status in ("BLOCKED", "NOOP"):
+            with self.subTest(status=status):
+                plan = {
+                    "status": status,
+                    "operations": [],
+                    "conflicts": [],
+                    "no_writes": True,
+                    "writes_performed": False,
+                }
+                with patch("template_update_contract.create_update_pr", return_value=plan) as engine:
+                    preview = preview_template_update(
+                        target_repository=self.target,
+                        source_repository=self.source,
+                        source_commit=self.source_sha,
+                        source_root=ROOT,
+                        github_api_client=self.client,
+                        gateway_child_result=self.gateway_child,
+                    )
+                self.assertEqual(preview["status"], status)
+                self.assertTrue(preview["no_writes"])
+                self.assertFalse(preview["writes_performed"])
+                self.assertEqual(preview["plan"], plan)
+                self.assertEqual(engine.call_count, 1)
+                self.assertTrue(engine.call_args.kwargs["preview_only"])
+
     def test_apply_recomputes_exact_preview_and_returns_verified_pr(self):
         preview = self.ready_preview()
         key = idempotency_key_for_preview(preview)
