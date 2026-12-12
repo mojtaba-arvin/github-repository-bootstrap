@@ -34,6 +34,26 @@ Every non-default branch receives exactly one primary disposition and may have s
 
 A branch with an open PR is not automatically mergeable. A merged or closed PR is not by itself permission to delete the branch. A branch without an open PR is not automatically abandoned.
 
+
+## Decision table for branch state and expected action
+
+Apply this table to every non-default ref. The three outcomes **PR merged**, **source ref deleted**, and **evidence preserved** must be recorded independently; none implies either of the others.
+
+| وضعیت | اقدام مورد انتظار |
+|---|---|
+| PR ادغام‌شده | merge SHA را ثبت و ref مبدأ را بررسی کن؛ auto-delete موفق را با ref lookup تأیید کن. |
+| حذف خودکار یا حذف کنترل‌شدهٔ شاخه | auto-delete را برای PR ادغام‌شده ترجیح بده. حذف دستی فقط با ref/SHA دقیق، نبود وابستگی، مجوز صریح و مسیر Gateway مجاز است؛ GH-005 non-atomic است و تأیید صریح ریسک race لازم دارد. |
+| تغییرات مفید و هنوز لازم | تغییرات یکتا و معتبر را انتخاب و به PR مستقل منتقل کن؛ تغییرات منسوخ یا تکراری را منتقل نکن. |
+| انتقال به PR جدید و ادغام پس از تست | از default جاری branch بساز، تغییرات منتخب را cherry-pick/port کن بدون بازنویسی شاخهٔ مشترک؛ review و همهٔ required checks را روی head نهایی اجرا و سپس merge کن. |
+| تلاش منسوخ و بدون ارزش مستقل | PR مرتبط را با دلیل supersession ببند؛ پس از بررسی dependency و مجوز، ref را حذف کن. |
+| آرشیو provenance در صورت نیاز و حذف شاخه | فقط material یکتای لازم را که در durable record قابل ثبت نیست آرشیو کن؛ صحت مقصد را verify و سپس ref را حذف کن. آرشیو کل branch فقط در صورت ضرورت واقعی. |
+| شواهد آزمایش لازم | raw traces، manifest، suite/test inventory، run conclusion، artifact و publication/index را تطبیق بده؛ zero failures یا workflow green به‌تنهایی کافی نیست. |
+| نگهداری شواهد در مسیر رسمی و حذف شاخهٔ موقت پس از اطمینان | evidence معتبر را در مسیر رسمی/index ثبت و در SHA دقیق default verify کن؛ پس از آن شاخهٔ موقت را حذف کن. evidence ناقص/ناموفق را موفق ثبت نکن. |
+| کار واقعاً فعال | ref را تا پایان Issue/PR/workflow/checkpoint فعال نگه دار و مدرک و milestone بعدی را ثبت کن. |
+| نگهداری تا تکمیل وابستگی | dependency مشخص (upstream، runner، oracle custody، environment protection، داده یا تصمیم مالک) و شرط پایان نگهداری را ثبت کن؛ پس از رفع dependency disposition را دوباره ارزیابی کن. |
+
+Every decision record must include exact ref/SHA, PR and merge state, linked Issue, unique changes, evidence completeness and official destination, active dependencies, disposition, expected action, authorization, and read-back verification. A merged PR is not proof of source-ref deletion; source-ref deletion is not proof of evidence preservation.
+
 ## 3. PR readiness and update rules
 
 Evaluate the current PR head, not an earlier workflow run or an earlier commit:
