@@ -57,6 +57,11 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(lock["version"], "0.1.0-dev.31")
         self.assertNotIn("gateway_ref", policy)
 
+    def test_gateway_capability_document_matches_dev31_template_digest(self):
+        capabilities = (ROOT / ".github/agent-capabilities.md").read_bytes()
+        self.assertEqual(hashlib.sha256(capabilities).hexdigest(),
+                         "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e")
+
     def test_bootstrap_adoption_requires_live_gateway_instance_qualification(self):
         skill = (ROOT / ".agents/skills/bootstrap-adoption/SKILL.md").read_text(encoding="utf-8")
         contract = (ROOT / "docs/architecture/adoption-execution-contract.md").read_text(encoding="utf-8")
