@@ -144,7 +144,7 @@ class TemplateUpdateContractTests(unittest.TestCase):
                     patch("template_update.tree_map", return_value=("f" * 40, target_tree)),
                     patch("template_update.load_json_blob", return_value=manifest),
                     patch("template_update.validate_contract"),
-                    patch("template_update.gateway_component_pinned", return_value=False),
+                    patch("template_update.gateway_component_pinned", return_value=True),
                     patch("template_update.gateway_child_plan_enabled", return_value=False),
                     patch("template_update.decode_blob", return_value=b"# Consumer guidance\\n"),
                     patch("template_update.plan_update", return_value=plan),
