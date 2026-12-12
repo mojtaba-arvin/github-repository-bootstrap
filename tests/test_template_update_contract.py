@@ -105,7 +105,7 @@ class TemplateUpdateContractTests(unittest.TestCase):
     def test_non_ready_preview_outcomes_are_explicitly_read_only(self):
         manifest = {
             "schema_version": 2,
-            "desired_state": {"managed_paths": {}, "components": {}},
+            "desired_state": {"managed_paths": {}, "components": {"github-agent-gateway": {"source_commit": "a" * 40}},},
         }
         source_documents = {
             "bootstrap-manifest.json": manifest,
