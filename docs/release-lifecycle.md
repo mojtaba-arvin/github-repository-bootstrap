@@ -32,7 +32,7 @@ Bootstrap v0.1.0-dev.19 demonstrates the squash case:
 - Final release commit and immutable tag target: 5a970416f0ad503f5f91aca231ab87ec5e30e6cb.
 - Reviewed PR-head tree and final release-commit tree: d3731243333816489357d750153406a43bbcab69.
 
-The source snapshot is an ancestor of the reviewed PR head, and the final release commit has the identical tree. Its not being an ancestor of the squash-created release commit is expected.
+The source snapshot is an ancestor of the reviewed PR head, and the final release commit has the identical tree. The source snapshot's absence from the squash-created release commit's ancestry is expected.
 
 ## Release stages
 
