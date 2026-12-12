@@ -10,7 +10,7 @@ from jsonschema import Draft202012Validator, ValidationError
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "tests/fixtures/gateway-request-v1.schema.json"
 GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
-GATEWAY_REF = "02f80f6c40089e7689b4e470c49b1b3289a13084"
+GATEWAY_REF = "9fa3901e16c99b66569ca147c78c8c567ef2677c"
 SCHEMA_BLOB_SHA = "8454bdefff536f093d733de6f761e1f0e10bb617"
 SCHEMA_SHA256 = "71412214ce9ce2159db2b452dd2635d76e123cbd9fa6d8d5927ecbeeeb3d0dcf"
 
@@ -23,7 +23,7 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
         Draft202012Validator.check_schema(cls.schema)
         cls.validator = Draft202012Validator(cls.schema)
 
-    def test_fixture_is_the_real_schema_from_the_exact_configured_immutable_pin(self):
+    def test_fixture_is_a_content_pinned_gateway_v1_schema_and_config_lock_is_consistent(self):
         config = json.loads((ROOT / ".github/agent-gateway.json").read_text(encoding="utf-8"))
         lock = json.loads((ROOT / ".github/agent-gateway-skill.json").read_text(encoding="utf-8"))
         self.assertEqual(config["gateway_repository"], GATEWAY_REPOSITORY)
@@ -67,7 +67,7 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
                     "gateway_app_id": 6081322,
                     "gateway_ref": GATEWAY_REF,
                     "gateway_visibility": "public",
-                    "gateway_skill_version": "0.1.0-dev.24",
+                    "gateway_skill_version": "0.1.0-dev.31",
                 },
                 "required_permissions": {
                     "contents": "write",
