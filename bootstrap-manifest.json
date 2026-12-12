@@ -500,7 +500,7 @@
       ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md",
-        "sha256": "e5a63b248e3b6cf19bdc9414e016ea02d6c4b053cfe118650d32cd91736db84a"
+        "sha256": "d8b08ca45d851e9b0a0a60fcb79cc261cd2f3897dc2f0932c0eb8d2ad36dc3a8"
       },
       "docs/architecture/bootstrap-self-adoption.md": {
         "owner": "repository-owned"
