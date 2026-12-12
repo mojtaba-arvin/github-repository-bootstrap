@@ -95,6 +95,12 @@ class PriorReleaseSelectionTests(unittest.TestCase):
             }},
             "template_provenance": {"used": False, "status": "OWNER_CREATED"},
             "template_distribution": {"source": "repository-root"},
+            "applied_state": {
+                "status": "APPLIED",
+                "source_commit": "0" * 40,
+                "destination_base_sha": "0" * 40,
+                "operations": ["preserved-operation"],
+            },
         }
         release = {
             "tag_name": "v0.1.0-dev.1",
@@ -113,6 +119,10 @@ class PriorReleaseSelectionTests(unittest.TestCase):
         self.assertEqual(updated["desired_state"], manifest["desired_state"])
         self.assertEqual(updated["template_provenance"]["status"], "SELF_ADOPTED")
         self.assertEqual(updated["template_provenance"]["source_release_tag"], "v0.1.0-dev.1")
+        self.assertEqual(updated["applied_state"]["status"], "APPLIED")
+        self.assertEqual(updated["applied_state"]["source_commit"], OLDER)
+        self.assertEqual(updated["applied_state"]["destination_base_sha"], OLDER)
+        self.assertEqual(updated["applied_state"]["operations"], ["preserved-operation"])
         self.assertEqual(manifest["template_provenance"]["used"], False)
 
     def test_self_adoption_rejects_source_that_would_downgrade_destination(self):
