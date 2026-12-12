@@ -29,18 +29,28 @@ class ComponentCompatibilityTests(unittest.TestCase):
         version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
         self.assertEqual(version, MATRIX["components"]["github-repository-bootstrap"]["version"])
 
-    def test_gateway_development_versions_advance_from_the_declared_floor(self):
-        combo = json.loads(json.dumps(MATRIX["supported_combinations"][0]))
-        for version in ("0.1.0-dev.31", "0.1.0-dev.32"):
-            with self.subTest(version=version):
-                candidate = json.loads(json.dumps(combo))
-                candidate["components"]["github-agent-gateway"] = version
-                self.assertTrue(is_compatible(candidate, MATRIX["components"]))
-        for version in ("0.1.0-dev.16", "0.1.0-dev.18", "0.1.0-dev.19", "0.1.0-dev.20", "0.1.1-dev.15", "0.2.0-dev.1", "0.1.0"):
-            with self.subTest(version=version):
-                candidate = json.loads(json.dumps(combo))
-                candidate["components"]["github-agent-gateway"] = version
-                self.assertFalse(is_compatible(candidate, MATRIX["components"]))
+    def test_supported_combinations_retain_historical_and_current_exact_pairs(self):
+        expected = [
+            {
+                "github-repository-bootstrap": "0.1.0-dev.18",
+                "github-agent-gateway": "0.1.0-dev.31",
+            },
+            {
+                "github-repository-bootstrap": "0.1.0-dev.19",
+                "github-agent-gateway": "0.1.0-dev.39",
+            },
+        ]
+        actual = [item["components"] for item in MATRIX["supported_combinations"]]
+        self.assertEqual(actual, expected)
+        for combination in MATRIX["supported_combinations"]:
+            with self.subTest(combination=combination["id"]):
+                self.assertTrue(is_compatible(combination, MATRIX["components"]))
+
+    def test_supported_combination_versions_must_be_semver(self):
+        matrix = json.loads(json.dumps(MATRIX))
+        matrix["supported_combinations"][0]["components"]["github-agent-gateway"] = "main"
+        errors = validate_matrix(matrix, SCHEMA)
+        self.assertTrue(any("supported_combinations[0].components.github-agent-gateway is not valid SemVer" in error for error in errors))
 
     def test_installed_task_workflow_matches_pinned_gateway_template_normalized_sha1(self):
         workflow = (ROOT / ".github/workflows/agent-task.yml").read_bytes().replace(b"\\r\\n", b"\\n")
@@ -70,13 +80,13 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_manifest_accepts_newer_gateway_version_with_immutable_commit(self):
         manifest = json.loads(json.dumps(MANIFEST))
         gateway = manifest["desired_state"]["components"]["github-agent-gateway"]
-        gateway["version"] = "0.1.0-dev.32"
+        gateway["version"] = "0.1.0-dev.40"
         gateway["commit"] = "a" * 40
         self.assertEqual(validate_manifest_compatibility(manifest, MATRIX), [])
 
     def test_manifest_rejects_gateway_version_below_compatibility_floor(self):
         manifest = json.loads(json.dumps(MANIFEST))
-        manifest["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-dev.13"
+        manifest["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-dev.38"
         errors = validate_manifest_compatibility(manifest, MATRIX)
         self.assertTrue(any("below or outside" in error for error in errors))
 

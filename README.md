@@ -259,3 +259,10 @@ Bootstrap installs a **target-local, read-only task-v1** workflow for `inspect`,
 Privileged operations use the operator-configured central GitHub Agent Gateway repository's Issue Inbox and its GitHub App. The central Gateway is not automatically exposed as a ChatGPT tool or MCP server; ChatGPT agents use the authenticated GitHub integration to create/read request Issues. The operator's App must be installed on each target repository with the minimum permissions required. App credentials stay in the Gateway repository and are never copied into targets.
 
 The exact routing, visibility checks, request envelope, result verification, and GH-005 guarded ref-deletion procedure are documented in [Gateway operation routing](docs/gateway-operation-routing.md). Template adopters must configure their own Gateway locator and App installation; no upstream operator's Gateway instance is assumed.
+
+
+## Release lifecycle and compatibility
+
+Bootstrap and Gateway have independent version streams. The machine-readable compatibility matrix records the current immutable component pins and explicitly supported version pairs; a release tag points to the final release-metadata commit, which can differ from the component source snapshot SHA. Development releases remain pre-releases and are not stable-channel installations.
+
+See the [release lifecycle](docs/release-lifecycle.md), [versioning and compatibility policy](docs/versioning-policy.md), [tag governance](docs/architecture/version-tag-governance.md), and [component compatibility matrix](component-compatibility.json).

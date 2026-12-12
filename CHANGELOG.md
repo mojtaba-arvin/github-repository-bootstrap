@@ -1,0 +1,16 @@
+# Changelog
+
+All notable user-visible changes to GitHub Repository Bootstrap are recorded here. Entries describe impact and compatibility, not just implementation activity.
+
+## [Unreleased]
+
+### Fixed
+- Register the immutable Gateway dev32 capability base so composite updates can safely recognize consumers on that exact Gateway ref.
+- Preserve the required-operation-routing marker block during capability reconciliation and fail closed on malformed marker pairs.
+
+### Changed
+- Advance the embedded Gateway child pin to the verified dev39 source commit.
+- Treat supported component combinations as explicit version pairs, retaining historical pairs only when their public contract tuple remains compatible.
+
+### Documentation
+- Define the source-snapshot versus release-commit distinction, the complete tag/Release procedure, and the stable-channel gate.
