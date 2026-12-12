@@ -1,7 +1,7 @@
 # Component versioning and compatibility policy
 
 **Policy version:** 1.0.0  
-**Current Bootstrap source version:** 0.1.0-dev.19 (development pre-release candidate; publication pending)
+**Latest published Bootstrap release:** 0.1.0-dev.19 (immutable development pre-release; tag target 5a970416f0ad503f5f91aca231ab87ec5e30e6cb; component source snapshot a2d59f3cfa687eb3da24f9ae28bccb322c350db2)
 
 ## Independent release streams
 
@@ -33,15 +33,16 @@ Stable Git tags use `vMAJOR.MINOR.PATCH`. A tag must resolve to the exact releas
 - Verify artifact SHA-256 digests before use. Verify GitHub provenance/attestations where the component publishes an artifact and the platform supports them.
 - Pre-release pins require explicit development/preview intent. Stable installations reject pre-release versions unless the caller opts into the preview channel.
 
-## Source snapshot and release commit
+## Source snapshot, reviewed PR head, and release commit
 
 A component source SHA and a release tag target are different, intentional references:
 
 - The source snapshot SHA identifies the exact component content. It is recorded in the component compatibility matrix and the manifest's desired component state.
-- The release commit SHA is the final reviewed commit containing release metadata, including the version, changelog, manifest, and compatibility-matrix binding. The release tag points to this commit.
-- The source snapshot must be an ancestor of the release commit. Never attempt to embed a commit's own SHA inside that same commit.
+- The reviewed release PR head contains the source snapshot and the release metadata binding.
+- The release commit SHA is the final commit after merge, and the release tag points to it.
+- The source snapshot must be an ancestor of the reviewed PR head. With the repository's squash merge strategy, the final release commit may have different parent history; its tree SHA must exactly equal the reviewed PR head's tree SHA. Never attempt to embed a commit's own SHA inside that same commit.
 
-For example, Bootstrap v0.1.0-dev.18 records source snapshot 93b357f8cd25280e12fb14d0779297814857cb2d, while the immutable v0.1.0-dev.18 tag resolves to release commit 70fe8321b15999ddafae07677ed96e60736e9b53. This is not a mismatch. See the [release lifecycle](release-lifecycle.md) for the complete two-commit binding procedure.
+Bootstrap v0.1.0-dev.19 demonstrates the squash case: source snapshot a2d59f3cfa687eb3da24f9ae28bccb322c350db2 is an ancestor of reviewed PR head 3cc3eb94f99035b4282225a28e3caa473502e77c. The immutable tag v0.1.0-dev.19 resolves to release commit 5a970416f0ad503f5f91aca231ab87ec5e30e6cb; both the reviewed PR head and release commit have tree SHA d3731243333816489357d750153406a43bbcab69. The squash merge intentionally does not preserve the source snapshot as an ancestor of the release commit. See the [release lifecycle](release-lifecycle.md) for the full verification procedure.
 
 ## Compatibility and deprecation
 
