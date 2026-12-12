@@ -586,6 +586,40 @@ class AdoptionExecutionContractTests(unittest.TestCase):
                 capability_bases={base_commit: base},
             )
 
+    def test_stale_gateway_lock_rejects_ambiguous_content_addressed_bases(self):
+        import json
+        from unittest.mock import patch
+        from adoption_reconciliation import GATEWAY_CAPABILITY_BASES
+
+        base_commit = "c62ece165bd211888192e6f3bed0569536b40568"
+        alias_commit = "a" * 40
+        stale_commit = "02f80f6c40089e7689b4e470c49b1b3289a13084"
+        base = (Path(__file__).resolve().parents[1] / "migration-bases/gateway-capabilities-dev30.md").read_bytes()
+        locator = {
+            "schema_version": 1, "gateway_repository": "mojtaba-arvin/github-agent-gateway",
+            "gateway_repository_id": 1485549376, "gateway_app_id": 6081322,
+            "gateway_visibility": "public", "gateway_ref": stale_commit,
+            "gateway_skill_version": "0.1.0-dev.24",
+        }
+        lock = {
+            "schema_version": 1, "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway", "version": "0.1.0-dev.24",
+            "source": {"repository_config": ".github/agent-gateway.json", "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref", "ref": stale_commit, "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION"},
+        }
+        alias = {"sha256": GATEWAY_CAPABILITY_BASES[base_commit]["sha256"]}
+        with patch.dict(GATEWAY_CAPABILITY_BASES, {alias_commit: alias}):
+            with self.assertRaisesRegex(ValueError, "GATEWAY_CAPABILITY_BASE_AMBIGUOUS"):
+                select_gateway_capability_base(
+                    gateway_source={"repository": "mojtaba-arvin/github-agent-gateway", "commit": "9fa3901e16c99b66569ca147c78c8c567ef2677c",
+                        "repository_id": 1485549376, "app_id": 6081322, "visibility": "public", "version": "0.1.0-dev.31"},
+                    destination_files={".github/agent-gateway.json": json.dumps(locator).encode(),
+                        ".github/agent-gateway-skill.json": json.dumps(lock).encode(),
+                        ".github/agent-capabilities.md": base},
+                    capability_bases={base_commit: base, alias_commit: base},
+                )
+
     def test_branch_inventory_classifies_lifecycle_without_numeric_limits(self):
         result = classify_branch_inventory(
             branches=["main", "old/a", "old/b", "old/c", "active/d", "active/e"],
