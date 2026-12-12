@@ -145,6 +145,18 @@ def prepare_self_adoption_manifest(
         "destination_base_sha": destination_base_sha,
         "candidate_commit": candidate_sha,
     })
+    applied = updated.setdefault("applied_state", {})
+    if not isinstance(applied, dict):
+        raise ValueError("applied_state must be an object")
+    applied.update({
+        "status": "APPLIED",
+        "source_repository": source_repository,
+        "source_commit": release["source_commit"],
+        "destination_base_sha": destination_base_sha,
+    })
+    operations = applied.setdefault("operations", [])
+    if not isinstance(operations, list):
+        raise ValueError("applied_state.operations must be an array")
     distribution = updated.setdefault("template_distribution", {})
     if not isinstance(distribution, dict):
         raise ValueError("template_distribution must be an object")
