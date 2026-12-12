@@ -22,6 +22,8 @@ A generated Git merge commit beginning with `Merge ` is accepted only when GitHu
 
 ## Enforcement
 
+Agent-authored commits have a mandatory **pre-creation gate**: before invoking local Git, GitHub Connector, Gateway, REST/GraphQL, automation, or any other commit-creation surface, validate the exact complete proposed message with the target repository's canonical validator. If validation is unavailable or fails, stop before creating the commit or proceeding to push/PR mutation. The exact text validated must be the text submitted. This is an agent execution contract, not a second syntax validator; see the root `AGENTS.md` and `.agents/skills/commit-message-audit/SKILL.md`.
+
 - `scripts/check_commit_message.py` is the deterministic source of truth.
 - `scripts/install_git_hooks.py` installs an advisory native `commit-msg` hook without overwriting an existing hook.
 - `scripts/check_pr_commits.py` validates the PR title and every commit subject using complete paginated GitHub API enumeration; it fails closed on API and pagination errors.
