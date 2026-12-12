@@ -132,7 +132,7 @@ Archiving is an exceptional preservation mechanism, not a mandatory intermediate
 - complete_against_suite_summaries=false, missing suite entries, truncated logs, incomplete pagination, or run_conclusion=incomplete means evidence is incomplete even when all observed tests passed.
 - Never put an incomplete or failed run into a success-only evidence index or describe it as a successful evaluation.
 - A newer successful run does not retroactively change the status of an older incomplete run.
-- If a terminal evidence-only branch must be deleted, create an annotated archive tag pointing to the exact branch commit. State in the tag message why it is archived and whether it is incomplete. Verify the tag object resolves to the intended commit and the preserved commit remains fetchable before deleting the branch.
+- If a terminal evidence-only branch contains specific unique evidence that must remain recoverable and is not already retained in a durable record, preserve only the necessary material (preferably by integrating it into the evidence index/report; use an annotated tag only when integration is not reasonable). Verify the preservation target before deleting the branch.
 - If repository policy disallows tags or requires evidence to be merged, use an accepted PR or retain the branch. Never invent an archive mechanism.
 
 ## Safe execution and deletion
