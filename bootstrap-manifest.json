@@ -320,7 +320,7 @@
       ".agents/skills/commit-message-audit/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/commit-message-audit/SKILL.md",
-        "sha256": "cf3a51127fc4c134c5350af2b58cc2269d7a8908d4c602696bc68c3e45aa0291"
+        "sha256": "c9e3e7a9255894a7d4210279fd2f81d60356ecb702c3aecc1fe2baf6102f7b98"
       },
       ".agents/skills/commit-message-audit/references/ci-enforcement-contract.md": {
         "owner": "bootstrap-managed",
