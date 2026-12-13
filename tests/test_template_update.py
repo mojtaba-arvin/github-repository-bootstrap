@@ -598,8 +598,10 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             mocked.assert_not_called()
 
     def test_updater_uses_graphql_for_reads_and_limits_rest_to_git_database_writes(self):
-        source = (ROOT / "scripts/github-repository-bootstrap/repository_access.py").read_text(encoding="utf-8")
-        self.assertIn("current_github_api_client().graphql(query, variables)", source)
+        template_source = (ROOT / "scripts/github-repository-bootstrap/template_update.py").read_text(encoding="utf-8")
+        access_source = (ROOT / "scripts/github-repository-bootstrap/repository_access.py").read_text(encoding="utf-8")
+        self.assertIn("current_github_api_client().graphql(query, variables)", access_source)
+        self.assertIn('target_meta.get("isDisabled")', template_source)
         self.assertNotIn('["gh", "auth", "status"]', source)
         client_source = (ROOT / "scripts/github-repository-bootstrap/github_api_client.py").read_text(encoding="utf-8")
         self.assertIn("class GitHubApiClient(Protocol)", client_source)
