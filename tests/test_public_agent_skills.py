@@ -215,6 +215,22 @@ class PublicAgentSkillTests(unittest.TestCase):
         self.assertIn("Version semantics and compatibility", contract_map)
         self.assertIn("Release transaction and publication evidence", contract_map)
 
+    def test_issue_authoring_and_adoption_skills_delegate_shared_contracts(self):
+        authoring = (SKILLS_DIR / "issue-creation-decision" / "references" / "issue-authoring.md").read_text(encoding="utf-8")
+        adoption = (SKILLS_DIR / "bootstrap-adoption" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Issue Lifecycle Policy", authoring)
+        self.assertNotIn("Mandatory language gate", authoring)
+        self.assertLess(len(authoring), 2200)
+        self.assertIn("pending-work-recovery.md", adoption)
+        self.assertIn("does not define a second recovery procedure", adoption)
+        self.assertNotIn("find the exact repository's open Issue labeled", adoption)
+
+    def test_readme_uses_distinct_adoption_overview_and_procedure_headings(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("## Adoption overview", readme)
+        self.assertIn("## Run an adoption preview", readme)
+        self.assertNotIn("## Adopt an existing repository", readme)
+
     def test_external_acceptance_requires_a_passing_experiment(self):
         template = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "ACCEPTANCE-PLAN-TEMPLATE.md").read_text(encoding="utf-8")
         skill = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "SKILL.md").read_text(encoding="utf-8")
