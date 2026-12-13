@@ -12,9 +12,6 @@ on:
   issue_comment:
     types: [created]
   delete:
-  push:
-    paths-ignore:
-      - '.github/agent-state/**'
   schedule:
     - cron: "17,47 * * * *"
   workflow_dispatch:
@@ -31,7 +28,6 @@ jobs:
       github.event_name == 'issues' ||
       (github.event_name == 'delete' && github.event.ref_type == 'branch' && github.event.ref != 'bootstrap-agent-state') ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request == null) ||
-      (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
       (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == github.event.repository.default_branch) ||
       (github.event_name == 'pull_request_review' && github.event.pull_request.base.ref == github.event.repository.default_branch) ||
       (github.event_name == 'check_suite' && contains(toJSON(github.event.check_suite.pull_requests.*.base.ref), github.event.repository.default_branch))
