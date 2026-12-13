@@ -64,6 +64,14 @@ Repository guidance contains the minimum always-on GitHub routing invariants. Th
 |---|---|---|
 | [Fast Code Review](fast-code-review/SKILL.md) | Review a specified pull request using three senior-level engineering-risk questions; comment only on material, evidence-backed findings. | Portfolio-wide PR discovery, automated lint/format checks, general code explanation, or implementation without a requested review. |
 
+## Versioning and release engineering
+
+| Skill | Trigger | Non-trigger |
+|---|---|---|
+| [Versioning and Release Engineering](versioning-and-release-engineering/SKILL.md) | Choose version semantics, determine the next version, prepare/publish a release, define artifact destinations, or manage compatibility and support. | Routine feature work, branch/PR lifecycle, general acceptance evidence, or deployment-only changes. |
+
+The canonical policies and end-to-end release procedure are in [versioning policy](../../docs/versioning-policy.md) and [release lifecycle](../../docs/release-lifecycle.md).
+
 ## Repository engineering governance
 
 | Skill | Trigger | Non-trigger |
