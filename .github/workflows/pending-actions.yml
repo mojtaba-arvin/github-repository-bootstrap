@@ -54,6 +54,6 @@ jobs:
           {
             echo "### Pending work index"
             echo "- Storage: the open Issue labeled `bootstrap:state`"
-            echo "- The state Issue is excluded from its own event trigger to prevent refresh loops."
+            echo "- Routine state-Issue events are excluded; close/delete/edit/unlabel events are admitted for recovery."
             echo "- This is an eventually consistent read model, not a real-time event ledger."
           } >> "$GITHUB_STEP_SUMMARY"
