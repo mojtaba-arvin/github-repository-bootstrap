@@ -1,6 +1,6 @@
 # Package integrity contract
 
-**Status:** Proposed contract, v1 schema introduced by PR 1  
+**Status:** Accepted and implemented; package-integrity contract v1  
 **Tracking:** [Issue #197](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/197)
 
 ## Problem
@@ -67,40 +67,28 @@ Resolution is deterministic: package IDs, member paths, dependencies, and diagno
 
 Diagnostics must identify the package, declaring path/package, dependency target, requirement, and stable error code. Optional missing dependencies are reported as non-blocking diagnostics. Required dependency failures are blocking.
 
-## Validation boundary and rollout
+## Validation boundary and enforcement
 
-This PR introduces the contract and schema only. It intentionally does not alter current Preview, Apply, source CI, or ownership behavior.
+The contract is implemented by `scripts/github-repository-bootstrap/validate_package_integrity.py`; `package-integrity.json` is the production package declaration and `schemas/package-integrity-v1.schema.json` defines its data shape.
 
-The follow-up validator PR will validate links and anchors against the materialized final package filesystem, not the source repository. The transaction-enforcement PR will rerun validation for the exact pinned source commit and destination base SHA before any write, and bind the result to the canonical plan digest.
+- Source CI validates the complete distributable package, dependency closure, and relative Markdown links/anchors without network access.
+- Adoption Preview loads the package contract from the exact pinned source checkout, resolves dependency closure, and validates a virtual final filesystem made from planned install bytes plus compatible regular files already present at the destination base SHA.
+- A required dependency missing from both the install set and destination snapshot blocks Preview. A destination dependency that is a symlink, gitlink, directory, unreadable blob, or otherwise not a regular file is rejected.
+- Apply re-reads the exact destination base SHA, rebuilds the adoption plan, and repeats package validation before any write. A blocked second validation or changed plan digest returns without creating an Issue, branch, commit, or PR.
+- Package diagnostics participate in the canonical plan identity. The validator, package declaration, and schema are included in the tool identity digest, so changes to validation logic or dependency declarations change the plan identity.
 
 ## Compatibility
 
-Existing schema-v2 manifests remain valid and retain their current ownership semantics. The package contract is an additional distribution description, not a manifest schema migration. Consumers that do not yet understand package contracts continue to use the current behavior until enforcement is introduced in a later reviewed PR. Unknown contract versions must fail closed when a validator claims to process them.
+Existing schema-v2 manifests remain valid and retain their current ownership semantics. The package contract is an additional distribution description, not a manifest schema migration. Preview and Apply enforce supported contract versions and required dependency resolution; unknown contract versions fail closed. Package membership never transfers ownership or authorizes writes to repository-owned or owner-managed paths.
 
 ## Acceptance
 
 - Package membership and dependencies are represented independently from ownership.
-- Required and optional dependencies are explicit.
+- Required and optional dependencies are explicit and resolved deterministically.
 - The schema rejects malformed contract structure and unsafe path forms.
-- The contract has no side effects and does not change existing adoption behavior.
-- Later enforcement evaluates the final installed filesystem for every supported profile and distributable Skill.
-
-
-## Enforced Preview and Apply behavior
-
-The source validator is `scripts/github-repository-bootstrap/validate_package_integrity.py`; the production package declaration is `package-integrity.json`. Source CI validates the complete distributable package without network access.
-
-Adoption Preview loads the package contract from the exact pinned source checkout, resolves its dependency closure, and reads only those dependency paths plus the existing bounded managed-path snapshot from the destination base SHA. It evaluates a virtual final filesystem composed of:
-
-- Package members and Bootstrap-managed dependency paths that the plan will install.
-- Explicit dependencies already present as regular readable files in the destination snapshot.
-- No source-only dependency that is absent from the actual install operation set.
-
-A destination dependency that is a symlink, gitlink, directory, unreadable blob, or otherwise not a regular file is rejected. A required dependency missing from both the install set and destination snapshot blocks Preview. Markdown link and anchor diagnostics are included in the plan and therefore affect the canonical `plan_id`.
-
-Apply repeats the package validation after re-reading the exact destination base SHA and rebuilding the adoption plan. It does not rely only on the earlier Preview's validation result. If the second package validation is blocked, or if the resulting plan digest differs, Apply returns without creating an issue, branch, commit, or pull request.
-
-The Preview report includes package-integrity status and diagnostics. The validator implementation, production package contract, and schema are included in the tool identity digest, so changing validation logic or the dependency declaration changes the plan identity.
+- Source CI validates package closure and relative links/anchors against the distributable package.
+- Adoption Preview and Apply validate the exact virtual final filesystem and bind diagnostics to the canonical plan identity.
+- Required unresolved dependencies block before any destination write.
 
 ## Ownership and distribution example
 
