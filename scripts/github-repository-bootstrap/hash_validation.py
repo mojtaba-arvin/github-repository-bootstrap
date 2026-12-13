@@ -86,3 +86,11 @@ def verification_metadata() -> dict[str, str]:
         "hash_method": "hashlib.sha256+" + " ".join(command),
         "known_answer_test": "PASS",
     }
+
+
+def sha256(data: bytes, path: str | None = None) -> str:
+    """Return a verified digest and preserve the caller's file-path context."""
+    try:
+        return verified_sha256(data)
+    except HashValidationError as exc:
+        raise HashValidationError(str(exc), path=path) from exc
