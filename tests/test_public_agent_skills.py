@@ -182,10 +182,19 @@ class PublicAgentSkillTests(unittest.TestCase):
                 self.assertIn(term, content)
 
     def test_mandatory_third_party_acceptance_gates_remain_tracked(self):
-        content = (SKILLS_DIR / "issue-creation-decision" / "references" / "decision-model.md").read_text(encoding="utf-8")
+        content = (ROOT / "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md").read_text(encoding="utf-8")
         self.assertIn("mandatory acceptance gate", content)
         self.assertIn("must remain visible as a tracking Issue", content)
         self.assertIn("Close an item as `not_planned` only after confirming", content)
+
+    def test_issue_decision_skill_delegates_normative_rules_to_public_policy(self):
+        decision = (SKILLS_DIR / "issue-creation-decision" / "references" / "decision-model.md").read_text(encoding="utf-8")
+        policy = (ROOT / "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md").read_text(encoding="utf-8")
+        self.assertIn("policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md", decision)
+        self.assertIn("sole normative decision procedure", decision)
+        self.assertIn("mandatory acceptance gate", policy)
+        self.assertNotIn("CORE_IMPLEMENTATION", decision)
+        self.assertLess(len(decision), 4000)
 
     def test_external_acceptance_requires_a_passing_experiment(self):
         template = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "ACCEPTANCE-PLAN-TEMPLATE.md").read_text(encoding="utf-8")
