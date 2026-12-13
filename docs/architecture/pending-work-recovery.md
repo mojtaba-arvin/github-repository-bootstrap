@@ -109,7 +109,7 @@ Procedure:
 6. If a matching Issue-linked branch exists without a PR, resume or inspect that branch; do not create a second branch for the same task.
 7. If the task is present only as an active Issue, check its recorded branches/PR links before creating a new branch.
 8. If no match is present, the snapshot is partial, or the snapshot is unavailable, independent work may proceed. Do not claim that absence proves no conflicting work exists.
-9. Do not scan all repository branches/PRs to compensate for an unavailable snapshot. A narrowly targeted live check may be used only if the task explicitly permits it and the exact potential conflict makes it necessary; the default recovery path remains read-only snapshot retrieval.
+9. Do not issue live GitHub queries to determine snapshot freshness or to search for missing prior work. The recovery path is strictly read-only Snapshot retrieval. If no matching item is present, proceed with independent work while treating absence as unknown; this design accepts that a duplicate can still occur during the Actions refresh gap.
 
 A text contract in `AGENTS.md` and the Bootstrap Skill catalog makes this a mandatory agent instruction for supported hosts. Bootstrap cannot force every third-party agent runtime to execute a file read if that runtime ignores repository instructions; this is an instruction-level integration, not a GitHub server-side enforcement primitive.
 
