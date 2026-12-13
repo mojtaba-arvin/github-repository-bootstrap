@@ -9,8 +9,16 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Added
+- Add versioned repository-local pending-work recovery with a machine-maintained state index, manual repair, and deterministic Issue-linked execution claims.
+
 ### Changed
-- Require GitHub Release display titles to match their version tags exactly, with a repository-owned payload validator and publication read-back check.
+- Route repository-level Auto-merge configuration through the central Gateway with an administrator fallback, keeping the repository setting distinct from per-PR Auto-merge.
+- Require review summaries to describe the actual pull request and outcome; keep Skill names as invocation metadata rather than user-facing review titles.
+
+### Fixed
+- Require new GitHub Release display titles to match their version tags exactly, with repository-owned payload validation and publication read-back.
+- Correct pending-work refresh correlation and prevent recovery from reusing ambiguous Issue/branch relationships.
 
 ## [0.1.0-dev.20] - 2026-12-12
 
