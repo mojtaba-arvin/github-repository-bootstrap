@@ -377,9 +377,9 @@ def publish_snapshot(repository: str, token: str, snapshot: dict[str, Any], issu
             request_json("POST", f"{API}/repos/{repository}/issues/{issue_number}/labels", token, {
                 "labels": [STATE_LABEL],
             })
-        if current_body != body or current.get("title") != STATE_ISSUE_TITLE or current.get("state") != "open":
+        if current_body != body or current.get("title") != STATE_ISSUE_TITLE or str(current.get("state", "")).lower() != "open":
             patch = {"title": STATE_ISSUE_TITLE, "body": body}
-            if current.get("state") != "open":
+            if str(current.get("state", "")).lower() != "open":
                 patch["state"] = "open"
             request_json("PATCH", f"{API}/repos/{repository}/issues/{issue_number}", token, patch)
 
