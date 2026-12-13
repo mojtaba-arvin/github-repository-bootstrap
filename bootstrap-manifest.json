@@ -290,7 +290,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "6dad666b3c23a1c6e4b7927f71f0c1e2fb50eb45129628424d0dca61167e5095"
+        "sha256": "1a14594c5949e6eb11dd4b101802fd3f1a965679515b554cfca244ecc490826c"
       },
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -441,7 +441,7 @@
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/bootstrap-adoption/SKILL.md",
-        "sha256": "5c9137a947bc653deea50dcf24dc512b340a2a9abef57c2c685ad9d86a55b4cd"
+        "sha256": "b413a6bdfb2e1274b51ea63d2fd00c917fedceaaba69df14e2c45e50e83e2277"
       },
       "docs/architecture/agent-skill-host-compatibility.md": {
         "owner": "bootstrap-managed",
@@ -461,7 +461,7 @@
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/template-maintenance.md",
-        "sha256": "ecd7d1ea142a786b15800b709bd8cfe571e5da7287e7b976810b071b98bf8c95"
+        "sha256": "a4c1d23b4d669b3efd46b7deac47d4cf96143fe2d771f3fa47d2369dba48b2d1"
       },
       "docs/architecture/component-ownership.md": {
         "owner": "bootstrap-managed",
@@ -547,7 +547,7 @@
       },
       "docs/architecture/pending-work-recovery.md": {
         "owner": "bootstrap-managed",
-        "sha256": "5f7ba687263369165ce0ad83a5ec3a8aed441ca80dadb75a80a0e42f114527dc",
+        "sha256": "7aa0fd9fe346e49124302f452123d7ebbbddf449e15a40d3e73fd87cbfc8be83",
         "source_path": "docs/architecture/pending-work-recovery.md"
       }
     }
