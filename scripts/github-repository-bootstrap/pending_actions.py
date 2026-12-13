@@ -15,7 +15,7 @@ from typing import Any
 
 API = "https://api.github.com"
 STATE_LABEL = "bootstrap:state"
-STATE_ISSUE_TITLE = "chore: Bootstrap pending-work state"
+STATE_ISSUE_TITLE = "chore: bootstrap pending-work state"
 STATE_MARKER = "<!-- bootstrap-pending-work-state:v2 -->"
 MAX_PAGES = 5
 MAX_BODY_BYTES = 60_000

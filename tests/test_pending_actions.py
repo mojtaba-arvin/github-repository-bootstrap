@@ -107,7 +107,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         created = {"number": 91}
         read_back = {
             "number": 91,
-            "title": "chore: Bootstrap pending-work state",
+            "title": "chore: bootstrap pending-work state",
             "state": "open",
             "body": STATE_MARKER + "\n" + __import__("json").dumps(snapshot, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n",
             "labels": [{"name": STATE_LABEL}],
