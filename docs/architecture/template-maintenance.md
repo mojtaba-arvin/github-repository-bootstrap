@@ -116,3 +116,12 @@ This document supersedes the former [Repository Engineering Lifecycle Manager ar
 ## Consumer-owned Skill extensions
 
 Bootstrap-managed Skill files are not consumer customization points. Consumers specialize a Skill through the repository-owned `agent-customizations/skills/<skill-id>.md` extension layer. These paths are intentionally excluded from `bootstrap-managed` entries in the manifest, so the updater never replaces them. The canonical Skill reads the extension as additive context; it cannot weaken canonical safety, authorization, evidence, or stronger target-local governance. See [the customization contract](skill-customization.md). A reusable improvement is proposed upstream in Bootstrap; a target-only specialization stays in the consumer extension.
+
+
+## Pending work recovery and Auto-merge
+
+The standard-agent package also distributes a destination-owned pending-work read model. Its workflow and generator are Bootstrap-managed files, and the snapshot itself lives on the destination's dedicated `bootstrap-agent-state` branch rather than the application default branch. The agent reads the single snapshot before every new task/repository switch; it does not scan all Issues/PRs/branches. The workflow rebuilds current state and uses a repository-scoped job concurrency group with `queue: single` and `cancel-in-progress: false`. This affects only the snapshot job.
+
+The snapshot is eventually consistent. A workflow that has not started cannot have contributed information to the previous snapshot; timestamps and source SHAs cannot prove that no newer event is waiting. Missing/partial/stale entries never block independent work and never prove absence. See [the full recovery contract](pending-work-recovery.md).
+
+Repository-level Auto-merge is a GitHub setting and is not copied by template creation or changed by file synchronization/adoption. The managed `configure_auto_merge.py` helper audits it by default and, with explicit `--apply`, changes only `allow_auto_merge` after verifying effective repository-admin permission. It reads the setting back before reporting success. Per-PR Auto-merge is a separate action: agents enable it only for the exact eligible PR while all required protections remain in force. See [the Auto-merge lifecycle](pending-work-recovery.md#9-auto-merge-lifecycle).
