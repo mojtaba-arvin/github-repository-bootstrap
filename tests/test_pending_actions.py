@@ -56,6 +56,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["active_issues"], [{
             "number": 12,
             "status": "active",
+            "relationship_status": "matched",
             "last_activity_at": "2026-12-13T10:00:00Z",
             "branches": [],
             "pull_requests": [17],
@@ -79,6 +80,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
             generated_at="2026-12-13T10:01:00Z",
         )
         self.assertEqual([item["number"] for item in snapshot["active_issues"]], [2, 3])
+        self.assertEqual(snapshot["active_issues"][1]["relationship_status"], "matched")
         self.assertEqual(snapshot["active_issues"][1]["branches"], [{
             "name": "feat/issue-3-add-branch", "sha": "c" * 40, "last_activity_at": "2026-12-13T10:00:00Z",
         }])
@@ -110,6 +112,66 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         )
         self.assertEqual(snapshot["active_issues"][0]["status"], "stale")
         self.assertEqual(snapshot["active_issues"][0]["last_activity_at"], "2026-10-01T10:00:00Z")
+
+    def test_activity_uses_snapshot_time_and_future_timestamps_are_unknown(self):
+        issues = [{"number": 32, "assignees": {"nodes": []}, "labels": {"nodes": []}}]
+        refs = [{"name": "fix/issue-32-work", "target": {
+            "oid": "a" * 40, "committedDate": "2026-12-01T10:00:00Z",
+        }}]
+        recent = build_snapshot(
+            "example/project", self.repo, [], issues, refs, self.coverage,
+            generated_at="2026-12-13T10:00:00Z",
+        )
+        self.assertEqual(recent["active_issues"][0]["status"], "active")
+        future_refs = [{"name": "fix/issue-32-work", "target": {
+            "oid": "a" * 40, "committedDate": "2026-12-14T10:00:00Z",
+        }}]
+        future = build_snapshot(
+            "example/project", self.repo, [], issues, future_refs, self.coverage,
+            generated_at="2026-12-13T10:00:00Z",
+        )
+        self.assertEqual(future["active_issues"][0]["status"], "unknown")
+
+    def test_rejects_timezone_free_snapshot_time(self):
+        with self.assertRaisesRegex(SnapshotError, "timezone"):
+            build_snapshot(
+                "example/project", self.repo, [], [], [], self.coverage,
+                generated_at="2026-12-13T10:00:00",
+            )
+
+    def test_conflicting_pr_links_mark_every_affected_issue_ambiguous(self):
+        issues = [
+            {"number": 40, "assignees": {"nodes": []}, "labels": {"nodes": []}},
+            {"number": 41, "assignees": {"nodes": []}, "labels": {"nodes": []}},
+        ]
+        prs = [{
+            "number": 42,
+            "headRefName": "fix/issue-40-work",
+            "headRefOid": "b" * 40,
+            "updatedAt": "2026-12-13T10:00:00Z",
+            "closingIssuesReferences": {"nodes": [{"number": 41}]},
+        }]
+        snapshot = build_snapshot(
+            "example/project", self.repo, prs, issues, [], self.coverage,
+            generated_at="2026-12-13T10:01:00Z",
+        )
+        self.assertTrue(snapshot["open_pull_requests"][0]["link_conflict"])
+        self.assertEqual(
+            [item["relationship_status"] for item in snapshot["active_issues"]],
+            ["ambiguous", "ambiguous"],
+        )
+
+    def test_multiple_issue_branches_are_ambiguous(self):
+        issues = [{"number": 43, "assignees": {"nodes": []}, "labels": {"nodes": []}}]
+        refs = [
+            {"name": "fix/issue-43-first", "target": {"oid": "c" * 40, "committedDate": "2026-12-13T10:00:00Z"}},
+            {"name": "fix/issue-43-second", "target": {"oid": "d" * 40, "committedDate": "2026-12-13T10:00:00Z"}},
+        ]
+        snapshot = build_snapshot(
+            "example/project", self.repo, [], issues, refs, self.coverage,
+            generated_at="2026-12-13T10:01:00Z",
+        )
+        self.assertEqual(snapshot["active_issues"][0]["relationship_status"], "ambiguous")
 
     def test_reserved_state_issue_with_marker_removed_is_repaired_only_when_labeled(self):
         snapshot = build_snapshot(
