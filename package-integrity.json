@@ -175,6 +175,11 @@
         },
         {
           "kind": "path",
+          "path": "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
           "path": "schemas/adoption-execution-v1.schema.json",
           "requirement": "required"
         }
