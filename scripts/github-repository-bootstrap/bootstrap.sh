@@ -180,7 +180,7 @@ def main():
         "allow_merge_commit": False,
         "allow_rebase_merge": False,
         "delete_branch_on_merge": True,
-        "allow_auto_merge": False,
+        "allow_auto_merge": True,
         "has_discussions": True
     })
     api("PUT", f"repos/{repo}/actions/permissions/workflow", {
@@ -258,7 +258,7 @@ def main():
             and final_repo.get("allow_merge_commit") is False
             and final_repo.get("allow_rebase_merge") is False
             and final_repo.get("delete_branch_on_merge") is True
-            and final_repo.get("allow_auto_merge") is False
+            and final_repo.get("allow_auto_merge") is True
             and final_repo.get("has_discussions") is True):
         raise RuntimeError("repository settings read-back does not match desired baseline")
     if not (final_actions.get("default_workflow_permissions") == "read"
