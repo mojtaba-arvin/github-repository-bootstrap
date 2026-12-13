@@ -50,7 +50,9 @@ class PendingActionsWorkflowTests(unittest.TestCase):
         self.assertIn("pending_actions.py", text)
         self.assertIn("delete:", text)
         self.assertIn("schedule:", text)
-        self.assertNotIn("\n  push:", text)
+        self.assertIn("\n  create:", text)
+        self.assertIn("\n  push:", text)
+        self.assertIn("contains(github.event.ref, 'issue-')", text)
         self.assertIn('cron: "17,47 * * * *"', text)
 
     def test_manual_workflow_declares_gateway_request_id_and_exact_run_name(self):
