@@ -15,7 +15,7 @@ ARTIFACTS = (
     ".github/workflows/pending-actions.yml",
     "docs/architecture/pending-work-recovery.md",
     "scripts/github-repository-bootstrap/pending_actions.py",
-    "schemas/pending-actions-v1.schema.json",
+    "schemas/pending-actions-v2.schema.json",
     "scripts/github-repository-bootstrap/configure_auto_merge.py",
 )
 
