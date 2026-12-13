@@ -141,8 +141,9 @@
             "enum": [
               "active",
               "stale",
-              "claimed",
-              "unknown"
+              "orphaned",
+              "unknown",
+              "claimed"
             ]
           },
           "last_activity_at": {
@@ -157,6 +158,22 @@
               "matched",
               "ambiguous",
               "unmatched",
+              "unknown"
+            ]
+          },
+          "task_identity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "claim_branch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "claim_status": {
+            "enum": [
+              "claimed",
+              "unclaimed",
+              "ambiguous",
               "unknown"
             ]
           }
