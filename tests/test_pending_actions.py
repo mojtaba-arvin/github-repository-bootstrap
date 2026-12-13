@@ -346,7 +346,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         )
         body = STATE_MARKER + "\n" + __import__("json").dumps(snapshot, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n"
         existing = {
-            "number": 93, "title": "chore: bootstrap pending-work state", "state": "closed",
+            "number": 93, "title": "chore: bootstrap pending-work state", "state": "CLOSED",
             "body": "malformed old snapshot", "labels": {"nodes": [{"name": STATE_LABEL}]},
         }
         read_back = {
