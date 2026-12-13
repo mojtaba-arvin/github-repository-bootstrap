@@ -45,6 +45,7 @@ class PendingActionsWorkflowTests(unittest.TestCase):
                 self.assertIn("ambiguous", text)
                 self.assertIn("do not", text.lower())
                 self.assertIn("unknown", text)
+                self.assertIn("claim_status", text)
 
     def test_event_workflow_has_no_manual_input_context(self):
         text = WORKFLOW.read_text(encoding="utf-8")
@@ -86,6 +87,21 @@ class PendingActionsWorkflowTests(unittest.TestCase):
                 self.assertIn("pull-requests: read", permissions)
                 self.assertNotIn("checks:", permissions)
                 self.assertNotIn("administration:", permissions)
+
+    def test_agent_preflight_requires_deterministic_atomic_claim_and_pr_reuse(self):
+        guidance = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        recovery = (ROOT / "docs/architecture/pending-work-recovery.md").read_text(encoding="utf-8")
+        for source in (guidance, recovery):
+            self.assertIn("work/issue-N-execution", source)
+            self.assertIn("atomic", source.lower())
+            self.assertIn("already-exists", source)
+            self.assertIn("head/base", source)
+
+    def test_snapshot_query_includes_closed_issues_for_orphan_detection_and_state_reopen(self):
+        source = (ROOT / "scripts/github-repository-bootstrap/pending_actions.py").read_text(encoding="utf-8")
+        self.assertIn("issues(states:[OPEN,CLOSED]", source)
+        self.assertIn('status = "orphaned"', source)
+        self.assertIn('patch["state"] = "open"', source)
 
 
 if __name__ == "__main__":
