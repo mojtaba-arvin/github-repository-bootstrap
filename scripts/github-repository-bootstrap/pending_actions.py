@@ -224,9 +224,11 @@ def build_snapshot(
             parsed_activity = []
             for value in activity:
                 try:
-                    parsed_activity.append(datetime.fromisoformat(value.replace("Z", "+00:00")))
+                    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
                 except ValueError:
                     continue
+                if parsed.tzinfo is not None and parsed.utcoffset() is not None:
+                    parsed_activity.append(parsed)
             latest_activity = max(parsed_activity) if parsed_activity else None
             has_execution_artifact = bool(branches or pull_numbers)
             age_seconds = (
