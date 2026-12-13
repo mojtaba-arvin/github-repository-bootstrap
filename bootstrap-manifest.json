@@ -542,7 +542,7 @@
       },
       "docs/architecture/pending-work-recovery.md": {
         "owner": "bootstrap-managed",
-        "sha256": "42546693460ae96f2622f745bf714e668996e663b222d6790b1795a023b36b38",
+        "sha256": "516e5c9dbee01684eff4e834d38d620d0cfd92953a37c46f7b9f9b771af57040",
         "source_path": "docs/architecture/pending-work-recovery.md"
       },
       "schemas/pending-actions-v2.schema.json": {
