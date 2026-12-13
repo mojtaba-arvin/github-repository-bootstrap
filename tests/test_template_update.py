@@ -600,6 +600,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
     def test_updater_uses_graphql_for_reads_and_limits_rest_to_git_database_writes(self):
         template_source = (ROOT / "scripts/github-repository-bootstrap/template_update.py").read_text(encoding="utf-8")
         access_source = (ROOT / "scripts/github-repository-bootstrap/repository_access.py").read_text(encoding="utf-8")
+        source = template_source + "\n" + access_source
         self.assertIn("current_github_api_client().graphql(query, variables)", access_source)
         self.assertIn('target_meta.get("isDisabled")', template_source)
         self.assertNotIn('["gh", "auth", "status"]', source)
