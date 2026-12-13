@@ -151,6 +151,14 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "relationship_status": {
+            "enum": [
+              "matched",
+              "ambiguous",
+              "unmatched",
+              "unknown"
+            ]
           }
         }
       }

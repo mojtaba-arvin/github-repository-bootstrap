@@ -151,7 +151,14 @@ def build_snapshot(
     if repo_data.get("nameWithOwner", repository).casefold() != repository.casefold():
         raise SnapshotError("Repository identity does not match the requested target")
 
-    branch_by_issue: dict[int, list[dict[str, str]]] = {}
+    try:
+        reference_time = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+    except (AttributeError, ValueError) as exc:
+        raise SnapshotError("Snapshot generation time must be an ISO-8601 timestamp") from exc
+    if reference_time.tzinfo is None or reference_time.utcoffset() is None:
+        raise SnapshotError("Snapshot generation time must include a timezone")
+
+    branch_by_issue: dict[int, list[dict[str, Any]]] = {}
     for ref in refs:
         branch = ref.get("name")
         match = ISSUE_BRANCH.search(branch) if isinstance(branch, str) else None
@@ -217,25 +224,46 @@ def build_snapshot(
             parsed_activity = []
             for value in activity:
                 try:
-                    parsed_activity.append(datetime.fromisoformat(value.replace("Z", "+00:00")))
+                    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
                 except ValueError:
                     continue
+                if parsed.tzinfo is not None and parsed.utcoffset() is not None:
+                    parsed_activity.append(parsed)
             latest_activity = max(parsed_activity) if parsed_activity else None
-            recent = latest_activity is not None and (
-                datetime.now(timezone.utc) - latest_activity
-            ).total_seconds() <= STALE_AFTER_DAYS * 86400
             has_execution_artifact = bool(branches or pull_numbers)
-            if recent:
+            age_seconds = (
+                (reference_time - latest_activity).total_seconds()
+                if latest_activity is not None else None
+            )
+            coverage_complete = all(coverage.values())
+            if age_seconds is not None and age_seconds < 0:
+                status = "unknown"
+            elif age_seconds is not None and age_seconds <= STALE_AFTER_DAYS * 86400:
                 status = "active"
-            elif has_execution_artifact and latest_activity is not None and all(coverage.values()):
+            elif has_execution_artifact and age_seconds is not None and coverage_complete:
                 status = "stale"
-            elif assignees and not has_execution_artifact and all(coverage.values()):
+            elif assignees and not has_execution_artifact and coverage_complete:
                 status = "claimed"
             else:
                 status = "unknown"
+
+            issue_prs = [pr for pr in normalized_prs if number in pr["linked_issues"]]
+            execution_branches = {item["name"] for item in branches}
+            execution_branches.update(pr["branch"] for pr in issue_prs)
+            has_conflicting_link = any(pr["link_conflict"] for pr in issue_prs)
+            if not coverage_complete:
+                relationship_status = "unknown"
+            elif has_conflicting_link or len(execution_branches) > 1 or len(issue_prs) > 1:
+                relationship_status = "ambiguous"
+            elif execution_branches or issue_prs:
+                relationship_status = "matched"
+            else:
+                relationship_status = "unmatched"
+
             active_issues.append({
                 "number": number,
                 "status": status,
+                "relationship_status": relationship_status,
                 "last_activity_at": latest_activity.isoformat().replace("+00:00", "Z") if latest_activity else None,
                 "branches": branches,
                 "pull_requests": pull_numbers,

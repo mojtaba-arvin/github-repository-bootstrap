@@ -88,7 +88,7 @@ The canonical policies and end-to-end release procedure are in [versioning polic
 
 Before every new task and every repository switch, use GitHub Connector to find the one open Issue labeled `bootstrap:state` in the exact repository and fetch its body. Validate the reserved title, v2 marker, repository identity, schema, and collection coverage; match the task by Issue, branch, or PR identity and resume matching work instead of creating duplicates.
 
-The Issue is an eventually consistent read model, not an event ledger. Do not enumerate all Issues/PRs/branches to check freshness or search for missing work. Missing, stale, partial, or unavailable state never blocks independent work and never proves absence. The workflow is the canonical writer; agents must not edit the state Issue. See [Pending Work Recovery and Auto-merge Lifecycle](../../docs/architecture/pending-work-recovery.md).
+The Issue is an eventually consistent read model, not an event ledger. Do not enumerate all Issues/PRs/branches to check freshness or search for missing work. Missing, stale, partial, or unavailable state never blocks independent work and never proves absence. If a matching Issue is marked ambiguous or unknown, do not choose a branch/PR arbitrarily or create another execution item for that Issue. The workflow is the canonical writer; agents must not edit the state Issue. See [Pending Work Recovery and Auto-merge Lifecycle](../../docs/architecture/pending-work-recovery.md).
 
 ## Auto-merge policy
 
