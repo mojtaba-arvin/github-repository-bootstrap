@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.0-dev.21] - 2026-12-13
+
+### Added
+- Add the versioning and release engineering Skill, defining version decisions, compatibility checks, release records, and publication/verification destinations for each actual deliverable type.
+
 All notable user-visible changes to GitHub Repository Bootstrap are recorded here. Entries describe impact and compatibility, not just implementation activity.
 
 ## [Unreleased]
