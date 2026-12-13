@@ -214,6 +214,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         )
         self.assertFalse(snapshot["coverage"]["pull_requests"])
         self.assertFalse(snapshot["coverage"]["branches"])
+        self.assertEqual(snapshot["active_issues"], [])
 
     def test_rejects_mismatched_repository_or_coverage(self):
         with self.assertRaisesRegex(SnapshotError, "identity"):
@@ -227,7 +228,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
                 {"issues": True}, generated_at="2026-12-13T10:01:00Z",
             )
 
-    def test_state_issue_creation_is_labeled_and_read_back_verified(self):
+    def test_missing_state_issue_is_recreated_labeled_and_read_back_verified(self):
         snapshot = build_snapshot(
             "example/project", self.repo, [], [], [], self.coverage,
             generated_at="2026-12-13T10:01:00Z",
@@ -251,14 +252,31 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         self.assertIn("/issues", request.call_args_list[1].args[1])
         self.assertEqual(request.call_args_list[1].args[3]["labels"], [STATE_LABEL])
 
+    def test_reserved_title_without_marker_or_label_is_not_overwritten(self):
+        snapshot = build_snapshot(
+            "example/project", self.repo, [], [], [], self.coverage,
+            generated_at="2026-12-13T10:01:00Z",
+        )
+        unrelated = [{
+            "number": 92,
+            "title": "chore: bootstrap pending-work state",
+            "body": "human-owned content",
+            "labels": {"nodes": []},
+        }]
+        with patch("pending_actions.request_json") as request:
+            request.side_effect = [{"name": STATE_LABEL}]
+            with self.assertRaisesRegex(SnapshotError, "ambiguous"):
+                publish_snapshot("example/project", "token", snapshot, unrelated)
+        self.assertEqual(request.call_count, 1)
+
     def test_duplicate_state_issues_fail_closed(self):
         snapshot = build_snapshot(
             "example/project", self.repo, [], [], [], self.coverage,
             generated_at="2026-12-13T10:01:00Z",
         )
         duplicate = [
-            {"number": 1, "title": "chore: Bootstrap pending-work state", "body": STATE_MARKER},
-            {"number": 2, "title": "chore: Bootstrap pending-work state", "body": STATE_MARKER},
+            {"number": 1, "title": "chore: bootstrap pending-work state", "body": STATE_MARKER},
+            {"number": 2, "title": "chore: bootstrap pending-work state", "body": STATE_MARKER},
         ]
         with self.assertRaisesRegex(SnapshotError, "Multiple"):
             publish_snapshot("example/project", "token", snapshot, duplicate)
