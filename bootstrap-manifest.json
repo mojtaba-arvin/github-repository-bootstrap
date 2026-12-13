@@ -527,7 +527,7 @@
       },
       ".github/workflows/pending-actions.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "090f107a74ec6548243da5d9c9654ed19d485070652d886a7689dd5c9b6d5c8a",
+        "sha256": "2243f7e6179e0a553be8a65d9e61b484e3c0cd11bf49617b67f9dee088d10732",
         "source_path": ".github/workflows/pending-actions.yml"
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
@@ -542,7 +542,7 @@
       },
       "docs/architecture/pending-work-recovery.md": {
         "owner": "bootstrap-managed",
-        "sha256": "8387bc05f119adc82f2f5f31dcaa5f97832885d4a6e8c9d2f284157f11a57712",
+        "sha256": "483747e27a353c6e66e82a1063afb75c94277303dbaec03156f9a95fc324d5e6",
         "source_path": "docs/architecture/pending-work-recovery.md"
       },
       "schemas/pending-actions-v2.schema.json": {
