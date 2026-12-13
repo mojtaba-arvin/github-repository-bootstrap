@@ -532,7 +532,7 @@
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
         "owner": "bootstrap-managed",
-        "sha256": "67df06535a1cd250c55635874665a856934414b12d7d3384a47a9f2fe95a0a39",
+        "sha256": "e27568056606ba0d1a1e3f6066ff8060dd3dc11e2b3234e4112b0cb44a829db9",
         "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
       },
       "scripts/github-repository-bootstrap/configure_auto_merge.py": {
