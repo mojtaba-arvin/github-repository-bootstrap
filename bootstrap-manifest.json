@@ -527,7 +527,7 @@
       },
       ".github/workflows/pending-actions.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "3c1327ed432a616d7f8bc13836c13fbc66f5d20c81318446c976e89947d18d3e",
+        "sha256": "a1aab2df7965be41ce98f0002e90613396c3162946ea05f31cedbd44270c62e2",
         "source_path": ".github/workflows/pending-actions.yml"
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
