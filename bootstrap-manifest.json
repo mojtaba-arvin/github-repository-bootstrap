@@ -532,7 +532,7 @@
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
         "owner": "bootstrap-managed",
-        "sha256": "97b22ffd41abdcea5c5ed38724245e0b852fa21d65f5264f0f098bf74f508d0b",
+        "sha256": "67df06535a1cd250c55635874665a856934414b12d7d3384a47a9f2fe95a0a39",
         "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
       },
       "scripts/github-repository-bootstrap/configure_auto_merge.py": {
@@ -542,13 +542,13 @@
       },
       "docs/architecture/pending-work-recovery.md": {
         "owner": "bootstrap-managed",
-        "sha256": "84e97ca62d0d3c1dfd194e5469a00f45db5719f1efd108f3d65724217ed50e5b",
+        "sha256": "8387bc05f119adc82f2f5f31dcaa5f97832885d4a6e8c9d2f284157f11a57712",
         "source_path": "docs/architecture/pending-work-recovery.md"
       },
       "schemas/pending-actions-v2.schema.json": {
         "owner": "bootstrap-managed",
         "source_path": "schemas/pending-actions-v2.schema.json",
-        "sha256": "3c34418e3fb131b8062d5e5634dc0bd463bc9c6b46002b40273cffefa20db434"
+        "sha256": "7a30ebe00af75eb5a0e61e17ba0518f70598730459f965cda47396894fe21a33"
       },
       ".github/workflows/pending-actions-manual.yml": {
         "owner": "bootstrap-managed",
