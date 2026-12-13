@@ -266,3 +266,19 @@ The exact routing, visibility checks, request envelope, result verification, and
 Bootstrap and Gateway have independent version streams. The machine-readable compatibility matrix records the current immutable component pins and explicitly supported version pairs; a release tag points to the final release-metadata commit, which can differ from the component source snapshot SHA. Development releases remain pre-releases and are not stable-channel installations.
 
 See the [release lifecycle](docs/release-lifecycle.md), [versioning and compatibility policy](docs/versioning-policy.md), [tag governance](docs/architecture/version-tag-governance.md), and [component compatibility matrix](component-compatibility.json).
+
+
+## Pending work recovery and Auto-merge
+
+Bootstrap now installs a precomputed pending-work index for every standard-agent consumer. The destination Actions workflow rebuilds current Issues, open PRs, relevant Issue-linked branches, review decisions, and aggregate check state into `.github/agent-state/pending-actions.json` on the dedicated `bootstrap-agent-state` branch. Agents read that exact file before every new task and repository switch; they do not scan all branches or PRs. The index is eventually consistent: a queued or not-yet-started Actions run cannot be detected from the previous snapshot, and a missing entry is never proof that no work exists. Partial or unavailable snapshots do not block independent work. See [Pending Work Recovery and Auto-merge Lifecycle](docs/architecture/pending-work-recovery.md).
+
+The refresh workflow uses a repository-scoped, job-level concurrency group with `queue: single` and `cancel-in-progress: false`. This setting applies only to the snapshot refresh job, not to CI, release, deployment, or other workflows. The active refresh is allowed to finish; older pending refreshes are replaced by the newest pending refresh because each run rebuilds current state.
+
+GitHub does not copy repository settings when creating a template repository, and file-based adoption/update cannot grant itself repository-administration permission. After creating a template repository, and when adopting or updating an existing repository, audit and enable the repository-level Auto-merge capability with an authenticated repository administrator:
+
+```bash
+python3 scripts/github-repository-bootstrap/configure_auto_merge.py OWNER/REPOSITORY
+python3 scripts/github-repository-bootstrap/configure_auto_merge.py OWNER/REPOSITORY --apply
+```
+
+The helper changes only `allow_auto_merge` and verifies the setting by reading it back. It requires the GitHub CLI and effective repository-admin permission. Once enabled, agents may enable Auto-merge on each eligible PR individually; enabling the repository setting does not activate it for every PR. Required checks, reviews, branch protections, and merge-queue rules remain mandatory. No bypass or direct merge is permitted as a substitute.
