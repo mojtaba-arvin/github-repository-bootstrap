@@ -40,6 +40,8 @@ class PendingActionsWorkflowTests(unittest.TestCase):
         self.assertIn("delete:", text)
         self.assertIn("schedule:", text)
         self.assertIn("workflow_dispatch:", text)
+        self.assertIn("request_id:", text)
+        self.assertIn("run-name: Pending work index refresh (${{ inputs.request_id || github.run_id }})", text)
         self.assertNotIn("\n  push:", text)
         self.assertIn('cron: "17,47 * * * *"', text)
 
