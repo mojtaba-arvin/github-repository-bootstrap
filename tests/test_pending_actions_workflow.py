@@ -39,8 +39,8 @@ class PendingActionsWorkflowTests(unittest.TestCase):
     def test_agent_preflight_fails_closed_on_ambiguous_or_unknown_relationships(self):
         guidance = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         recovery = (ROOT / "docs/architecture/pending-work-recovery.md").read_text(encoding="utf-8")
-        for text in (guidance, recovery):
-            with self.subTest(source="agent guidance" if text is guidance else "recovery contract"):
+        for source, text in (("agent guidance", guidance), ("recovery contract", recovery)):
+            with self.subTest(source=source):
                 self.assertIn("relationship_status", text)
                 self.assertIn("ambiguous", text)
                 self.assertIn("do not", text.lower())
