@@ -30,7 +30,7 @@ Bootstrap's Python helpers define the deterministic Bootstrap-owned path rules a
 5. Check target branch naming policy and required PR checks. Never assume Bootstrap's branch policy applies.
 6. Load the canonical Branch Lifecycle Skill from this pinned Bootstrap source and apply any target-local additive customization. Inventory branch refs with complete pagination, independently enumerate open PR heads, directly resolve every PR head ref in its head repository, and correlate active workflow/checkpoint evidence. Classify branches as Active, Historical, or Unresolved. An incomplete inventory must be reported honestly, but it is not a numeric-capacity or branch-count blocker. Verify the exact proposed branch ref and related PR/Issue before creation. Do not delete branches unless the user separately authorized cleanup and the target's exact safe-cleanup procedure is satisfied.
 
-No target writes during preflight or Preview. Before applying adoption, perform the mandatory read-only pending-work Preflight by reading `.github/agent-state/pending-actions.json` from `bootstrap-agent-state` when it exists. Missing/partial/stale snapshot state does not block independent adoption work and is never proof that no matching operation exists.
+No target writes during preflight or Preview. Before applying adoption, perform the mandatory read-only pending-work Preflight by reading `.github/agent-state/pending-actions.json` from `bootstrap-agent-state` when it exists. Missing/partial/stale snapshot state does not block independent adoption work and is never proof that no matching operation exists. Do not issue live GitHub queries to check freshness or search for absent prior work.
 
 ## Retrieval and evidence discipline
 
