@@ -7,11 +7,16 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 import urllib.error
 import urllib.request
 
+PENDING_ACTIONS_DIR = Path(__file__).resolve().parent / "github-repository-bootstrap"
+sys.path.insert(0, str(PENDING_ACTIONS_DIR))
+from pending_actions import canonical_issue_branch
+
 PATTERN = re.compile(
-    r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/"
+    r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality|work)/"
     r"issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$"
 )
 
@@ -38,8 +43,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("branch", nargs="?", default=os.environ.get("GITHUB_HEAD_REF", ""))
     parser.add_argument("--check-issue", action="store_true")
+    parser.add_argument("--claim-branch", type=int)
     parser.add_argument("--pr-body", default=os.environ.get("GITHUB_PR_BODY", ""))
     args = parser.parse_args()
+
+    if args.claim_branch is not None:
+        try:
+            print(canonical_issue_branch(args.claim_branch))
+            return 0
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
 
     if not args.branch or not valid_name(args.branch):
         print("Invalid branch name. Use <type>/issue-<number>-<lowercase-kebab-slug>.", file=sys.stderr)
@@ -48,7 +62,7 @@ def main() -> int:
         print(f"Valid branch name: {args.branch}")
         return 0
 
-    match = re.fullmatch(r"(?:feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-([0-9]+)-.+", args.branch)
+    match = re.fullmatch(r"(?:feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality|work)/issue-([0-9]+)-.+", args.branch)
     if not match:
         print("Expected a task branch linked to an Issue.", file=sys.stderr)
         return 1
