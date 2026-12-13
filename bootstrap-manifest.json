@@ -451,22 +451,22 @@
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/bootstrap-adoption-architecture.md",
-        "sha256": "c648edae02e7b75e783d55f1f930d4edbb71f7ea995c0599fa3558e66903572b"
+        "sha256": "6e1aed1cd5f29c63482d2103bad780cbf8e2414516f235619367d5d346193437"
       },
       "docs/architecture/adoption-execution-contract.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/adoption-execution-contract.md",
-        "sha256": "1f31e5094d2ccfac0f52cbcaf0e16b625fc8bc304ee4110286cba76aebfcd9c2"
+        "sha256": "3e7d5e9aae042001506ca4b6b91b866b24fe12e5136f795aadf6e6d8414770bf"
       },
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/template-maintenance.md",
-        "sha256": "ef1261aca09cbb44a637d27c59f8f34356004a4e0df25593d4915e9200287d32"
+        "sha256": "ecd7d1ea142a786b15800b709bd8cfe571e5da7287e7b976810b071b98bf8c95"
       },
       "docs/architecture/component-ownership.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/component-ownership.md",
-        "sha256": "28caa15186e6a6d8f564c57bed973bb345f4b413fd02a2ad973aa0e4260e4472"
+        "sha256": "4ce4ae3d06ed72d93d1b869f2655676ef64aea81f2484c8a032811fbb4df23fa"
       },
       "docs/architecture/repository-engineering-lifecycle.md": {
         "owner": "bootstrap-managed",
