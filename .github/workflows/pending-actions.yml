@@ -1,16 +1,10 @@
-name: Refresh pending work snapshot
+name: Refresh pending work index
 
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, closed, ready_for_review, converted_to_draft, edited]
-  pull_request_review:
-    types: [submitted, dismissed]
-  check_suite:
-    types: [completed]
+    types: [opened, reopened, synchronize, closed, ready_for_review, converted_to_draft]
   issues:
     types: [opened, edited, assigned, unassigned, closed, reopened, labeled, unlabeled]
-  issue_comment:
-    types: [created]
   delete:
   schedule:
     - cron: "17,47 * * * *"
@@ -25,12 +19,9 @@ jobs:
     if: >-
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
-      github.event_name == 'issues' ||
-      (github.event_name == 'delete' && github.event.ref_type == 'branch' && github.event.ref != 'bootstrap-agent-state') ||
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request == null) ||
-      (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == github.event.repository.default_branch) ||
-      (github.event_name == 'pull_request_review' && github.event.pull_request.base.ref == github.event.repository.default_branch) ||
-      (github.event_name == 'check_suite' && contains(toJSON(github.event.check_suite.pull_requests.*.base.ref), github.event.repository.default_branch))
+      (github.event_name == 'issues' && !contains(github.event.issue.labels.*.name, 'bootstrap:state')) ||
+      (github.event_name == 'delete' && github.event.ref_type == 'branch') ||
+      (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 8
     concurrency:
@@ -38,10 +29,9 @@ jobs:
       queue: single
       cancel-in-progress: false
     permissions:
-      contents: write
-      issues: read
+      contents: read
+      issues: write
       pull-requests: read
-      checks: read
     steps:
       - name: Check out trusted default-branch source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -54,22 +44,18 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Rebuild and publish the snapshot
+      - name: Rebuild and publish the labeled Issue snapshot
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          GITHUB_EVENT_ACTION: ${{ github.event.action }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: python scripts/github-repository-bootstrap/pending_actions.py
 
       - name: Report snapshot publication
         if: always()
         run: |
           {
-            echo "### Pending work snapshot"
-            echo "- State branch: \`bootstrap-agent-state\`"
-            echo "- File: \`.github/agent-state/pending-actions.json\`"
+            echo "### Pending work index"
+            echo "- Storage: the open Issue labeled `bootstrap:state`"
+            echo "- The state Issue is excluded from its own event trigger to prevent refresh loops."
             echo "- This is an eventually consistent read model, not a real-time event ledger."
           } >> "$GITHUB_STEP_SUMMARY"
