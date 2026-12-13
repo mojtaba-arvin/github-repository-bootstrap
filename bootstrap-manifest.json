@@ -385,12 +385,12 @@
       ".agents/skills/issue-creation-decision/references/decision-model.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/issue-creation-decision/references/decision-model.md",
-        "sha256": "02eb562f537ee41461b23f5b4fa68dcbb8ead471b01f1c46947d50f1565ad4de"
+        "sha256": "e84e86fc4c191ff95a03af81e5f7c65e501e306a652de2b041d4455445910731"
       },
       ".agents/skills/issue-creation-decision/references/issue-authoring.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/issue-creation-decision/references/issue-authoring.md",
-        "sha256": "fb080f56284340a0bd9fb068af9a62dd8b95883b5e70c9354bff5f780d362086"
+        "sha256": "9b0df7663aa7c0061fb3c19f58d9f9aaa8d4835d110723bcdb6ab70b978ac64d"
       },
       ".agents/skills/prebuilt-image-external-acceptance/ACCEPTANCE-PLAN-TEMPLATE.md": {
         "owner": "bootstrap-managed",
