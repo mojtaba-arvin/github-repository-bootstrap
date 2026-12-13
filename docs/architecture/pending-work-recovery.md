@@ -135,21 +135,16 @@ Eliminating that uncertainty would require relaxing at least one constraint: per
 
 Repository-level `allow_auto_merge` is a GitHub repository setting. GitHub template creation, file synchronization, and adoption PRs do not copy or change this setting.
 
-Bootstrap ships `configure_auto_merge.py`, which:
-- verifies the exact repository identity;
-- requires the authenticated actor to have repository admin permission;
-- audits the current `allow_auto_merge` value by default;
-- changes only `allow_auto_merge` when `--apply` is explicitly supplied;
-- reads the setting back and reports `APPLIED_VERIFIED` only when GitHub confirms it.
+For an eligible target, the preferred control-plane operation is the configured central Gateway capability GH-024, `rest.repository.auto_merge.update`. It accepts only the boolean `allow_auto_merge`, requires `administration:write` on the exact target installation, preserves unrelated settings, and reads the requested value back before returning success. Public Gateway Inbox requests are allowed only for independently verified public targets; private/internal targets require an authorized private Gateway.
 
-Run:
+The managed `configure_auto_merge.py` helper remains an administrator fallback for destinations without an eligible configured Gateway. It verifies exact repository identity and effective repository-admin permission, changes only `allow_auto_merge` with explicit `--apply`, and reads the setting back. Run it from an authenticated `gh` session only when the central Gateway route is unavailable or ineligible:
 
 ```bash
 python3 scripts/github-repository-bootstrap/configure_auto_merge.py OWNER/REPOSITORY
 python3 scripts/github-repository-bootstrap/configure_auto_merge.py OWNER/REPOSITORY --apply
 ```
 
-This operation requires an authenticated `gh` session with repository admin permission. It is deliberately separate from file-only initialization/adoption because the workflow's `GITHUB_TOKEN` does not provide repository-administration permission. The script never changes branch protection, rulesets, required checks, reviews, merge methods, secrets, or App installations.
+Both paths are deliberately separate from file-only initialization/adoption because the target workflow's `GITHUB_TOKEN` does not provide repository-administration permission. Neither path changes branch protection, rulesets, required checks, reviews, merge methods, secrets, or App installations.
 
 After the repository capability is enabled, an agent may enable Auto-merge on an individual PR only when:
 - the exact PR is the intended task PR;
@@ -164,7 +159,7 @@ Enabling the repository setting alone does not enable Auto-merge on every PR. Ag
 
 ### New repository from the GitHub template
 
-The workflow, generator, schema, and agent guidance are copied as template files. After the destination's initialization PR is merged and Actions is enabled, the default-branch push triggers the first refresh and creates `bootstrap-agent-state`. A repository administrator then runs the Auto-merge audit/apply command. GitHub template creation itself does not copy Actions enablement or repository settings.
+The workflow, generator, schema, and agent guidance are copied as template files. After the destination's initialization PR is merged and Actions is enabled, the default-branch push triggers the first refresh and creates `bootstrap-agent-state`. An eligible destination uses central Gateway GH-024 to enable repository-level Auto-merge; an administrator may use the shipped helper only when no eligible Gateway is configured. GitHub template creation itself does not copy Actions enablement or repository settings.
 
 ### Existing Bootstrap consumer update
 
