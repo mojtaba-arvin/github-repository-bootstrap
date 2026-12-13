@@ -17,7 +17,7 @@ Bootstrap's Python helpers define the deterministic Bootstrap-owned path rules a
 - Resolve one exact target; obey its AGENTS.md, security, branch, PR, and governance rules.
 - Pin one full lowercase 40-character Bootstrap source commit SHA for the entire operation.
 - Preview is read-only. Apply requires explicit user authorization.
-- Never write the target default branch, force-update refs, bypass governance, auto-merge, weaken checks, or mutate settings, secrets, variables, environments, App installations, collaborators, rulesets, or branch protection. A user may explicitly request a merge; that is not auto-merge authorization. Honor it only through the destination's documented merge procedure after all destination gates pass.
+- Never write the target default branch, force-update refs, bypass governance, weaken checks, or mutate repository settings, secrets, variables, environments, App installations, collaborators, rulesets, or branch protection during the adoption transaction. Never merge directly as a substitute for Auto-merge. After the adoption PR exists, Auto-merge may be enabled on that exact PR only if the repository-level capability is already enabled, the merge method is allowed, and all destination-required checks, reviews, branch protections, and merge-queue rules remain enforced. If repository-level Auto-merge is disabled, the administrator must run the shipped `configure_auto_merge.py OWNER/REPOSITORY --apply` helper separately; adoption itself does not change repository settings.
 - Never request PATs, App private keys, installation tokens, or secret values.
 - Use only typed operations exposed by the authenticated GitHub integration. If a required operation/permission is missing, stop before mutation; do not improvise arbitrary REST/GraphQL or shell execution.
 - Never send private, internal, or unknown target identifiers/metadata to a public Gateway Inbox.
@@ -30,7 +30,7 @@ Bootstrap's Python helpers define the deterministic Bootstrap-owned path rules a
 5. Check target branch naming policy and required PR checks. Never assume Bootstrap's branch policy applies.
 6. Load the canonical Branch Lifecycle Skill from this pinned Bootstrap source and apply any target-local additive customization. Inventory branch refs with complete pagination, independently enumerate open PR heads, directly resolve every PR head ref in its head repository, and correlate active workflow/checkpoint evidence. Classify branches as Active, Historical, or Unresolved. An incomplete inventory must be reported honestly, but it is not a numeric-capacity or branch-count blocker. Verify the exact proposed branch ref and related PR/Issue before creation. Do not delete branches unless the user separately authorized cleanup and the target's exact safe-cleanup procedure is satisfied.
 
-No target writes during preflight or Preview.
+No target writes during preflight or Preview. Before applying adoption, perform the mandatory read-only pending-work Preflight by reading `.github/agent-state/pending-actions.json` from `bootstrap-agent-state` when it exists. Missing/partial/stale snapshot state does not block independent adoption work and is never proof that no matching operation exists.
 
 ## Retrieval and evidence discipline
 
