@@ -9,6 +9,8 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.22] - 2026-12-13
+
 ### Added
 - Add versioned repository-local pending-work recovery with a machine-maintained state index, manual repair, and deterministic Issue-linked execution claims.
 
