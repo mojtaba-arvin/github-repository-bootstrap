@@ -290,7 +290,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "065f31542bc466621912389928e26388f76d4ee0c7e910d441810accbe2dce54"
+        "sha256": "8ab55c3dbc5465df191aaf5dbe4e92f8b8bf9c3994257a568c4406bf11fa32de"
       },
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
