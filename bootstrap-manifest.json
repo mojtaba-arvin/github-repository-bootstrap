@@ -290,7 +290,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "8331bd87a315aa6e00a6b501d66984b5bf882d884bf87fb74932ef8ee174cfef"
+        "sha256": "bb18f7ae48094672011ec9ae78095dd4d64816ba71290b821bfc1211584158ad"
       },
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -519,6 +519,11 @@
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/references/learning-log.md",
         "sha256": "447112a1c207ef250b32751faac4f841897f5d332d62dca56cb84c19a26d885f"
+      },
+      ".agents/skills/versioning-and-release-engineering/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/versioning-and-release-engineering/SKILL.md",
+        "sha256": "60957ee0086ad39ab12bc44e1ec15d489cf58919a859862485859773605deb56"
       }
     }
   },
