@@ -86,9 +86,9 @@ The canonical policies and end-to-end release procedure are in [versioning polic
 
 ## Mandatory task-start recovery
 
-Before every new task and every repository switch, read `.github/agent-state/pending-actions.json` from the `bootstrap-agent-state` ref. Repeat the read when the task identity changes within a conversation; this is not a once-per-session check. Match the current task against recorded open PRs, Issue-linked branches, and active Issues before creating a new branch or PR. Resume a matching item rather than creating a duplicate.
+Before every new task and every repository switch, use GitHub Connector to find the one open Issue labeled `bootstrap:state` in the exact repository and fetch its body. Validate the reserved title, v2 marker, repository identity, schema, and collection coverage; match the task by Issue, branch, or PR identity and resume matching work instead of creating duplicates.
 
-The snapshot is an eventually consistent read model, not an event ledger. Do not issue live GitHub queries to check freshness or search for missing prior work, and do not scan all branches or PRs. Missing, stale, or partial state must not block independent work. An absent entry is not proof that no matching work exists. Agents may read this file but must not write it. The generator and consistency limits are defined in [Pending Work Recovery and Auto-merge Lifecycle](../../docs/architecture/pending-work-recovery.md).
+The Issue is an eventually consistent read model, not an event ledger. Do not enumerate all Issues/PRs/branches to check freshness or search for missing work. Missing, stale, partial, or unavailable state never blocks independent work and never proves absence. The workflow is the canonical writer; agents must not edit the state Issue. See [Pending Work Recovery and Auto-merge Lifecycle](../../docs/architecture/pending-work-recovery.md).
 
 ## Auto-merge policy
 
