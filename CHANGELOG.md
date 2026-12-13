@@ -9,6 +9,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Changed
+- Require GitHub Release display titles to match their version tags exactly, with a repository-owned payload validator and publication read-back check.
+
 ## [0.1.0-dev.20] - 2026-12-12
 
 ### Changed
