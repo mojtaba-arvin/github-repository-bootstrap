@@ -196,6 +196,25 @@ class PublicAgentSkillTests(unittest.TestCase):
         self.assertNotIn("CORE_IMPLEMENTATION", decision)
         self.assertLess(len(decision), 4000)
 
+    def test_pending_work_secondary_docs_delegate_to_the_canonical_contract(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        maintenance = (ROOT / "docs/architecture/template-maintenance.md").read_text(encoding="utf-8")
+        for content in (readme, maintenance):
+            self.assertIn("pending-work-recovery.md", content)
+            self.assertNotIn("queue: single", content)
+            self.assertNotIn("The workflow is the canonical writer", content)
+
+    def test_versioning_and_release_documents_have_separate_authorities(self):
+        versioning = (ROOT / "docs/versioning-policy.md").read_text(encoding="utf-8")
+        release = (ROOT / "docs/release-lifecycle.md").read_text(encoding="utf-8")
+        contract_map = (ROOT / "docs/architecture/canonical-contracts.md").read_text(encoding="utf-8")
+        self.assertIn("source snapshot", versioning.lower())
+        self.assertIn("release lifecycle", versioning.lower())
+        self.assertIn("versioning policy", release.lower())
+        self.assertNotIn("The GitHub Release `name` must equal its `tag_name` exactly", release)
+        self.assertIn("Version semantics and compatibility", contract_map)
+        self.assertIn("Release transaction and publication evidence", contract_map)
+
     def test_external_acceptance_requires_a_passing_experiment(self):
         template = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "ACCEPTANCE-PLAN-TEMPLATE.md").read_text(encoding="utf-8")
         skill = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "SKILL.md").read_text(encoding="utf-8")
