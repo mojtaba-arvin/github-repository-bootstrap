@@ -108,7 +108,7 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
             patch("repository_access.resolve_commit"),
             patch("source_checkout.local_source_tree_map", return_value=("d" * 40, self.source_tree)),
             patch(
-                "template_update.decode_local_source_blob",
+                "source_checkout.decode_local_source_blob",
                 side_effect=lambda root, entry, cache: self.payloads[entry["path"]],
             ),
             patch("template_update.validate_contract"),
@@ -193,7 +193,7 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
             patch("repository_access.resolve_commit"),
             patch("source_checkout.local_source_tree_map", return_value=("d" * 40, source_tree)),
             patch(
-                "template_update.decode_local_source_blob",
+                "source_checkout.decode_local_source_blob",
                 side_effect=lambda root, entry, cache: payloads[entry["path"]],
             ),
             patch("template_update.validate_contract") as validate,
@@ -238,7 +238,7 @@ class AdoptionPreviewIntegrationTests(unittest.TestCase):
             patch("repository_access.resolve_commit"),
             patch("source_checkout.local_source_tree_map", return_value=("d" * 40, self.source_tree)),
             patch(
-                "template_update.decode_local_source_blob",
+                "source_checkout.decode_local_source_blob",
                 side_effect=lambda root, entry, cache: self.payloads[entry["path"]],
             ),
             patch("template_update.validate_contract"),
