@@ -132,6 +132,17 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         )
         self.assertEqual(future["active_issues"][0]["status"], "unknown")
 
+    def test_timezone_free_activity_timestamp_is_unknown(self):
+        issues = [{"number": 33, "assignees": {"nodes": []}, "labels": {"nodes": []}}]
+        refs = [{"name": "fix/issue-33-work", "target": {
+            "oid": "e" * 40, "committedDate": "2026-12-13T10:00:00",
+        }}]
+        snapshot = build_snapshot(
+            "example/project", self.repo, [], issues, refs, self.coverage,
+            generated_at="2026-12-13T10:01:00Z",
+        )
+        self.assertEqual(snapshot["active_issues"][0]["status"], "unknown")
+
     def test_rejects_timezone_free_snapshot_time(self):
         with self.assertRaisesRegex(SnapshotError, "timezone"):
             build_snapshot(
