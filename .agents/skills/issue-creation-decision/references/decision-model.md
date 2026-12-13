@@ -2,7 +2,7 @@
 
 ## Authority
 
-The sole normative decision procedure is the public [Issue Lifecycle Policy](../../../policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md). Apply the target repository's stronger local governance first. This Skill reference is an invocation aid only; it does not define a second taxonomy, access policy, completion boundary, dependency rule, or blocker standard.
+The sole normative decision procedure is the public [Issue Lifecycle Policy](../../../../policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md). Apply the target repository's stronger local governance first. This Skill reference is an invocation aid only; it does not define a second taxonomy, access policy, completion boundary, dependency rule, or blocker standard.
 
 ## Required sequence
 
