@@ -1,7 +1,12 @@
-.PHONY: test manifest-validate manifest-migrate template-update template-adopt template-migrate
+.PHONY: test release-metadata-validate manifest-validate manifest-migrate template-update template-adopt template-migrate
 
 test:
 	python3 -m unittest discover -s tests -v
+
+# Validate the intended GitHub Release JSON payload before GH-008 publication.
+release-metadata-validate:
+	@test -n "$(RELEASE_JSON)" || (echo "Set RELEASE_JSON to the intended GitHub Release JSON payload" >&2; exit 2)
+	python3 scripts/github-repository-bootstrap/release_metadata.py --input "$(RELEASE_JSON)"
 
 manifest-validate:
 	python3 scripts/github-repository-bootstrap/manifest_state.py validate
