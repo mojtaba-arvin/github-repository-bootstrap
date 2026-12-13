@@ -8,26 +8,14 @@ import json
 from pathlib import Path
 from typing import Any
 
-from template_update import (
-    SHA_RE,
-    api,
-    branch_content_matches_plan,
-    decode_blob,
-    decode_local_source_blob,
-    destination_head_is_current,
-    graphql,
-    graphql_commit,
-    graphql_open_issues,
-    graphql_open_pulls,
-    graphql_pull,
-    graphql_ref,
-    local_source_tree_map,
-    repository_snapshot,
-    resolve_commit,
-    tree_map,
-    validate_contract,
-    verify_source_checkout,
+from template_update import branch_content_matches_plan, destination_head_is_current, validate_contract
+from repository_access import (
+    SHA_RE, api, graphql, create_pull_request_rest, repository_snapshot,
+    graphql_commit, graphql_ref, graphql_tree_entries, graphql_blob_text,
+    graphql_open_issues, graphql_open_pulls, graphql_pull, graphql_issue,
+    decode_blob, tree_map, resolve_commit,
 )
+from source_checkout import decode_local_source_blob, local_source_tree_map, verify_source_checkout
 
 
 def sha256(data: bytes) -> str:
