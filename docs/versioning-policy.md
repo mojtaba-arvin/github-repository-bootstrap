@@ -1,7 +1,7 @@
 # Component versioning and compatibility policy
 
 **Policy version:** 1.0.0  
-**Latest published Bootstrap release:** 0.1.0-dev.20 (immutable development pre-release; tag target 5823737a69b219fdfa87b52071c522dbf3940d95; component source snapshot 84cf1e419d6e34411a0ed8896745b6cd78534dec)
+**Latest published Bootstrap release:** 0.1.0-dev.21 (immutable development pre-release; tag target `85eb7a199685b22a2b69f45be67a3c1015b41fe3`; component source snapshot `7ab9e3e82d63fa514a55a3aed82647f6de82f778`; GitHub Release ID `480048475`).
 
 ## Independent release streams
 
@@ -21,7 +21,19 @@ Use SemVer 2.0.0:
 - **PATCH:** backward-compatible defect or documentation correction.
 - **Pre-release:** `-dev.N`, `-alpha.N`, `-beta.N`, or `-rc.N`; not a stable release and not eligible for stable-channel installation.
 
-Stable Git tags use `vMAJOR.MINOR.PATCH`. A tag must resolve to the exact release commit recorded in release metadata. A release must never be published from a moving branch name.
+Stable Git tags use `vMAJOR.MINOR.PATCH`. Development and other pre-release tags use the same leading `v` and the explicit suffix, e.g. `v0.1.0-dev.21`. A tag must resolve to the exact release commit recorded in release metadata. A release must never be published from a moving branch name.
+
+### GitHub Release display identity
+
+For every newly published GitHub Release, `name` (the displayed Release title) **MUST equal `tag_name` byte-for-byte**. Do not prepend or append the product/repository name, channel labels, or other decoration. Examples:
+
+| Tag | GitHub Release title |
+|---|---|
+| `v0.1.0-dev.21` | `v0.1.0-dev.21` |
+| `v0.1.0-rc.1` | `v0.1.0-rc.1` |
+| `v0.1.0` | `v0.1.0` |
+
+Put human-readable product context, change summaries, and channel explanation in the release notes, not in the title. Validate the complete Release payload before publication and read back `name == tag_name` after publication. A mismatch is a publication failure. Published immutable Releases and tags must never be rewritten to repair historical naming; preserve their audit trail and enforce this rule on all new releases.
 
 ## Immutable releases and installation inputs
 
@@ -65,7 +77,7 @@ A target manifest records each installed component's repository, release version
 
 ## Development baseline
 
-The current development baseline is pinned to exact source commits in `component-compatibility.json` (`github-repository-bootstrap` 0.1.0-dev.20 with Gateway 0.1.0-dev.39). The historical 0.1.0-dev.18 + 0.1.0-dev.31 and 0.1.0-dev.19 + 0.1.0-dev.39 pairs remain explicitly supported. Both current components are development pre-releases, not stable releases. Bootstrap dev20 must not be presented as a stable-channel release while its Gateway dependency remains on a development pre-release. The matrix deliberately includes an incompatible protocol-v2 example to prove that a mismatched client/server contract is rejected.
+The current development baseline is pinned to exact source commits in `component-compatibility.json` (`github-repository-bootstrap` 0.1.0-dev.21 with Gateway 0.1.0-dev.39). The historical 0.1.0-dev.18 + 0.1.0-dev.31 and 0.1.0-dev.19 + 0.1.0-dev.39 pairs remain explicitly supported. Both current components are development pre-releases, not stable releases. Bootstrap dev21 must not be presented as a stable-channel release while its Gateway dependency remains on a development pre-release. The matrix deliberately includes an incompatible protocol-v2 example to prove that a mismatched client/server contract is rejected.
 
 
 See also the [operational release lifecycle](release-lifecycle.md).
