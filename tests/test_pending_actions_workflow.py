@@ -16,28 +16,40 @@ class PendingActionsWorkflowTests(unittest.TestCase):
         self.assertIn("cancel-in-progress: false", text)
         self.assertNotIn("concurrency:\n  group: pending-actions", text)
 
-    def test_workflow_rebuilds_from_trusted_default_branch_and_not_pr_head(self):
+    def test_workflow_uses_labeled_issue_storage_and_never_writes_a_branch(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("issues: write", text)
+        self.assertIn("'bootstrap:state'", text)
+        self.assertIn("labeled Issue snapshot", text)
+        self.assertNotIn("contents: write", text)
+        self.assertNotIn("bootstrap-agent-state", text)
+        self.assertNotIn("git/ref", text)
+
+    def test_state_issue_events_are_excluded_to_prevent_refresh_loops(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("github.event_name == 'issues' && !contains(github.event.issue.labels.*.name, 'bootstrap:state')", text)
+        self.assertIn("issues:", text)
+        self.assertNotIn("issue_comment:", text)
+
+    def test_workflow_rebuilds_from_trusted_default_branch_and_has_repair_triggers(self):
         text = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("pull_request_target:", text)
         self.assertIn("ref: ${{ github.event.repository.default_branch }}", text)
         self.assertNotIn("github.event.pull_request.head.sha", text)
         self.assertIn("pending_actions.py", text)
-        self.assertIn("github.event.ref_type == 'branch'", text)
+        self.assertIn("delete:", text)
+        self.assertIn("schedule:", text)
+        self.assertIn("workflow_dispatch:", text)
         self.assertNotIn("\n  push:", text)
-
-    def test_workflow_has_event_and_scheduled_repair_triggers(self):
-        text = WORKFLOW.read_text(encoding="utf-8")
-        for event in ("pull_request_review:", "check_suite:", "issues:", "issue_comment:", "delete:", "schedule:", "workflow_dispatch:"):
-            self.assertIn(event, text)
         self.assertIn('cron: "17,47 * * * *"', text)
 
     def test_workflow_has_minimum_scoped_permissions(self):
         text = WORKFLOW.read_text(encoding="utf-8")
         permissions = text.split("    permissions:", 1)[1].split("    steps:", 1)[0]
-        self.assertIn("contents: write", permissions)
-        self.assertIn("issues: read", permissions)
+        self.assertIn("contents: read", permissions)
+        self.assertIn("issues: write", permissions)
         self.assertIn("pull-requests: read", permissions)
-        self.assertIn("checks: read", permissions)
+        self.assertNotIn("checks:", permissions)
         self.assertNotIn("administration:", permissions)
 
 

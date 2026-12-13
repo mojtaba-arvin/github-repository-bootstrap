@@ -2,134 +2,109 @@
 
 **Status:** Accepted implementation decision  
 **Scope:** New template repositories, schema-v2 template updates, and first-time adoption of existing repositories  
-**Implementation:** `.github/workflows/pending-actions.yml`, `scripts/github-repository-bootstrap/pending_actions.py`, `schemas/pending-actions-v1.schema.json`, and `scripts/github-repository-bootstrap/configure_auto_merge.py`
+**Implementation:** `.github/workflows/pending-actions.yml`, `scripts/github-repository-bootstrap/pending_actions.py`, `schemas/pending-actions-v2.schema.json`, and `scripts/github-repository-bootstrap/configure_auto_merge.py`
 
 ## 1. Problem and outcome
 
-An agent may create a branch or pull request, leave it waiting for CI/review/merge, and continue in another conversation or repository. A later task can then create a duplicate branch or PR because the new session does not know about the unfinished work.
+An agent may leave an Issue-linked branch or PR unfinished and later start the same task in another conversation. Bootstrap provides a compact, repository-local recovery index so the agent can resume known work instead of creating duplicate branches or PRs.
 
-Bootstrap provides a cheap, read-only recovery index. Before beginning every new task, the agent reads one precomputed JSON file from a dedicated branch. It does not enumerate repository branches, search Issues, or search PRs as part of routine Preflight.
+The index is stored in one dedicated, open GitHub Issue. It is not a task tracker, event ledger, or copy of the repository backlog. It contains only identifiers and refs needed to recognize and resume work already in progress.
 
-The index is a cache/read model, not an authoritative event ledger. GitHub Actions refreshes it from current GitHub state. The agent uses known entries to resume matching work and never interprets an absent entry as proof that no work exists.
-
-## 2. Decisions
+## 2. Accepted storage decision
 
 | Area | Decision |
 |---|---|
-| Snapshot path | `.github/agent-state/pending-actions.json` |
-| Snapshot ref | Dedicated `bootstrap-agent-state` branch |
-| Generator | Destination repository's GitHub Actions workflow |
-| External infrastructure | None; no hosted service, webhook receiver, database, or polling server |
-| Agent access | Read the exact file at the state branch; no full-repository scan |
-| Refresh strategy | Rebuild current state, not append event deltas |
-| Concurrency | One repository-scoped group; `queue: single`; `cancel-in-progress: false` |
-| Missing/partial/stale snapshot | Continue independent work; treat absence as unknown |
-| Duplicate avoidance | Reuse a matching Issue/branch/PR found in the snapshot |
-| Auto-merge setting | Separate admin-authorized, read-back-verified operation |
-| Per-PR Auto-merge | Enable only on the exact eligible PR; never bypass protections or required checks |
+| Storage | One open GitHub Issue in the destination repository |
+| Reserved title | `chore: Bootstrap pending-work state` |
+| Reserved label | `bootstrap:state` |
+| Body marker | `<!-- bootstrap-pending-work-state:v2 -->` |
+| Body format | Marker followed by compact JSON; machine-managed only |
+| Issue settings | Open, labeled, unassigned, no milestone or Project; no human task content |
+| Writer | Destination-owned GitHub Actions workflow using its `GITHUB_TOKEN` |
+| Agent access | Find by exact reserved label, then fetch the single Issue body through GitHub Connector |
+| Connector write capability | GitHub Connector's Issue update operation can update the Issue body when the connected identity has Issues:write; the canonical agent contract remains read-only to prevent competing writers |
+| External infrastructure | None |
+| Missing/partial/stale state | Continue independent work; absence is never proof that no work exists |
 
-## 3. Snapshot storage
+The label is created idempotently by the workflow with a purple color and a description identifying it as machine-maintained state. The Issue is not assigned, placed in a milestone/Project, or used for comments or human discussion. Its body is exclusively owned by the snapshot generator.
 
-The generated file is committed only to `bootstrap-agent-state`, not to the default branch. This avoids adding machine-generated commits to normal application history and avoids requiring the state file to be merged through the project's normal PR workflow.
+## 3. Minimal snapshot contract
 
-The state branch is created on the first successful refresh, based on the observed default-branch commit. Later refreshes add a commit to the state branch. The generator updates only the snapshot path and verifies both the resulting ref and exact file bytes after publication.
+Schema v2 stores only:
 
-The state branch is an operational read-model branch. It is not a development branch, a source of application code, or a place for agents to write task progress. Agents must never modify it.
+- `schema_version`, repository identity, and generation time;
+- per-collection coverage booleans for PRs, Issues, and branches;
+- each open PR's number, head branch, head SHA, and linked Issue numbers;
+- each active Issue's number, matching Issue-linked branch names/SHAs, and linked PR numbers.
 
-The agent reads:
+It deliberately omits PR titles, URLs, base metadata, review decisions, check states, Auto-merge status, Issue titles/bodies/assignees, event payloads, workflow run IDs, and the default-branch SHA. Those fields are not required to avoid duplicate task execution. Ordinary unassigned backlog Issues without an Issue-linked branch or open PR are excluded.
 
-```text
-repository: OWNER/REPOSITORY
-ref:        bootstrap-agent-state
-path:       .github/agent-state/pending-actions.json
-```
+The body is capped below GitHub's Issue body limit. If the compact index exceeds the configured safe size, publication fails and the previous body remains intact.
 
-If the branch or file does not exist, Preflight records that the index is unavailable and continues with independent work. It must not silently fall back to a whole-repository search.
+## 4. Idempotent publication and loop prevention
 
-## 4. Snapshot contents and selection
+The workflow creates the reserved label if absent, then identifies the state Issue by its exact reserved title or v2 body marker in the bounded, updated-time-ordered open-Issue collection. It creates the Issue only when none exists. Multiple matches or a reserved title without the expected marker fail closed; the generator never chooses arbitrarily or overwrites an unrelated Issue.
 
-Schema v1 contains:
+For an existing state Issue, the generator:
+1. restores the reserved label if it was removed;
+2. changes only the Issue body;
+3. reads the Issue back and verifies exact title, open state, label, and body.
 
-- repository identity and generation time;
-- observed default branch name and exact default-branch SHA;
-- workflow run ID/attempt and triggering event metadata;
-- every open PR returned within the configured pagination bound, including title, URL, head/base branch and SHA, draft state, merge state, review decision, aggregate check state, per-PR Auto-merge state, and linked closing Issues;
-- active Issues that are assigned, linked from an open PR, or referenced by an Issue-number branch name;
-- explicit per-collection pagination coverage.
+It does not replace assignees, milestones, state, or unrelated metadata. The update is idempotent apart from the generation timestamp.
 
-An unassigned open Issue with no associated branch and no open PR is not considered active work. It remains ordinary backlog and is not included merely because it is open. No `agent:` labels or agent-specific labels are introduced.
+The workflow cannot loop on its own state Issue:
+- its `issues` job condition excludes events whose Issue already has `bootstrap:state`;
+- the initial Issue is created with the label in the same API request, so its `opened` event is excluded;
+- if someone removes the label, the resulting `unlabeled` event causes one repair run that restores it; the subsequent `labeled` event is excluded;
+- `issue_comment` is not a workflow trigger;
+- GitHub does not start new workflow runs for events created using the workflow's own `GITHUB_TOKEN`, except the documented dispatch exceptions, which this workflow does not use.
 
-The generator currently reads at most five pages of 100 nodes per GraphQL collection. When a collection exceeds that bound, known records are still published and that collection's `coverage.complete` is `false`. A failed API request or malformed response aborts publication; it does not replace a previously published file with an empty snapshot.
+Connector edits to the state Issue are also excluded while the reserved label is present. Agents must not edit the body; the Connector write capability exists for controlled integrations and recovery, while the workflow remains the canonical writer.
 
-There is intentionally no global `complete` flag. Coverage is per collection. A partial list remains useful for finding known work but cannot prove that omitted work does not exist.
+## 5. Refresh events and consistency
 
-## 5. Refresh events and rebuild behavior
+The workflow rebuilds current state on relevant PR open/reopen/synchronize/close events; Issue open/edit/assignment/close/reopen/label events except the state Issue; branch deletion; manual dispatch; and a periodic repair schedule. It does not listen to comments, review events, or check-suite events because those do not affect duplicate branch/PR detection.
 
-The workflow refreshes on relevant Issue, PR, review, and check-suite events; branch deletions; manual dispatch; and a periodic scheduled repair run. New branch creation and pushes to non-default branches are picked up by the scheduled rebuild (or by a subsequent PR event). The write-enabled workflow deliberately has no `push` trigger, so it never executes an untrusted workflow definition from an arbitrary feature branch. The state branch therefore cannot self-trigger a refresh.
+New branches and pushes without a PR are detected by the scheduled rebuild. The schedule is a repair mechanism, not a freshness SLA. An event whose workflow has not started cannot appear in the previous Issue body.
 
-Each refresh queries GitHub's current state. It does not replay the event payload as a delta. This makes intermediate queued events redundant when a later refresh runs successfully: the later run reconstructs the then-current state.
+Each run reconstructs current state rather than applying event deltas. Collection pagination is bounded to five pages of 100 nodes. Coverage is recorded separately for PRs, Issues, and branches. A failed API read, malformed response, multiple state Issues, or failed read-back aborts publication and leaves the previous body intact. Partial collections publish known entries with the relevant coverage flag set to false; partial coverage never proves absence.
 
-The schedule is a repair mechanism, not a freshness SLA. Scheduled runs also compete for Actions runner capacity. A newly created or updated issue-linked branch may therefore be absent or have an old head SHA until the next successful refresh. GitHub also suppresses `check_suite`-triggered workflow runs for check suites created by GitHub Actions. Consequently, the scheduled rebuild is the repair path that observes completion of Actions-based CI; the `check_suite` trigger is useful for eligible external check suites but is not treated as a complete CI-completion signal.
+## 6. Concurrency and least privilege
 
-## 6. Concurrency policy
+The refresh job uses a repository-scoped concurrency group with `queue: single` and `cancel-in-progress: false`. Because each run rebuilds current state, an older pending run may be replaced by the newest pending run while the active run is allowed to finish. This setting applies only to this job.
 
-The refresh job has its own repository-scoped concurrency group:
+The workflow requires only:
+- `contents: read` to check out trusted default-branch source;
+- `issues: write` to create the reserved label/Issue and update the body;
+- `pull-requests: read` to enumerate open PRs.
 
-```yaml
-concurrency:
-  group: pending-actions-${{ github.repository }}
-  queue: single
-  cancel-in-progress: false
-```
-
-This is job-level concurrency and applies only to the `refresh` job in this workflow. It does not change CI, tests, release, deployment, or other workflow concurrency unless another job/workflow deliberately uses the same group.
-
-GitHub permits at most one running job in the group and, with `queue: single`, at most one pending job. When another matching run arrives, the older pending run is replaced by the newer pending run. The active run is not cancelled because `cancel-in-progress` is false.
-
-This is appropriate because the job rebuilds the current state; processing every old event in order would waste runner time. `queue: max` is intended for operations where every queued execution must run, such as ordered deployments. It is not selected for this rebuildable read model.
-
-The queue is not globally ordered by event time. GitHub documents ordering by the time a run starts waiting, and that order is not guaranteed to match dispatch/event order.
+It does not require Contents:write, Checks:read, repository administration, a state branch, Git Database writes, or an external service. It checks out only the trusted default branch and never executes PR-head code.
 
 ## 7. Preflight contract for agents
 
-Preflight is required before:
-- starting a new Issue, feature, or implementation task;
-- switching to another repository;
-- starting a distinct task after earlier messages in the same conversation.
+Before every new Issue/feature/task and every repository switch, the agent must:
 
-Preflight is not merely a once-per-session ceremony. The agent must repeat the file read when the task identity or target repository changes.
+1. Search only for the exact state record using `repo:OWNER/REPOSITORY is:issue is:open label:bootstrap:state`.
+2. Require exactly one result, then fetch that Issue through the GitHub Connector.
+3. Validate the reserved title, label, body marker, schema version, and repository identity.
+4. Parse the compact JSON and match the current task by Issue number, branch name, or PR number.
+5. Resume a matching PR using its recorded head SHA; otherwise resume the matching Issue-linked branch. Do not create a duplicate.
+6. If no match exists, proceed with independent work only while treating absence as unknown. Partial or unavailable state must not block unrelated work.
 
-Procedure:
+Do not enumerate all Issues, PRs, or branches to check snapshot freshness or compensate for a missing entry. The state Issue is a read model, not an authoritative event ledger. The agent must not edit its body, label, title, assignees, or state.
 
-1. Resolve the exact target repository and the task's Issue/feature identity.
-2. Read `.github/agent-state/pending-actions.json` from `bootstrap-agent-state`.
-3. Validate `schema_version`, repository identity, basic structure, and per-collection coverage.
-4. Search the already-read snapshot in memory for the same Issue number, branch, PR, or clearly matching task.
-5. If a matching open PR exists, continue from that PR and its recorded head SHA; do not create a duplicate PR.
-6. If a matching Issue-linked branch exists without a PR, resume or inspect that branch; do not create a second branch for the same task.
-7. If the task is present only as an active Issue, check its recorded branches/PR links before creating a new branch.
-8. If no match is present, the snapshot is partial, or the snapshot is unavailable, independent work may proceed. Do not claim that absence proves no conflicting work exists.
-9. Do not issue live GitHub queries to determine snapshot freshness or to search for missing prior work. The recovery path is strictly read-only Snapshot retrieval. If no matching item is present, proceed with independent work while treating absence as unknown; this design accepts that a duplicate can still occur during the Actions refresh gap.
+## 8. Consistency limits
 
-A text contract in `AGENTS.md` and the Bootstrap Skill catalog makes this a mandatory agent instruction for supported hosts. Bootstrap cannot force every third-party agent runtime to execute a file read if that runtime ignores repository instructions; this is an instruction-level integration, not a GitHub server-side enforcement primitive.
-
-## 8. Freshness and consistency limits
-
-`generated_at` means when the snapshot was generated. It does not prove that no newer GitHub event exists.
-
-The default branch SHA proves which default-branch revision the generator observed. It is not a universal activity sequence number. GitHub does not expose one monotonically increasing repository-wide identifier covering Issues, PRs, reviews, checks, and all relevant state transitions.
-
-Most importantly, if an event has occurred but its Actions workflow has not started, an agent that only reads the previous snapshot cannot know that the event happened. No timestamp, generation counter, event count, or source marker stored in that previous file can reveal an event that has not yet been observed by the generator.
+The index is eventually consistent. A workflow that has not started cannot contribute information to the previous Issue body. Generation time and coverage describe what the generator observed; they cannot prove that no newer GitHub event is waiting.
 
 Therefore:
-- the index is eventually consistent;
 - Actions queue delay and runner capacity can delay refresh;
-- the scheduled refresh repairs some missed/failed event paths only after it runs;
-- absence from the snapshot is never a negative proof;
-- independent tasks should not be blocked by stale/partial state;
-- this design does not promise zero duplicate risk while new events are waiting for Actions.
+- the scheduled rebuild repairs missed event paths only after it runs;
+- missing entries are never proof that no matching work exists;
+- partial or unavailable state does not block independent tasks;
+- zero duplicate risk is not promised during the refresh gap.
 
-Eliminating that uncertainty would require relaxing at least one constraint: permit a targeted live GitHub query, introduce an event receiver outside Actions, or accept a stronger GitHub-native event source with its own limitations. This implementation deliberately does not introduce an external service.
+Eliminating that uncertainty would require allowing targeted live GitHub checks or adding an external event receiver. Neither is part of this design.
 
 ## 9. Auto-merge lifecycle
 
