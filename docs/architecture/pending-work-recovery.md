@@ -63,6 +63,8 @@ Connector edits to the state Issue are also excluded while the reserved label is
 
 ## 5. Refresh events and consistency
 
+The event workflow explicitly allows state-Issue `closed`, `deleted`, `edited`, and `unlabeled` events through the refresh condition. Routine events on the labeled state Issue remain excluded. Workflow-originated Issue writes use `GITHUB_TOKEN` and do not recursively trigger another workflow run. A deleted or closed state Issue is absent from the open-Issue query, so the next refresh creates a replacement; a malformed reserved Issue is repaired only when its reserved marker or the exact reserved title plus state label establishes its identity. Multiple candidates remain a hard failure.
+
 The workflow rebuilds current state on relevant PR open/reopen/synchronize/close events; Issue open/edit/assignment/close/reopen/label events except the state Issue; branch deletion; manual dispatch; and a periodic repair schedule. It does not listen to comments, review events, or check-suite events because those do not affect duplicate branch/PR detection.
 
 New branches and pushes without a PR are detected by the scheduled rebuild. The schedule is a repair mechanism, not a freshness SLA. An event whose workflow has not started cannot appear in the previous Issue body.
@@ -78,7 +80,7 @@ The workflow requires only:
 - `issues: write` to create the reserved label/Issue and update the body;
 - `pull-requests: read` to enumerate open PRs.
 
-It does not require Contents:write, Checks:read, repository administration, a state branch, Git Database writes, or an external service. It checks out only the trusted default branch and never executes PR-head code.
+It does not require Contents:write, Checks:read, repository administration, a state Issue, Git Database writes, or an external service. It checks out only the trusted default branch and never executes PR-head code.
 
 ## 7. Preflight contract for agents
 
@@ -134,24 +136,24 @@ Enabling the repository setting alone does not enable Auto-merge on every PR. Ag
 
 ### New repository from the GitHub template
 
-The workflow, generator, schema, and agent guidance are copied as template files. After the destination's initialization PR is merged and Actions is enabled, the default-branch push triggers the first refresh and creates `bootstrap-agent-state`. An eligible destination uses central Gateway GH-024 to enable repository-level Auto-merge; an administrator may use the shipped helper only when no eligible Gateway is configured. GitHub template creation itself does not copy Actions enablement or repository settings.
+The workflow, generator, schema, and agent guidance are copied as template files. After the destination's initialization PR is merged and Actions is enabled, the default-branch push triggers the first refresh and creates the reserved open Issue labeled `bootstrap:state`. An eligible destination uses central Gateway GH-024 to enable repository-level Auto-merge; an administrator may use the shipped helper only when no eligible Gateway is configured. GitHub template creation itself does not copy Actions enablement or repository settings.
 
 ### Existing Bootstrap consumer update
 
-The new workflow, generator, schema, and Auto-merge helper are `bootstrap-managed` paths with manifest SHA-256 digests. The normal immutable-source template updater proposes them in the destination PR. It does not modify destination settings. After merging the update, the workflow refreshes the state branch; the administrator can run the idempotent Auto-merge audit/apply command to repair setting drift.
+The new workflow, generator, schema, and Auto-merge helper are `bootstrap-managed` paths with manifest SHA-256 digests. The normal immutable-source template updater proposes them in the destination PR. It does not modify destination settings. After merging the update, the workflow refreshes the state Issue; the administrator can run the idempotent Auto-merge audit/apply command to repair setting drift.
 
 ### First-time adoption of an old repository
 
-The standard-agent adoption package selects these new `bootstrap-managed` paths from the source manifest and adds them through the adoption PR. It does not overwrite project-owned files or change repository settings. Once the PR is merged and Actions is enabled, the workflow creates the state branch. The repository administrator runs the separate Auto-merge helper.
+The standard-agent adoption package selects these new `bootstrap-managed` paths from the source manifest and adds them through the adoption PR. It does not overwrite project-owned files or change repository settings. Once the PR is merged and Actions is enabled, the workflow creates the state Issue. The repository administrator runs the separate Auto-merge helper.
 
 A repository with a valid schema-v2 manifest uses the updater, not first-time adoption. A supported older manifest uses the registered migration before the updater. Unknown schemas remain fail-closed.
 
 ## 11. Security and ownership
 
 - The refresh workflow checks out only the trusted default branch; it never checks out or executes PR head code.
-- The workflow token is scoped to the current repository and only the permissions needed to read Issues/PRs/check state and write the dedicated state branch.
+- The workflow token is scoped to the current repository and only the permissions needed to read Issues/PRs/check state and write the dedicated state Issue.
 - The generator accepts no arbitrary repository URL or branch path from Issue/PR bodies.
-- The state branch is written only by the refresh workflow; agents are readers.
+- The state Issue is written only by the refresh workflow; agents are readers. If it is closed, deleted, or malformed, a qualifying recovery event triggers reconstruction from current GitHub state; ambiguous duplicate state Issues fail closed.
 - Snapshot content contains public repository work metadata and no credentials, tokens, secrets, private Gateway identifiers, or user profile data.
 - The Auto-merge helper changes exactly one repository setting and requires an administrator.
 - Repository-owned and owner-managed files/settings remain outside normal shared-file overwrite authority.
@@ -160,11 +162,11 @@ A repository with a valid schema-v2 manifest uses the updater, not first-time ad
 
 | Condition | Behavior |
 |---|---|
-| State branch/file missing | Preflight reports unavailable; independent work continues |
+| State Issue missing, deleted, or closed | A qualifying Issue event or scheduled/manual refresh recreates one labeled state Issue from current GitHub state; missing state is never interpreted as an empty backlog |
 | One collection exceeds pagination bound | Publish known records with that collection marked incomplete |
 | GitHub API read fails or response is malformed | Fail refresh; retain previous snapshot |
-| State branch publication/read-back fails | Fail refresh; do not claim new snapshot published |
-| Repository rules prevent the Actions token from writing the state branch | Fail refresh; do not bypass or weaken rules; the owner must explicitly permit the dedicated state-branch write path or accept that the index is unavailable |
+| State Issue publication/read-back fails | Fail refresh; do not claim new snapshot published |
+| Repository rules prevent the Actions token from writing the state Issue | Fail refresh; do not bypass or weaken rules; preserve the previous state and continue independent work |
 | Actions run is queued/delayed | Previous snapshot remains; no freshness guarantee |
 | Matching PR/branch found | Resume it; avoid duplicate creation |
 | No matching entry | Do not infer non-existence; proceed only where independent |
