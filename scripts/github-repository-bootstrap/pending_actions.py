@@ -16,11 +16,13 @@ from typing import Any
 API = "https://api.github.com"
 STATE_LABEL = "bootstrap:state"
 STATE_ISSUE_TITLE = "chore: bootstrap pending-work state"
-STATE_MARKER = "<!-- bootstrap-pending-work-state:v2 -->"
+STATE_MARKER = "<!-- bootstrap-pending-work-state:v3 -->"
+LEGACY_STATE_MARKERS = ("<!-- bootstrap-pending-work-state:v2 -->",)
+STALE_AFTER_DAYS = 14
 MAX_PAGES = 5
 MAX_BODY_BYTES = 60_000
 ISSUE_BRANCH = re.compile(r"(?:^|/)issue-([1-9][0-9]*)-")
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 REPO_QUERY = """
 query($owner:String!, $name:String!) {
@@ -32,7 +34,7 @@ query($owner:String!, $name:String!, $cursor:String) {
   repository(owner:$owner, name:$name) {
     pullRequests(states:OPEN, first:100, after:$cursor, orderBy:{field:UPDATED_AT,direction:DESC}) {
       nodes {
-        number headRefName headRefOid
+        number headRefName headRefOid updatedAt
         closingIssuesReferences(first:20) { nodes { number } }
       }
       pageInfo { hasNextPage endCursor }
@@ -58,7 +60,7 @@ REF_QUERY = """
 query($owner:String!, $name:String!, $cursor:String) {
   repository(owner:$owner, name:$name) {
     refs(refPrefix:"refs/heads/", first:100, after:$cursor) {
-      nodes { name target { ... on Commit { oid } } }
+      nodes { name target { ... on Commit { oid committedDate } } }
       pageInfo { hasNextPage endCursor }
     }
   }
@@ -156,7 +158,7 @@ def build_snapshot(
         match = ISSUE_BRANCH.search(branch) if isinstance(branch, str) else None
         oid = ((ref.get("target") or {}).get("oid"))
         if match and isinstance(oid, str):
-            branch_by_issue.setdefault(int(match.group(1)), []).append({"name": branch, "sha": oid})
+            branch_by_issue.setdefault(int(match.group(1)), []).append({"name": branch, "sha": oid, "last_activity_at": (ref.get("target") or {}).get("committedDate")})
 
     linked_by_issue: dict[int, list[int]] = {}
     normalized_prs = []
@@ -166,18 +168,26 @@ def build_snapshot(
         head_sha = pr.get("headRefOid")
         if not isinstance(number, int) or not isinstance(branch, str) or not isinstance(head_sha, str):
             raise SnapshotError("An open PR is missing its number, head branch, or head SHA")
-        linked = sorted({
+        closing_links = {
             item["number"]
             for item in ((pr.get("closingIssuesReferences") or {}).get("nodes") or [])
             if isinstance(item, dict) and isinstance(item.get("number"), int)
-        })
+        }
+        branch_match = ISSUE_BRANCH.search(branch)
+        branch_issue = int(branch_match.group(1)) if branch_match else None
+        linked = sorted(closing_links | ({branch_issue} if branch_issue is not None else set()))
+        updated_at = pr.get("updatedAt")
+        if not isinstance(updated_at, str):
+            raise SnapshotError("An open PR is missing its updatedAt timestamp")
         for issue_number in linked:
             linked_by_issue.setdefault(issue_number, []).append(number)
         normalized_prs.append({
             "number": number,
             "branch": branch,
             "head_sha": head_sha,
+            "updated_at": updated_at,
             "linked_issues": linked,
+            "link_conflict": branch_issue is not None and bool(closing_links) and branch_issue not in closing_links,
         })
 
     active_issues = []
@@ -189,7 +199,7 @@ def build_snapshot(
             item.get("name") for item in ((issue.get("labels") or {}).get("nodes") or [])
             if isinstance(item, dict)
         }
-        if STATE_LABEL in labels or STATE_MARKER in (issue.get("body") or ""):
+        if STATE_LABEL in labels or any(marker in (issue.get("body") or "") for marker in (STATE_MARKER, *LEGACY_STATE_MARKERS)):
             continue
         assignees = [
             item.get("login") for item in ((issue.get("assignees") or {}).get("nodes") or [])
@@ -198,8 +208,36 @@ def build_snapshot(
         branches = sorted(branch_by_issue.get(number, []), key=lambda item: item["name"])
         pull_numbers = sorted(linked_by_issue.get(number, []))
         if assignees or branches or pull_numbers:
+            activity = [
+                value for value in (
+                    [item.get("last_activity_at") for item in branches]
+                    + [pr.get("updated_at") for pr in pull_requests if pr.get("number") in pull_numbers]
+                )
+                if isinstance(value, str)
+            ]
+            parsed_activity = []
+            for value in activity:
+                try:
+                    parsed_activity.append(datetime.fromisoformat(value.replace("Z", "+00:00")))
+                except ValueError:
+                    continue
+            latest_activity = max(parsed_activity) if parsed_activity else None
+            recent = latest_activity is not None and (
+                datetime.now(timezone.utc) - latest_activity
+            ).total_seconds() <= STALE_AFTER_DAYS * 86400
+            has_execution_artifact = bool(branches or pull_numbers)
+            if recent:
+                status = "active"
+            elif has_execution_artifact and latest_activity is not None and all(coverage.values()):
+                status = "stale"
+            elif assignees and not has_execution_artifact and all(coverage.values()):
+                status = "claimed"
+            else:
+                status = "unknown"
             active_issues.append({
                 "number": number,
+                "status": status,
+                "last_activity_at": latest_activity.isoformat().replace("+00:00", "Z") if latest_activity else None,
                 "branches": branches,
                 "pull_requests": pull_numbers,
             })
@@ -260,7 +298,7 @@ def publish_snapshot(repository: str, token: str, snapshot: dict[str, Any], issu
 
     matches = [
         issue for issue in issues
-        if issue.get("title") == STATE_ISSUE_TITLE or STATE_MARKER in (issue.get("body") or "")
+        if issue.get("title") == STATE_ISSUE_TITLE or any(marker in (issue.get("body") or "") for marker in (STATE_MARKER, *LEGACY_STATE_MARKERS))
     ]
     if len(matches) > 1:
         raise SnapshotError("Multiple pending-work state Issues found; refusing to choose or overwrite one")
@@ -279,18 +317,22 @@ def publish_snapshot(repository: str, token: str, snapshot: dict[str, Any], issu
         if not isinstance(issue_number, int):
             raise SnapshotError("Existing state Issue omitted its number")
         current_body = current.get("body") or ""
-        if STATE_MARKER not in current_body:
-            raise SnapshotError("Issue title is reserved but its state marker is missing; refusing to overwrite it")
         labels = {
             item.get("name") for item in ((current.get("labels") or {}).get("nodes") or [])
             if isinstance(item, dict)
         }
+        has_marker = any(marker in current_body for marker in (STATE_MARKER, *LEGACY_STATE_MARKERS))
+        if not has_marker and (current.get("title") != STATE_ISSUE_TITLE or STATE_LABEL not in labels):
+            raise SnapshotError("Reserved state identity is ambiguous; refusing to overwrite an unrelated Issue")
         if STATE_LABEL not in labels:
             request_json("POST", f"{API}/repos/{repository}/issues/{issue_number}/labels", token, {
                 "labels": [STATE_LABEL],
             })
-        if current_body != body:
-            request_json("PATCH", f"{API}/repos/{repository}/issues/{issue_number}", token, {"body": body})
+        if current_body != body or current.get("title") != STATE_ISSUE_TITLE:
+            request_json("PATCH", f"{API}/repos/{repository}/issues/{issue_number}", token, {
+                "title": STATE_ISSUE_TITLE,
+                "body": body,
+            })
 
     if not isinstance(issue_number, int):
         raise SnapshotError("GitHub did not return the pending-work state Issue number")
