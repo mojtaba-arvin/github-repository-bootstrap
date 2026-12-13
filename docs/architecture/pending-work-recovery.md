@@ -34,12 +34,31 @@ Schema v2 stores only:
 
 - `schema_version`, repository identity, and generation time;
 - per-collection coverage booleans for PRs, Issues, and branches;
-- each open PR's number, head branch, head SHA, and linked Issue numbers;
-- each active Issue's number, matching Issue-linked branch names/SHAs, and linked PR numbers.
+- optional per-PR update time and a conflict indicator when branch-derived and closing-issue evidence disagree;
+- optional per-Issue activity status (`active`, `stale`, `claimed`, or `unknown`) and the newest observed branch/PR activity time;
+- each open PR's number, head branch, head SHA, linked Issue numbers, and update time;
+- each tracked Issue's number, activity status, newest observed activity time, matching Issue-linked branch names/SHAs, and linked PR numbers.
 
 It deliberately omits PR titles, URLs, base metadata, review decisions, check states, Auto-merge status, Issue titles/bodies/assignees, event payloads, workflow run IDs, and the default-branch SHA. Those fields are not required to avoid duplicate task execution. Ordinary unassigned backlog Issues without an Issue-linked branch or open PR are excluded.
 
 The body is capped below GitHub's Issue body limit. If the compact index exceeds the configured safe size, publication fails and the previous body remains intact.
+
+## 3A. Relationship and activity classification
+
+A PR is associated with every Issue supported by either (a) GitHub's `closingIssuesReferences` or (b) the repository's canonical `issue-<number>-` branch token in its head branch. The snapshot keeps the union of those references. If the branch-derived Issue is not among the closing references, `link_conflict` is true; the agent must treat the PR as ambiguous and must not silently choose one Issue as the sole owner.
+
+A branch-only association uses the same canonical branch token and records the branch's current head SHA. A PR head is also an execution artifact even when the PR body does not close the Issue. This prevents a valid issue-linked PR from disappearing from the recovery view merely because its body lacks a closing keyword.
+
+Activity classification is deliberately conservative:
+
+| Status | Meaning |
+|---|---|
+| `active` | At least one observed Issue-linked branch commit or open PR was updated within the last 14 days. |
+| `stale` | An Issue-linked branch or open PR exists, all observed activity is older than 14 days, and all three collections were read completely. |
+| `claimed` | The Issue is assigned but no matching branch or open PR was found, with complete collection coverage. Assignment is not proof of active execution. |
+| `unknown` | Timestamps are missing/unparseable or any relevant collection is incomplete; absence cannot be inferred. |
+
+The newest observed branch commit or PR update is stored as `last_activity_at`. These labels are recovery hints, not authoritative GitHub workflow states. Stale work is never auto-closed, deleted, or overwritten. A human or agent must inspect current GitHub evidence before changing its disposition. The 14-day threshold is a classification threshold only, not a cleanup policy.
 
 ## 4. Idempotent publication and loop prevention
 
@@ -53,6 +72,7 @@ For an existing state Issue, the generator:
 It does not replace assignees, milestones, state, or unrelated metadata. The update is idempotent apart from the generation timestamp.
 
 The workflow cannot loop on its own state Issue:
+- state-Issue `closed`, `deleted`, `edited`, and `unlabeled` events are allowed through for recovery; routine state-Issue events remain excluded;
 - its `issues` job condition excludes events whose Issue already has `bootstrap:state`;
 - the initial Issue is created with the label in the same API request, so its `opened` event is excluded;
 - if someone removes the label, the resulting `unlabeled` event causes one repair run that restores it; the subsequent `labeled` event is excluded;
