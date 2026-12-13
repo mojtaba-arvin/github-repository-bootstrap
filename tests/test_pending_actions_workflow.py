@@ -14,7 +14,7 @@ class PendingActionsWorkflowTests(unittest.TestCase):
         self.assertIn("group: pending-actions-${{ github.repository }}", text)
         self.assertIn("queue: single", text)
         self.assertIn("cancel-in-progress: false", text)
-        self.assertNotIn("concurrency:\\n  group: pending-actions", text)
+        self.assertNotIn("concurrency:\n  group: pending-actions", text)
 
     def test_workflow_rebuilds_from_trusted_default_branch_and_not_pr_head(self):
         text = WORKFLOW.read_text(encoding="utf-8")
@@ -22,6 +22,8 @@ class PendingActionsWorkflowTests(unittest.TestCase):
         self.assertIn("ref: ${{ github.event.repository.default_branch }}", text)
         self.assertNotIn("github.event.pull_request.head.sha", text)
         self.assertIn("pending_actions.py", text)
+        self.assertIn("paths-ignore:", text)
+        self.assertIn(".github/agent-state/**", text)
 
     def test_workflow_has_event_and_scheduled_repair_triggers(self):
         text = WORKFLOW.read_text(encoding="utf-8")
