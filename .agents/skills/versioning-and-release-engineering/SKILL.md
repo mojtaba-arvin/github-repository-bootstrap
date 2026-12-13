@@ -147,13 +147,15 @@ Use the repository's documented, authorized release workflow or Gateway operatio
 
 For each required destination:
 1. publish from the immutable release commit/tag, not a moving branch;
-2. capture the returned canonical URL and publication identifier;
-3. read the destination back;
-4. verify version, tag target, prerelease/stable status, notes, asset names, and artifact digests;
-5. verify registry metadata or OCI digest where applicable;
-6. record any destination that is optional, skipped, blocked, or failed.
+2. for a GitHub Release, set `name` exactly equal to `tag_name` (no product-name prefix, suffix, or decoration); validate the intended JSON payload with `make release-metadata-validate RELEASE_JSON=/path/to/release.json` before the publication operation;
+3. read the published Release back and require exact `name == tag_name`; a mismatch is a publication failure;
+4. capture the returned canonical URL and publication identifier;
+5. read the destination back;
+6. verify version, tag target, prerelease/stable status, Release title/tag equality, notes, asset names, and artifact digests;
+7. verify registry metadata or OCI digest where applicable;
+8. record any destination that is optional, skipped, blocked, or failed.
 
-A successful API response or workflow dispatch is not publication evidence. The final report distinguishes CREATED, PUBLISHED, VERIFIED, FAILED, and NOT_APPLICABLE.
+A successful API response or workflow dispatch is not publication evidence. For immutable historical Releases with a title/tag mismatch, retain the original record; do not attempt to edit or recreate the Release or move its tag. The final report distinguishes CREATED, PUBLISHED, VERIFIED, FAILED, and NOT_APPLICABLE.
 
 ## 8. Recovery, deprecation, and support
 
