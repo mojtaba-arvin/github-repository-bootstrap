@@ -203,7 +203,7 @@ gateway-request:v1
 
 For an existing-PR update, include the same exact `existing_pr` object in Preview and Apply: `pull_request_number`, `tracking_issue_number`, `head_branch`, and `head_sha`. The Preview plan digest and deterministic idempotency key bind this context. The Apply contract recomputes Preview and rejects a stale base, changed source, or digest mismatch before writing. Gateway returns the deterministic `idempotency_key` in Preview; Apply must use that exact value and must not generate or substitute a key. The protected Gateway workflow mints the exact target-scoped GitHub App Installation Token plus a separate read-only Gateway Child token from the same installation. New-PR Preview uses Contents:read only; existing-PR Preview also uses Issues:read and Pull requests:read. New-PR Apply uses Contents:write, Workflows:write, Issues:write, and Pull requests:write; existing-PR Apply uses Contents:write, Workflows:write, Issues:read, and Pull requests:read. The Gateway supplies a trusted actor commit identity; Bootstrap receives only the injected API client and identity data, never a private key, JWT, or token.
 
-A successful Apply creates or reuses one tracking Issue, branch, and PR. It never writes the default branch or auto-merges. Verify the returned PR head SHA, exact changed paths, Git blob modes and content digests, then run required PR CI and merge only through normal repository protection. A Gateway dispatch or Apply response by itself is not completion.
+A successful Apply creates or reuses one tracking Issue, branch, and PR. The Apply transaction never writes the default branch, directly merges, or enables per-PR Auto-merge. After exact PR-head read-back, the calling agent may enable Auto-merge on that PR under the separate repository Auto-merge policy, with all required protections intact. A Gateway dispatch or Apply response by itself is not completion.
 
 **Local maintainer fallback.** The Make target remains available only for an explicitly authorized maintainer/developer with a local Bootstrap checkout and an authenticated GitHub CLI identity with source read access plus **Contents: write, Workflows: write, Issues: write, and Pull requests: write** on the destination. It is not the normal agent route, and the destination repository does not need to be cloned:
 
@@ -234,7 +234,7 @@ Update behavior is deliberately conservative:
 - The updater rechecks the destination default-branch SHA, creates one issue-linked branch and PR, then reads back the exact PR head and verifies every proposed file digest and mode.
 - Re-running reuses an existing PR only after verifying its source SHA, parent base SHA, branch ref, and file contents. An interrupted branch with the exact planned content can be resumed; a different branch is never overwritten.
 
-A `BLOCKED` result creates no update branch or PR. A stale destination SHA requires a fresh Preview. The PR is never auto-merged; the destination's own required checks and maintainers control acceptance. The updater does not change repository settings, secrets, collaborators, rulesets, or branch protection.
+A `BLOCKED` result creates no update branch or PR. A stale destination SHA requires a fresh Preview. The updater itself does not merge or enable Auto-merge; after a successful PR read-back, the calling agent may enable Auto-merge for that exact PR when the repository setting and required protections permit it. The updater does not change repository settings, secrets, collaborators, rulesets, or branch protection.
 
 ## Development and validation
 
@@ -274,7 +274,7 @@ Bootstrap now installs a precomputed pending-work index for every standard-agent
 
 The refresh workflow uses a repository-scoped, job-level concurrency group with `queue: single` and `cancel-in-progress: false`. This setting applies only to the snapshot refresh job, not to CI, release, deployment, or other workflows. The active refresh is allowed to finish; older pending refreshes are replaced by the newest pending refresh because each run rebuilds current state.
 
-GitHub does not copy repository settings when creating a template repository, and file-based adoption/update cannot grant itself repository-administration permission. After creating a template repository, and when adopting or updating an existing repository, audit and enable the repository-level Auto-merge capability with an authenticated repository administrator:
+GitHub does not copy repository settings when creating a template repository, and file-based adoption/update cannot grant itself repository-administration permission. Run this helper from a Bootstrap checkout before or after adopting a legacy repository, or from the consumer checkout after its files are installed. For a new template repository, run it after initialization. Audit and enable the repository-level Auto-merge capability with an authenticated repository administrator:
 
 ```bash
 python3 scripts/github-repository-bootstrap/configure_auto_merge.py OWNER/REPOSITORY
