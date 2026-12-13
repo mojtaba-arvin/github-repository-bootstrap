@@ -65,11 +65,11 @@ There is intentionally no global `complete` flag. Coverage is per collection. A 
 
 ## 5. Refresh events and rebuild behavior
 
-The workflow refreshes on relevant Issue, PR, review, and check-suite events; branch deletions; default-branch pushes; manual dispatch; and a periodic scheduled repair run. New branch creation and pushes to non-default branches are picked up by the scheduled rebuild (or by a subsequent PR event); the write-enabled workflow deliberately does not execute untrusted workflow definitions from arbitrary feature branches. Pushes to the state branch are excluded to prevent self-trigger loops.
+The workflow refreshes on relevant Issue, PR, review, and check-suite events; branch deletions; manual dispatch; and a periodic scheduled repair run. New branch creation and pushes to non-default branches are picked up by the scheduled rebuild (or by a subsequent PR event). The write-enabled workflow deliberately has no `push` trigger, so it never executes an untrusted workflow definition from an arbitrary feature branch. The state branch therefore cannot self-trigger a refresh.
 
 Each refresh queries GitHub's current state. It does not replay the event payload as a delta. This makes intermediate queued events redundant when a later refresh runs successfully: the later run reconstructs the then-current state.
 
-The schedule is a repair mechanism, not a freshness SLA. Scheduled runs also compete for Actions runner capacity. A newly created issue-linked branch may therefore be absent until the next successful refresh.
+The schedule is a repair mechanism, not a freshness SLA. Scheduled runs also compete for Actions runner capacity. A newly created or updated issue-linked branch may therefore be absent or have an old head SHA until the next successful refresh.
 
 ## 6. Concurrency policy
 
