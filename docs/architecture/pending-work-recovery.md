@@ -53,7 +53,7 @@ Schema v1 contains:
 - repository identity and generation time;
 - observed default branch name and exact default-branch SHA;
 - workflow run ID/attempt and triggering event metadata;
-- every open PR returned within the configured pagination bound, including title, URL, head/base branch and SHA, draft state, merge state, review decision, aggregate check state, and linked closing Issues;
+- every open PR returned within the configured pagination bound, including title, URL, head/base branch and SHA, draft state, merge state, review decision, aggregate check state, per-PR Auto-merge state, and linked closing Issues;
 - active Issues that are assigned, linked from an open PR, or referenced by an Issue-number branch name;
 - explicit per-collection pagination coverage.
 
