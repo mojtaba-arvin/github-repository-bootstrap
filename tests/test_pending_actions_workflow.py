@@ -30,7 +30,9 @@ class PendingActionsWorkflowTests(unittest.TestCase):
 
     def test_state_issue_events_are_excluded_to_prevent_refresh_loops(self):
         text = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("github.event_name == 'issues' && !contains(github.event.issue.labels.*.name, 'bootstrap:state')", text)
+        self.assertIn("github.event.action", text)
+        self.assertIn("deleted", text)
+        self.assertIn("bootstrap:state", text)
         self.assertIn("issues:", text)
         self.assertNotIn("issue_comment:", text)
 
@@ -48,7 +50,9 @@ class PendingActionsWorkflowTests(unittest.TestCase):
         self.assertIn("pending_actions.py", text)
         self.assertIn("delete:", text)
         self.assertIn("schedule:", text)
-        self.assertNotIn("\n  push:", text)
+        self.assertIn("\n  create:", text)
+        self.assertIn("\n  push:", text)
+        self.assertIn("contains(github.event.ref, 'issue-')", text)
         self.assertIn('cron: "17,47 * * * *"', text)
 
     def test_manual_workflow_declares_gateway_request_id_and_exact_run_name(self):

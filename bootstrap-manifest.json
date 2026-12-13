@@ -527,12 +527,12 @@
       },
       ".github/workflows/pending-actions.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "5b6b92d10a428b130c347316ac7580fd54c7e32f390a39e1892dbe7982649f95",
+        "sha256": "2dd81e2d370986daf4f54ad80d72b8c9cc4a6586958620b88a4b3cf9537e10f5",
         "source_path": ".github/workflows/pending-actions.yml"
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
         "owner": "bootstrap-managed",
-        "sha256": "4508b5cf7bedecc46b623035309d65e1188c01e291667ecaa68a5312bc61228f",
+        "sha256": "e27568056606ba0d1a1e3f6066ff8060dd3dc11e2b3234e4112b0cb44a829db9",
         "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
       },
       "scripts/github-repository-bootstrap/configure_auto_merge.py": {
@@ -542,18 +542,23 @@
       },
       "docs/architecture/pending-work-recovery.md": {
         "owner": "bootstrap-managed",
-        "sha256": "11fdcc019b00fa11edb0746b936e79d54637f0e9f6f3ffc17c926e8b41acc8e6",
+        "sha256": "2f098bd5b5d6cd1f611bb19c3d9fb6092e6fcfb926ae9334740444c3bd296781",
         "source_path": "docs/architecture/pending-work-recovery.md"
       },
       "schemas/pending-actions-v2.schema.json": {
         "owner": "bootstrap-managed",
         "source_path": "schemas/pending-actions-v2.schema.json",
-        "sha256": "3c34418e3fb131b8062d5e5634dc0bd463bc9c6b46002b40273cffefa20db434"
+        "sha256": "7a30ebe00af75eb5a0e61e17ba0518f70598730459f965cda47396894fe21a33"
       },
       ".github/workflows/pending-actions-manual.yml": {
         "owner": "bootstrap-managed",
         "source_path": ".github/workflows/pending-actions-manual.yml",
         "sha256": "b8ef1541aea967f5b09ab6286e13aa426020ab91ad93bb10da5e6a73c2b60b29"
+      },
+      "docs/architecture/canonical-contracts.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/canonical-contracts.md",
+        "sha256": "59523e738ee58f955e3647012ae8b730eb930151aa654ab86fa279873bd71dc2"
       }
     }
   },

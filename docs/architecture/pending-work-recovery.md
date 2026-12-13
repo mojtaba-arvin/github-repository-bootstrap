@@ -34,36 +34,58 @@ Schema v2 stores only:
 
 - `schema_version`, repository identity, and generation time;
 - per-collection coverage booleans for PRs, Issues, and branches;
-- each open PR's number, head branch, head SHA, and linked Issue numbers;
-- each active Issue's number, matching Issue-linked branch names/SHAs, and linked PR numbers.
+- optional per-PR update time and a conflict indicator when branch-derived and closing-issue evidence disagree;
+- optional per-Issue activity status (`active`, `stale`, `claimed`, or `unknown`) and the newest observed branch/PR activity time;
+- each open PR's number, head branch, head SHA, linked Issue numbers, and update time;
+- each tracked Issue's number, activity status, newest observed activity time, matching Issue-linked branch names/SHAs, and linked PR numbers.
 
 It deliberately omits PR titles, URLs, base metadata, review decisions, check states, Auto-merge status, Issue titles/bodies/assignees, event payloads, workflow run IDs, and the default-branch SHA. Those fields are not required to avoid duplicate task execution. Ordinary unassigned backlog Issues without an Issue-linked branch or open PR are excluded.
 
 The body is capped below GitHub's Issue body limit. If the compact index exceeds the configured safe size, publication fails and the previous body remains intact.
 
+## 3A. Relationship and activity classification
+
+A PR is associated with every Issue supported by either (a) GitHub's `closingIssuesReferences` or (b) the repository's canonical `issue-<number>-` branch token in its head branch. The snapshot keeps the union of those references. If the branch-derived Issue is not among the closing references, `link_conflict` is true; the agent must treat the PR as ambiguous and must not silently choose one Issue as the sole owner.
+
+A branch-only association uses the same canonical branch token and records the branch's current head SHA. A PR head is also an execution artifact even when the PR body does not close the Issue. This prevents a valid issue-linked PR from disappearing from the recovery view merely because its body lacks a closing keyword.
+
+Activity classification is deliberately conservative:
+
+| Status | Meaning |
+|---|---|
+| `active` | At least one observed Issue-linked branch commit or open PR was updated within the last 14 days. |
+| `stale` | An Issue-linked branch or open PR exists, all observed activity is older than 14 days, and all three collections were read completely. |
+| `claimed` | The Issue is assigned but no matching branch or open PR was found, with complete collection coverage. Assignment is not proof of active execution. |
+| `unknown` | Timestamps are missing/unparseable or any relevant collection is incomplete; absence cannot be inferred. |
+
+The newest observed branch commit or PR update is stored as `last_activity_at`. These labels are recovery hints, not authoritative GitHub workflow states. Stale work is never auto-closed, deleted, or overwritten. A human or agent must inspect current GitHub evidence before changing its disposition. The 14-day threshold is a classification threshold only, not a cleanup policy.
+
 ## 4. Idempotent publication and loop prevention
 
-The workflow creates the reserved label if absent, then identifies the state Issue by its exact reserved title or v2 body marker in the bounded, updated-time-ordered open-Issue collection. It creates the Issue only when none exists. Multiple matches or a reserved title without the expected marker fail closed; the generator never chooses arbitrarily or overwrites an unrelated Issue.
+The workflow creates the reserved label if absent, then identifies the state Issue by its exact reserved title or v2 body marker in the bounded, updated-time-ordered open-Issue collection. It creates the Issue only when none exists. Multiple matches fail closed. A reserved title without the marker is repairable only when the exact reserved label is also present; otherwise the generator refuses to overwrite an unrelated Issue.
 
 For an existing state Issue, the generator:
 1. restores the reserved label if it was removed;
-2. changes only the Issue body;
+2. restores the reserved title and changes only the machine-owned Issue body;
 3. reads the Issue back and verifies exact title, open state, label, and body.
 
 It does not replace assignees, milestones, state, or unrelated metadata. The update is idempotent apart from the generation timestamp.
 
 The workflow cannot loop on its own state Issue:
-- its `issues` job condition excludes events whose Issue already has `bootstrap:state`;
+- state-Issue `closed`, `deleted`, `edited`, and `unlabeled` events are allowed through for recovery; routine state-Issue events remain excluded;
+- its `issues` job condition excludes routine events whose Issue has `bootstrap:state`, while allowing only `closed`, `deleted`, `edited`, and `unlabeled` recovery actions;
 - the initial Issue is created with the label in the same API request, so its `opened` event is excluded;
 - if someone removes the label, the resulting `unlabeled` event causes one repair run that restores it; the subsequent `labeled` event is excluded;
 - `issue_comment` is not a workflow trigger;
 - GitHub does not start new workflow runs for events created using the workflow's own `GITHUB_TOKEN`, except the documented dispatch exceptions, which this workflow does not use.
 
-Connector edits to the state Issue are also excluded while the reserved label is present. Agents must not edit the body; the Connector write capability exists for controlled integrations and recovery, while the workflow remains the canonical writer.
+Connector edits to the state Issue can trigger one repair run for the `edited` action. Agents must not edit the body; the workflow remains the canonical writer and restores its reserved title/body on the next qualifying refresh.
 
 ## 5. Refresh events and consistency
 
-The workflow rebuilds current state on relevant PR open/reopen/synchronize/close events; Issue open/edit/assignment/close/reopen/label events except the state Issue; branch deletion; manual dispatch; and a periodic repair schedule. It does not listen to comments, review events, or check-suite events because those do not affect duplicate branch/PR detection.
+The event workflow explicitly allows state-Issue `closed`, `deleted`, `edited`, and `unlabeled` events through the refresh condition. Routine events on the labeled state Issue remain excluded. Workflow-originated Issue writes use `GITHUB_TOKEN` and do not recursively trigger another workflow run. A deleted or closed state Issue is absent from the open-Issue query, so the next refresh creates a replacement; a malformed reserved Issue is repaired only when its reserved marker or the exact reserved title plus state label establishes its identity. Multiple candidates remain a hard failure.
+
+The workflow rebuilds current state on relevant PR open/reopen/synchronize/close events; Issue open/edit/assignment/close/reopen/label events, plus state-Issue close/delete/edit/unlabel recovery actions; creation and pushes of issue-linked branches; branch deletion; manual dispatch; and a periodic repair schedule. Branch events are filtered to the repository's `issue-<number>-` naming token to avoid refreshing for unrelated branches. It does not listen to comments, review events, or check-suite events because those do not affect duplicate branch/PR detection.
 
 New branches and pushes without a PR are detected by the scheduled rebuild. The schedule is a repair mechanism, not a freshness SLA. An event whose workflow has not started cannot appear in the previous Issue body.
 
@@ -78,7 +100,7 @@ The workflow requires only:
 - `issues: write` to create the reserved label/Issue and update the body;
 - `pull-requests: read` to enumerate open PRs.
 
-It does not require Contents:write, Checks:read, repository administration, a state branch, Git Database writes, or an external service. It checks out only the trusted default branch and never executes PR-head code.
+It does not require Contents:write, Checks:read, repository administration, Git Database writes, or an external service. It checks out only the trusted default branch and never executes PR-head code.
 
 ## 7. Preflight contract for agents
 
@@ -134,24 +156,24 @@ Enabling the repository setting alone does not enable Auto-merge on every PR. Ag
 
 ### New repository from the GitHub template
 
-The workflow, generator, schema, and agent guidance are copied as template files. After the destination's initialization PR is merged and Actions is enabled, the default-branch push triggers the first refresh and creates `bootstrap-agent-state`. An eligible destination uses central Gateway GH-024 to enable repository-level Auto-merge; an administrator may use the shipped helper only when no eligible Gateway is configured. GitHub template creation itself does not copy Actions enablement or repository settings.
+The workflow, generator, schema, and agent guidance are copied as template files. After the destination's initialization PR is merged and Actions is enabled, the default-branch push triggers the first refresh and creates the reserved open Issue labeled `bootstrap:state`. An eligible destination uses central Gateway GH-024 to enable repository-level Auto-merge; an administrator may use the shipped helper only when no eligible Gateway is configured. GitHub template creation itself does not copy Actions enablement or repository settings.
 
 ### Existing Bootstrap consumer update
 
-The new workflow, generator, schema, and Auto-merge helper are `bootstrap-managed` paths with manifest SHA-256 digests. The normal immutable-source template updater proposes them in the destination PR. It does not modify destination settings. After merging the update, the workflow refreshes the state branch; the administrator can run the idempotent Auto-merge audit/apply command to repair setting drift.
+The new workflow, generator, schema, and Auto-merge helper are `bootstrap-managed` paths with manifest SHA-256 digests. The normal immutable-source template updater proposes them in the destination PR. It does not modify destination settings. After merging the update, the workflow refreshes the state Issue; the administrator can run the idempotent Auto-merge audit/apply command to repair setting drift.
 
 ### First-time adoption of an old repository
 
-The standard-agent adoption package selects these new `bootstrap-managed` paths from the source manifest and adds them through the adoption PR. It does not overwrite project-owned files or change repository settings. Once the PR is merged and Actions is enabled, the workflow creates the state branch. The repository administrator runs the separate Auto-merge helper.
+The standard-agent adoption package selects these new `bootstrap-managed` paths from the source manifest and adds them through the adoption PR. It does not overwrite project-owned files or change repository settings. Once the PR is merged and Actions is enabled, the workflow creates the state Issue. The repository administrator runs the separate Auto-merge helper.
 
 A repository with a valid schema-v2 manifest uses the updater, not first-time adoption. A supported older manifest uses the registered migration before the updater. Unknown schemas remain fail-closed.
 
 ## 11. Security and ownership
 
 - The refresh workflow checks out only the trusted default branch; it never checks out or executes PR head code.
-- The workflow token is scoped to the current repository and only the permissions needed to read Issues/PRs/check state and write the dedicated state branch.
+- The workflow token is scoped to the current repository and only the permissions needed to read Issues/PRs/check state and write the dedicated state Issue.
 - The generator accepts no arbitrary repository URL or branch path from Issue/PR bodies.
-- The state branch is written only by the refresh workflow; agents are readers.
+- The state Issue is written only by the refresh workflow; agents are readers. If it is closed, deleted, or malformed, a qualifying recovery event triggers reconstruction from current GitHub state; ambiguous duplicate state Issues fail closed.
 - Snapshot content contains public repository work metadata and no credentials, tokens, secrets, private Gateway identifiers, or user profile data.
 - The Auto-merge helper changes exactly one repository setting and requires an administrator.
 - Repository-owned and owner-managed files/settings remain outside normal shared-file overwrite authority.
@@ -160,11 +182,11 @@ A repository with a valid schema-v2 manifest uses the updater, not first-time ad
 
 | Condition | Behavior |
 |---|---|
-| State branch/file missing | Preflight reports unavailable; independent work continues |
+| State Issue missing, deleted, or closed | A qualifying Issue event or scheduled/manual refresh recreates one labeled state Issue from current GitHub state; missing state is never interpreted as an empty backlog |
 | One collection exceeds pagination bound | Publish known records with that collection marked incomplete |
 | GitHub API read fails or response is malformed | Fail refresh; retain previous snapshot |
-| State branch publication/read-back fails | Fail refresh; do not claim new snapshot published |
-| Repository rules prevent the Actions token from writing the state branch | Fail refresh; do not bypass or weaken rules; the owner must explicitly permit the dedicated state-branch write path or accept that the index is unavailable |
+| State Issue publication/read-back fails | Fail refresh; do not claim new snapshot published |
+| Repository rules prevent the Actions token from writing the state Issue | Fail refresh; do not bypass or weaken rules; preserve the previous state and continue independent work |
 | Actions run is queued/delayed | Previous snapshot remains; no freshness guarantee |
 | Matching PR/branch found | Resume it; avoid duplicate creation |
 | No matching entry | Do not infer non-existence; proceed only where independent |
