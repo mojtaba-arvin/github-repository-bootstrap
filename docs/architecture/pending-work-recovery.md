@@ -15,7 +15,7 @@ The index is stored in one dedicated, open GitHub Issue. It is not a task tracke
 | Area | Decision |
 |---|---|
 | Storage | One open GitHub Issue in the destination repository |
-| Reserved title | `chore: Bootstrap pending-work state` |
+| Reserved title | `chore: bootstrap pending-work state` |
 | Reserved label | `bootstrap:state` |
 | Body marker | `<!-- bootstrap-pending-work-state:v2 -->` |
 | Body format | Marker followed by compact JSON; machine-managed only |
