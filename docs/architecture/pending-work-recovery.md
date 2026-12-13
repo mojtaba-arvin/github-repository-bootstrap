@@ -69,7 +69,7 @@ The workflow refreshes on relevant Issue, PR, review, and check-suite events; br
 
 Each refresh queries GitHub's current state. It does not replay the event payload as a delta. This makes intermediate queued events redundant when a later refresh runs successfully: the later run reconstructs the then-current state.
 
-The schedule is a repair mechanism, not a freshness SLA. Scheduled runs also compete for Actions runner capacity. A newly created or updated issue-linked branch may therefore be absent or have an old head SHA until the next successful refresh.
+The schedule is a repair mechanism, not a freshness SLA. Scheduled runs also compete for Actions runner capacity. A newly created or updated issue-linked branch may therefore be absent or have an old head SHA until the next successful refresh. GitHub also suppresses `check_suite`-triggered workflow runs for check suites created by GitHub Actions. Consequently, the scheduled rebuild is the repair path that observes completion of Actions-based CI; the `check_suite` trigger is useful for eligible external check suites but is not treated as a complete CI-completion signal.
 
 ## 6. Concurrency policy
 
@@ -194,6 +194,7 @@ A repository with a valid schema-v2 manifest uses the updater, not first-time ad
 | One collection exceeds pagination bound | Publish known records with that collection marked incomplete |
 | GitHub API read fails or response is malformed | Fail refresh; retain previous snapshot |
 | State branch publication/read-back fails | Fail refresh; do not claim new snapshot published |
+| Repository rules prevent the Actions token from writing the state branch | Fail refresh; do not bypass or weaken rules; the owner must explicitly permit the dedicated state-branch write path or accept that the index is unavailable |
 | Actions run is queued/delayed | Previous snapshot remains; no freshness guarantee |
 | Matching PR/branch found | Resume it; avoid duplicate creation |
 | No matching entry | Do not infer non-existence; proceed only where independent |
