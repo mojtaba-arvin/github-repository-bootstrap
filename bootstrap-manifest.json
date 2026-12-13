@@ -290,7 +290,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "32e0a1e7b449cbb3c56e072098de2765a0ebb7a2c7c8b7b6387e52694fa89356"
+        "sha256": "6dad666b3c23a1c6e4b7927f71f0c1e2fb50eb45129628424d0dca61167e5095"
       },
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -544,6 +544,11 @@
         "owner": "bootstrap-managed",
         "sha256": "2bf9ed9199b872368054cda6e5a9ef77bb3a275cdf0e5c8cf8bf1d2042603010",
         "source_path": "scripts/github-repository-bootstrap/configure_auto_merge.py"
+      },
+      "docs/architecture/pending-work-recovery.md": {
+        "owner": "bootstrap-managed",
+        "sha256": "5f7ba687263369165ce0ad83a5ec3a8aed441ca80dadb75a80a0e42f114527dc",
+        "source_path": "docs/architecture/pending-work-recovery.md"
       }
     }
   },
