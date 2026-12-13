@@ -14,6 +14,7 @@
 | Issue lifecycle and backlog decisions | `policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md` | Issue-creation-decision Skill and repository operators | Skill references link here; they do not create a second lifecycle policy. |
 | Branch naming | `docs/branch-naming-policy.md` | `scripts/check_branch_name.py`, branch policy tests and PR workflow | The validator is the executable implementation and must be tested against this document. |
 | Commit message grammar | `docs/commit-message-policy.md` plus `scripts/check_commit_message.py` | Commit hooks, PR commit validator and policy workflow | The script owns deterministic parsing; this document owns the human-facing contract and limitations. |
+| Shared repository access and immutable source checkout | `scripts/github-repository-bootstrap/repository_access.py` and `source_checkout.py` | Template update and adoption engines | Remote GitHub reads/Git Database operations and local immutable source verification are shared infrastructure; domain modules must not import these helpers from the template-update engine. |
 | Pending Work recovery | `docs/architecture/pending-work-recovery.md` | `pending-actions-v2.schema.json`, `pending_actions.py`, event/manual workflows, agent preflight | This architecture decision owns lifecycle semantics; schema and code implement it. Other docs link here. |
 | Adoption request/result protocol | `docs/architecture/adoption-execution-contract.md` and `schemas/adoption-execution-v1.schema.json` | Adoption adapters, planner, apply engine and Gateway child Skill | `bootstrap-adoption-architecture.md` owns the adoption decision; it must reference the protocol rather than restate its wire format. |
 | Template update protocol | `schemas/template-update-contract-v1.schema.json` and `docs/architecture/template-maintenance.md` | Preview/apply engine, updater workflows and Gateway operations | Skills describe invocation; they do not fork the request/result contract. |
@@ -43,6 +44,8 @@
 | Module | Owns | Must not own |
 |---|---|---|
 | Manifest and schema validation | Desired-state shape, path ownership, digest integrity | Repository task execution or privileged GitHub settings |
+| Repository access | Bounded GitHub GraphQL/REST reads, Git tree/blob/ref/commit access, validated Git Database writes | Template update and adoption engines | No dependency on domain engines; accepts an injectable GraphQL transport for deterministic tests. |
+| Source checkout | Exact origin/HEAD/default-branch ancestry checks, local Git tree inventory and blob decoding | Template update, adoption preview/apply and migration | No remote API or template-update dependency. |
 | Adoption | One-time inventory, ownership classification, deterministic preview/apply transaction | Ongoing template synchronization |
 | Template update | Immutable-source preview/apply for already-adopted repositories | First-time adoption or destination-specific settings |
 | Pending Work | Compact recovery read model and duplicate-work prevention | General backlog management, task history, or branch/PR mutation |
