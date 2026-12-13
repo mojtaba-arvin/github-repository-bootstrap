@@ -94,6 +94,15 @@ The snapshot is an eventually consistent read model, not an event ledger. Do not
 
 After creating a PR, enable Auto-merge on that exact PR when repository-level Auto-merge is enabled and all repository-required checks, reviews, branch protections, and merge-queue rules remain enforced. The repository setting alone does not activate Auto-merge on each PR. If it is disabled, an administrator must run `scripts/github-repository-bootstrap/configure_auto_merge.py OWNER/REPOSITORY --apply`; agents must not silently mutate repository settings or bypass protections.
 
+Operational sequence:
+1. Read the target repository metadata and confirm `allow_auto_merge == true`. If it is false, do not attempt a per-PR mutation; ask an authorized repository administrator to run the helper above.
+2. Create the intended PR and retain its exact number and head SHA.
+3. Call the GitHub Connector's `enable_auto_merge` for that exact repository and PR number. Select only a merge method enabled by the repository. If the target branch uses a merge queue, do not supply a per-PR merge method that conflicts with the queue; follow the repository's queue policy.
+4. Read back the exact PR from `GET /repos/OWNER/REPOSITORY/pulls/NUMBER` and confirm its `auto_merge` field is non-null and its head SHA is still the expected SHA. Do not rely on the mutation response alone.
+5. If enablement or read-back fails, report the exact failure and leave the PR governed by normal protections. Never call an immediate merge operation as a fallback.
+
+GitHub itself must continue to enforce required status checks, reviews, branch rules, and merge queues. Enabling Auto-merge is not approval, not a bypass, and not proof that the PR has merged.
+
 ## Invocation, composition, and authority
 
 - Select Skills from their explicit task trigger, not keyword coincidence or catalog category.
