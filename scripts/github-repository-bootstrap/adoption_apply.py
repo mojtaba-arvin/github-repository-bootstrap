@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
-from hash_validation import HashValidationError, verified_sha256
+from hash_validation import HashValidationError, sha256
 import json
 import re
 from pathlib import Path, PurePosixPath
@@ -43,13 +43,6 @@ def adoption_branch_name(issue_number: int, source_commit: str) -> str:
     if not SHA_RE.fullmatch(source_commit):
         raise ValueError("adoption source commit must be a full lowercase SHA")
     return f"feat/issue-{issue_number}-bootstrap-adoption-{source_commit[:12]}"
-
-
-def sha256(data: bytes, path: str | None = None) -> str:
-    try:
-        return verified_sha256(data)
-    except HashValidationError as exc:
-        raise HashValidationError(str(exc), path=path) from exc
 
 
 def source_bundle(source_repository: str, source_commit: str, source_root: Path, profile: str):
