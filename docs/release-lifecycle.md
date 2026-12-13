@@ -12,6 +12,14 @@ Bootstrap and Gateway have independent SemVer streams. Their version numbers are
 - A Bootstrap release is distributed as source through an immutable Git commit, tag, and GitHub Release. Bootstrap is a repository template and maintenance tool, not a PyPI package; no Python package publication is implied.
 - Every install, update, and release binding uses a full immutable commit SHA. Branch names and moving refs are never accepted as release inputs.
 
+## GitHub Release title identity
+
+The GitHub Release `name` must equal its `tag_name` exactly. This is a machine-checkable identity rule, not a cosmetic preference. For example, tag `v0.1.0-dev.21` must have the title `v0.1.0-dev.21`; titles such as `Bootstrap-v0.1.0-dev.21`, `github-repository-bootstrap-v0.1.0-dev.21`, or `v0.1.0-dev.21 (development)` are invalid. Keep product context and human-readable summaries in the release notes.
+
+Before GH-008 publication, validate the intended Release payload with `make release-metadata-validate RELEASE_JSON=/path/to/release.json`; the JSON must contain the exact `tag_name` and `name` fields. After publication, read back the Release and verify exact equality in addition to its tag, immutable flag, prerelease flag, notes, and target SHA. Do not report publication as verified if the title differs.
+
+Existing published Releases in this repository are marked immutable by GitHub. Their historical display names cannot be normalized in place; do not delete/recreate Releases or move tags to cosmetically repair them. Retain the historical record and apply the exact-equality rule to every new publication.
+
 ## Source snapshot, reviewed PR head, and release commit
 
 A release has three distinct commit identities:
@@ -34,7 +42,7 @@ Bootstrap v0.1.0-dev.19 demonstrates the squash case:
 
 The source snapshot is an ancestor of the reviewed PR head, and the final release commit has the identical tree. The source snapshot's absence from the squash-created release commit's ancestry is expected.
 
-Bootstrap v0.1.0-dev.20 is the next verified squash case:
+Bootstrap v0.1.0-dev.20 is a verified historical squash case:
 - Source snapshot: 84cf1e419d6e34411a0ed8896745b6cd78534dec.
 - Reviewed release PR head: 93c44242d4cc64898a4ee4d17ee638b623df60af.
 - Final release commit and immutable tag target: 5823737a69b219fdfa87b52071c522dbf3940d95.
@@ -51,7 +59,7 @@ The source snapshot is an ancestor of the reviewed PR head, and the final releas
 5. **Review and merge.** Open or update the release PR. Require the exact PR-head policy tests, compatibility validator, package-integrity validator, workflow parsing, branch-name and commit-message checks, and trusted-actor policy. Merge only through the configured ruleset; no bypass, direct push to main, or weakened check. When squash is used, read back the final merge commit and require its tree SHA to equal the reviewed PR head's tree SHA.
 6. **Create the protected tag.** Resolve the final merge/release commit SHA. Use the configured Gateway's GH-007 tag capability to create the exact vVERSION tag only after verifying the v* tag ruleset blocks updates and deletion. The current Gateway dev39 capability catalog marks protected-tag creation E2E as pending. Treat a tag operation as unverified for this target until the exact tag object and Release are read back; successful target-specific evidence does not itself change the central capability-catalog status. Never weaken the ruleset, add bypass actors, move a tag, or reuse an existing tag.
 7. **Publish the GitHub Release.** Use Gateway GH-008 to create and publish the Release for that exact tag. Set the prerelease flag for a -dev.N, -alpha.N, -beta.N, or -rc.N version. Stable versions use a non-prerelease Release. Release notes must match the dated CHANGELOG.md section. Do not publish from a moving branch.
-8. **Verify publication.** Read back the tag object and dereference it to the exact release commit. Verify the Release URL, tag name, immutable flag, prerelease flag, notes, and target SHA. A successful tag or Release API response alone is not final evidence.
+8. **Verify publication.** Read back the tag object and dereference it to the exact release commit. Verify the Release URL, `name == tag_name`, tag name, immutable flag, prerelease flag, notes, and target SHA. A successful tag or Release API response alone is not final evidence.
 9. **Prove consumer acceptance.** Use GH-021 Template Update Preview before Apply. Preview must be read-only and bind the exact source commit, destination base SHA, changed path set, ownership map, per-path content SHA-256 and modes, and composite plan digest. Apply must reuse the exact Preview digest and idempotency key. For an existing PR, bind the exact PR number, tracking Issue, branch, and head SHA in both operations. Verify the resulting PR head and read back every changed path before relying on destination CI and merge governance.
 
 ## Compatibility rules
@@ -71,7 +79,7 @@ A development release is a pre-release, regardless of how complete its implement
 - An active tag ruleset that prevents release-tag mutation and deletion.
 - Dated release notes and verified publication evidence.
 
-While the selected Gateway dependency remains at 0.1.0-dev.39, Bootstrap 0.1.0-dev.20 remains a development pre-release. Do not publish v0.1.0 as stable on this dependency pair.
+While the selected Gateway dependency remains at 0.1.0-dev.39, Bootstrap 0.1.0-dev.21 remains a development pre-release. Do not publish v0.1.0 as stable on this dependency pair.
 
 ## Security and rollback
 
