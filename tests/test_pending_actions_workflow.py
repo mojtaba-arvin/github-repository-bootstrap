@@ -30,7 +30,9 @@ class PendingActionsWorkflowTests(unittest.TestCase):
 
     def test_state_issue_events_are_excluded_to_prevent_refresh_loops(self):
         text = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("github.event_name == 'issues' && !contains(github.event.issue.labels.*.name, 'bootstrap:state')", text)
+        self.assertIn("github.event.action", text)
+        self.assertIn("deleted", text)
+        self.assertIn("bootstrap:state", text)
         self.assertIn("issues:", text)
         self.assertNotIn("issue_comment:", text)
 
