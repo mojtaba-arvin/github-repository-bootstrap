@@ -145,6 +145,11 @@
         },
         {
           "kind": "path",
+          "path": "docs/architecture/pending-work-recovery.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
           "path": "docs/architecture/repository-engineering-lifecycle.md",
           "requirement": "required"
         },
