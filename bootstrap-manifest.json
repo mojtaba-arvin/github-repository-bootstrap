@@ -290,7 +290,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "bb18f7ae48094672011ec9ae78095dd4d64816ba71290b821bfc1211584158ad"
+        "sha256": "101e9f600a50ffbdcd3c466189487417b1d7e26e4fc84ba1ab2401ae625adeec"
       },
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -441,7 +441,7 @@
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/bootstrap-adoption/SKILL.md",
-        "sha256": "cb770cc3abbcffb80ce755f259a8d314ca5c897948659b73a8975b6081ccd73f"
+        "sha256": "085c081746939803060c3df84d6cae6b93786fc7bd97e9e60e5307e7bd7a8e07"
       },
       "docs/architecture/agent-skill-host-compatibility.md": {
         "owner": "bootstrap-managed",
@@ -524,6 +524,26 @@
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/versioning-and-release-engineering/SKILL.md",
         "sha256": "576b1b0746e36b16f8c7b0d862c29098bac418ea49e17dbb43eafba936ad6e2f"
+      },
+      ".github/workflows/pending-actions.yml": {
+        "owner": "bootstrap-managed",
+        "sha256": "fdbfe4b17f30cf722af0b05c52a3111affe4b53f913fc97acd5e6c0cdba36756",
+        "source_path": ".github/workflows/pending-actions.yml"
+      },
+      "scripts/github-repository-bootstrap/pending_actions.py": {
+        "owner": "bootstrap-managed",
+        "sha256": "533e667b28dfabd52ba757dbe23ad5e06018864382eee7ccaa5027e15b23f9fd",
+        "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
+      },
+      "schemas/pending-actions-v1.schema.json": {
+        "owner": "bootstrap-managed",
+        "sha256": "ad41737b5b8f0ef622ce5700e39252f815ec59769d94cc11565bb94751ff9edd",
+        "source_path": "schemas/pending-actions-v1.schema.json"
+      },
+      "scripts/github-repository-bootstrap/configure_auto_merge.py": {
+        "owner": "bootstrap-managed",
+        "sha256": "2bf9ed9199b872368054cda6e5a9ef77bb3a275cdf0e5c8cf8bf1d2042603010",
+        "source_path": "scripts/github-repository-bootstrap/configure_auto_merge.py"
       }
     }
   },
