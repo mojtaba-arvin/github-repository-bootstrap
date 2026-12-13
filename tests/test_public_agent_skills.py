@@ -182,10 +182,54 @@ class PublicAgentSkillTests(unittest.TestCase):
                 self.assertIn(term, content)
 
     def test_mandatory_third_party_acceptance_gates_remain_tracked(self):
-        content = (SKILLS_DIR / "issue-creation-decision" / "references" / "decision-model.md").read_text(encoding="utf-8")
+        content = (ROOT / "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md").read_text(encoding="utf-8")
         self.assertIn("mandatory acceptance gate", content)
         self.assertIn("must remain visible as a tracking Issue", content)
         self.assertIn("Close an item as `not_planned` only after confirming", content)
+
+    def test_issue_decision_skill_delegates_normative_rules_to_public_policy(self):
+        decision = (SKILLS_DIR / "issue-creation-decision" / "references" / "decision-model.md").read_text(encoding="utf-8")
+        policy = (ROOT / "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md").read_text(encoding="utf-8")
+        self.assertIn("policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md", decision)
+        self.assertIn("sole normative decision procedure", decision)
+        self.assertIn("mandatory acceptance gate", policy)
+        self.assertNotIn("CORE_IMPLEMENTATION", decision)
+        self.assertLess(len(decision), 4000)
+
+    def test_pending_work_secondary_docs_delegate_to_the_canonical_contract(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        maintenance = (ROOT / "docs/architecture/template-maintenance.md").read_text(encoding="utf-8")
+        for content in (readme, maintenance):
+            self.assertIn("pending-work-recovery.md", content)
+            self.assertNotIn("queue: single", content)
+            self.assertNotIn("The workflow is the canonical writer", content)
+
+    def test_versioning_and_release_documents_have_separate_authorities(self):
+        versioning = (ROOT / "docs/versioning-policy.md").read_text(encoding="utf-8")
+        release = (ROOT / "docs/release-lifecycle.md").read_text(encoding="utf-8")
+        contract_map = (ROOT / "docs/architecture/canonical-contracts.md").read_text(encoding="utf-8")
+        self.assertIn("source snapshot", versioning.lower())
+        self.assertIn("release lifecycle", versioning.lower())
+        self.assertIn("versioning policy", release.lower())
+        self.assertNotIn("The GitHub Release `name` must equal its `tag_name` exactly", release)
+        self.assertIn("Version semantics and compatibility", contract_map)
+        self.assertIn("Release transaction and publication evidence", contract_map)
+
+    def test_issue_authoring_and_adoption_skills_delegate_shared_contracts(self):
+        authoring = (SKILLS_DIR / "issue-creation-decision" / "references" / "issue-authoring.md").read_text(encoding="utf-8")
+        adoption = (SKILLS_DIR / "bootstrap-adoption" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Issue Lifecycle Policy", authoring)
+        self.assertNotIn("Mandatory language gate", authoring)
+        self.assertLess(len(authoring), 2200)
+        self.assertIn("pending-work-recovery.md", adoption)
+        self.assertIn("does not define a second recovery procedure", adoption)
+        self.assertNotIn("find the exact repository's open Issue labeled", adoption)
+
+    def test_readme_uses_distinct_adoption_overview_and_procedure_headings(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("## Adoption overview", readme)
+        self.assertIn("## Run an adoption preview", readme)
+        self.assertNotIn("## Adopt an existing repository", readme)
 
     def test_external_acceptance_requires_a_passing_experiment(self):
         template = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "ACCEPTANCE-PLAN-TEMPLATE.md").read_text(encoding="utf-8")

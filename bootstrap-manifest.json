@@ -246,7 +246,7 @@
       },
       "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md": {
         "owner": "bootstrap-managed",
-        "sha256": "31634cefe32398f94c356e7bc8ac898d64f53d0072df6bec0b9adf1952a0bb4c",
+        "sha256": "7fe4ea7b560163f5aff653246ef4a878acfa184dc37b0b9637bde40a1a811ed3",
         "source_path": "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md"
       },
       "policies/engineering-baseline/v1/README.md": {
@@ -385,12 +385,12 @@
       ".agents/skills/issue-creation-decision/references/decision-model.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/issue-creation-decision/references/decision-model.md",
-        "sha256": "82514660fce23ca46964cc58b4e2f4e15f237fde39050c6a65ddfaf312a93dcd"
+        "sha256": "e84e86fc4c191ff95a03af81e5f7c65e501e306a652de2b041d4455445910731"
       },
       ".agents/skills/issue-creation-decision/references/issue-authoring.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/issue-creation-decision/references/issue-authoring.md",
-        "sha256": "25d93b685dfe71c154af261a41b38c1ad2bdaaef2b0e1268562c4964ad7f6275"
+        "sha256": "9b0df7663aa7c0061fb3c19f58d9f9aaa8d4835d110723bcdb6ab70b978ac64d"
       },
       ".agents/skills/prebuilt-image-external-acceptance/ACCEPTANCE-PLAN-TEMPLATE.md": {
         "owner": "bootstrap-managed",
@@ -441,7 +441,7 @@
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/bootstrap-adoption/SKILL.md",
-        "sha256": "ab5a28b79824a46db843d5924bf9608a53a2716ddf2bd0f11fcbf9e6a5b98983"
+        "sha256": "8b812f8220386315f640d18d164ed9ec51eed7bb752a951ac04b24dc53bd58c5"
       },
       "docs/architecture/agent-skill-host-compatibility.md": {
         "owner": "bootstrap-managed",
@@ -461,7 +461,7 @@
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/template-maintenance.md",
-        "sha256": "9bb00b8194a2b69b41afb6bb111c1c5575070f81850607c35c20dcf17e694df2"
+        "sha256": "81c713396171892f62f5d4a57aec756579d4c1af7efe9aaf04c247f7810e6184"
       },
       "docs/architecture/component-ownership.md": {
         "owner": "bootstrap-managed",
@@ -558,7 +558,7 @@
       "docs/architecture/canonical-contracts.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/canonical-contracts.md",
-        "sha256": "59523e738ee58f955e3647012ae8b730eb930151aa654ab86fa279873bd71dc2"
+        "sha256": "35e15a3250bfc96ba4af140db7fe7fa0b040685e08f21e027b661d50ae123642"
       }
     }
   },
