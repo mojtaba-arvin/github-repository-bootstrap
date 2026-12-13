@@ -19,6 +19,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ### Fixed
 - Require new GitHub Release display titles to match their version tags exactly, with repository-owned payload validation and publication read-back.
 - Correct pending-work refresh correlation and prevent recovery from reusing ambiguous Issue/branch relationships.
+- Register the immutable Gateway dev19 capability base so schema-v2 template updates resolve the exact destination locator/Skill lock before content-hash fallback.
 
 ## [0.1.0-dev.20] - 2026-12-12
 
