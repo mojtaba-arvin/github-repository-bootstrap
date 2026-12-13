@@ -1,5 +1,5 @@
 name: Refresh pending work index
-run-name: Pending work index refresh (${{ inputs.request_id || github.run_id }})
+run-name: Pending work index refresh ${{ inputs.request_id }} ${{ github.run_id }}
 
 on:
   pull_request_target:
