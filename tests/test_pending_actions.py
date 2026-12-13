@@ -26,6 +26,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
                 "baseRefName": "main", "baseRefOid": "a" * 40,
                 "mergeStateStatus": "BLOCKED", "reviewDecision": "REVIEW_REQUIRED",
                 "statusCheckRollup": {"state": "PENDING"},
+                "autoMergeRequest": {"enabledAt": "2026-12-13T10:00:30Z", "mergeMethod": "SQUASH"},
                 "closingIssuesReferences": {"nodes": [{"number": 12}]},
             }],
             [{"number": 12, "title": "Add feature",
@@ -40,6 +41,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         pr = snapshot["open_pull_requests"][0]
         self.assertEqual(pr["checks_state"], "PENDING")
         self.assertEqual(pr["review_decision"], "REVIEW_REQUIRED")
+        self.assertEqual(pr["auto_merge"], {"enabled_at": "2026-12-13T10:00:30Z", "merge_method": "SQUASH"})
         self.assertEqual(snapshot["active_issues"][0]["number"], 12)
         self.assertEqual(snapshot["source"]["default_branch_sha"], "a" * 40)
 
