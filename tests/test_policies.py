@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from check_branch_name import valid_name
+from check_branch_name import canonical_issue_branch, valid_name
 from check_commit_message import validate
 import check_pr_commits
 
@@ -21,7 +21,9 @@ import check_pr_commits
 class BranchNameTests(unittest.TestCase):
     def test_main_and_every_allowed_type(self):
         self.assertTrue(valid_name("main"))
-        for kind in ("feat", "fix", "test", "docs", "refactor", "perf", "ci", "build", "chore", "audit", "quality"):
+        self.assertTrue(valid_name("work/issue-123-execution"))
+        self.assertEqual(canonical_issue_branch(123), "work/issue-123-execution")
+        for kind in ("feat", "fix", "test", "docs", "refactor", "perf", "ci", "build", "chore", "audit", "quality", "work"):
             with self.subTest(kind=kind):
                 self.assertTrue(valid_name(f"{kind}/issue-123-add-policy-tests"))
 
@@ -46,6 +48,12 @@ class BranchNameTests(unittest.TestCase):
             [sys.executable, str(script), "feature/no-issue"],
             capture_output=True, text=True, check=False,
         )
+        claim = subprocess.run(
+            [sys.executable, str(script), "--claim-branch", "123"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(claim.returncode, 0)
+        self.assertEqual(claim.stdout.strip(), "work/issue-123-execution")
         self.assertEqual(valid.returncode, 0)
         self.assertEqual(invalid.returncode, 1)
         self.assertIn("Invalid branch name", invalid.stderr)
