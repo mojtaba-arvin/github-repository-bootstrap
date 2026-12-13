@@ -62,30 +62,30 @@ The newest observed branch commit or PR update is stored as `last_activity_at`. 
 
 ## 4. Idempotent publication and loop prevention
 
-The workflow creates the reserved label if absent, then identifies the state Issue by its exact reserved title or v2 body marker in the bounded, updated-time-ordered open-Issue collection. It creates the Issue only when none exists. Multiple matches or a reserved title without the expected marker fail closed; the generator never chooses arbitrarily or overwrites an unrelated Issue.
+The workflow creates the reserved label if absent, then identifies the state Issue by its exact reserved title or v2 body marker in the bounded, updated-time-ordered open-Issue collection. It creates the Issue only when none exists. Multiple matches fail closed. A reserved title without the marker is repairable only when the exact reserved label is also present; otherwise the generator refuses to overwrite an unrelated Issue.
 
 For an existing state Issue, the generator:
 1. restores the reserved label if it was removed;
-2. changes only the Issue body;
+2. restores the reserved title and changes only the machine-owned Issue body;
 3. reads the Issue back and verifies exact title, open state, label, and body.
 
 It does not replace assignees, milestones, state, or unrelated metadata. The update is idempotent apart from the generation timestamp.
 
 The workflow cannot loop on its own state Issue:
 - state-Issue `closed`, `deleted`, `edited`, and `unlabeled` events are allowed through for recovery; routine state-Issue events remain excluded;
-- its `issues` job condition excludes events whose Issue already has `bootstrap:state`;
+- its `issues` job condition excludes routine events whose Issue has `bootstrap:state`, while allowing only `closed`, `deleted`, `edited`, and `unlabeled` recovery actions;
 - the initial Issue is created with the label in the same API request, so its `opened` event is excluded;
 - if someone removes the label, the resulting `unlabeled` event causes one repair run that restores it; the subsequent `labeled` event is excluded;
 - `issue_comment` is not a workflow trigger;
 - GitHub does not start new workflow runs for events created using the workflow's own `GITHUB_TOKEN`, except the documented dispatch exceptions, which this workflow does not use.
 
-Connector edits to the state Issue are also excluded while the reserved label is present. Agents must not edit the body; the Connector write capability exists for controlled integrations and recovery, while the workflow remains the canonical writer.
+Connector edits to the state Issue can trigger one repair run for the `edited` action. Agents must not edit the body; the workflow remains the canonical writer and restores its reserved title/body on the next qualifying refresh.
 
 ## 5. Refresh events and consistency
 
 The event workflow explicitly allows state-Issue `closed`, `deleted`, `edited`, and `unlabeled` events through the refresh condition. Routine events on the labeled state Issue remain excluded. Workflow-originated Issue writes use `GITHUB_TOKEN` and do not recursively trigger another workflow run. A deleted or closed state Issue is absent from the open-Issue query, so the next refresh creates a replacement; a malformed reserved Issue is repaired only when its reserved marker or the exact reserved title plus state label establishes its identity. Multiple candidates remain a hard failure.
 
-The workflow rebuilds current state on relevant PR open/reopen/synchronize/close events; Issue open/edit/assignment/close/reopen/label events except the state Issue; branch deletion; manual dispatch; and a periodic repair schedule. It does not listen to comments, review events, or check-suite events because those do not affect duplicate branch/PR detection.
+The workflow rebuilds current state on relevant PR open/reopen/synchronize/close events; Issue open/edit/assignment/close/reopen/label events, plus state-Issue close/delete/edit/unlabel recovery actions; branch deletion; manual dispatch; and a periodic repair schedule. It does not listen to comments, review events, or check-suite events because those do not affect duplicate branch/PR detection.
 
 New branches and pushes without a PR are detected by the scheduled rebuild. The schedule is a repair mechanism, not a freshness SLA. An event whose workflow has not started cannot appear in the previous Issue body.
 
@@ -100,7 +100,7 @@ The workflow requires only:
 - `issues: write` to create the reserved label/Issue and update the body;
 - `pull-requests: read` to enumerate open PRs.
 
-It does not require Contents:write, Checks:read, repository administration, a state Issue, Git Database writes, or an external service. It checks out only the trusted default branch and never executes PR-head code.
+It does not require Contents:write, Checks:read, repository administration, Git Database writes, or an external service. It checks out only the trusted default branch and never executes PR-head code.
 
 ## 7. Preflight contract for agents
 
