@@ -37,4 +37,27 @@ class RepositoryAccessBoundaryTests(unittest.TestCase):
         template_source = (ROOT / modules["template_update.py"]).read_text(encoding="utf-8")
         self.assertIn("return _repository_access.valid_relative_path(value)", template_source)
 
+    def test_template_update_repository_access_exports_are_forward_only_wrappers(self):
+        source = (ROOT / "scripts/github-repository-bootstrap/template_update.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+        wrappers = {
+            "api", "api_get_compare", "api_patch_ref", "graphql", "create_pull_request_rest",
+            "repository_snapshot", "graphql_commit", "graphql_ref", "graphql_tree_entries",
+            "graphql_blob_text", "graphql_open_issues", "graphql_open_pulls", "graphql_pull",
+            "graphql_issue", "valid_repository", "valid_relative_path", "decode_blob", "tree_map",
+            "load_json_blob", "resolve_commit",
+        }
+        for name in wrappers:
+            with self.subTest(wrapper=name):
+                function = functions[name]
+                self.assertEqual(len(function.body), 1)
+                self.assertIsInstance(function.body[0], ast.Return)
+                call = function.body[0].value
+                self.assertIsInstance(call, ast.Call)
+                self.assertIsInstance(call.func, ast.Attribute)
+                self.assertIsInstance(call.func.value, ast.Name)
+                self.assertEqual(call.func.value.id, "_repository_access")
+                self.assertEqual(call.func.attr, name)
+
 if __name__=="__main__": unittest.main()
