@@ -81,15 +81,15 @@ class AdoptionPackagePreviewApplyIntegrationTests(unittest.TestCase):
 
     def source_patches(self):
         return [
-            patch("adoption_apply.verify_source_checkout"),
-            patch("adoption_apply.resolve_commit"),
-            patch("adoption_apply.local_source_tree_map", return_value=("d" * 40, self.source_tree)),
-            patch("adoption_apply.decode_local_source_blob",
+            patch("source_checkout.verify_source_checkout"),
+            patch("repository_access.resolve_commit"),
+            patch("source_checkout.local_source_tree_map", return_value=("d" * 40, self.source_tree)),
+            patch("source_checkout.decode_local_source_blob",
                   side_effect=lambda root, entry, cache: self.payloads[entry["path"]]),
-            patch("adoption_apply.validate_contract"),
-            patch("adoption_apply.repository_snapshot", return_value=self.target),
-            patch("adoption_apply.tree_map", return_value=("e" * 40, self.good_destination)),
-            patch("adoption_apply.decode_blob",
+            patch("template_update.validate_contract"),
+            patch("repository_access.repository_snapshot", return_value=self.target),
+            patch("repository_access.tree_map", return_value=("e" * 40, self.good_destination)),
+            patch("repository_access.decode_blob",
                   side_effect=lambda repo, entry, cache: self.payloads[entry["path"]]),
         ]
 
