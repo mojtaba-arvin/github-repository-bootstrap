@@ -48,7 +48,7 @@
 | Repository access | Bounded GitHub GraphQL/REST reads, Git tree/blob/ref/commit access, canonical repository/path validation, validated Git Database writes | Template update and adoption engines | No dependency on domain engines; accepts an injectable GraphQL transport for deterministic tests. |
 | Source checkout | Exact origin/HEAD/default-branch ancestry checks, local Git tree inventory and blob decoding | Template update, adoption preview/apply and migration | No remote API or template-update dependency. |
 | Adoption | One-time inventory, ownership classification, deterministic preview/apply transaction | Ongoing template synchronization |
-| Template update | Immutable-source preview/apply for already-adopted repositories | First-time adoption or destination-specific settings |
+| Template update | Immutable-source preview/apply for already-adopted repositories | First-time adoption, destination-specific settings, or independent repository-access/source-checkout implementations | Legacy shared-access exports are forward-only compatibility wrappers; `repository_access.py` and `source_checkout.py` own the implementations. |
 | Pending Work | Compact recovery read model and duplicate-work prevention | General backlog management, task history, or branch/PR mutation |
 | Engineering policy | Portable baseline contracts and policy validation | Consumer-specific product requirements |
 | Skills | Agent-facing discovery, triggers, inputs/outputs and orchestration guidance | Duplicate normative policy or parallel executable validators |
