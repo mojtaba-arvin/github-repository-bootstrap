@@ -1,52 +1,68 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/schemas/pending-actions-v1.schema.json",
-  "title": "Pending actions snapshot v1",
+  "$id": "https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/schemas/pending-actions-v2.schema.json",
+  "title": "Compact pending work index v2",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schema_version",
     "repository",
     "generated_at",
-    "source",
-    "consistency",
+    "coverage",
     "open_pull_requests",
     "active_issues"
   ],
   "properties": {
-    "schema_version": {"const": 1},
+    "schema_version": {"const": 2},
     "repository": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
     "generated_at": {"type": "string", "format": "date-time"},
-    "source": {
+    "coverage": {
       "type": "object",
-      "required": ["default_branch", "default_branch_sha"],
+      "additionalProperties": false,
+      "required": ["pull_requests", "issues", "branches"],
       "properties": {
-        "default_branch": {"type": "string", "minLength": 1},
-        "default_branch_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-        "workflow_run_id": {"type": ["string", "null"]},
-        "workflow_run_attempt": {"type": ["string", "null"]},
-        "event_name": {"type": ["string", "null"]},
-        "event_action": {"type": ["string", "null"]}
+        "pull_requests": {"type": "boolean"},
+        "issues": {"type": "boolean"},
+        "branches": {"type": "boolean"}
       }
     },
-    "consistency": {
-      "type": "object",
-      "required": ["model", "coverage", "limitations"],
-      "properties": {
-        "model": {"const": "eventual"},
-        "coverage": {
-          "type": "object",
-          "required": ["pull_requests", "issues", "branches"],
-          "additionalProperties": {
-            "type": "object",
-            "required": ["complete"],
-            "properties": {"complete": {"type": "boolean"}}
-          }
-        },
-        "limitations": {"type": "array", "items": {"type": "string"}}
+    "open_pull_requests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number", "branch", "head_sha", "linked_issues"],
+        "properties": {
+          "number": {"type": "integer", "minimum": 1},
+          "branch": {"type": "string", "minLength": 1},
+          "head_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+          "linked_issues": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 1}}
+        }
       }
     },
-    "open_pull_requests": {"type": "array", "items": {"type": "object"}},
-    "active_issues": {"type": "array", "items": {"type": "object"}}
+    "active_issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number", "branches", "pull_requests"],
+        "properties": {
+          "number": {"type": "integer", "minimum": 1},
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "sha"],
+              "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+              }
+            }
+          },
+          "pull_requests": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 1}}
+        }
+      }
+    }
   }
 }
