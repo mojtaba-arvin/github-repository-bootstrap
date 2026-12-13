@@ -84,6 +84,16 @@ The canonical policies and end-to-end release procedure are in [versioning polic
 |---|---|---|
 | [Bootstrap Adoption](bootstrap-adoption/SKILL.md) | Add Bootstrap-managed capabilities to an existing repository through read-only Preview and a reviewed PR. | New template creation, schema-v2 routine updates, or standalone Skill installation. |
 
+## Mandatory task-start recovery
+
+Before every new task and every repository switch, read `.github/agent-state/pending-actions.json` from the `bootstrap-agent-state` ref. Repeat the read when the task identity changes within a conversation; this is not a once-per-session check. Match the current task against recorded open PRs, Issue-linked branches, and active Issues before creating a new branch or PR. Resume a matching item rather than creating a duplicate.
+
+The snapshot is an eventually consistent read model, not an event ledger. Do not scan all branches or PRs to refresh it. Missing, stale, or partial state must not block independent work. An absent entry is not proof that no matching work exists. Agents may read this file but must not write it. The generator and consistency limits are defined in [Pending Work Recovery and Auto-merge Lifecycle](../../docs/architecture/pending-work-recovery.md).
+
+## Auto-merge policy
+
+After creating a PR, enable Auto-merge on that exact PR when repository-level Auto-merge is enabled and all repository-required checks, reviews, branch protections, and merge-queue rules remain enforced. The repository setting alone does not activate Auto-merge on each PR. If it is disabled, an administrator must run `scripts/github-repository-bootstrap/configure_auto_merge.py OWNER/REPOSITORY --apply`; agents must not silently mutate repository settings or bypass protections.
+
 ## Invocation, composition, and authority
 
 - Select Skills from their explicit task trigger, not keyword coincidence or catalog category.
