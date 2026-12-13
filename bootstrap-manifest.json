@@ -295,7 +295,7 @@
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/fast-code-review/SKILL.md",
-        "sha256": "7f4573908bfd660fac582465704ebc9936bb77b8f16798af9303a98b1d512c5c"
+        "sha256": "3d42b3a96cb4c2bf703128ca880d0e28f7b1362be888c37012c4a3b9e4a70f91"
       },
       ".agents/skills/actions-policy-blocker-remediation/SKILL.md": {
         "owner": "bootstrap-managed",
