@@ -120,6 +120,11 @@
       "dependencies": [
         {
           "kind": "path",
+          "path": "AGENTS.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
           "path": "docs/architecture/adoption-execution-contract.md",
           "requirement": "required"
         },
@@ -171,6 +176,11 @@
         {
           "kind": "path",
           "path": "docs/versioning-policy.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md",
           "requirement": "required"
         },
         {
