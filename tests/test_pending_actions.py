@@ -207,6 +207,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         existing = {
             "number": 91,
             "title": "chore: bootstrap pending-work state",
+            "state": "open",
             "body": "malformed body",
             "labels": {"nodes": [{"name": STATE_LABEL}]},
         }
