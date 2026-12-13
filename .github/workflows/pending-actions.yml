@@ -4,7 +4,7 @@ on:
   pull_request_target:
     types: [opened, reopened, synchronize, closed, ready_for_review, converted_to_draft]
   issues:
-    types: [opened, edited, assigned, unassigned, closed, reopened, labeled, unlabeled]
+    types: [opened, edited, assigned, unassigned, closed, reopened, labeled, unlabeled, deleted]
   delete:
   schedule:
     - cron: "17,47 * * * *"
@@ -17,7 +17,7 @@ jobs:
     name: Rebuild current pending work
     if: >-
       github.event_name == 'schedule' ||
-      (github.event_name == 'issues' && !contains(github.event.issue.labels.*.name, 'bootstrap:state')) ||
+      (github.event_name == 'issues' && (!contains(github.event.issue.labels.*.name, 'bootstrap:state') || contains(fromJSON('["closed","deleted","edited","unlabeled"]'), github.event.action))) ||
       (github.event_name == 'delete' && github.event.ref_type == 'branch') ||
       (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == github.event.repository.default_branch)
     runs-on: ubuntu-latest
