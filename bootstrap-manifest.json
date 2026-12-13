@@ -290,7 +290,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "bb18f7ae48094672011ec9ae78095dd4d64816ba71290b821bfc1211584158ad"
+        "sha256": "6dad666b3c23a1c6e4b7927f71f0c1e2fb50eb45129628424d0dca61167e5095"
       },
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -305,7 +305,7 @@
       ".agents/skills/branch-lifecycle/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/SKILL.md",
-        "sha256": "9a063665d87251feb83c15e16a54bc0f864753dd2dc546de1fce38aef3655a0b"
+        "sha256": "cee4ce0f5316ee90bce28db663438eee890aeb97085dd82b31be7f74db569d20"
       },
       ".agents/skills/branch-policy-implementation/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -441,7 +441,7 @@
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/bootstrap-adoption/SKILL.md",
-        "sha256": "cb770cc3abbcffb80ce755f259a8d314ca5c897948659b73a8975b6081ccd73f"
+        "sha256": "5c9137a947bc653deea50dcf24dc512b340a2a9abef57c2c685ad9d86a55b4cd"
       },
       "docs/architecture/agent-skill-host-compatibility.md": {
         "owner": "bootstrap-managed",
@@ -451,22 +451,22 @@
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/bootstrap-adoption-architecture.md",
-        "sha256": "c648edae02e7b75e783d55f1f930d4edbb71f7ea995c0599fa3558e66903572b"
+        "sha256": "6e1aed1cd5f29c63482d2103bad780cbf8e2414516f235619367d5d346193437"
       },
       "docs/architecture/adoption-execution-contract.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/adoption-execution-contract.md",
-        "sha256": "1f31e5094d2ccfac0f52cbcaf0e16b625fc8bc304ee4110286cba76aebfcd9c2"
+        "sha256": "3e7d5e9aae042001506ca4b6b91b866b24fe12e5136f795aadf6e6d8414770bf"
       },
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/template-maintenance.md",
-        "sha256": "ef1261aca09cbb44a637d27c59f8f34356004a4e0df25593d4915e9200287d32"
+        "sha256": "ecd7d1ea142a786b15800b709bd8cfe571e5da7287e7b976810b071b98bf8c95"
       },
       "docs/architecture/component-ownership.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/component-ownership.md",
-        "sha256": "28caa15186e6a6d8f564c57bed973bb345f4b413fd02a2ad973aa0e4260e4472"
+        "sha256": "4ce4ae3d06ed72d93d1b869f2655676ef64aea81f2484c8a032811fbb4df23fa"
       },
       "docs/architecture/repository-engineering-lifecycle.md": {
         "owner": "bootstrap-managed",
@@ -524,6 +524,31 @@
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/versioning-and-release-engineering/SKILL.md",
         "sha256": "576b1b0746e36b16f8c7b0d862c29098bac418ea49e17dbb43eafba936ad6e2f"
+      },
+      ".github/workflows/pending-actions.yml": {
+        "owner": "bootstrap-managed",
+        "sha256": "a9bd774ab1a61cae6c2eac4b36e3ea99a67cc2ac57ac6e49392f152a43c71833",
+        "source_path": ".github/workflows/pending-actions.yml"
+      },
+      "scripts/github-repository-bootstrap/pending_actions.py": {
+        "owner": "bootstrap-managed",
+        "sha256": "2ccf6438e21467ff8b4432ab65150e7fdb0e6fb7341177e40e04bfdf6c6fb2a7",
+        "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
+      },
+      "schemas/pending-actions-v1.schema.json": {
+        "owner": "bootstrap-managed",
+        "sha256": "ad41737b5b8f0ef622ce5700e39252f815ec59769d94cc11565bb94751ff9edd",
+        "source_path": "schemas/pending-actions-v1.schema.json"
+      },
+      "scripts/github-repository-bootstrap/configure_auto_merge.py": {
+        "owner": "bootstrap-managed",
+        "sha256": "2bf9ed9199b872368054cda6e5a9ef77bb3a275cdf0e5c8cf8bf1d2042603010",
+        "source_path": "scripts/github-repository-bootstrap/configure_auto_merge.py"
+      },
+      "docs/architecture/pending-work-recovery.md": {
+        "owner": "bootstrap-managed",
+        "sha256": "5f7ba687263369165ce0ad83a5ec3a8aed441ca80dadb75a80a0e42f114527dc",
+        "source_path": "docs/architecture/pending-work-recovery.md"
       }
     }
   },

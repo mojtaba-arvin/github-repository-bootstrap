@@ -49,12 +49,24 @@ class WorkflowSecurityTests(unittest.TestCase):
         self.assertNotIn("secrets.", content)
         self.assertNotIn("pull_request_target", content)
 
-    def test_only_initialization_write_job_has_repository_write_permissions(self):
-        content = (ROOT / ".github/workflows/initialize-template.yml").read_text(encoding="utf-8")
-        self.assertEqual(content.count("contents: write"), 1)
-        self.assertEqual(content.count("issues: write"), 1)
-        self.assertEqual(content.count("pull-requests: write"), 1)
-        self.assertIn("persist-credentials: false", content)
+    def test_only_initialization_and_snapshot_jobs_have_repository_write_permissions(self):
+        initialization = (ROOT / ".github/workflows/initialize-template.yml").read_text(encoding="utf-8")
+        self.assertEqual(initialization.count("contents: write"), 1)
+        self.assertEqual(initialization.count("issues: write"), 1)
+        self.assertEqual(initialization.count("pull-requests: write"), 1)
+        self.assertIn("persist-credentials: false", initialization)
+
+        snapshot = (ROOT / ".github/workflows/pending-actions.yml").read_text(encoding="utf-8")
+        self.assertEqual(snapshot.count("contents: write"), 1)
+        self.assertNotIn("issues: write", snapshot)
+        self.assertNotIn("pull-requests: write", snapshot)
+        self.assertNotIn("administration: write", snapshot)
+        self.assertIn("contents: read", snapshot)
+        self.assertIn("queue: single", snapshot)
+        self.assertIn("cancel-in-progress: false", snapshot)
+        self.assertIn("pull_request_target:", snapshot)
+        self.assertNotIn("pull_request:", snapshot)
+        self.assertNotIn("github.event.pull_request.head.sha", snapshot)
 
 
 if __name__ == "__main__":

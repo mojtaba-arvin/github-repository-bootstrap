@@ -51,7 +51,7 @@ The intended update flow is:
 6. Let the destination's own required checks and maintainers decide whether to merge.
 7. Read back the exact resulting head and verify expected content digests before reporting success.
 
-No update writes directly to the destination default branch, bypasses branch protection, force-pushes, resolves conflicts by discarding user changes, or merges automatically. If safe PR creation or exact-head verification is unavailable, the operation must stop with a deterministic plan and actionable diagnostics.
+The Apply transaction does not write directly to the destination default branch, bypass branch protection, force-push, resolve conflicts by discarding user changes, directly merge, or enable per-PR Auto-merge. After exact PR read-back, the invoking agent may enable Auto-merge on that exact PR under the separate Auto-merge policy, provided every destination-required gate remains enforced. If safe PR creation or exact-head verification is unavailable, the operation must stop with a deterministic plan and actionable diagnostics.
 
 Implemented by `scripts/github-repository-bootstrap/template_update.py`: the updater reads the destination manifest and managed files at one immutable default-branch SHA, reads source files at one exact Bootstrap commit, plans all changes before mutation, and creates a single Git tree/commit on a dedicated issue-linked branch. It updates the destination manifest digests and records `applied_state.source_repository`, `applied_state.source_commit`, and `applied_state.destination_base_sha` in that same commit, opens a PR, and verifies the exact PR head and every changed file by read-back. The Gateway-owned adapter checks out the immutable Bootstrap source commit approved by GH-021 and invokes `template_update_contract.py` with the exact target-scoped App-backed GitHub API client plus the verified read-only Gateway Child result. Bootstrap never mints credentials or reads an implicit token. The local `apply` command remains create-only and local; it is not the remote update mechanism.
 
@@ -106,7 +106,7 @@ Tests must prove ownership preservation, deterministic planning, conflict behavi
 
 ## Consequences
 
-The design stays understandable and GitHub-native. The cost is that adopters choose when to review and merge shared updates, and conflicts require human judgment. That is intentional: independent ownership is more valuable than unattended uniformity.
+The design stays understandable and GitHub-native. Adopters retain control over review and merge policy; they may opt into GitHub Auto-merge only after the exact PR is verified and all required protections remain active. Conflicts still require human judgment. That is intentional: independent ownership is more valuable than unattended uniformity.
 
 ## Supersession
 
@@ -116,3 +116,12 @@ This document supersedes the former [Repository Engineering Lifecycle Manager ar
 ## Consumer-owned Skill extensions
 
 Bootstrap-managed Skill files are not consumer customization points. Consumers specialize a Skill through the repository-owned `agent-customizations/skills/<skill-id>.md` extension layer. These paths are intentionally excluded from `bootstrap-managed` entries in the manifest, so the updater never replaces them. The canonical Skill reads the extension as additive context; it cannot weaken canonical safety, authorization, evidence, or stronger target-local governance. See [the customization contract](skill-customization.md). A reusable improvement is proposed upstream in Bootstrap; a target-only specialization stays in the consumer extension.
+
+
+## Pending work recovery and Auto-merge
+
+The standard-agent package also distributes a destination-owned pending-work read model. Its workflow and generator are Bootstrap-managed files, and the snapshot itself lives on the destination's dedicated `bootstrap-agent-state` branch rather than the application default branch. The agent reads the single snapshot before every new task/repository switch; it does not scan all Issues/PRs/branches. The workflow rebuilds current state and uses a repository-scoped job concurrency group with `queue: single` and `cancel-in-progress: false`. This affects only the snapshot job.
+
+The snapshot is eventually consistent. A workflow that has not started cannot have contributed information to the previous snapshot; timestamps and source SHAs cannot prove that no newer event is waiting. Missing/partial/stale entries never block independent work and never prove absence. See [the full recovery contract](pending-work-recovery.md).
+
+Repository-level Auto-merge is a GitHub setting and is not copied by template creation or changed by file synchronization/adoption. The managed `configure_auto_merge.py` helper audits it by default and, with explicit `--apply`, changes only `allow_auto_merge` after verifying effective repository-admin permission. It reads the setting back before reporting success. Per-PR Auto-merge is a separate action: agents enable it only for the exact eligible PR while all required protections remain in force. See [the Auto-merge lifecycle](pending-work-recovery.md#9-auto-merge-lifecycle).
