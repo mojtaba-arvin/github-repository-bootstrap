@@ -231,6 +231,17 @@ class PublicAgentSkillTests(unittest.TestCase):
         self.assertIn("## Run an adoption preview", readme)
         self.assertNotIn("## Adopt an existing repository", readme)
 
+    def test_package_integrity_docs_match_the_implemented_contract(self):
+        contract = (ROOT / "docs/architecture/package-integrity-contract.md").read_text(encoding="utf-8")
+        contract_map = (ROOT / "docs/architecture/canonical-contracts.md").read_text(encoding="utf-8")
+        self.assertIn("Accepted and implemented", contract)
+        self.assertIn("validate_package_integrity.py", contract)
+        self.assertIn("Adoption Preview", contract)
+        self.assertIn("Apply re-reads the exact destination base SHA", contract)
+        self.assertNotIn("This PR introduces the contract and schema only", contract)
+        self.assertIn("Package membership and dependency inventory", contract_map)
+        self.assertIn("Package integrity semantics", contract_map)
+
     def test_external_acceptance_requires_a_passing_experiment(self):
         template = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "ACCEPTANCE-PLAN-TEMPLATE.md").read_text(encoding="utf-8")
         skill = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "SKILL.md").read_text(encoding="utf-8")
