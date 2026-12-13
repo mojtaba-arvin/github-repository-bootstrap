@@ -532,7 +532,7 @@
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
         "owner": "bootstrap-managed",
-        "sha256": "a6044431b1e9c8f81108092be1976c57c64927bddb96ab0876345415a4933ff0",
+        "sha256": "2b503a13549bba337b4ad40a1e51bc574af99bee3c2de46c761fe56145bc4d35",
         "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
       },
       "schemas/pending-actions-v1.schema.json": {
