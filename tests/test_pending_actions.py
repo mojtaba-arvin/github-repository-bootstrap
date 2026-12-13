@@ -30,6 +30,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
                 "number": 17,
                 "headRefName": "feat/issue-12-add-feature",
                 "headRefOid": "b" * 40,
+                "updatedAt": "2026-12-13T10:00:00Z",
                 "closingIssuesReferences": {"nodes": [{"number": 12}]},
             }],
             [{
@@ -48,10 +49,14 @@ class PendingActionsSnapshotTests(unittest.TestCase):
             "number": 17,
             "branch": "feat/issue-12-add-feature",
             "head_sha": "b" * 40,
+            "updated_at": "2026-12-13T10:00:00Z",
             "linked_issues": [12],
+            "link_conflict": False,
         }])
         self.assertEqual(snapshot["active_issues"], [{
             "number": 12,
+            "status": "active",
+            "last_activity_at": "2026-12-13T10:00:00Z",
             "branches": [],
             "pull_requests": [17],
         }])
@@ -68,14 +73,14 @@ class PendingActionsSnapshotTests(unittest.TestCase):
             {"number": 5, "assignees": {"nodes": [{"login": "bot"}]},
              "labels": {"nodes": [{"name": STATE_LABEL}]}, "body": STATE_MARKER},
         ]
-        refs = [{"name": "feat/issue-3-add-branch", "target": {"oid": "c" * 40}}]
+        refs = [{"name": "feat/issue-3-add-branch", "target": {"oid": "c" * 40, "committedDate": "2026-12-13T10:00:00Z"}}]
         snapshot = build_snapshot(
             "example/project", self.repo, [], issues, refs, self.coverage,
             generated_at="2026-12-13T10:01:00Z",
         )
         self.assertEqual([item["number"] for item in snapshot["active_issues"]], [2, 3])
         self.assertEqual(snapshot["active_issues"][1]["branches"], [{
-            "name": "feat/issue-3-add-branch", "sha": "c" * 40,
+            "name": "feat/issue-3-add-branch", "sha": "c" * 40, "last_activity_at": "2026-12-13T10:00:00Z",
         }])
 
     def test_pr_head_branch_links_issue_without_closing_keyword(self):
@@ -85,6 +90,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
                 "number": 22,
                 "headRefName": "fix/issue-19-recover-state",
                 "headRefOid": "d" * 40,
+                "updatedAt": "2026-12-13T10:00:00Z",
                 "closingIssuesReferences": {"nodes": []},
             }],
             [{"number": 19, "assignees": {"nodes": []}, "labels": {"nodes": []}}],
@@ -92,6 +98,18 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         )
         self.assertEqual(snapshot["open_pull_requests"][0]["linked_issues"], [19])
         self.assertEqual(snapshot["active_issues"][0]["pull_requests"], [22])
+
+    def test_old_branch_activity_is_classified_as_stale(self):
+        issues = [{"number": 31, "assignees": {"nodes": []}, "labels": {"nodes": []}}]
+        refs = [{"name": "fix/issue-31-old-work", "target": {
+            "oid": "f" * 40, "committedDate": "2026-10-01T10:00:00Z",
+        }}]
+        snapshot = build_snapshot(
+            "example/project", self.repo, [], issues, refs, self.coverage,
+            generated_at="2026-12-13T10:01:00Z",
+        )
+        self.assertEqual(snapshot["active_issues"][0]["status"], "stale")
+        self.assertEqual(snapshot["active_issues"][0]["last_activity_at"], "2026-10-01T10:00:00Z")
 
     def test_reserved_state_issue_with_marker_removed_is_repaired_only_when_labeled(self):
         snapshot = build_snapshot(
