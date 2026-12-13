@@ -1,5 +1,4 @@
 name: Refresh pending work index
-run-name: Pending work index refresh ${{ inputs.request_id }} ${{ github.run_id }}
 
 on:
   pull_request_target:
@@ -9,12 +8,6 @@ on:
   delete:
   schedule:
     - cron: "17,47 * * * *"
-  workflow_dispatch:
-    inputs:
-      request_id:
-        description: Gateway correlation identifier for this refresh run
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -24,7 +17,6 @@ jobs:
     name: Rebuild current pending work
     if: >-
       github.event_name == 'schedule' ||
-      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issues' && !contains(github.event.issue.labels.*.name, 'bootstrap:state')) ||
       (github.event_name == 'delete' && github.event.ref_type == 'branch') ||
       (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == github.event.repository.default_branch)
