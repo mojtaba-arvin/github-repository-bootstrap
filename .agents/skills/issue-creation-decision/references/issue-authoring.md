@@ -1,6 +1,6 @@
 # Issue Authoring Reference
 
-Use this reference only after the canonical [Issue Lifecycle Policy](../../../policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md) determines that an Issue is justified. The policy owns the required content, language, ownership, dependency, and lifecycle-boundary rules. Target-local Issue forms and stronger governance take precedence.
+Use this reference only after the canonical [Issue Lifecycle Policy](../../../../policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md) determines that an Issue is justified. The policy owns the required content, language, ownership, dependency, and lifecycle-boundary rules. Target-local Issue forms and stronger governance take precedence.
 
 ## Suggested Issue structure
 
