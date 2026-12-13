@@ -60,7 +60,7 @@ Activity classification is deliberately conservative:
 
 The newest observed branch commit or PR update is stored as `last_activity_at`. Classification is evaluated against the snapshot's own timezone-aware `generated_at` value, not the runner's wall clock. Timezone-free or future activity timestamps produce `unknown` rather than a false active/stale classification. These labels are recovery hints, not authoritative GitHub workflow states.
 
-Relationship status is independent of activity status. `matched` means one unambiguous execution branch/PR identity is supported; `ambiguous` means conflicting PR/Issue evidence or multiple distinct execution branches/PRs are associated with the Issue; `unmatched` means the Issue is assigned but no execution artifact is observed; `unknown` means collection coverage is incomplete. An agent must never select one item arbitrarily from an `ambiguous` record or create another branch/PR for that Issue. It must inspect the exact recorded refs/PRs and resolve the relationship first. An `unknown` relationship is not evidence that no work exists. Stale work is never auto-closed, deleted, or overwritten. A human or agent must inspect current GitHub evidence before changing its disposition. The 14-day threshold is a classification threshold only, not a cleanup policy.
+The `relationship_status` field is independent of activity status. `matched` means one unambiguous execution branch/PR identity is supported; `ambiguous` means conflicting PR/Issue evidence or multiple distinct execution branches/PRs are associated with the Issue; `unmatched` means the Issue is assigned but no execution artifact is observed; `unknown` means collection coverage is incomplete. An agent must never select one item arbitrarily from an `ambiguous` record or create another branch/PR for that Issue. It must inspect the exact recorded refs/PRs and resolve the relationship first. An `unknown` relationship is not evidence that no work exists. Stale work is never auto-closed, deleted, or overwritten. A human or agent must inspect current GitHub evidence before changing its disposition. The 14-day threshold is a classification threshold only, not a cleanup policy.
 
 ## 4. Idempotent publication and loop prevention
 
@@ -111,8 +111,8 @@ Before every new Issue/feature/task and every repository switch, the agent must:
 1. Search only for the exact state record using `repo:OWNER/REPOSITORY is:issue is:open label:bootstrap:state`.
 2. Require exactly one result, then fetch that Issue through the GitHub Connector.
 3. Validate the reserved title, label, body marker, schema version, and repository identity.
-4. Parse the compact JSON and match the current task by Issue number, branch name, or PR number.
-5. Resume a matching PR using its recorded head SHA; otherwise resume the matching Issue-linked branch. Do not create a duplicate.
+4. Parse the compact JSON and match the current task by Issue number, branch name, or PR number; inspect its `relationship_status`.
+5. For `matched`, resume the exact recorded PR/head SHA or branch. For `ambiguous`, do not select one item or create another branch/PR; resolve the recorded refs and relationship evidence first. For `unknown`, never infer absence or start duplicate work for that Issue. For `unmatched`, assignment alone is not proof of execution; complete the normal Issue/branch preflight before starting work.
 6. If no match exists, proceed with independent work only while treating absence as unknown. Partial or unavailable state must not block unrelated work.
 
 Do not enumerate all Issues, PRs, or branches to check snapshot freshness or compensate for a missing entry. The state Issue is a read model, not an authoritative event ledger. The agent must not edit its body, label, title, assignees, or state.
