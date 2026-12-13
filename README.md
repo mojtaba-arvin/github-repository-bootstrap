@@ -268,17 +268,8 @@ Bootstrap and Gateway have independent version streams. The machine-readable com
 See the [release lifecycle](docs/release-lifecycle.md), [versioning and compatibility policy](docs/versioning-policy.md), [tag governance](docs/architecture/version-tag-governance.md), and [component compatibility matrix](component-compatibility.json).
 
 
-## Pending work recovery and Auto-merge
+## Pending Work and Auto-merge
 
-Bootstrap maintains a compact pending-work index in one open Issue labeled `bootstrap:state`. The body contains only schema/repository identity, generation time, collection coverage, open PR numbers with head branch/SHA and linked Issue numbers, and active Issue numbers with associated branches/PRs. Agents find that exact labeled Issue through GitHub Connector before each new task or repository switch; they do not scan the backlog or all branches/PRs. The workflow owns the body, excludes the state Issue from its own event trigger, and verifies every update by read-back. The index is eventually consistent; missing or partial entries never prove that no work exists. See [Pending Work Recovery and Auto-merge Lifecycle](docs/architecture/pending-work-recovery.md).
+The machine-maintained Pending Work index, relationship/activity states, refresh and recovery behavior, agent preflight, and consistency limits are defined in the canonical [Pending Work Recovery and Auto-merge Lifecycle](docs/architecture/pending-work-recovery.md).
 
-The refresh workflow uses a repository-scoped, job-level concurrency group with `queue: single` and `cancel-in-progress: false`. This setting applies only to the snapshot refresh job, not to CI, release, deployment, or other workflows. The active refresh is allowed to finish; older pending refreshes are replaced by the newest pending refresh because each run rebuilds current state.
-
-GitHub does not copy repository settings when creating a template repository, and file-based adoption/update cannot grant itself repository-administration permission. Run this helper from a Bootstrap checkout before or after adopting a legacy repository, or from the consumer checkout after its files are installed. For a new template repository, run it after initialization. Audit and enable the repository-level Auto-merge capability with an authenticated repository administrator:
-
-```bash
-python3 scripts/github-repository-bootstrap/configure_auto_merge.py OWNER/REPOSITORY
-python3 scripts/github-repository-bootstrap/configure_auto_merge.py OWNER/REPOSITORY --apply
-```
-
-The helper changes only `allow_auto_merge` and verifies the setting by reading it back. It requires the GitHub CLI and effective repository-admin permission. Once enabled, agents may enable Auto-merge on each eligible PR individually; enabling the repository setting does not activate it for every PR. Required checks, reviews, branch protections, and merge-queue rules remain mandatory. No bypass or direct merge is permitted as a substitute.
+Repository-level Auto-merge is an administrator-controlled GitHub setting; template creation, adoption, and file updates do not change it. The canonical lifecycle document defines the Gateway operation, administrator fallback, and per-PR requirements.
