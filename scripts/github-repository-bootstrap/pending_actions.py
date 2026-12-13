@@ -210,7 +210,7 @@ def build_snapshot(
             activity = [
                 value for value in (
                     [item.get("last_activity_at") for item in branches]
-                    + [pr.get("updated_at") for pr in pull_requests if pr.get("number") in pull_numbers]
+                    + [pr.get("updated_at") for pr in normalized_prs if pr.get("number") in pull_numbers]
                 )
                 if isinstance(value, str)
             ]
