@@ -8,7 +8,7 @@
 | Contract | Single authoritative source | Executable/distributed consumers | Secondary documentation rule |
 |---|---|---|---|
 | Repository component ownership and file update authority | `bootstrap-manifest.json` | Template updater, adoption planner, manifest validators | Architecture docs explain the model; they must not maintain a second path-ownership list. |
-| Manifest data shape | `schemas/manifest-v2.schema.json` | Manifest parser/validator, adoption and update workflows | Do not restate field-level schema constraints in Skills. |
+| Manifest data shape | `bootstrap-manifest.schema.json` | Manifest parser/validator, adoption and update workflows | Do not restate field-level schema constraints in Skills. |
 | Component compatibility | `component-compatibility.json` | Bootstrap/Gateway compatibility checks and release tooling | Release docs explain how to use the matrix; they do not duplicate its values. |
 | Engineering baseline | `policies/engineering-baseline/v1/engineering-policy.json` and its paired schema | Policy validators and generated consumer policy | `STANDARD.md` and `README.md` explain the policy; the JSON plus schema define machine-readable policy. |
 | Issue lifecycle and backlog decisions | `policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md` | Issue-creation-decision Skill and repository operators | Skill references link here; they do not create a second lifecycle policy. |
