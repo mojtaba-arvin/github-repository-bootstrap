@@ -305,7 +305,7 @@ def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple
     if helper_dir not in sys.path:
         sys.path.insert(0, helper_dir)
     from adoption_reconciliation import GATEWAY_CAPABILITY_BASES
-    from template_update import decode_local_source_blob, local_source_tree_map
+    from source_checkout import decode_local_source_blob, local_source_tree_map
 
     _tree_sha, entries = local_source_tree_map(source_root, source_commit)
     cache: dict[str, bytes] = {}
@@ -632,23 +632,16 @@ def inspect_adoption(
     if helper_dir not in sys.path:
         sys.path.insert(0, helper_dir)
 
-    from template_update import (
-        decode_blob,
-        decode_local_source_blob,
-        local_source_tree_map,
-        repository_snapshot,
-        resolve_commit,
-        tree_map,
-        validate_contract,
-        verify_source_checkout,
-    )
+    from repository_access import decode_blob, repository_snapshot, resolve_commit, tree_map
+    from source_checkout import decode_local_source_blob, local_source_tree_map, verify_source_checkout
+    from template_update import validate_contract
 
     if not REPOSITORY_RE.fullmatch(repository) or not REPOSITORY_RE.fullmatch(source_repository):
         raise ValueError("repositories must use owner/name form")
     source_snapshot = repository_snapshot(source_repository)
     source_default_branch = (source_snapshot.get("defaultBranchRef") or {}).get("name")
     if not isinstance(source_default_branch, str) or not source_default_branch:
-        from template_update import SourceCheckoutError
+        from source_checkout import SourceCheckoutError
         raise SourceCheckoutError("SOURCE_DEFAULT_BRANCH_REF_MISSING", "Bootstrap repository has no readable default branch")
     verify_source_checkout(source_root, source_repository, source_commit, source_default_branch)
     resolve_commit(source_repository, source_commit)
