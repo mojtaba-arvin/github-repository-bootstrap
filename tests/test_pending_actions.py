@@ -3,86 +3,137 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
-from pending_actions import SnapshotError, build_snapshot  # noqa: E402
+from pending_actions import (  # noqa: E402
+    STATE_LABEL,
+    STATE_MARKER,
+    SnapshotError,
+    build_snapshot,
+    publish_snapshot,
+)
 
 
 class PendingActionsSnapshotTests(unittest.TestCase):
     def setUp(self):
-        self.repo = {"defaultBranchRef": {"name": "main", "target": {"oid": "a" * 40}}}
+        self.repo = {"nameWithOwner": "example/project"}
+        self.coverage = {"pull_requests": True, "issues": True, "branches": True}
 
-    def test_includes_open_prs_and_summarizes_checks_and_review_state(self):
+    def test_records_only_pr_identity_and_issue_links_needed_for_resume(self):
         snapshot = build_snapshot(
             "example/project",
             self.repo,
             [{
-                "number": 17, "title": "Add feature",
-                "url": "https://github.com/example/project/pull/17",
-                "updatedAt": "2026-12-13T10:00:00Z", "isDraft": False,
-                "headRefName": "feat/issue-12-add-feature", "headRefOid": "b" * 40,
-                "baseRefName": "main", "baseRefOid": "a" * 40,
-                "mergeStateStatus": "BLOCKED", "reviewDecision": "REVIEW_REQUIRED",
-                "statusCheckRollup": {"state": "PENDING"},
-                "autoMergeRequest": {"enabledAt": "2026-12-13T10:00:30Z", "mergeMethod": "SQUASH"},
+                "number": 17,
+                "headRefName": "feat/issue-12-add-feature",
+                "headRefOid": "b" * 40,
                 "closingIssuesReferences": {"nodes": [{"number": 12}]},
             }],
-            [{"number": 12, "title": "Add feature",
-              "url": "https://github.com/example/project/issues/12",
-              "updatedAt": "2026-12-13T09:00:00Z", "assignees": {"nodes": []}}],
+            [{
+                "number": 12,
+                "title": "Add feature",
+                "body": "",
+                "assignees": {"nodes": []},
+                "labels": {"nodes": []},
+            }],
             [],
-            {"pull_requests": True, "issues": True, "branches": True},
-            generated_at="2026-12-13T10:01:00Z", run_id="123", run_attempt="1",
-            event_name="pull_request_target", event_action="opened",
+            self.coverage,
+            generated_at="2026-12-13T10:01:00Z",
         )
-        self.assertEqual(len(snapshot["open_pull_requests"]), 1)
-        pr = snapshot["open_pull_requests"][0]
-        self.assertEqual(pr["checks_state"], "PENDING")
-        self.assertEqual(pr["review_decision"], "REVIEW_REQUIRED")
-        self.assertEqual(pr["auto_merge"], {"enabled_at": "2026-12-13T10:00:30Z", "merge_method": "SQUASH"})
-        self.assertEqual(snapshot["active_issues"][0]["number"], 12)
-        self.assertEqual(snapshot["source"]["default_branch_sha"], "a" * 40)
+        self.assertEqual(snapshot["schema_version"], 2)
+        self.assertEqual(snapshot["open_pull_requests"], [{
+            "number": 17,
+            "branch": "feat/issue-12-add-feature",
+            "head_sha": "b" * 40,
+            "linked_issues": [12],
+        }])
+        self.assertEqual(snapshot["active_issues"], [{
+            "number": 12,
+            "branches": [],
+            "pull_requests": [17],
+        }])
+        self.assertEqual(set(snapshot), {
+            "schema_version", "repository", "generated_at", "coverage",
+            "open_pull_requests", "active_issues",
+        })
 
-    def test_active_issue_is_included_when_assigned_or_has_issue_branch(self):
+    def test_includes_assigned_and_issue_branch_work_but_not_backlog_or_state_issue(self):
         issues = [
-            {"number": 2, "title": "Assigned", "url": "u2", "updatedAt": "2026-12-13T09:00:00Z",
-             "assignees": {"nodes": [{"login": "maintainer"}]}},
-            {"number": 3, "title": "Branch work", "url": "u3", "updatedAt": "2026-12-13T08:00:00Z",
-             "assignees": {"nodes": []}},
-            {"number": 4, "title": "Unstarted backlog", "url": "u4", "updatedAt": "2026-12-13T07:00:00Z",
-             "assignees": {"nodes": []}},
+            {"number": 2, "assignees": {"nodes": [{"login": "maintainer"}]}, "labels": {"nodes": []}},
+            {"number": 3, "assignees": {"nodes": []}, "labels": {"nodes": []}},
+            {"number": 4, "assignees": {"nodes": []}, "labels": {"nodes": []}},
+            {"number": 5, "assignees": {"nodes": [{"login": "bot"}]},
+             "labels": {"nodes": [{"name": STATE_LABEL}]}, "body": STATE_MARKER},
         ]
         refs = [{"name": "feat/issue-3-add-branch", "target": {"oid": "c" * 40}}]
         snapshot = build_snapshot(
-            "example/project", self.repo, [], issues, refs,
-            {"pull_requests": True, "issues": True, "branches": True},
-            generated_at="2026-12-13T10:01:00Z", run_id=None, run_attempt=None,
-            event_name="schedule", event_action=None,
+            "example/project", self.repo, [], issues, refs, self.coverage,
+            generated_at="2026-12-13T10:01:00Z",
         )
-        self.assertEqual({item["number"] for item in snapshot["active_issues"]}, {2, 3})
+        self.assertEqual([item["number"] for item in snapshot["active_issues"]], [2, 3])
+        self.assertEqual(snapshot["active_issues"][1]["branches"], [{
+            "name": "feat/issue-3-add-branch", "sha": "c" * 40,
+        }])
 
-    def test_partial_coverage_is_explicit_and_does_not_create_global_complete_flag(self):
+    def test_partial_coverage_is_explicit_and_never_claims_absence(self):
         snapshot = build_snapshot(
             "example/project", self.repo, [], [], [],
             {"pull_requests": False, "issues": True, "branches": False},
-            generated_at="2026-12-13T10:01:00Z", run_id=None, run_attempt=None,
-            event_name="schedule", event_action=None,
+            generated_at="2026-12-13T10:01:00Z",
         )
-        self.assertFalse(snapshot["consistency"]["coverage"]["pull_requests"]["complete"])
-        self.assertFalse(snapshot["consistency"]["coverage"]["branches"]["complete"])
-        self.assertNotIn("complete", snapshot)
-        self.assertIn("Missing entries are not proof", " ".join(snapshot["consistency"]["limitations"]))
+        self.assertFalse(snapshot["coverage"]["pull_requests"])
+        self.assertFalse(snapshot["coverage"]["branches"])
 
-    def test_rejects_missing_default_branch_evidence(self):
-        with self.assertRaisesRegex(SnapshotError, "Default branch"):
+    def test_rejects_mismatched_repository_or_coverage(self):
+        with self.assertRaisesRegex(SnapshotError, "identity"):
             build_snapshot(
-                "example/project", {"defaultBranchRef": None}, [], [], [],
-                {"pull_requests": True, "issues": True, "branches": True},
-                generated_at="2026-12-13T10:01:00Z", run_id=None, run_attempt=None,
-                event_name="schedule", event_action=None,
+                "example/project", {"nameWithOwner": "other/repo"}, [], [], [],
+                self.coverage, generated_at="2026-12-13T10:01:00Z",
             )
+        with self.assertRaisesRegex(SnapshotError, "coverage"):
+            build_snapshot(
+                "example/project", self.repo, [], [], [],
+                {"issues": True}, generated_at="2026-12-13T10:01:00Z",
+            )
+
+    def test_state_issue_creation_is_labeled_and_read_back_verified(self):
+        snapshot = build_snapshot(
+            "example/project", self.repo, [], [], [], self.coverage,
+            generated_at="2026-12-13T10:01:00Z",
+        )
+        created = {"number": 91}
+        read_back = {
+            "number": 91,
+            "title": "chore: Bootstrap pending-work state",
+            "state": "open",
+            "body": STATE_MARKER + "\n" + __import__("json").dumps(snapshot, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n",
+            "labels": [{"name": STATE_LABEL}],
+        }
+        with patch("pending_actions.request_json") as request:
+            request.side_effect = [
+                {"name": STATE_LABEL},
+                created,
+                read_back,
+            ]
+            self.assertEqual(publish_snapshot("example/project", "token", snapshot, []), 91)
+        self.assertEqual(request.call_args_list[1].args[0], "POST")
+        self.assertIn("/issues", request.call_args_list[1].args[1])
+        self.assertEqual(request.call_args_list[1].args[3]["labels"], [STATE_LABEL])
+
+    def test_duplicate_state_issues_fail_closed(self):
+        snapshot = build_snapshot(
+            "example/project", self.repo, [], [], [], self.coverage,
+            generated_at="2026-12-13T10:01:00Z",
+        )
+        duplicate = [
+            {"number": 1, "title": "chore: Bootstrap pending-work state", "body": STATE_MARKER},
+            {"number": 2, "title": "chore: Bootstrap pending-work state", "body": STATE_MARKER},
+        ]
+        with self.assertRaisesRegex(SnapshotError, "Multiple"):
+            publish_snapshot("example/project", "token", snapshot, duplicate)
 
 
 if __name__ == "__main__":
