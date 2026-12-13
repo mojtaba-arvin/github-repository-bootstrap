@@ -56,17 +56,23 @@ class WorkflowSecurityTests(unittest.TestCase):
         self.assertEqual(initialization.count("pull-requests: write"), 1)
         self.assertIn("persist-credentials: false", initialization)
 
-        snapshot = (ROOT / ".github/workflows/pending-actions.yml").read_text(encoding="utf-8")
-        self.assertNotIn("contents: write", snapshot)
-        self.assertEqual(snapshot.count("issues: write"), 1)
-        self.assertNotIn("pull-requests: write", snapshot)
-        self.assertNotIn("administration: write", snapshot)
-        self.assertIn("contents: read", snapshot)
-        self.assertIn("queue: single", snapshot)
-        self.assertIn("cancel-in-progress: false", snapshot)
-        self.assertIn("pull_request_target:", snapshot)
-        self.assertNotIn("pull_request:", snapshot)
-        self.assertNotIn("github.event.pull_request.head.sha", snapshot)
+        for workflow_name in ("pending-actions.yml", "pending-actions-manual.yml"):
+            snapshot = (ROOT / ".github/workflows" / workflow_name).read_text(encoding="utf-8")
+            with self.subTest(workflow=workflow_name):
+                self.assertNotIn("contents: write", snapshot)
+                self.assertEqual(snapshot.count("issues: write"), 1)
+                self.assertNotIn("pull-requests: write", snapshot)
+                self.assertNotIn("administration: write", snapshot)
+                self.assertIn("contents: read", snapshot)
+                self.assertIn("queue: single", snapshot)
+                self.assertIn("cancel-in-progress: false", snapshot)
+        event_workflow = (ROOT / ".github/workflows/pending-actions.yml").read_text(encoding="utf-8")
+        self.assertIn("pull_request_target:", event_workflow)
+        self.assertNotIn("pull_request:", event_workflow)
+        self.assertNotIn("github.event.pull_request.head.sha", event_workflow)
+        manual_workflow = (ROOT / ".github/workflows/pending-actions-manual.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", manual_workflow)
+        self.assertNotIn("pull_request_target:", manual_workflow)
 
 
 if __name__ == "__main__":
