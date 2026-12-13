@@ -120,11 +120,6 @@
       "dependencies": [
         {
           "kind": "path",
-          "path": "AGENTS.md",
-          "requirement": "required"
-        },
-        {
-          "kind": "path",
           "path": "docs/architecture/adoption-execution-contract.md",
           "requirement": "required"
         },
