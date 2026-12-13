@@ -17,6 +17,7 @@ API = "https://api.github.com"
 STATE_BRANCH = "bootstrap-agent-state"
 STATE_PATH = ".github/agent-state/pending-actions.json"
 MAX_PAGES = 5
+MAX_SNAPSHOT_BYTES = 900_000
 ISSUE_BRANCH = re.compile(r"(?:^|/)issue-([1-9][0-9]*)-")
 SCHEMA_VERSION = 1
 
@@ -272,6 +273,8 @@ def collect_current_state(repository: str, token: str, env: dict[str, str]) -> d
 
 def publish_snapshot(repository: str, token: str, snapshot: dict[str, Any]) -> str:
     encoded = json.dumps(snapshot, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    if len(encoded.encode("utf-8")) > MAX_SNAPSHOT_BYTES:
+        raise SnapshotError(f"Snapshot exceeds the safe Contents API read-back limit of {MAX_SNAPSHOT_BYTES} bytes")
     blob = request_json("POST", f"{API}/repos/{repository}/git/blobs", token, {
         "content": base64.b64encode(encoded.encode("utf-8")).decode("ascii"),
         "encoding": "base64",
