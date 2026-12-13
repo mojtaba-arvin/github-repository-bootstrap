@@ -35,9 +35,9 @@ Schema v2 stores only:
 - `schema_version`, repository identity, and generation time;
 - per-collection coverage booleans for PRs, Issues, and branches;
 - optional per-PR update time and a conflict indicator when branch-derived and closing-issue evidence disagree;
-- optional per-Issue activity status (`active`, `stale`, `claimed`, or `unknown`), relationship status (`matched`, `ambiguous`, `unmatched`, or `unknown`), and the newest observed branch/PR activity time;
+- per-Issue stable task identity (`OWNER/REPOSITORY#issue-N`), canonical claim branch (`work/issue-N-execution`), independent claim status (`claimed`, `unclaimed`, `ambiguous`, or `unknown`), activity status (`active`, `stale`, `orphaned`, or `unknown`), relationship status (`matched`, `ambiguous`, `unmatched`, or `unknown`), and the newest observed branch/PR activity time;
 - each open PR's number, head branch, head SHA, linked Issue numbers, and update time;
-- each tracked Issue's number, activity status, newest observed activity time, matching Issue-linked branch names/SHAs, and linked PR numbers.
+- each tracked Issue's number, stable identity, canonical claim ref, claim/activity/relationship states, newest observed activity time, matching Issue-linked branch names/SHAs, and linked PR numbers.
 
 It deliberately omits PR titles, URLs, base metadata, review decisions, check states, Auto-merge status, Issue titles/bodies/assignees, event payloads, workflow run IDs, and the default-branch SHA. Those fields are not required to avoid duplicate task execution. Ordinary unassigned backlog Issues without an Issue-linked branch or open PR are excluded.
 
@@ -55,12 +55,12 @@ Activity classification is deliberately conservative:
 |---|---|
 | `active` | At least one observed Issue-linked branch commit or open PR was updated within the last 14 days. |
 | `stale` | An Issue-linked branch or open PR exists, all observed activity is older than 14 days, and all three collections were read completely. |
-| `claimed` | The Issue is assigned but no matching branch or open PR was found, with complete collection coverage. Assignment is not proof of active execution. |
-| `unknown` | Timestamps are missing/unparseable or any relevant collection is incomplete; absence cannot be inferred. |
+| `orphaned` | The Issue is closed while an Issue-linked branch or open PR still exists. This flags a lifecycle mismatch; it does not authorize cleanup. |
+| `unknown` | Timestamps are missing/unparseable, the Issue is only assigned with no execution artifact, or any relevant collection is incomplete; absence cannot be inferred. |
 
-The newest observed branch commit or PR update is stored as `last_activity_at`. Classification is evaluated against the snapshot's own timezone-aware `generated_at` value, not the runner's wall clock. Timezone-free or future activity timestamps produce `unknown` rather than a false active/stale classification. These labels are recovery hints, not authoritative GitHub workflow states.
+The newest observed branch commit or PR update is stored as `last_activity_at`. Assignment alone never produces `active`. Claim ownership is a separate dimension: `claim_status=claimed` when an unambiguous branch/PR execution artifact exists, `unclaimed` when complete coverage finds none, `ambiguous` when multiple/conflicting work identities exist, and `unknown` when coverage is incomplete. Every tracked Issue stores `task_identity` and the deterministic `claim_branch`. Classification is evaluated against the snapshot's own timezone-aware `generated_at` value, not the runner's wall clock. Timezone-free or future activity timestamps produce `unknown` rather than a false active/stale classification. These labels are recovery hints, not authoritative GitHub workflow states.
 
-The `relationship_status` field is independent of activity status. `matched` means one unambiguous execution branch/PR identity is supported; `ambiguous` means conflicting PR/Issue evidence or multiple distinct execution branches/PRs are associated with the Issue; `unmatched` means the Issue is assigned but no execution artifact is observed; `unknown` means collection coverage is incomplete. An agent must never select one item arbitrarily from an `ambiguous` record or create another branch/PR for that Issue. It must inspect the exact recorded refs/PRs and resolve the relationship first. An `unknown` relationship is not evidence that no work exists. Stale work is never auto-closed, deleted, or overwritten. A human or agent must inspect current GitHub evidence before changing its disposition. The 14-day threshold is a classification threshold only, not a cleanup policy.
+The legacy `claimed` activity value remains schema-compatible for older v2 snapshots but is no longer emitted; new snapshots use `claim_status` for ownership. The `relationship_status` field is independent of activity status. `matched` means one unambiguous execution branch/PR identity is supported; `ambiguous` means conflicting PR/Issue evidence or multiple distinct execution branches/PRs are associated with the Issue; `unmatched` means the Issue is assigned but no execution artifact is observed; `unknown` means collection coverage is incomplete. An agent must never select one item arbitrarily from an `ambiguous` record or create another branch/PR for that Issue. It must inspect the exact recorded refs/PRs and resolve the relationship first. An `unknown` relationship is not evidence that no work exists. Stale work is never auto-closed, deleted, or overwritten. A human or agent must inspect current GitHub evidence before changing its disposition. The 14-day threshold is a classification threshold only, not a cleanup policy.
 
 ## 4. Idempotent publication and loop prevention
 
@@ -71,7 +71,7 @@ For an existing state Issue, the generator:
 2. restores the reserved title and changes only the machine-owned Issue body;
 3. reads the Issue back and verifies exact title, open state, label, and body.
 
-It does not replace assignees, milestones, state, or unrelated metadata. The update is idempotent apart from the generation timestamp.
+It does not replace assignees, milestones, or unrelated metadata. It reopens the Issue only when the reserved marker or exact reserved title plus state label proves that the closed Issue is the machine-owned state record. The update is idempotent apart from the generation timestamp.
 
 The workflow cannot loop on its own state Issue:
 - state-Issue `closed`, `deleted`, `edited`, and `unlabeled` events are allowed through for recovery; routine state-Issue events remain excluded;
@@ -85,9 +85,9 @@ Connector edits to the state Issue can trigger one repair run for the `edited` a
 
 ## 5. Refresh events and consistency
 
-The event workflow explicitly allows state-Issue `closed`, `deleted`, `edited`, and `unlabeled` events through the refresh condition. Routine events on the labeled state Issue remain excluded. Workflow-originated Issue writes use `GITHUB_TOKEN` and do not recursively trigger another workflow run. A deleted or closed state Issue is absent from the open-Issue query, so the next refresh creates a replacement; a malformed reserved Issue is repaired only when its reserved marker or the exact reserved title plus state label establishes its identity. Multiple candidates remain a hard failure.
+The event workflow explicitly allows state-Issue `closed`, `deleted`, `edited`, and `unlabeled` events through the refresh condition. Routine events on the labeled state Issue remain excluded. Workflow-originated Issue writes use `GITHUB_TOKEN` and do not recursively trigger another workflow run. A deleted state Issue is absent from the Issue query, so the next refresh creates a replacement. A closed state Issue is queried explicitly and reopened only when its reserved marker or exact reserved title plus state label establishes its identity; its title, label, body, open state, and exact read-back are then verified. A malformed reserved Issue is repaired only when the same identity evidence is present. Multiple candidates remain a hard failure.
 
-The workflow rebuilds current state on relevant PR open/reopen/synchronize/close events; Issue open/edit/assignment/close/reopen/label events, plus state-Issue close/delete/edit/unlabel recovery actions; creation and pushes of issue-linked branches; branch deletion; manual dispatch; and a periodic repair schedule. Branch events are filtered to the repository's `issue-<number>-` naming token to avoid refreshing for unrelated branches. It does not listen to comments, review events, or check-suite events because those do not affect duplicate branch/PR detection.
+The workflow rebuilds current state on relevant PR open/reopen/synchronize/close events; open and closed Issue edit/assignment/close/reopen/label events, plus state-Issue close/delete/edit/unlabel recovery actions; creation and pushes of issue-linked branches (including `work/issue-N-execution`); branch deletion; manual dispatch; and a periodic repair schedule. Branch events are filtered to the repository's `issue-<number>-` naming token to avoid refreshing for unrelated branches. It does not listen to comments, review events, or check-suite events because those do not affect duplicate branch/PR detection.
 
 New branches and pushes without a PR are detected by the scheduled rebuild. The schedule is a repair mechanism, not a freshness SLA. An event whose workflow has not started cannot appear in the previous Issue body.
 
@@ -95,7 +95,7 @@ Each run reconstructs current state rather than applying event deltas. Collectio
 
 ## 6. Concurrency and least privilege
 
-The refresh job uses a repository-scoped concurrency group with `queue: single` and `cancel-in-progress: false`. Because each run rebuilds current state, an older pending run may be replaced by the newest pending run while the active run is allowed to finish. This setting applies only to this job.
+The refresh job uses a repository-scoped concurrency group with `queue: single` and `cancel-in-progress: false`, so only one refresh writer can publish at a time; retries then read and repair the same reserved Issue rather than creating a parallel state record. Independent agent starts use the deterministic Issue ref and GitHub's atomic create-ref operation as their claim boundary. Because each refresh rebuilds current state, an older pending run may be replaced by the newest pending run while the active run is allowed to finish. This setting applies only to this job.
 
 The workflow requires only:
 - `contents: read` to check out trusted default-branch source;
@@ -113,6 +113,8 @@ Before every new Issue/feature/task and every repository switch, the agent must:
 3. Validate the reserved title, label, body marker, schema version, and repository identity.
 4. Parse the compact JSON and match the current task by Issue number, branch name, or PR number; inspect its `relationship_status`.
 5. For `matched`, resume the exact recorded PR/head SHA or branch. For `ambiguous`, do not select one item or create another branch/PR; resolve the recorded refs and relationship evidence first. For `unknown`, never infer absence or start duplicate work for that Issue. For `unmatched`, assignment alone is not proof of execution; complete the normal Issue/branch preflight before starting work.
+6. Use the stable identity `OWNER/REPOSITORY#issue-N` and canonical ref `work/issue-N-execution`. Resolve that exact ref and any PR head/base before creating work. If the ref is absent and coverage is complete with no legacy Issue-linked ref/PR, create it from the exact default-branch SHA. GitHub ref creation is atomic; on already-exists/conflict, read the ref back and reuse it. Never create an alternate branch name or overwrite an existing ref.
+7. Before PR creation, query the exact head/base pair. On a create conflict, read the pair again and reuse exactly one matching PR; multiple matches or incomplete reads fail closed. `stale` work requires inspection and explicit continuation/recovery; `orphaned` means a closed Issue still has an execution artifact and must be reconciled, never auto-deleted.
 6. If no match exists, proceed with independent work only while treating absence as unknown. Partial or unavailable state must not block unrelated work.
 
 Do not enumerate all Issues, PRs, or branches to check snapshot freshness or compensate for a missing entry. The state Issue is a read model, not an authoritative event ledger. The agent must not edit its body, label, title, assignees, or state.
@@ -184,14 +186,17 @@ A repository with a valid schema-v2 manifest uses the updater, not first-time ad
 
 | Condition | Behavior |
 |---|---|
-| State Issue missing, deleted, or closed | A qualifying Issue event or scheduled/manual refresh recreates one labeled state Issue from current GitHub state; missing state is never interpreted as an empty backlog |
+| State Issue missing or deleted | A qualifying Issue event or scheduled/manual refresh creates one labeled state Issue from current GitHub state; missing state is never interpreted as an empty backlog |
+| State Issue closed but identity is established | A qualifying refresh reopens and repairs the same Issue, then verifies exact identity/label/body; it does not create a replacement |
+| Duplicate state Issue creation or duplicate agent branch/PR start | Refresh runs serialize with `queue: single`; agent starts converge on `work/issue-N-execution` through atomic ref creation and exact head/base PR read-back; multiple matches fail closed |
 | One collection exceeds pagination bound | Publish known records with that collection marked incomplete |
 | GitHub API read fails or response is malformed | Fail refresh; retain previous snapshot |
 | State Issue publication/read-back fails | Fail refresh; do not claim new snapshot published |
 | Repository rules prevent the Actions token from writing the state Issue | Fail refresh; do not bypass or weaken rules; preserve the previous state and continue independent work |
 | Actions run is queued/delayed | Previous snapshot remains; no freshness guarantee |
 | Matching PR/branch found | Resume it; avoid duplicate creation |
-| No matching entry | Do not infer non-existence; proceed only where independent |
+| Canonical branch ref already exists | Reuse exact ref; never overwrite or select an alternate branch |
+| No matching entry in incomplete state | Do not infer non-existence; stop duplicate-prone work or resolve exact Issue-linked refs first |
 | Auto-merge setting already enabled | Report `ALREADY_CONFIGURED` |
 | Auto-merge setting disabled in audit mode | Report `NEEDS_UPDATE`, no mutation |
 | Apply lacks repository admin | Fail without changing settings |

@@ -25,6 +25,10 @@ Do not load merely to rename a branch or inspect one known ref when no lifecycle
 - Do not classify the open Issue labeled `bootstrap:state` as project work or close it as stale backlog. It is a machine-maintained pending-work index; agents may read it but must not edit its body, title, label, assignees, or state.
 
 ## Required inputs and inventory
+## Atomic Issue work claims
+
+For new Issue-backed execution, use exactly `work/issue-N-execution`; this stable ref is derived only from the Issue number, not title, agent, or session. Check the exact ref and open PR head/base before creating anything. GitHub's create-ref operation is the atomic claim: only one concurrent create can succeed. If creation loses with an already-exists/conflict response, resolve the exact ref again and reuse it; never overwrite the ref or choose a different branch name. Before PR creation, query the exact head/base pair; on a conflict, read back and reuse one matching open PR, and stop if the result is missing, multiple, or ambiguous. Existing legacy `issue-N-` branches remain eligible for reuse, but multiple matching branches/PRs are ambiguous. A stale or orphaned record is not deletion authorization.
+
 
 1. Read repository metadata, visibility, relevant instructions, and the exact default-branch SHA.
 2. Enumerate remote branch refs completely. Follow every pagination cursor/page until the API reports no next page. Record query, page/cursor, returned count, and completion state.

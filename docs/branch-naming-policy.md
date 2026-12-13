@@ -5,15 +5,16 @@
 All new human-authored task branches must match this exact full-string pattern:
 
 ```regex
-^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$
+^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality|work)/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$
 ```
 
-Allowed types are exactly: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci`, `build`, `chore`, `audit`, and `quality`. The only human-authored exception is exactly `main`.
+Allowed types are exactly: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci`, `build`, `chore`, `audit`, `quality`, and `work`. The only human-authored exception is exactly `main`. New Issue-backed execution must use the single canonical ref `work/issue-N-execution`, independent of agent identity or Issue title. Other type prefixes remain accepted for existing branches and specialized non-execution refs.
 
 Examples:
 - `feat/issue-123-add-request-routing`
 - `fix/issue-124-preserve-token-scope`
 - `docs/issue-125-explain-runner-setup`
+- `work/issue-126-execution` (canonical, deterministic execution ref for Issue #126)
 
 Invalid examples:
 - `feature/add-routing` (unsupported prefix and no Issue)
@@ -24,7 +25,7 @@ Invalid examples:
 
 ## Issue linkage
 
-Create or reuse a real, relevant **open** Issue in this repository before creating the branch. The numeric identifier in the branch must refer to that open Issue. PR descriptions must reference the same Issue (prefer `Closes #NUMBER`). The PR CI check verifies that the Issue exists, is not itself a pull request, and is referenced by the PR body.
+Create or reuse a real, relevant **open** Issue in this repository before creating the branch. For new Issue-backed work, use exactly `work/issue-N-execution`; obtain it with `python3 scripts/check_branch_name.py --claim-branch N`. The name is independent of the title and agent identity, so concurrent starts for the same Issue converge on one Git ref. PR descriptions must reference the same Issue (prefer `Closes #NUMBER`). The PR CI check verifies that the Issue exists, is not itself a pull request, and is referenced by the PR body.
 
 ## Validation
 
@@ -38,7 +39,7 @@ To validate the current PR head and verify its Issue reference, CI calls the val
 
 ## Enforcement boundary
 
-The validator and PR workflow enforce names after a PR exists. They do not prevent arbitrary Git ref creation. A GitHub branch ruleset or push rule capable of rejecting invalid names at ref creation would need separate verified configuration; none is claimed by this document.
+The validator and PR workflow enforce names after a PR exists. They do not prevent arbitrary Git ref creation. GitHub's create-ref operation is the atomic claim boundary: concurrent attempts to create the same canonical ref cannot both succeed. A losing attempt must read and reuse the exact existing ref; it must never choose another branch name. A GitHub branch ruleset or push rule capable of rejecting invalid names at ref creation would need separate verified configuration; none is claimed by this document.
 
 ## Legacy transition
 

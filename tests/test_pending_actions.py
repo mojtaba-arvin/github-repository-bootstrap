@@ -55,6 +55,9 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         }])
         self.assertEqual(snapshot["active_issues"], [{
             "number": 12,
+            "task_identity": "example/project#issue-12",
+            "claim_branch": "work/issue-12-execution",
+            "claim_status": "claimed",
             "status": "active",
             "relationship_status": "matched",
             "last_activity_at": "2026-12-13T10:00:00Z",
@@ -80,6 +83,11 @@ class PendingActionsSnapshotTests(unittest.TestCase):
             generated_at="2026-12-13T10:01:00Z",
         )
         self.assertEqual([item["number"] for item in snapshot["active_issues"]], [2, 3])
+        self.assertEqual(snapshot["active_issues"][0]["status"], "unknown")
+        self.assertEqual(snapshot["active_issues"][0]["claim_status"], "unclaimed")
+        self.assertEqual(snapshot["active_issues"][0]["task_identity"], "example/project#issue-2")
+        self.assertEqual(snapshot["active_issues"][1]["claim_branch"], "work/issue-3-execution")
+        self.assertEqual(snapshot["active_issues"][1]["claim_status"], "claimed")
         self.assertEqual(snapshot["active_issues"][1]["relationship_status"], "matched")
         self.assertEqual(snapshot["active_issues"][1]["branches"], [{
             "name": "feat/issue-3-add-branch", "sha": "c" * 40, "last_activity_at": "2026-12-13T10:00:00Z",
@@ -100,6 +108,9 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         )
         self.assertEqual(snapshot["open_pull_requests"][0]["linked_issues"], [19])
         self.assertEqual(snapshot["active_issues"][0]["pull_requests"], [22])
+        self.assertEqual(snapshot["active_issues"][0]["task_identity"], "example/project#issue-19")
+        self.assertEqual(snapshot["active_issues"][0]["claim_branch"], "work/issue-19-execution")
+        self.assertEqual(snapshot["active_issues"][0]["claim_status"], "claimed")
 
     def test_old_branch_activity_is_classified_as_stale(self):
         issues = [{"number": 31, "assignees": {"nodes": []}, "labels": {"nodes": []}}]
@@ -111,6 +122,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
             generated_at="2026-12-13T10:01:00Z",
         )
         self.assertEqual(snapshot["active_issues"][0]["status"], "stale")
+        self.assertEqual(snapshot["active_issues"][0]["claim_status"], "claimed")
         self.assertEqual(snapshot["active_issues"][0]["last_activity_at"], "2026-10-01T10:00:00Z")
 
     def test_activity_uses_snapshot_time_and_future_timestamps_are_unknown(self):
@@ -171,6 +183,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
             [item["relationship_status"] for item in snapshot["active_issues"]],
             ["ambiguous", "ambiguous"],
         )
+        self.assertEqual([item["claim_status"] for item in snapshot["active_issues"]], ["ambiguous", "ambiguous"])
 
     def test_multiple_issue_branches_are_ambiguous(self):
         issues = [{"number": 43, "assignees": {"nodes": []}, "labels": {"nodes": []}}]
@@ -183,6 +196,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
             generated_at="2026-12-13T10:01:00Z",
         )
         self.assertEqual(snapshot["active_issues"][0]["relationship_status"], "ambiguous")
+        self.assertEqual(snapshot["active_issues"][0]["claim_status"], "ambiguous")
 
     def test_reserved_state_issue_with_marker_removed_is_repaired_only_when_labeled(self):
         snapshot = build_snapshot(
@@ -193,6 +207,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         existing = {
             "number": 91,
             "title": "chore: bootstrap pending-work state",
+            "state": "open",
             "body": "malformed body",
             "labels": {"nodes": [{"name": STATE_LABEL}]},
         }
@@ -280,6 +295,91 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(SnapshotError, "Multiple"):
             publish_snapshot("example/project", "token", snapshot, duplicate)
+
+    def test_assignment_alone_is_not_active_execution_or_a_claim(self):
+        snapshot = build_snapshot(
+            "example/project", self.repo, [],
+            [{"number": 50, "assignees": {"nodes": [{"login": "maintainer"}]}, "labels": {"nodes": []}}],
+            [], self.coverage, generated_at="2026-12-13T10:01:00Z",
+        )
+        issue = snapshot["active_issues"][0]
+        self.assertEqual(issue["status"], "unknown")
+        self.assertEqual(issue["claim_status"], "unclaimed")
+        self.assertEqual(issue["task_identity"], "example/project#issue-50")
+        self.assertEqual(issue["claim_branch"], "work/issue-50-execution")
+
+    def test_closed_issue_with_surviving_branch_is_orphaned_not_deleted(self):
+        snapshot = build_snapshot(
+            "example/project", self.repo, [],
+            [{"number": 51, "state": "CLOSED", "assignees": {"nodes": []}, "labels": {"nodes": []}}],
+            [{"name": "work/issue-51-execution", "target": {"oid": "a" * 40, "committedDate": "2026-12-13T10:00:00Z"}}],
+            self.coverage, generated_at="2026-12-13T10:01:00Z",
+        )
+        issue = snapshot["active_issues"][0]
+        self.assertEqual(issue["status"], "orphaned")
+        self.assertEqual(issue["claim_status"], "claimed")
+        self.assertEqual(issue["relationship_status"], "matched")
+
+    def test_multiple_open_prs_for_one_issue_are_ambiguous(self):
+        prs = [
+            {"number": 52, "headRefName": "work/issue-52-execution", "headRefOid": "a" * 40, "updatedAt": "2026-12-13T10:00:00Z", "closingIssuesReferences": {"nodes": []}},
+            {"number": 53, "headRefName": "work/issue-52-execution", "headRefOid": "b" * 40, "updatedAt": "2026-12-13T10:00:00Z", "closingIssuesReferences": {"nodes": []}},
+        ]
+        snapshot = build_snapshot(
+            "example/project", self.repo, prs,
+            [{"number": 52, "assignees": {"nodes": []}, "labels": {"nodes": []}}],
+            [], self.coverage, generated_at="2026-12-13T10:01:00Z",
+        )
+        self.assertEqual(snapshot["active_issues"][0]["relationship_status"], "ambiguous")
+        self.assertEqual(snapshot["active_issues"][0]["claim_status"], "ambiguous")
+
+    def test_canonical_issue_branch_is_stable_and_validates_positive_numbers(self):
+        from pending_actions import canonical_issue_branch
+        self.assertEqual(canonical_issue_branch(539), "work/issue-539-execution")
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            canonical_issue_branch(0)
+
+    def test_closed_state_issue_is_reopened_only_after_identity_match(self):
+        snapshot = build_snapshot(
+            "example/project", self.repo, [], [], [], self.coverage,
+            generated_at="2026-12-13T10:01:00Z",
+        )
+        body = STATE_MARKER + "\n" + __import__("json").dumps(snapshot, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n"
+        existing = {
+            "number": 93, "title": "chore: bootstrap pending-work state", "state": "CLOSED",
+            "body": "malformed old snapshot", "labels": {"nodes": [{"name": STATE_LABEL}]},
+        }
+        read_back = {
+            "number": 93, "title": "chore: bootstrap pending-work state", "state": "open",
+            "body": body, "labels": [{"name": STATE_LABEL}],
+        }
+        with patch("pending_actions.request_json") as request:
+            request.side_effect = [{"name": STATE_LABEL}, None, read_back]
+            self.assertEqual(publish_snapshot("example/project", "token", snapshot, [existing]), 93)
+        self.assertEqual(request.call_args_list[1].args[0], "PATCH")
+        self.assertEqual(request.call_args_list[1].args[3], {
+            "title": "chore: bootstrap pending-work state", "body": body, "state": "open",
+        })
+
+    def test_retry_reuses_existing_state_issue_without_creating_a_second_one(self):
+        snapshot = build_snapshot(
+            "example/project", self.repo, [], [], [], self.coverage,
+            generated_at="2026-12-13T10:01:00Z",
+        )
+        body = STATE_MARKER + "\n" + __import__("json").dumps(snapshot, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n"
+        existing = {
+            "number": 94, "title": "chore: bootstrap pending-work state", "state": "open",
+            "body": body, "labels": {"nodes": [{"name": STATE_LABEL}]},
+        }
+        read_back = {
+            "number": 94, "title": "chore: bootstrap pending-work state", "state": "open",
+            "body": body, "labels": [{"name": STATE_LABEL}],
+        }
+        with patch("pending_actions.request_json") as request:
+            request.side_effect = [{"name": STATE_LABEL}, read_back]
+            self.assertEqual(publish_snapshot("example/project", "token", snapshot, [existing]), 94)
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual([call.args[0] for call in request.call_args_list], ["GET", "GET"])
 
 
 if __name__ == "__main__":
