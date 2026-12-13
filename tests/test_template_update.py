@@ -598,7 +598,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             mocked.assert_not_called()
 
     def test_updater_uses_graphql_for_reads_and_limits_rest_to_git_database_writes(self):
-        source = (ROOT / "scripts/github-repository-bootstrap/template_update.py").read_text(encoding="utf-8")
+        source = (ROOT / "scripts/github-repository-bootstrap/repository_access.py").read_text(encoding="utf-8")
         self.assertIn("current_github_api_client().graphql(query, variables)", source)
         self.assertNotIn('["gh", "auth", "status"]', source)
         client_source = (ROOT / "scripts/github-repository-bootstrap/github_api_client.py").read_text(encoding="utf-8")
@@ -627,8 +627,8 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             ],
         ]
         with (
-            patch("template_update.graphql_commit", return_value={"tree": {"oid": "a" * 40}}),
-            patch("template_update.graphql_tree_entries", side_effect=graphql_entries),
+            patch("repository_access.graphql_commit", return_value={"tree": {"oid": "a" * 40}}),
+            patch("repository_access.graphql_tree_entries", side_effect=graphql_entries),
         ):
             _, entries = tree_map(
                 "owner/repository", "e" * 40, {"AGENTS.md", "nested/file.txt"}
@@ -643,8 +643,8 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
     def test_tree_map_preserves_already_canonical_string_modes(self):
         with (
-            patch("template_update.graphql_commit", return_value={"tree": {"oid": "a" * 40}}),
-            patch("template_update.graphql_tree_entries", return_value=[
+            patch("repository_access.graphql_commit", return_value={"tree": {"oid": "a" * 40}}),
+            patch("repository_access.graphql_tree_entries", return_value=[
                 {"name": "AGENTS.md", "mode": "100644", "type": "BLOB", "oid": "b" * 40},
             ]),
         ):
