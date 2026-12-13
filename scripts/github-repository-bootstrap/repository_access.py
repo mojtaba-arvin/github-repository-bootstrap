@@ -207,10 +207,16 @@ def valid_repository(value: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", value))
 
 def valid_relative_path(value: str) -> bool:
-    if not isinstance(value, str) or not value or "\\" in value:
+    """Accept one canonical repository file path, never a traversal or directory."""
+    if not isinstance(value, str) or not value or value.endswith("/") or "\\" in value or "\x00" in value:
         return False
     path = PurePosixPath(value)
-    return not path.is_absolute() and all(part not in ("", ".", "..") for part in path.parts)
+    return (
+        bool(path.parts)
+        and not path.is_absolute()
+        and path.as_posix() == value
+        and all(part not in ("", ".", "..") for part in path.parts)
+    )
 
 def decode_blob(repository: str, entry: dict, cache: dict[str, bytes], *, graphql_fn=None) -> bytes:
     if entry.get("type") != "blob" or entry.get("mode") not in ("100644", "100755"):

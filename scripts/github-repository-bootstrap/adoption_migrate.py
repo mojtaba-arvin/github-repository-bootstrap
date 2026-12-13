@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -16,10 +15,7 @@ from repository_access import (
     decode_blob, tree_map, resolve_commit,
 )
 from source_checkout import decode_local_source_blob, local_source_tree_map, verify_source_checkout
-
-
-def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+from hash_validation import sha256
 
 
 def prepare_manifest_migration(

@@ -57,5 +57,11 @@ class HashValidationTests(unittest.TestCase):
         with patch.object(hv, "_verifier_command", return_value=["fake"]), self.assertRaises(hv.HashValidationError):
             hv._external_sha256(b"x", runner=malformed)
 
+    def test_path_aware_digest_wrapper_preserves_validation_context(self):
+        with patch.object(hv, "verified_sha256", side_effect=hv.HashValidationError("injected verifier failure")):
+            with self.assertRaises(hv.HashValidationError) as raised:
+                hv.sha256(b"payload", path="docs/policy.md")
+        self.assertEqual(raised.exception.path, "docs/policy.md")
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,7 @@ import argparse
 import base64
 import copy
 import hashlib
-from hash_validation import HashValidationError, verified_sha256
+from hash_validation import HashValidationError, sha256
 import json
 import re
 import subprocess
@@ -166,13 +166,6 @@ def valid_relative_path(value: str) -> bool:
     return _repository_access.valid_relative_path(value)
 
 
-
-
-def sha256(data: bytes, path: str | None = None) -> str:
-    try:
-        return verified_sha256(data)
-    except HashValidationError as exc:
-        raise HashValidationError(str(exc), path=path) from exc
 
 
 def reconcile_agent_policy(source: bytes, destination: bytes) -> bytes | None:

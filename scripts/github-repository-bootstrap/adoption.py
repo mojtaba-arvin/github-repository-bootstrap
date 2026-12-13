@@ -2,8 +2,9 @@
 """Deterministic preview and routing for adopting legacy repositories into Bootstrap."""
 from __future__ import annotations
 
-from hash_validation import HashValidationError, verified_sha256
+from hash_validation import HashValidationError, sha256
 from adoption_reconciliation import RECONCILIATION_VERSION, GATEWAY_ROUTING_START, GATEWAY_ROUTING_END, reconcile_file
+from repository_access import valid_relative_path
 import base64
 from preview_audit import finalize_preview
 import json
@@ -52,26 +53,6 @@ The public Bootstrap Agent Skills catalog is at `.agents/skills/README.md`. Load
 
 GitHub operation routing is documented in `.github/agent-capabilities.md`. Keep the complete Gateway routing contract there rather than duplicating it in this file.
 <!-- github-repository-bootstrap:skill-catalog:end -->"""
-
-
-def valid_relative_path(value: str) -> bool:
-    """Accept one canonical repository file path, never a traversal or directory."""
-    if not isinstance(value, str) or not value or value.endswith("/") or "\\" in value or "\x00" in value:
-        return False
-    path = PurePosixPath(value)
-    return (
-        bool(path.parts)
-        and not path.is_absolute()
-        and path.as_posix() == value
-        and all(part not in ("", ".", "..") for part in path.parts)
-    )
-
-
-def sha256(data: bytes, path: str | None = None) -> str:
-    try:
-        return verified_sha256(data)
-    except HashValidationError as exc:
-        raise HashValidationError(str(exc), path=path) from exc
 
 
 def route_existing_manifest(manifest: dict[str, Any] | None) -> str:

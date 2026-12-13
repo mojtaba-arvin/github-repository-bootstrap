@@ -19,4 +19,5 @@ class RepositoryAccessTests(unittest.TestCase):
     def test_repository_and_path_validation_remain_bounded(self):
         self.assertTrue(valid_repository("owner/repo")); self.assertFalse(valid_repository("owner/repo/extra"))
         self.assertTrue(valid_relative_path("docs/policy.md")); self.assertFalse(valid_relative_path("../outside"))
+        self.assertFalse(valid_relative_path("folder/")); self.assertFalse(valid_relative_path("bad\x00path"))
 if __name__=="__main__": unittest.main()
