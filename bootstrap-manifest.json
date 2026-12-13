@@ -390,7 +390,7 @@
       ".agents/skills/issue-creation-decision/references/issue-authoring.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/issue-creation-decision/references/issue-authoring.md",
-        "sha256": "25d93b685dfe71c154af261a41b38c1ad2bdaaef2b0e1268562c4964ad7f6275"
+        "sha256": "fb080f56284340a0bd9fb068af9a62dd8b95883b5e70c9354bff5f780d362086"
       },
       ".agents/skills/prebuilt-image-external-acceptance/ACCEPTANCE-PLAN-TEMPLATE.md": {
         "owner": "bootstrap-managed",
@@ -441,7 +441,7 @@
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/bootstrap-adoption/SKILL.md",
-        "sha256": "ab5a28b79824a46db843d5924bf9608a53a2716ddf2bd0f11fcbf9e6a5b98983"
+        "sha256": "63a7f1774d8ac84a6a66137ed5354a184492bcb7cd57ffd617dbd4191eed3557"
       },
       "docs/architecture/agent-skill-host-compatibility.md": {
         "owner": "bootstrap-managed",
