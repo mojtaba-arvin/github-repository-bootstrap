@@ -57,8 +57,8 @@ class WorkflowSecurityTests(unittest.TestCase):
         self.assertIn("persist-credentials: false", initialization)
 
         snapshot = (ROOT / ".github/workflows/pending-actions.yml").read_text(encoding="utf-8")
-        self.assertEqual(snapshot.count("contents: write"), 1)
-        self.assertNotIn("issues: write", snapshot)
+        self.assertNotIn("contents: write", snapshot)
+        self.assertEqual(snapshot.count("issues: write"), 1)
         self.assertNotIn("pull-requests: write", snapshot)
         self.assertNotIn("administration: write", snapshot)
         self.assertIn("contents: read", snapshot)
