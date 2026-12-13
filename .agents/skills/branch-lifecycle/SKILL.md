@@ -22,6 +22,7 @@ Do not load merely to rename a branch or inspect one known ref when no lifecycle
 - This Skill defines lifecycle evidence and safe operating procedure. It does not impose a numeric limit on branches, PRs, or concurrent work.
 - Never infer permission to delete or rewrite a branch from its age, naming, merge status, ahead/behind count, or apparent inactivity.
 - Never force-push, rewrite shared history, bypass protections, weaken CI, or write directly to a protected default branch.
+- Preserve the `bootstrap-agent-state` branch as Bootstrap's operational pending-work read model. Never merge, delete, rename, rewrite, or classify it as a stale development branch; agents may only read its snapshot file.
 
 ## Required inputs and inventory
 
