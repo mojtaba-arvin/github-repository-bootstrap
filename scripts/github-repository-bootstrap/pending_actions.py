@@ -52,9 +52,9 @@ query($owner:String!, $name:String!, $cursor:String) {
 ISSUE_QUERY = """
 query($owner:String!, $name:String!, $cursor:String) {
   repository(owner:$owner, name:$name) {
-    issues(states:OPEN, first:100, after:$cursor, orderBy:{field:UPDATED_AT,direction:DESC}) {
+    issues(states:[OPEN,CLOSED], first:100, after:$cursor, orderBy:{field:UPDATED_AT,direction:DESC}) {
       nodes {
-        number title body updatedAt
+        number title body state updatedAt
         assignees(first:20) { nodes { login } }
         labels(first:20) { nodes { name } }
       }
