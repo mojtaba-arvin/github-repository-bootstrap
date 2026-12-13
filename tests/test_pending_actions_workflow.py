@@ -23,7 +23,7 @@ class PendingActionsWorkflowTests(unittest.TestCase):
         self.assertNotIn("github.event.pull_request.head.sha", text)
         self.assertIn("pending_actions.py", text)
         self.assertIn("github.event.ref_type == 'branch'", text)
-        self.assertNotIn("\\n  push:", text)
+        self.assertNotIn("\n  push:", text)
 
     def test_workflow_has_event_and_scheduled_repair_triggers(self):
         text = WORKFLOW.read_text(encoding="utf-8")
