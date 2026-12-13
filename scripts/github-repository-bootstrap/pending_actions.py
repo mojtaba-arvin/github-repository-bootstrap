@@ -35,6 +35,7 @@ query($owner:String!, $name:String!, $cursor:String) {
       nodes {
         number title url updatedAt isDraft headRefName headRefOid baseRefName baseRefOid
         mergeStateStatus reviewDecision
+        autoMergeRequest { enabledAt mergeMethod }
         statusCheckRollup { state }
         closingIssuesReferences(first:20) { nodes { number title url state updatedAt } }
       }
@@ -193,6 +194,10 @@ def build_snapshot(
             "merge_state": pr.get("mergeStateStatus"),
             "review_decision": pr.get("reviewDecision"),
             "checks_state": rollup.get("state"),
+            "auto_merge": None if not isinstance(pr.get("autoMergeRequest"), dict) else {
+                "enabled_at": pr["autoMergeRequest"].get("enabledAt"),
+                "merge_method": pr["autoMergeRequest"].get("mergeMethod"),
+            },
             "linked_issues": linked,
         })
 
