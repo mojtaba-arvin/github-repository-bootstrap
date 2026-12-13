@@ -23,6 +23,14 @@ MAX_BODY_BYTES = 60_000
 ISSUE_BRANCH = re.compile(r"(?:^|/)issue-([1-9][0-9]*)-")
 SCHEMA_VERSION = 2
 
+
+def canonical_issue_branch(issue_number: int) -> str:
+    """Return the one stable execution ref for an Issue, independent of title or agent."""
+    if type(issue_number) is not int or issue_number < 1:
+        raise ValueError("Issue number must be a positive integer")
+    return f"work/issue-{issue_number}-execution"
+
+
 REPO_QUERY = """
 query($owner:String!, $name:String!) {
   repository(owner:$owner, name:$name) { nameWithOwner }
@@ -213,7 +221,12 @@ def build_snapshot(
         ]
         branches = sorted(branch_by_issue.get(number, []), key=lambda item: item["name"])
         pull_numbers = sorted(linked_by_issue.get(number, []))
-        if assignees or branches or pull_numbers:
+        issue_prs = [pr for pr in normalized_prs if number in pr["linked_issues"]]
+        has_execution_artifact = bool(branches or pull_numbers)
+        issue_state = str(issue.get("state", "OPEN")).upper()
+        if issue_state == "CLOSED" and not has_execution_artifact:
+            continue
+        if assignees or has_execution_artifact:
             activity = [
                 value for value in (
                     [item.get("last_activity_at") for item in branches]
@@ -230,24 +243,22 @@ def build_snapshot(
                 if parsed.tzinfo is not None and parsed.utcoffset() is not None:
                     parsed_activity.append(parsed)
             latest_activity = max(parsed_activity) if parsed_activity else None
-            has_execution_artifact = bool(branches or pull_numbers)
             age_seconds = (
                 (reference_time - latest_activity).total_seconds()
                 if latest_activity is not None else None
             )
             coverage_complete = all(coverage.values())
-            if age_seconds is not None and age_seconds < 0:
+            if issue_state == "CLOSED" and has_execution_artifact:
+                status = "orphaned"
+            elif not coverage_complete or (age_seconds is not None and age_seconds < 0):
                 status = "unknown"
             elif age_seconds is not None and age_seconds <= STALE_AFTER_DAYS * 86400:
                 status = "active"
-            elif has_execution_artifact and age_seconds is not None and coverage_complete:
+            elif has_execution_artifact and age_seconds is not None:
                 status = "stale"
-            elif assignees and not has_execution_artifact and coverage_complete:
-                status = "claimed"
             else:
                 status = "unknown"
 
-            issue_prs = [pr for pr in normalized_prs if number in pr["linked_issues"]]
             execution_branches = {item["name"] for item in branches}
             execution_branches.update(pr["branch"] for pr in issue_prs)
             has_conflicting_link = any(pr["link_conflict"] for pr in issue_prs)
@@ -260,8 +271,20 @@ def build_snapshot(
             else:
                 relationship_status = "unmatched"
 
+            if not coverage_complete:
+                claim_status = "unknown"
+            elif relationship_status == "ambiguous":
+                claim_status = "ambiguous"
+            elif has_execution_artifact:
+                claim_status = "claimed"
+            else:
+                claim_status = "unclaimed"
+
             active_issues.append({
                 "number": number,
+                "task_identity": f"{repository.casefold()}#issue-{number}",
+                "claim_branch": canonical_issue_branch(number),
+                "claim_status": claim_status,
                 "status": status,
                 "relationship_status": relationship_status,
                 "last_activity_at": latest_activity.isoformat().replace("+00:00", "Z") if latest_activity else None,
@@ -354,11 +377,11 @@ def publish_snapshot(repository: str, token: str, snapshot: dict[str, Any], issu
             request_json("POST", f"{API}/repos/{repository}/issues/{issue_number}/labels", token, {
                 "labels": [STATE_LABEL],
             })
-        if current_body != body or current.get("title") != STATE_ISSUE_TITLE:
-            request_json("PATCH", f"{API}/repos/{repository}/issues/{issue_number}", token, {
-                "title": STATE_ISSUE_TITLE,
-                "body": body,
-            })
+        if current_body != body or current.get("title") != STATE_ISSUE_TITLE or current.get("state") != "open":
+            patch = {"title": STATE_ISSUE_TITLE, "body": body}
+            if current.get("state") != "open":
+                patch["state"] = "open"
+            request_json("PATCH", f"{API}/repos/{repository}/issues/{issue_number}", token, patch)
 
     if not isinstance(issue_number, int):
         raise SnapshotError("GitHub did not return the pending-work state Issue number")
