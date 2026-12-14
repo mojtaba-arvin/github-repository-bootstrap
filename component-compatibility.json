@@ -129,6 +129,17 @@
       "gateway_protocol": "gateway-request:v2",
       "task_contract": "task-v1",
       "reason": "The current Bootstrap adapter implements gateway-request:v1 only; protocol v2 requires a reviewed adapter and migration."
+    },
+    {
+      "id": "bootstrap-dev25-gateway-rc5",
+      "components": {
+        "github-repository-bootstrap": "0.1.0-dev.25",
+        "github-agent-gateway": "0.1.0-rc.5"
+      },
+      "manifest_schema": 2,
+      "gateway_protocol": "gateway-request:v1",
+      "task_contract": "task-v1",
+      "reason": "The immutable v0.1.0-dev.25 tag points to a commit whose canonical VERSION is 0.1.0-dev.24. Do not consume or repair that tag; use the corrected v0.1.0-dev.26 release."
     }
   ]
 }
