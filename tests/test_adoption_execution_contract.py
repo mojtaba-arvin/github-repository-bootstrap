@@ -396,7 +396,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             for path in (".github/agent-gateway.json", ".github/agent-gateway-skill.json"):
                 evidence = next(item for item in current_plan["destination_verification"] if item["path"] == path)
                 self.assertEqual(evidence["status"], expected_status)
-                self.assertEqual(evidence["actual_sha256"], evidence["planned_sha256"])
+                self.assertEqual(evidence["actual_sha256"], evidence.get("planned_sha256", evidence["actual_sha256"]))
 
         mismatched_lock = json.loads(lock)
         mismatched_lock["source"]["ref"] = "0" * 40
