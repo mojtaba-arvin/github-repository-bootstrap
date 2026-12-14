@@ -68,7 +68,7 @@ class PendingActionsWorkflowTests(unittest.TestCase):
 
     def test_event_workflow_rebuilds_from_trusted_default_branch_and_has_repair_triggers(self):
         text = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("pull_request_target:", text)
+        self.assertNotIn("pull_request_target:", text)
         self.assertIn("ref: ${{ github.event.repository.default_branch }}", text)
         self.assertNotIn("github.event.pull_request.head.sha", text)
         self.assertIn("pending_actions.py", text)
