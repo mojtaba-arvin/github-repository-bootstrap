@@ -1,6 +1,14 @@
 name: Deploy website to GitHub Pages
 
+run-name: Deploy website to GitHub Pages / ${{ inputs.gateway_request_id || github.run_id }}
+
 on:
+  workflow_dispatch:
+    inputs:
+      gateway_request_id:
+        description: Gateway request correlation ID
+        required: false
+        type: string
   pull_request:
     branches: [main]
     paths:
