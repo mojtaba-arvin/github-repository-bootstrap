@@ -10,12 +10,14 @@ from typing import Any
 
 RECONCILIATION_VERSION = 1
 MAX_TEXT_BYTES = 1_000_000
+GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID = "gateway-child-capabilities-v1"
 KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-policy-v1",
     "legacy-agent-workflow-v1",
     "gateway-capabilities-v1",
     "gateway-capabilities-v2",
     "gateway-capabilities-legacy-f0a74-v1",
+    GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
 })
 
 
@@ -108,69 +110,94 @@ def verify_destination_base(expected_sha: str, actual_sha: str) -> dict[str, Any
 
 GATEWAY_CAPABILITIES_BASE_COMMIT = "bf0f9a8904b66ce827e7790f3b22be2c32b8b141"
 GATEWAY_CAPABILITIES_BASE_SHA256 = "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
+GATEWAY_CAPABILITIES_SOURCE_SHA256 = "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea"
 GATEWAY_CAPABILITIES_MIGRATION_ID = "gateway-capabilities-v2"
 GATEWAY_CAPABILITIES_V1_BASE_COMMIT = "1e7789d9948655adafc62615d00926d4049377cb"
 GATEWAY_CAPABILITIES_V1_BASE_SHA256 = "6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8"
 GATEWAY_CAPABILITY_BASES = {
     GATEWAY_CAPABILITIES_V1_BASE_COMMIT: {
-        "migration_id": "gateway-capabilities-v1",
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": GATEWAY_CAPABILITIES_V1_BASE_SHA256,
         "source_path": "migration-bases/gateway-capabilities-v1.md",
         "version": "0.1.0-dev.7",
     },
     GATEWAY_CAPABILITIES_BASE_COMMIT: {
-        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
         "source_path": "migration-bases/gateway-capabilities-v2.md",
         "version": "0.1.0-dev.9",
     },
     "615e6e0984dedf5e53482ea3496f52fda0089c64": {
-        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
         "source_path": "migration-bases/gateway-capabilities-v2.md",
         "version": "0.1.0-dev.10",
     },
     "e9920a81af2ca57e0843c494c9241bceb9ee852c": {
-        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
         "source_path": "migration-bases/gateway-capabilities-v2.md",
         "version": "0.1.0-dev.14",
     },
     "29586ae1812de18759eea13b35877711d67be4bb": {
-        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
         "source_path": "migration-bases/gateway-capabilities-v2.md",
         "version": "0.1.0-dev.16",
     },
     "4e860a14efc0376661e05930d1394481d61162fd": {
-        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
         "source_path": "migration-bases/gateway-capabilities-v2.md",
         "version": "0.1.0-dev.19",
     },
     "f0a74d0aa000696c2f3c0ccd228e5e228f104890": {
-        "migration_id": "gateway-capabilities-legacy-f0a74-v1",
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": "ce7c30dd0023fc444ac8b6a35cd45e40e99a2beef69185896e6bbb9e4b48708f",
         "source_path": "migration-bases/gateway-capabilities-legacy-f0a74.md",
         "version": "0.1.0-dev.1",
     },
     "9fa3901e16c99b66569ca147c78c8c567ef2677c": {
-        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
         "source_path": "migration-bases/gateway-capabilities-v2.md",
         "version": "0.1.0-dev.31",
     },
     "397ab4a217b91487d6952e60f715c0f719fb3758": {
-        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
         "source_path": "migration-bases/gateway-capabilities-v2.md",
         "version": "0.1.0-dev.32",
     },
     "c62ece165bd211888192e6f3bed0569536b40568": {
-        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e",
         "source_path": "migration-bases/gateway-capabilities-dev30.md",
         "version": "0.1.0-dev.30",
+    },
+    "f0449ac02c74de7bf2c195b63e70a8198f842d97": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": "94fdcb957799b917911da096ce4377773db07f426b31077232d00f6a444ca422",
+        "source_path": "migration-bases/gateway-capabilities-rc2-f0449.md",
+        "version": "0.1.0-rc.2",
+    },
+    "02f80f6c40089e7689b4e470c49b1b3289a13084": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-v2.md",
+        "version": "0.1.0-dev.24",
+    },
+    "6ec2cf505cae86b296542a37fabaeaeb2d3ca254": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-v2.md",
+        "version": "0.1.0-dev.16",
+    },
+    "c12ccf84905e40ab645cc883d153374b1e21260f": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": GATEWAY_CAPABILITIES_SOURCE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-current-source.md",
+        "version": "0.1.0-rc.2",
     },
 }
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
@@ -233,9 +260,9 @@ def _reconcile_legacy_policy(base: bytes, source: bytes, destination: bytes) -> 
     }
 
 
-def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: bytes, expected_base_sha256: str) -> dict[str, Any]:
+def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: bytes, expected_base_sha256: str, expected_source_sha256: str = GATEWAY_CAPABILITIES_BASE_SHA256) -> dict[str, Any]:
     """Replace only the exact pinned legacy routing section and preserve unrelated customization."""
-    if content_sha256(base) != expected_base_sha256 or content_sha256(source) != GATEWAY_CAPABILITIES_BASE_SHA256:
+    if content_sha256(base) != expected_base_sha256 or content_sha256(source) != expected_source_sha256:
         return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "reason": "GATEWAY_CAPABILITIES_BASE_NOT_PINNED"}
     try:
         base_text = base.decode("utf-8")
@@ -327,6 +354,10 @@ def reconcile_file(
             else:
                 expected_base_sha = GATEWAY_CAPABILITIES_BASE_SHA256 if migration_id == GATEWAY_CAPABILITIES_MIGRATION_ID else GATEWAY_CAPABILITIES_V1_BASE_SHA256
             merged = _reconcile_gateway_capabilities(base, source, destination, expected_base_sha)
+        elif migration_id == GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID:
+            merged = _reconcile_gateway_capabilities(
+                base, source, destination, validated["base_sha256"], GATEWAY_CAPABILITIES_SOURCE_SHA256
+            )
         else:
             merged = three_way_merge(base, source, destination)
         if merged["status"] == "READY" and "content" in merged:
