@@ -108,6 +108,7 @@ def verify_destination_base(expected_sha: str, actual_sha: str) -> dict[str, Any
 
 GATEWAY_CAPABILITIES_BASE_COMMIT = "bf0f9a8904b66ce827e7790f3b22be2c32b8b141"
 GATEWAY_CAPABILITIES_BASE_SHA256 = "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
+GATEWAY_CAPABILITIES_SOURCE_SHA256 = "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea"
 GATEWAY_CAPABILITIES_MIGRATION_ID = "gateway-capabilities-v2"
 GATEWAY_CAPABILITIES_V1_BASE_COMMIT = "1e7789d9948655adafc62615d00926d4049377cb"
 GATEWAY_CAPABILITIES_V1_BASE_SHA256 = "6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8"
@@ -172,6 +173,30 @@ GATEWAY_CAPABILITY_BASES = {
         "source_path": "migration-bases/gateway-capabilities-dev30.md",
         "version": "0.1.0-dev.30",
     },
+    "f0449ac02c74de7bf2c195b63e70a8198f842d97": {
+        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "sha256": "94fdcb957799b917911da096ce4377773db07f426b31077232d00f6a444ca422",
+        "source_path": "migration-bases/gateway-capabilities-rc2-f0449.md",
+        "version": "0.1.0-rc.2",
+    },
+    "02f80f6c40089e7689b4e470c49b1b3289a13084": {
+        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-v2.md",
+        "version": "0.1.0-dev.24",
+    },
+    "6ec2cf505cae86b296542a37fabaeaeb2d3ca254": {
+        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-v2.md",
+        "version": "0.1.0-dev.16",
+    },
+    "c12ccf84905e40ab645cc883d153374b1e21260f": {
+        "migration_id": GATEWAY_CAPABILITIES_MIGRATION_ID,
+        "sha256": GATEWAY_CAPABILITIES_SOURCE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-current-source.md",
+        "version": "0.1.0-rc.2",
+    },
 }
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
 GATEWAY_ROUTING_END = "<!-- github-agent-gateway:required-operation-routing:end -->"
@@ -235,7 +260,7 @@ def _reconcile_legacy_policy(base: bytes, source: bytes, destination: bytes) -> 
 
 def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: bytes, expected_base_sha256: str) -> dict[str, Any]:
     """Replace only the exact pinned legacy routing section and preserve unrelated customization."""
-    if content_sha256(base) != expected_base_sha256 or content_sha256(source) != GATEWAY_CAPABILITIES_BASE_SHA256:
+    if content_sha256(base) != expected_base_sha256 or content_sha256(source) != GATEWAY_CAPABILITIES_SOURCE_SHA256:
         return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "reason": "GATEWAY_CAPABILITIES_BASE_NOT_PINNED"}
     try:
         base_text = base.decode("utf-8")
@@ -321,12 +346,10 @@ def reconcile_file(
         migration_id = validated["migration_id"]
         if migration_id == "legacy-agent-policy-v1":
             merged = _reconcile_legacy_policy(base, source, destination)
-        elif migration_id in ("gateway-capabilities-v1", GATEWAY_CAPABILITIES_MIGRATION_ID, "gateway-capabilities-legacy-f0a74-v1"):
-            if migration_id == "gateway-capabilities-legacy-f0a74-v1":
-                expected_base_sha = validated["base_sha256"]
-            else:
-                expected_base_sha = GATEWAY_CAPABILITIES_BASE_SHA256 if migration_id == GATEWAY_CAPABILITIES_MIGRATION_ID else GATEWAY_CAPABILITIES_V1_BASE_SHA256
-            merged = _reconcile_gateway_capabilities(base, source, destination, expected_base_sha)
+        elif migration_id.startswith("gateway-capabilities-"):
+            # The registry pins the exact immutable historical bytes for each ref.
+            # Do not substitute a global v1/v2 digest for a different verified base.
+            merged = _reconcile_gateway_capabilities(base, source, destination, validated["base_sha256"])
         else:
             merged = three_way_merge(base, source, destination)
         if merged["status"] == "READY" and "content" in merged:
