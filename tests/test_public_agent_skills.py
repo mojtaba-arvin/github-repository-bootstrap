@@ -408,6 +408,16 @@ class PublicAgentSkillTests(unittest.TestCase):
         ):
             with self.subTest(excluded=phrase):
                 self.assertIn(phrase, skill)
+    def test_bug_issue_lifecycle_document_is_present_and_evidence_based(self):
+        policy = (ROOT / "docs/architecture/bug-issue-lifecycle.md").read_text(encoding="utf-8")
+        for term in (
+            "CONFIRMED_ACTIONABLE", "UNKNOWN_PRESERVE",
+            "A merged PR alone does not prove a Bug is fixed",
+            "Age is an alert for triage, never a reason to close",
+            "Gateway request, workflow tracker",
+        ):
+            with self.subTest(term=term):
+                self.assertIn(term, policy)
 
 if __name__ == "__main__":
     unittest.main()
