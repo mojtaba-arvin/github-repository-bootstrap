@@ -15,7 +15,7 @@ Before making a disposition, obtain and retain:
 - Linked Issues, milestones, release/checkpoint records, and explicit in-progress work.
 - Evidence manifests, reports, test inventories, artifact links, and publication/index status when the branch carries generated evidence.
 
-Do not infer completeness from a short list. Exhaust pagination. Record failed pages as errors. A failed query is not an empty result.
+Do not infer completeness from a short list. Exhaust pagination. Record failed pages as errors. A failed query is not an empty result. If either branch or PR inventory is incomplete, record `INVENTORY_INCOMPLETE`; do not infer absence, classify a branch as discardable, or perform destructive mutation from a partial inventory.
 
 ## 2. Per-branch disposition matrix
 
