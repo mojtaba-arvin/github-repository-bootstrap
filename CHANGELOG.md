@@ -1,13 +1,15 @@
 # Changelog
 
-## [0.1.0-dev.21] - 2026-12-13
-
-### Added
-- Add the versioning and release engineering Skill, defining version decisions, compatibility checks, release records, and publication/verification destinations for each actual deliverable type.
-
 All notable user-visible changes to GitHub Repository Bootstrap are recorded here. Entries describe impact and compatibility, not just implementation activity.
 
 ## [Unreleased]
+
+## [0.1.0-dev.25] - 2026-12-14
+
+### Fixed
+- Remove the restricted `pull_request_target` trigger from the pending-work workflow to comply with GitHub's public-repository Actions policy.
+- Use literal-safe `printf` output for the pending-work summary so backticks in labels are not interpreted as shell command substitution.
+- Preserve issue, create, push, delete, schedule, and trusted default-branch refresh behavior.
 
 ## [0.1.0-dev.24] - 2026-12-14
 
@@ -41,6 +43,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 - Require new GitHub Release display titles to match their version tags exactly, with repository-owned payload validation and publication read-back.
 - Correct pending-work refresh correlation and prevent recovery from reusing ambiguous Issue/branch relationships.
 - Register the immutable Gateway dev19 capability base so schema-v2 template updates resolve the exact destination locator/Skill lock before content-hash fallback.
+
+## [0.1.0-dev.21] - 2026-12-13
+
+### Added
+- Add the versioning and release engineering Skill, defining version decisions, compatibility checks, release records, and publication/verification destinations for each actual deliverable type.
 
 ## [0.1.0-dev.20] - 2026-12-12
 
