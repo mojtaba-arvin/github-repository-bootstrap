@@ -458,6 +458,58 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         )
         self.assertEqual(selected, v1)
         self.assertEqual(commit, GATEWAY_CAPABILITIES_V1_BASE_COMMIT)
+
+        # The exact three-field legacy locator is safe only when its immutable
+        # ref, registered source version, and complete Skill lock agree.
+        minimal_locator = {
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_ref": GATEWAY_CAPABILITIES_V1_BASE_COMMIT,
+        }
+        minimal_lock = {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "ref": GATEWAY_CAPABILITIES_V1_BASE_COMMIT,
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+            },
+            "version": "0.1.0-dev.7",
+        }
+        minimal_destination = {
+            ".github/agent-gateway.json": json.dumps(minimal_locator).encode(),
+            ".github/agent-gateway-skill.json": json.dumps(minimal_lock).encode(),
+            ".github/agent-capabilities.md": v1,
+        }
+        selected_legacy, commit_legacy = select_gateway_capability_base(
+            gateway_source=gateway_source,
+            destination_files=minimal_destination,
+            capability_bases={
+                GATEWAY_CAPABILITIES_V1_BASE_COMMIT: v1,
+                GATEWAY_CAPABILITIES_BASE_COMMIT: v2,
+            },
+        )
+        self.assertEqual(selected_legacy, v1)
+        self.assertEqual(commit_legacy, GATEWAY_CAPABILITIES_V1_BASE_COMMIT)
+
+        invalid_lock = dict(minimal_lock)
+        invalid_lock["version"] = "0.1.0-dev.8"
+        with self.assertRaisesRegex(ValueError, "locator and Skill lock disagree"):
+            select_gateway_capability_base(
+                gateway_source=gateway_source,
+                destination_files=minimal_destination | {
+                    ".github/agent-gateway-skill.json": json.dumps(invalid_lock).encode()
+                },
+                capability_bases={
+                    GATEWAY_CAPABILITIES_V1_BASE_COMMIT: v1,
+                    GATEWAY_CAPABILITIES_BASE_COMMIT: v2,
+                },
+            )
+
         selected_current, commit_current = select_gateway_capability_base(
             gateway_source=gateway_source, destination_files={},
             capability_bases={GATEWAY_CAPABILITIES_V1_BASE_COMMIT: v1, GATEWAY_CAPABILITIES_BASE_COMMIT: v2},
