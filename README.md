@@ -1,5 +1,9 @@
 # GitHub Repository Bootstrap
 
+![Repository Bootstrap — animated overview](website/public/repository-bootstrap-800-light.gif)
+
+[Open the live website](https://mojtaba-arvin.github.io/github-repository-bootstrap/)
+
 **A GitHub-native foundation for repository standards and agent work recovery—without surrendering repository ownership to an external control plane.**
 
 A conventional repository template solves the first day of a project. Bootstrap addresses two harder lifecycle problems: safely evolving shared engineering standards, and giving AI agents durable, recoverable work state without introducing an external state service or transferring repository ownership.
