@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Explicitly reject the superseded Bootstrap dev25/Gateway rc5 compatibility pair; the immutable dev25 tag resolves to dev24 metadata.
+
 ## [0.1.0-dev.27] - 2026-12-14
 
 ### Fixed

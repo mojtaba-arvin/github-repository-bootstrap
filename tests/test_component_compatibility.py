@@ -139,6 +139,11 @@ class ComponentCompatibilityTests(unittest.TestCase):
         combo["task_contract"] = "task-v2"
         self.assertFalse(is_compatible(combo, MATRIX["components"]))
 
+    def test_superseded_dev25_pair_is_explicitly_unsupported(self):
+        combo = next(item for item in MATRIX["unsupported_combinations"] if item["id"] == "bootstrap-dev25-gateway-rc5")
+        self.assertIn("VERSION is 0.1.0-dev.24", combo["reason"])
+        self.assertFalse(is_compatible(combo, MATRIX["components"]))
+
     def test_intentionally_incompatible_protocol_is_rejected(self):
         combo = MATRIX["unsupported_combinations"][0]
         self.assertFalse(is_compatible(combo, MATRIX["components"]))

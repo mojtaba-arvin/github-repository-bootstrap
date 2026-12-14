@@ -125,13 +125,16 @@ def component_version_compatible(name: str, actual: Any, baseline: Any) -> bool:
 
 
 def is_compatible(combination: dict[str, Any], components: dict[str, Any]) -> bool:
-    """Check the declared contract tuple; version pairs are explicit matrix entries.
+    """Check contract compatibility while honoring explicit version-pair exclusions.
 
     The top-level components record the current baseline. Historical releases may
     remain supported when their exact pair is listed and the public contracts
     remain compatible; they must not be rejected merely for being below today's
-    development baseline.
+    development baseline. An unsupported entry's required reason is an explicit
+    policy exclusion even when its protocol/schema/task tuple is otherwise valid.
     """
+    if "reason" in combination:
+        return False
     versions = combination.get("components")
     if not isinstance(versions, dict):
         return False
