@@ -563,7 +563,7 @@
       ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md",
-        "sha256": "1eff75417b79d70a9ee651edbd8f13df80e91aeb3cf1307f313202f2779a06ab"
+        "sha256": "360b5d12cea4c905c02beab6be9ebb7b2cac3621e92ab533f524dcdbbbef3407"
       },
       ".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md": {
         "owner": "bootstrap-managed",
