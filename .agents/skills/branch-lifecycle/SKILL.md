@@ -90,7 +90,6 @@ For each non-default branch, choose exactly one primary disposition:
 | CLOSE_OBSOLETE | Work is superseded, abandoned, duplicated, invalidated, or no longer desired; close PR with reason, then decide branch retention separately. |
 | PRESERVE_ACTIVE | A current Issue, PR, workflow, release, checkpoint, or owner-confirmed task depends on it. |
 | DELETE | Terminal branch has no unique tree content to preserve, no active dependency, and deletion is authorized. |
-| DELETE | Terminal branch has no unique tree content to preserve, no active dependency, and deletion is authorized. |
 | DISCARD | Unique tree content was reviewed and explicitly determined unwanted; no active dependency remains. Use only exact-SHA Gateway GH-005 with `lifecycle_disposition=DISCARD` and `confirm_unique_content_discard=true`; verify the discarded-path list and ref absence. |
 | ARCHIVE_THEN_DELETE | The user explicitly requires recoverability, and the unique material cannot reasonably be integrated into the default branch or an existing durable record. Preserve only the minimum required material, verify it, then delete under the guarded route. |
 | UNRESOLVED | Evidence is incomplete, contradictory, inaccessible, or purpose/ownership is unclear; no destructive action. |
