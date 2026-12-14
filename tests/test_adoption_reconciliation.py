@@ -15,8 +15,9 @@ from adoption_contract import select_gateway_capability_base, _is_exact_lockless
 from adoption_reconciliation import (
     RECONCILIATION_VERSION,
     GATEWAY_CAPABILITY_BASES,
-    GATEWAY_CAPABILITIES_SOURCE_SHA256,
     GATEWAY_CAPABILITIES_BASE_COMMIT,
+    GATEWAY_CAPABILITIES_SOURCE_SHA256,
+    GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
     GATEWAY_ROUTING_START,
     GATEWAY_ROUTING_END,
     reconcile_file,
@@ -120,7 +121,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_05_customized_gateway_capabilities_receive_only_pinned_routing_section(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
-        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         destination = base + b"\n\nKeep every local operation and note.\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
@@ -138,7 +139,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_05b_historical_gateway_capabilities_v1_base_remains_verifiable(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
-        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         destination = base + b"\n\nPreserve this historical consumer note.\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
@@ -149,7 +150,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_05c_f0a74_legacy_gateway_capabilities_migrate_from_exact_historical_base(self):
         base = (ROOT / "migration-bases/gateway-capabilities-legacy-f0a74.md").read_bytes()
-        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         destination = base + b"\n\nKeep this consumer-specific preface.\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
@@ -278,9 +279,9 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["reason"], "POLICY_DESTINATION_GATEWAY_PIN_UNRECOGNIZED")
 
     def test_11_gateway_routing_partial_markers_block(self):
-        base = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         destination = b"# Local doc\\n<!-- github-agent-gateway:required-operation-routing:start -->\\n"
-        result = reconcile_file(path=".github/agent-capabilities.md", source=(ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes(), source_mode="100644",
+        result = reconcile_file(path=".github/agent-capabilities.md", source=base, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule("gateway-capabilities-v2", base))
         self.assertEqual(result["status"], "BLOCKED")
@@ -314,7 +315,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_13e_known_lockless_legacy_pin_appends_managed_block_to_custom_capabilities(self):
         legacy_ref = "354fb3ceb133764a8842abcb1f9d8f0879bf51f9"
-        base = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         custom = b"# Repository-owned Gateway contract\n\nKeep these local operations and release boundaries.\n"
         policy = json.dumps({"gateway_ref": legacy_ref}).encode("utf-8")
         selected, selected_ref = select_gateway_capability_base(
@@ -324,7 +325,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         )
         self.assertEqual(selected, base)
         self.assertEqual(selected_ref, GATEWAY_CAPABILITIES_BASE_COMMIT)
-        merged = reconcile_file(path=".github/agent-capabilities.md", source=(ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes(), source_mode="100644",
+        merged = reconcile_file(path=".github/agent-capabilities.md", source=base, source_mode="100644",
             destination=custom, destination_mode="100644", base=selected,
             rule=self.rule("gateway-capabilities-v2", selected))
         self.assertEqual(merged["status"], "READY")
@@ -333,7 +334,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertIn(b"Keep these local operations and release boundaries.", merged["content"])
 
     def test_13f_unknown_lockless_gateway_pin_remains_blocked(self):
-        base = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         custom = b"# Repository-owned Gateway contract\n"
         policy = json.dumps({"gateway_ref": "1" * 40}).encode("utf-8")
         with self.assertRaisesRegex(ValueError, "lockless legacy capability content"):
@@ -358,7 +359,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_13h_custom_legacy_fallback_keeps_unknown_boundaries_fail_closed(self):
         legacy_ref = "354fb3ceb133764a8842abcb1f9d8f0879bf51f9"
-        base = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         policy = json.dumps({"gateway_ref": legacy_ref}).encode("utf-8")
         cases = [
             (b"# Custom doc\n<!-- github-agent-gateway:required-operation-routing:start -->\n", {}),
@@ -457,12 +458,11 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             },
             "version": entry["version"],
         }
-        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
-        source_text = source.decode("utf-8")
+        base_text = base.decode("utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
-        self.assertEqual(source_text.count(heading), 1)
+        self.assertEqual(base_text.count(heading), 1)
         destination_text = (
-            source_text.replace(heading, GATEWAY_ROUTING_START + "\n" + heading, 1).rstrip()
+            base_text.replace(heading, GATEWAY_ROUTING_START + "\n" + heading, 1).rstrip()
             + "\n" + GATEWAY_ROUTING_END + "\n"
         )
         destination = destination_text.encode("utf-8")
@@ -482,7 +482,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
         result = reconcile_file(
             path=".github/agent-capabilities.md",
-            source=source,
+            source=base,
             source_mode="100644",
             destination=destination,
             destination_mode="100644",
@@ -497,7 +497,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         malformed = destination_text.replace(GATEWAY_ROUTING_END + "\n", "").encode("utf-8")
         blocked = reconcile_file(
             path=".github/agent-capabilities.md",
-            source=source,
+            source=base,
             source_mode="100644",
             destination=malformed,
             destination_mode="100644",
@@ -520,6 +520,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             entry = GATEWAY_CAPABILITY_BASES[ref]
             base = (ROOT / source_path).read_bytes()
             with self.subTest(ref=ref):
+                self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
                 self.assertEqual(entry["version"], version)
                 self.assertEqual(entry["source_path"], source_path)
                 self.assertEqual(entry["sha256"], expected_sha)
@@ -538,7 +539,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 self.assertIn(b"Keep destination-only capability notes.", result["content"])
 
     def test_18_customized_historical_routing_section_fails_closed(self):
-        base = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
         text = base.decode("utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
@@ -555,12 +556,65 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             destination=customized.encode("utf-8"),
             destination_mode="100644",
             base=base,
-            rule=self.rule("gateway-capabilities-v2", base),
+            rule=self.rule(GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID, base),
         )
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["reason"], "GATEWAY_ROUTING_SECTION_CUSTOMIZED")
 
-    def test_19_unknown_locked_gateway_ref_remains_blocked(self):
+    def test_19_verified_historical_gateway_refs_are_selected_from_exact_locks(self):
+        gateway_source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "commit": "ccb321f784b06babd8f17486511e55f10f78289f",
+            "version": "0.1.0-dev.39",
+        }
+        expected = {
+            "f0449ac02c74de7bf2c195b63e70a8198f842d97": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-rc2-f0449.md"),
+            "02f80f6c40089e7689b4e470c49b1b3289a13084": ("0.1.0-dev.24", "migration-bases/gateway-capabilities-v2.md"),
+            "6ec2cf505cae86b296542a37fabaeaeb2d3ca254": ("0.1.0-dev.16", "migration-bases/gateway-capabilities-v2.md"),
+            "c12ccf84905e40ab645cc883d153374b1e21260f": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-current-source.md"),
+        }
+        for ref, (version, source_path) in expected.items():
+            base = (ROOT / source_path).read_bytes()
+            locator = {
+                "schema_version": 1,
+                "gateway_repository": gateway_source["repository"],
+                "gateway_ref": ref,
+                "gateway_repository_id": gateway_source["repository_id"],
+                "gateway_app_id": gateway_source["app_id"],
+                "gateway_visibility": gateway_source["visibility"],
+                "gateway_skill_version": version,
+            }
+            lock = {
+                "schema_version": 1,
+                "document_type": "gateway_agent_skill_lock",
+                "skill": "github-agent-gateway",
+                "source": {
+                    "repository_config": ".github/agent-gateway.json",
+                    "repository_field": "gateway_repository",
+                    "ref_field": "gateway_ref",
+                    "ref": ref,
+                    "path": "skills/github-agent-gateway/SKILL.md",
+                    "version_file": "VERSION",
+                },
+                "version": version,
+            }
+            with self.subTest(ref=ref):
+                selected, selected_ref = select_gateway_capability_base(
+                    gateway_source=gateway_source,
+                    destination_files={
+                        ".github/agent-capabilities.md": base,
+                        ".github/agent-gateway.json": json.dumps(locator).encode("utf-8"),
+                        ".github/agent-gateway-skill.json": json.dumps(lock).encode("utf-8"),
+                    },
+                    capability_bases={ref: base},
+                )
+                self.assertEqual(selected, base)
+                self.assertEqual(selected_ref, ref)
+
+    def test_20_unknown_locked_gateway_ref_remains_blocked(self):
         ref = "1" * 40
         version = "0.1.0-rc.2"
         gateway_source = {
