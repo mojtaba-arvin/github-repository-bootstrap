@@ -4,7 +4,17 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.26] - 2026-12-14
+
+### Fixed
+- Supersede the invalid dev25 tag without moving, overwriting, or deleting it; the tag target reports VERSION dev24.
+- Bind the current component and manifest to the corrected source snapshot and advance the canonical version to dev26.
+- Keep this release metadata-only; no functional code changes are included.
+
 ## [0.1.0-dev.25] - 2026-12-14
+
+### Release status
+- The immutable `v0.1.0-dev.25` tag points to `af853df92a24a02dd7c35bbd2dfd3707964f8f71`, whose canonical `VERSION` is dev24. It is superseded and must not be used; no GitHub Release will be published for it.
 
 ### Fixed
 - Remove the restricted `pull_request_target` trigger from the pending-work workflow to comply with GitHub's public-repository Actions policy.
