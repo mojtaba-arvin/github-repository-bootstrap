@@ -38,7 +38,7 @@ Repository guidance contains the minimum always-on GitHub routing invariants. Th
 
 | Skill | Trigger | Non-trigger |
 |---|---|---|
-| [Prebuilt Image External Acceptance](prebuilt-image-external-acceptance/SKILL.md) | A self-contained Docker/Oci deliverable must run on another host, or ci cannot prove an external-host claim. | Ordinary Dockerfile work or ci-only container tests. |
+| [Prebuilt Image External Acceptance](prebuilt-image-external-acceptance/SKILL.md) | A self-contained Docker/OCI deliverable must run on another host, or CI cannot prove an external-host claim. | Ordinary Dockerfile work or ci-only container tests. |
 
 ## GitHub Actions and change governance
 
@@ -52,11 +52,11 @@ Repository guidance contains the minimum always-on GitHub routing invariants. Th
 | [Commit Message Audit](commit-message-audit/SKILL.md) | Audit commit subjects/PR titles, remediate safe unmerged history, or implement target-adapted enforcement. | Writing one new commit message or rewriting merged history. |
 | [Branch Policy Implementation](branch-policy-implementation/SKILL.md) | A target's branch naming policy is missing, contradictory, or explicitly needs a retrofit. | Routine branch creation or replacing coherent local controls. |
 
-## ci performance and validation routing
+## CI performance and validation routing
 
 | Skill | Trigger | Non-trigger |
 |---|---|---|
-| [ci Optimization](ci-optimization/SKILL.md) | Diagnose, redesign, measure, or continuously improve ci triggers, path/job selection, duplicated runs, validation cost, or feedback latency. | Fixing an isolated test failure without a ci design/efficiency question, or bypassing required checks. |
+| [CI Optimization](ci-optimization/SKILL.md) | Diagnose, redesign, measure, or continuously improve ci triggers, path/job selection, duplicated runs, validation cost, or feedback latency. | Fixing an isolated test failure without a ci design/efficiency question, or bypassing required checks. |
 
 ## Code review
 
@@ -70,7 +70,7 @@ Repository guidance contains the minimum always-on GitHub routing invariants. Th
 |---|---|---|
 | [Versioning and Release Engineering](versioning-and-release-engineering/SKILL.md) | Choose version semantics, determine the next version, prepare/publish a release, define artifact destinations, or manage compatibility and support. | Routine feature work, branch/PR lifecycle, general acceptance evidence, or deployment-only changes. |
 
-The canonical policies and end-to-end release procedure are in [versioning policy](../../docs/versioning-policy.md) and [release lifecycle](../../docs/release-lifecycle.md).
+The canonical policies and end-to-end release procedure are in [versioning policy](versioning-and-release-engineering/references/versioning-policy.md) and [release lifecycle](versioning-and-release-engineering/references/release-lifecycle.md).
 
 ## Repository engineering governance
 
