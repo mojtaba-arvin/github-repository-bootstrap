@@ -11,6 +11,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [0.1.0-dev.24] - 2026-12-14
 
+### Changed
+- Pin the Gateway child to the verified immutable `0.1.0-rc.5` source commit and align the locator, Skill lock, manifest, and compatibility matrix.
+
 ### Fixed
 - Accept exact three-field legacy Gateway locators only when the immutable ref and complete Skill lock match registered historical source metadata; reject mismatched versions without changing the pin.
 
