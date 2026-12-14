@@ -729,5 +729,64 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(rule["base_sha256"], GATEWAY_CAPABILITIES_BASE_SHA256)
         self.assertEqual(digest(base), rule["base_sha256"])
 
+
+    def test_16c_gateway_dev7_legacy_three_field_locator_requires_exact_skill_lock(self):
+        ref = "1e7789d9948655adafc62615d00926d4049377cb"
+        entry = GATEWAY_CAPABILITY_BASES[ref]
+        base = (ROOT / entry["source_path"]).read_bytes()
+        self.assertEqual(entry["version"], "0.1.0-dev.7")
+        self.assertEqual(digest(base), entry["sha256"])
+
+        gateway_source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
+            "version": "0.1.0-rc.5",
+        }
+        locator = {
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_ref": ref,
+        }
+        lock = {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "ref": ref,
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+            },
+            "version": entry["version"],
+        }
+        destination_files = {
+            ".github/agent-capabilities.md": base,
+            ".github/agent-gateway.json": json.dumps(locator).encode("utf-8"),
+            ".github/agent-gateway-skill.json": json.dumps(lock).encode("utf-8"),
+        }
+        selected_base, selected_ref = select_gateway_capability_base(
+            gateway_source=gateway_source,
+            destination_files=destination_files,
+            capability_bases={ref: base},
+        )
+        self.assertEqual(selected_base, base)
+        self.assertEqual(selected_ref, ref)
+
+        mismatched_lock = json.loads(json.dumps(lock))
+        mismatched_lock["version"] = "0.1.0-dev.9"
+        mismatched_files = dict(destination_files)
+        mismatched_files[".github/agent-gateway-skill.json"] = json.dumps(mismatched_lock).encode("utf-8")
+        with self.assertRaisesRegex(ValueError, "GATEWAY_CAPABILITY_BASE_UNKNOWN"):
+            select_gateway_capability_base(
+                gateway_source=gateway_source,
+                destination_files=mismatched_files,
+                capability_bases={ref: base},
+            )
+
 if __name__ == "__main__":
     unittest.main()
