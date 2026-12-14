@@ -5,7 +5,7 @@ GitHub Actions supports workflow-level `concurrency.queue` with `single` and `ma
 The released actionlint versions used by current adopters may still report this exact false positive:
 
 ```text
- unexpected key "queue" for "concurrency" section. expected one of "cancel-in-progress", "group"
+unexpected key "queue" for "concurrency" section. expected one of "cancel-in-progress", "group"
 ```
 
 Use the Bootstrap compatibility wrapper instead of a broad `-ignore`:
