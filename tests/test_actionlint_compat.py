@@ -21,7 +21,7 @@ class ActionlintCompatibilityTests(unittest.TestCase):
             "kind": "syntax-check",
             "message": EXPECTED_MESSAGE,
             "filepath": ".github/workflows/pending-actions.yml",
-            "snippet": "      queue: single\\n      ^~~~~",
+            "snippet": "      queue: single\n      ^~~~~",
         }
 
     def test_accepts_only_the_managed_queue_false_positive(self):
@@ -36,8 +36,8 @@ class ActionlintCompatibilityTests(unittest.TestCase):
             {**self.expected, "filepath": ".github/workflows/agent-task.yml"},
             {**self.expected, "kind": "expression"},
             {**self.expected, "message": "unexpected key queue"},
-            {**self.expected, "snippet": "      queue: max\\n      ^~~~~"},
-            {**self.expected, "snippet": "      queue: ${{ inputs.queue }}\\n      ^~~~~"},
+            {**self.expected, "snippet": "      queue: max\n      ^~~~~"},
+            {**self.expected, "snippet": "      queue: ${{ inputs.queue }}\n      ^~~~~"},
         ]
         for diagnostic in variants:
             with self.subTest(diagnostic=diagnostic):
