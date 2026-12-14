@@ -16,9 +16,9 @@
     },
     "github-agent-gateway": {
       "repository": "mojtaba-arvin/github-agent-gateway",
-      "version": "0.1.0-dev.39",
+      "version": "0.1.0-rc.5",
       "channel": "development",
-      "commit": "ccb321f784b06babd8f17486511e55f10f78289f",
+      "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
       "contracts": {
         "request_protocol": "gateway-request:v1",
         "task_contract": "task-v1",
@@ -88,10 +88,10 @@
       "task_contract": "task-v1"
     },
     {
-      "id": "bootstrap-dev24-gateway-dev39",
+      "id": "bootstrap-dev24-gateway-rc5",
       "components": {
         "github-repository-bootstrap": "0.1.0-dev.24",
-        "github-agent-gateway": "0.1.0-dev.39"
+        "github-agent-gateway": "0.1.0-rc.5"
       },
       "manifest_schema": 2,
       "gateway_protocol": "gateway-request:v1",

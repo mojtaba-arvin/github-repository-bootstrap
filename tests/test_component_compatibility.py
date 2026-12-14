@@ -57,12 +57,14 @@ class ComponentCompatibilityTests(unittest.TestCase):
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.24",
-                "github-agent-gateway": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-rc.5",
             },
         ]
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0-dev.24")
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "0b8be49cf051c11dedadfbb44fcc662736dda8bd")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.0-rc.5")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "72b81a9ec8310aa73dbd326dd56f411b64bac384")
         self.assertEqual(actual, expected)
         for combination in MATRIX["supported_combinations"]:
             with self.subTest(combination=combination["id"]):
@@ -102,14 +104,19 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_manifest_accepts_newer_gateway_version_with_immutable_commit(self):
         manifest = json.loads(json.dumps(MANIFEST))
         gateway = manifest["desired_state"]["components"]["github-agent-gateway"]
-        gateway["version"] = "0.1.0-dev.40"
+        gateway["version"] = "0.1.0-rc.6"
         gateway["commit"] = "a" * 40
         self.assertEqual(validate_manifest_compatibility(manifest, MATRIX), [])
 
     def test_manifest_rejects_gateway_version_below_compatibility_floor(self):
         manifest = json.loads(json.dumps(MANIFEST))
-        manifest["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-dev.38"
+        manifest["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-rc.4"
         errors = validate_manifest_compatibility(manifest, MATRIX)
+        self.assertTrue(any("below or outside" in error for error in errors))
+
+        older_channel = json.loads(json.dumps(MANIFEST))
+        older_channel["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-dev.40"
+        errors = validate_manifest_compatibility(older_channel, MATRIX)
         self.assertTrue(any("below or outside" in error for error in errors))
 
     def test_manifest_gateway_commit_must_remain_immutable(self):

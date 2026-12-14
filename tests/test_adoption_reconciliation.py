@@ -433,8 +433,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "ccb321f784b06babd8f17486511e55f10f78289f",
-            "version": "0.1.0-dev.39",
+            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
+            "version": "0.1.0-rc.5",
         }
         locator = {
             "schema_version": 1,
@@ -569,8 +569,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "ccb321f784b06babd8f17486511e55f10f78289f",
-            "version": "0.1.0-dev.39",
+            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
+            "version": "0.1.0-rc.5",
         }
         expected = {
             "f0449ac02c74de7bf2c195b63e70a8198f842d97": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-rc2-f0449.md"),
@@ -624,8 +624,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "ccb321f784b06babd8f17486511e55f10f78289f",
-            "version": "0.1.0-dev.39",
+            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
+            "version": "0.1.0-rc.5",
         }
         locator = {
             "schema_version": 1,
