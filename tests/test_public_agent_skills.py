@@ -128,6 +128,7 @@ class PublicAgentSkillTests(unittest.TestCase):
             "data-enablement": ["new-repository-onboarding.md", "domain-adaptation.md"],
             "prebuilt-image-external-acceptance": ["e-002-case-study.md", "registry-blob-diagnostics.md", "image-transfer-optimization.md"],
             "commit-message-audit": ["conventional-commit-baseline.md", "ci-enforcement-contract.md"],
+            "ci-optimization": ["learning-log.md", "scenario-matrix.md", "actionlint-concurrency-queue.md"],
         }
         for skill, files in expected.items():
             for name in files:
