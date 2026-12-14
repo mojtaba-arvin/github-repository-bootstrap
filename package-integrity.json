@@ -21,6 +21,9 @@
           "path": ".agents/skills/branch-policy-implementation/SKILL.md"
         },
         {
+          "path": ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md"
+        },
+        {
           "path": ".agents/skills/ci-optimization/references/learning-log.md"
         },
         {
