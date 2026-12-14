@@ -861,7 +861,7 @@ def build_gateway_child_plan(
             else:
                 old_metadata = GATEWAY_CAPABILITY_BASES.get(capability_base_commit) if capability_base_commit else None
                 safe_pin_update = False
-                    if old_metadata and isinstance(existing_doc, dict) and isinstance(candidate_doc, dict):
+                if old_metadata and isinstance(existing_doc, dict) and isinstance(candidate_doc, dict):
                     if path == ".github/agent-gateway.json":
                         normalized = dict(existing_doc)
                         normalized["gateway_ref"] = candidate_doc.get("gateway_ref")
