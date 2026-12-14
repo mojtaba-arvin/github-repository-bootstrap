@@ -1,8 +1,8 @@
 # GitHub Repository Bootstrap
 
-**A GitHub-native foundation for creating repositories, adopting existing projects, and safely evolving shared engineering practices.**
+**A GitHub-native foundation for repository standards and agent work recovery—without surrendering repository ownership to an external control plane.**
 
-A conventional repository template solves the first day of a project. Bootstrap addresses the harder lifecycle problem: how to reuse engineering standards across independent repositories without overwriting local work or introducing a central runtime dependency.
+A conventional repository template solves the first day of a project. Bootstrap addresses two harder lifecycle problems: safely evolving shared engineering standards, and giving AI agents durable, recoverable work state without introducing an external state service or transferring repository ownership.
 
 This repository is both the maintained implementation and the canonical GitHub template source. It supports three deliberate workflows:
 
@@ -24,18 +24,33 @@ Templates are useful scaffolding, but copying files does not provide a safe upda
 - **Plan before mutation:** preview and apply are separate; stale state, digest mismatches, and conflicts stop the operation.
 - **Pull-request governance:** changes are proposed on a branch, checked by the destination's own CI, and merged by its maintainers.
 - **Verified outcomes:** the updater reads back the resulting PR head and checks the expected file content and modes.
+- **Repository-native agent recovery:** one machine-owned Issue stores a compact recovery index; one destination-owned workflow is the only writer; agents read the state and resume exact work rather than publishing competing snapshots.
+
+## Repository-native Agent coordination and recovery
+
+Agents can crash, lose context, or run concurrently. Bootstrap does not solve that by adding an Agent Manager, State Server, database, or external queue. The destination repository owns its own recovery state:
+
+- **One state record:** a dedicated open GitHub Issue (`chore: bootstrap pending-work state`, labeled `bootstrap:state`) stores a compact, schema-validated index of relevant Issue/branch/PR relationships.
+- **One canonical writer:** the destination-owned `pending-actions.yml` workflow creates, rebuilds, repairs, and verifies that Issue. Agents are readers; they must not edit its title, label, or body.
+- **Event-driven refresh:** relevant Issue, PR, and issue-linked branch events trigger refreshes; a scheduled refresh repairs missed event paths. Each refresh rebuilds the snapshot from current GitHub state instead of applying event deltas.
+- **Serialized publication:** the writer uses a repository-scoped GitHub Actions concurrency group that serializes refresh publication without cancelling the active run.
+- **Atomic claims:** agents converge on a deterministic `work/issue-N-execution` ref. GitHub's atomic create-ref operation is the claim boundary; an existing ref is read back and reused, never overwritten or replaced with an alternate name.
+- **Fail-closed recovery:** ambiguous or unknown Issue/branch/PR relationships are not guessed. Partial collection coverage never proves absence; stale and orphaned work is surfaced for inspection, not automatically deleted.
+
+This makes recovery independent of an individual agent's memory. A replacement agent can read the repository-owned index and continue from the recorded refs, while the repository retains the only write authority for the shared snapshot. The index is eventually consistent—not a transactional event ledger—and the design does not promise zero duplicate risk during the refresh gap. See [Pending Work Recovery and Auto-merge Lifecycle](docs/architecture/pending-work-recovery.md) for triggers, schema, permissions, consistency limits, and recovery rules.
 
 ## Product scope
 
 See [project positioning and repository metadata](docs/project-positioning.md) for the product problem, intended audience, evidence-based category positioning, and recommended GitHub About metadata.
 
-The product is a **repository template with a safe maintenance path**, not a repository fleet manager.
+The product is a **repository template with safe maintenance and repository-native agent recovery**, not a repository fleet manager or autonomous agent runtime.
 
 - Each destination repository remains independent and does not need this repository or the Gateway at runtime.
 - Shared updates are limited to explicitly `bootstrap-managed` paths.
 - Project-owned and owner-managed files/settings are preserved.
 - Shared changes are pinned, reviewed in a destination pull request, and validated by that destination's own CI.
-- No central database, hosted service, fleet dashboard, background polling, or mandatory paid service is required.
+- Agent recovery requires no external database, hosted state server, fleet dashboard, or external queue. GitHub Issues and Actions provide the repository-local state and serialized writer path.
+- A configured Gateway may optionally handle privileged cross-repository operations; it is not the writer or storage layer for the Pending Work snapshot.
 
 See [the accepted template maintenance architecture](docs/architecture/template-maintenance.md), [existing-repository adoption architecture](docs/architecture/bootstrap-adoption-architecture.md), [adoption program #149](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/149), and [template maintenance issue #19](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/19).
 
