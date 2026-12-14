@@ -21,7 +21,7 @@ The source is always the Gateway installation template named by that commit's `t
 | `gateway-child-capabilities-v1` | `6ec2cf505cae86b296542a37fabaeaeb2d3ca254` | `0.1.0-dev.16` | `templates/agent-capabilities.md` | `migration-bases/gateway-capabilities-v2.md` | `fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e` |
 | `gateway-child-capabilities-v1` | `c12ccf84905e40ab645cc883d153374b1e21260f` | `0.1.0-rc.2` | `templates/agent-capabilities.md` | `migration-bases/gateway-capabilities-current-source.md` | `28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea` |
 
-The pinned current Gateway child source is `ccb321f784b06babd8f17486511e55f10f78289f` (`0.1.0-dev.39`). Its child result must return the exact capability template SHA-256 `28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea`; any different document fails closed before reconciliation. The `c12cc` historical snapshot has identical bytes and is reused for this current-source check.
+The pinned current Gateway child source is `72b81a9ec8310aa73dbd326dd56f411b64bac384` (`0.1.0-rc.5`). Its child result must return the exact capability template SHA-256 `28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea`; any different document fails closed before reconciliation. The `c12cc` historical snapshot has identical bytes and is reused for this current-source check.
 
 The historical source bytes were inspected at each exact commit, together with the `VERSION` file and target-installation manifest. The registry maps both commit identity and version to a verified snapshot. Matching version text or partial routing text is never sufficient.
 
