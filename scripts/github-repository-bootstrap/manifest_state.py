@@ -17,7 +17,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 from typing import Any, Callable
@@ -304,7 +304,7 @@ def observe_repository(
         "default_branch": default_branch,
         "ref": selected_ref,
         "head_sha": head_sha,
-        "observed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "observed_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "managed_paths": observed_paths,
     }
     errors = validate_with_schema(snapshot, OBSERVED_SCHEMA)
