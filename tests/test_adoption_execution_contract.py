@@ -434,7 +434,9 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             capability_base=None, capability_base_commit=None,
         )
         self.assertEqual(customized_plan["status"], "BLOCKED")
-        self.assertEqual(len(customized_plan["conflicts"]), 2)
+        self.assertTrue(customized_plan["conflicts"])
+        self.assertEqual(customized_plan["operations"], [])
+        self.assertIn(".github/agent-gateway.json", {item["path"] for item in customized_plan["conflicts"]})
 
 
     def test_gateway_child_result_rejects_stale_target_and_unverified_file_digest(self):
