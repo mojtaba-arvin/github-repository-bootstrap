@@ -508,6 +508,74 @@ def _is_exact_lockless_legacy_locator(
     return isinstance(policy, dict) and policy.get("gateway_ref") == capability_base_commit
 
 
+def _is_exact_current_gateway_pin(
+    *,
+    path: str,
+    existing_doc: dict[str, Any] | None,
+    destination_files: dict[str, bytes],
+    gateway_source: dict[str, Any],
+) -> bool:
+    """Recognize only the exact current Gateway locator/lock identity pair."""
+    if not isinstance(existing_doc, dict):
+        return False
+    if path == ".github/agent-gateway.json":
+        expected = {
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_ref": gateway_source["commit"],
+            "gateway_repository_id": gateway_source["repository_id"],
+            "gateway_app_id": gateway_source["app_id"],
+            "gateway_visibility": gateway_source["visibility"],
+            "gateway_skill_version": gateway_source["version"],
+        }
+        if existing_doc != expected:
+            return False
+        lock_bytes = destination_files.get(".github/agent-gateway-skill.json")
+        try:
+            lock = json.loads(lock_bytes.decode("utf-8")) if isinstance(lock_bytes, bytes) else None
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return False
+        expected_lock = {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+                "ref": gateway_source["commit"],
+            },
+            "version": gateway_source["version"],
+        }
+        return lock == expected_lock
+    if path == ".github/agent-gateway-skill.json":
+        locator_bytes = destination_files.get(".github/agent-gateway.json")
+        try:
+            locator = json.loads(locator_bytes.decode("utf-8")) if isinstance(locator_bytes, bytes) else None
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return False
+        return _is_exact_current_gateway_pin(
+            path=".github/agent-gateway.json", existing_doc=locator,
+            destination_files=destination_files, gateway_source=gateway_source,
+        ) and existing_doc == {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+                "ref": gateway_source["commit"],
+            },
+            "version": gateway_source["version"],
+        }
+    return False
+
+
 def build_gateway_child_plan(
     *,
     child_result: dict[str, Any],
@@ -768,67 +836,90 @@ def build_gateway_child_plan(
             except (UnicodeDecodeError, json.JSONDecodeError):
                 existing_doc = None
                 candidate_doc = None
-            old_metadata = GATEWAY_CAPABILITY_BASES.get(capability_base_commit) if capability_base_commit else None
-            safe_pin_update = False
-            if old_metadata and isinstance(existing_doc, dict) and isinstance(candidate_doc, dict):
-                if path == ".github/agent-gateway.json":
-                    normalized = dict(existing_doc)
-                    normalized["gateway_ref"] = candidate_doc.get("gateway_ref")
-                    normalized["gateway_skill_version"] = candidate_doc.get("gateway_skill_version")
-                    safe_pin_update = (
-                        existing_doc.get("gateway_ref") == capability_base_commit
-                        and existing_doc.get("gateway_skill_version") == old_metadata["version"]
-                        and normalized == candidate_doc
-                    )
-                    legacy_locator_migration = _is_exact_lockless_legacy_locator(
-                        existing_doc=existing_doc,
-                        destination_files=destination_files,
-                        capability_base_commit=capability_base_commit,
-                        gateway_source=gateway_source,
-                    )
-                    safe_pin_update = safe_pin_update or legacy_locator_migration
-                else:
-                    normalized = copy.deepcopy(existing_doc)
-                    old_source = normalized.get("source")
-                    new_source = candidate_doc.get("source")
-                    old_ref = old_source.get("ref") if isinstance(old_source, dict) else None
-                    old_version = existing_doc.get("version")
-                    if isinstance(old_source, dict) and isinstance(new_source, dict):
-                        old_source["ref"] = new_source.get("ref")
-                        normalized["version"] = candidate_doc.get("version")
+            current_pin_noop = _is_exact_current_gateway_pin(
+                path=path, existing_doc=existing_doc,
+                destination_files=destination_files, gateway_source=gateway_source,
+            )
+            if current_pin_noop:
+                after_content = existing
+                adopt_identical.append({
+                    "path": path, "source_path": source_path, "mode": existing_mode,
+                    "sha256": verified_sha256(existing), "owner": "externally-managed",
+                })
+                reconciliation_evidence.append({
+                    "path": path, "version": 1, "migration_id": "gateway-current-pin-preserved-v1",
+                    "owner": "externally-managed", "before_sha256": verified_sha256(existing),
+                    "after_sha256": verified_sha256(existing), "base_source_commit": gateway_source["commit"],
+                    "reason": "exact pinned Gateway repository, immutable ref, repository/App identity, visibility, Skill version, and companion lock already match; preserve destination bytes and mode",
+                })
+                destination_verification.append({
+                    "path": path, "status": "CURRENT_PIN_PRESERVED", "code": None,
+                    "expected_sha256": source_sha, "actual_sha256": verified_sha256(existing),
+                    "planned_sha256": verified_sha256(existing), "mode": existing_mode,
+                    "planned_mode": existing_mode,
+                })
+            else:
+                old_metadata = GATEWAY_CAPABILITY_BASES.get(capability_base_commit) if capability_base_commit else None
+                safe_pin_update = False
+                if old_metadata and isinstance(existing_doc, dict) and isinstance(candidate_doc, dict):
+                    if path == ".github/agent-gateway.json":
+                        normalized = dict(existing_doc)
+                        normalized["gateway_ref"] = candidate_doc.get("gateway_ref")
+                        normalized["gateway_skill_version"] = candidate_doc.get("gateway_skill_version")
                         safe_pin_update = (
-                            old_ref == capability_base_commit
-                            and old_version == old_metadata["version"]
+                            existing_doc.get("gateway_ref") == capability_base_commit
+                            and existing_doc.get("gateway_skill_version") == old_metadata["version"]
                             and normalized == candidate_doc
                         )
-            if safe_pin_update:
-                operations.append({"path": path, "source_path": source_path, "mode": mode,
-                    "sha256": source_sha, "action": "replace",
-                    "content_base64": base64.b64encode(content).decode("ascii"), "owner": "externally-managed"})
-                reconciliation_evidence.append({
-                    "path": path, "version": 1, "migration_id": "gateway-generated-pin-update-v1",
-                    "owner": "externally-managed", "before_sha256": verified_sha256(existing),
-                    "after_sha256": source_sha, "base_source_commit": capability_base_commit,
-                    "reason": (
-                        "exact minimal legacy locator replaced only after matching policy pin and capability base verification"
-                        if path == ".github/agent-gateway.json" and _is_exact_lockless_legacy_locator(
+                        legacy_locator_migration = _is_exact_lockless_legacy_locator(
                             existing_doc=existing_doc,
                             destination_files=destination_files,
                             capability_base_commit=capability_base_commit,
                             gateway_source=gateway_source,
                         )
-                        else "only the immutable Gateway ref and matching Skill version changed; all operator identity fields are preserved"
-                    ),
-                })
-                destination_verification.append({"path": path, "status": "GENERATED_FIELDS_UPDATED",
-                    "code": None, "expected_sha256": source_sha, "actual_sha256": verified_sha256(existing),
-                    "planned_sha256": source_sha, "mode": existing_mode, "planned_mode": mode})
-            else:
-                conflicts.append({"path": path, "reason": "GATEWAY_OWNED_DESTINATION_CUSTOMIZED",
-                    "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
-                destination_verification.append({"path": path, "status": "BLOCKED",
-                    "code": "GATEWAY_OWNED_DESTINATION_CUSTOMIZED", "expected_sha256": source_sha,
-                    "actual_sha256": verified_sha256(existing), "mode": existing_mode})
+                        safe_pin_update = safe_pin_update or legacy_locator_migration
+                    else:
+                        normalized = copy.deepcopy(existing_doc)
+                        old_source = normalized.get("source")
+                        new_source = candidate_doc.get("source")
+                        old_ref = old_source.get("ref") if isinstance(old_source, dict) else None
+                        old_version = existing_doc.get("version")
+                        if isinstance(old_source, dict) and isinstance(new_source, dict):
+                            old_source["ref"] = new_source.get("ref")
+                            normalized["version"] = candidate_doc.get("version")
+                            safe_pin_update = (
+                                old_ref == capability_base_commit
+                                and old_version == old_metadata["version"]
+                                and normalized == candidate_doc
+                            )
+                if safe_pin_update:
+                    operations.append({"path": path, "source_path": source_path, "mode": mode,
+                        "sha256": source_sha, "action": "replace",
+                        "content_base64": base64.b64encode(content).decode("ascii"), "owner": "externally-managed"})
+                    reconciliation_evidence.append({
+                        "path": path, "version": 1, "migration_id": "gateway-generated-pin-update-v1",
+                        "owner": "externally-managed", "before_sha256": verified_sha256(existing),
+                        "after_sha256": source_sha, "base_source_commit": capability_base_commit,
+                        "reason": (
+                            "exact minimal legacy locator replaced only after matching policy pin and capability base verification"
+                            if path == ".github/agent-gateway.json" and _is_exact_lockless_legacy_locator(
+                                existing_doc=existing_doc,
+                                destination_files=destination_files,
+                                capability_base_commit=capability_base_commit,
+                                gateway_source=gateway_source,
+                            )
+                            else "only the immutable Gateway ref and matching Skill version changed; all operator identity fields are preserved"
+                        ),
+                    })
+                    destination_verification.append({"path": path, "status": "GENERATED_FIELDS_UPDATED",
+                        "code": None, "expected_sha256": source_sha, "actual_sha256": verified_sha256(existing),
+                        "planned_sha256": source_sha, "mode": existing_mode, "planned_mode": mode})
+                else:
+                    conflicts.append({"path": path, "reason": "GATEWAY_OWNED_DESTINATION_CUSTOMIZED",
+                        "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
+                    destination_verification.append({"path": path, "status": "BLOCKED",
+                        "code": "GATEWAY_OWNED_DESTINATION_CUSTOMIZED", "expected_sha256": source_sha,
+                        "actual_sha256": verified_sha256(existing), "mode": existing_mode})
         else:
             conflicts.append({"path": path, "reason": "GATEWAY_OWNED_DESTINATION_CUSTOMIZED",
                 "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
@@ -869,7 +960,10 @@ def build_gateway_child_plan(
         "adopt_identical": adopt_identical,
         "reconciliation_evidence": reconciliation_evidence,
         "gateway_child_validation": validation,
-        "preserved_destination_paths": [],
+        "preserved_destination_paths": sorted(
+            item["path"] for item in destination_verification
+            if item.get("status") == "CURRENT_PIN_PRESERVED"
+        ),
         "conflicts": conflicts,
         "summary": {"create": len(operations) if not blocked else 0,
             "adopt_identical": len(adopt_identical) if not blocked else 0,
