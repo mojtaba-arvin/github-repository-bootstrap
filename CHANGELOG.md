@@ -4,14 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
-### Fixed
-- Explicitly reject the superseded Bootstrap dev25/Gateway rc5 compatibility pair; the immutable dev25 tag resolves to dev24 metadata.
-
 ## [0.1.0-dev.27] - 2026-12-14
 
 ### Fixed
 - Register the immutable Gateway dev39 capability base so existing-adopter Template Update Preview resolves the exact locator and Skill lock before content-hash fallback.
 - Preserve fail-closed behavior for unknown refs, mismatched versions, and ambiguous stale content.
+- Explicitly reject the superseded Bootstrap dev25/Gateway rc5 compatibility pair; the immutable dev25 tag resolves to dev24 metadata.
 
 ## [0.1.0-dev.26] - 2026-12-14
 
