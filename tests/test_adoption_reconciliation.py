@@ -291,7 +291,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
     def test_12_gateway_dev14_pin_reuses_the_verified_v2_capability_base(self):
         entry = GATEWAY_CAPABILITY_BASES["e9920a81af2ca57e0843c494c9241bceb9ee852c"]
         base = (ROOT / entry["source_path"]).read_bytes()
-        self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
         self.assertEqual(entry["version"], "0.1.0-dev.14")
         self.assertEqual(digest(base), entry["sha256"])
 
@@ -402,21 +402,21 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
     def test_13_gateway_dev10_historical_pin_remains_supported(self):
         entry = GATEWAY_CAPABILITY_BASES["615e6e0984dedf5e53482ea3496f52fda0089c64"]
         base = (ROOT / entry["source_path"]).read_bytes()
-        self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
         self.assertEqual(entry["version"], "0.1.0-dev.10")
         self.assertEqual(digest(base), entry["sha256"])
 
     def test_14_gateway_dev16_pin_reuses_the_verified_v2_capability_base(self):
         entry = GATEWAY_CAPABILITY_BASES["29586ae1812de18759eea13b35877711d67be4bb"]
         base = (ROOT / entry["source_path"]).read_bytes()
-        self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
         self.assertEqual(entry["version"], "0.1.0-dev.16")
         self.assertEqual(digest(base), entry["sha256"])
 
     def test_15_gateway_dev31_pin_reuses_the_verified_v2_capability_base(self):
         entry = GATEWAY_CAPABILITY_BASES["9fa3901e16c99b66569ca147c78c8c567ef2677c"]
         base = (ROOT / entry["source_path"]).read_bytes()
-        self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
         self.assertEqual(entry["version"], "0.1.0-dev.31")
         self.assertEqual(digest(base), entry["sha256"])
 
@@ -424,7 +424,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         ref = "397ab4a217b91487d6952e60f715c0f719fb3758"
         entry = GATEWAY_CAPABILITY_BASES[ref]
         base = (ROOT / entry["source_path"]).read_bytes()
-        self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
         self.assertEqual(entry["version"], "0.1.0-dev.32")
         self.assertEqual(digest(base), entry["sha256"])
 
