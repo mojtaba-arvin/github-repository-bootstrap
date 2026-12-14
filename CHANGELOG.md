@@ -4,6 +4,13 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.28] - 2026-12-14
+
+### Fixed
+- Preserve an already-qualified immutable Gateway locator and companion Skill lock as a read-only no-op, including harmless JSON serialization differences.
+- Keep mismatched locator/lock pairs and unexpected identity fields fail-closed; retain the adopter's original bytes and file modes.
+- Add exact-head regression coverage for current pins, mismatches, and destination customization.
+
 ## [0.1.0-dev.27] - 2026-12-14
 
 ### Fixed
