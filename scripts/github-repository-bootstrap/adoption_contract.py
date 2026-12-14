@@ -6,6 +6,7 @@ from hash_validation import verified_sha256
 from adoption_reconciliation import (
     GATEWAY_CAPABILITY_BASES,
     GATEWAY_CAPABILITIES_BASE_COMMIT,
+    GATEWAY_CAPABILITIES_SOURCE_SHA256,
     GATEWAY_ROUTING_START,
     GATEWAY_ROUTING_END,
     KNOWN_LEGACY_GATEWAY_REFS,
@@ -622,7 +623,10 @@ def build_gateway_child_plan(
     else:
         _require(capability_base_commit, capability_base_commit is None or capability_base_commit == gateway_source["commit"],
             "Gateway capability migration base ref is invalid")
-    capability_text = decoded[".github/agent-capabilities.md"][0].decode("utf-8")
+    capability_bytes = decoded[".github/agent-capabilities.md"][0]
+    _require(capability_bytes, verified_sha256(capability_bytes) == GATEWAY_CAPABILITIES_SOURCE_SHA256,
+        "Gateway child capability document does not match the pinned immutable source snapshot")
+    capability_text = capability_bytes.decode("utf-8")
     heading = "## Required operation routing — do not stop at Connector capability gaps"
     heading_index = capability_text.find(heading)
     _require(heading_index, heading_index >= 0, "pinned Gateway routing section is missing")
