@@ -499,7 +499,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         malformed = destination_text.replace(GATEWAY_ROUTING_END + "\n", "").encode("utf-8")
         blocked = reconcile_file(
             path=".github/agent-capabilities.md",
-            source=base,
+            source=source,
             source_mode="100644",
             destination=malformed,
             destination_mode="100644",
