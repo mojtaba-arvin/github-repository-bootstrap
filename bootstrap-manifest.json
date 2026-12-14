@@ -508,7 +508,7 @@
       ".agents/skills/ci-optimization/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/SKILL.md",
-        "sha256": "6d99f28f7813aa26d92a57d4886f5c08ec5b5d03fade031a756481b869d84674"
+        "sha256": "88710fbd943dd2b17cff3f4d33c0e94e55b4d9ffaf01f02a4d0725c2ce034b69"
       },
       ".agents/skills/ci-optimization/references/scenario-matrix.md": {
         "owner": "bootstrap-managed",
@@ -560,6 +560,11 @@
         "source_path": "docs/architecture/canonical-contracts.md",
         "sha256": "9083294a37d1b380116e7607222be22437e91a5b3cdcf9173d43fe48bef32147"
       },
+      ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md",
+        "sha256": "1eff75417b79d70a9ee651edbd8f13df80e91aeb3cf1307f313202f2779a06ab"
+      },
       ".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md",
@@ -569,6 +574,11 @@
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/versioning-and-release-engineering/references/versioning-policy.md",
         "sha256": "1a6380dce0aaf56cbfc2f617c5d3c13929fb62366ab1e5a0d4841a876bd22794"
+      },
+      "scripts/github-repository-bootstrap/actionlint_compat.py": {
+        "owner": "bootstrap-managed",
+        "source_path": "scripts/github-repository-bootstrap/actionlint_compat.py",
+        "sha256": "bd91203c5dd5b502725495cdd6b014fac99099c9d3f511bae2e1e10e09399193"
       }
     }
   },
