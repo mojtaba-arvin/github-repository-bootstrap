@@ -214,3 +214,8 @@ Never report "all branches resolved" if any branch is UNRESOLVED or inventory is
 ## Consumer customization
 
 Check agent-customizations/skills/branch-lifecycle.md; if present, load it under the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). It may add repository-specific inventory sources, branch naming context, and cleanup safeguards, but it may not impose a shared numeric branch limit or weaken explicit authorization and exact-SHA checks.
+
+
+### Machine-maintained pending-work indexes
+
+Do not close or edit the Bootstrap pending-work index merely to unblock branch deletion. The pinned Gateway GH-005 executor ignores an open Issue only when it is authored by `github-actions[bot]` and carries the exact `bootstrap:state` or `gateway:state` label. The excluded count is recorded as sanitized preflight evidence. Human-authored Issues and bot Issues without those exact labels remain blockers and must be resolved normally. See the [Gateway GH-005 state-index policy](https://github.com/mojtaba-arvin/github-agent-gateway/blob/main/docs/security/gh005-batch-authorization.md#machine-maintained-state-indexes).
