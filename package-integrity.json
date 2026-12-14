@@ -114,6 +114,12 @@
           "path": ".agents/skills/repository-engineering-governance/SKILL.md"
         },
         {
+          "path": ".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md"
+        },
+        {
+          "path": ".agents/skills/versioning-and-release-engineering/references/versioning-policy.md"
+        },
+        {
           "path": ".agents/skills/versioning-and-release-engineering/SKILL.md"
         }
       ],
@@ -161,16 +167,6 @@
         {
           "kind": "path",
           "path": "docs/architecture/template-maintenance.md",
-          "requirement": "required"
-        },
-        {
-          "kind": "path",
-          "path": "docs/release-lifecycle.md",
-          "requirement": "required"
-        },
-        {
-          "kind": "path",
-          "path": "docs/versioning-policy.md",
           "requirement": "required"
         },
         {
