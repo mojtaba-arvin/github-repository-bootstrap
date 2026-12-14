@@ -109,11 +109,11 @@ function Home() {
         <section id="diagram" className="scroll-mt-8 border-t pt-12 pb-20">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <h2 className="text-2xl font-semibold tracking-tight">
-              How it works, in five frames
+              Pending Work lifecycle for agents
             </h2>
             <p className="max-w-sm text-sm text-muted-foreground">
-              Click a step to jump to it. Export the full loop or a single frame
-              as a square GIF for social posts.
+              See how agents discover, claim, resume, and hand off repository-owned work.
+              Click a step to inspect it or export the diagram as a GIF.
             </p>
           </div>
           <DiagramPlayer />
