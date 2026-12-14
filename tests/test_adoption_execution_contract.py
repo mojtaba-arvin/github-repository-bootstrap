@@ -385,12 +385,17 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             )
             self.assertEqual(current_plan["status"], "READY")
             self.assertEqual(current_plan["operations"], [])
-            self.assertEqual(set(current_plan["preserved_destination_paths"]), {
+            expected_status = (
+                "VERIFIED_IDENTICAL" if serialized_locator == locator and serialized_lock == lock
+                else "CURRENT_PIN_PRESERVED"
+            )
+            expected_preserved = set() if expected_status == "VERIFIED_IDENTICAL" else {
                 ".github/agent-gateway.json", ".github/agent-gateway-skill.json",
-            })
+            }
+            self.assertEqual(set(current_plan["preserved_destination_paths"]), expected_preserved)
             for path in (".github/agent-gateway.json", ".github/agent-gateway-skill.json"):
                 evidence = next(item for item in current_plan["destination_verification"] if item["path"] == path)
-                self.assertEqual(evidence["status"], "CURRENT_PIN_PRESERVED")
+                self.assertEqual(evidence["status"], expected_status)
                 self.assertEqual(evidence["actual_sha256"], evidence["planned_sha256"])
 
         mismatched_lock = json.loads(lock)
