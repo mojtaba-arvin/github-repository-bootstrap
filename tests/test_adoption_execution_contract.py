@@ -22,6 +22,7 @@ from adoption_apply import (  # noqa: E402
     _verify_destination_author_email_binding,
     _verify_github_resolved_commit_identity,
 )
+from adoption_reconciliation import GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID  # noqa: E402
 from adoption_contract import (  # noqa: E402
     build_apply_request,
     build_gateway_child_plan,
@@ -526,7 +527,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         commit = "4e860a14efc0376661e05930d1394481d61162fd"
         base = (root / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         entry = GATEWAY_CAPABILITY_BASES[commit]
-        self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
         self.assertEqual(entry["version"], "0.1.0-dev.19")
         self.assertEqual(entry["sha256"], __import__("hashlib").sha256(base).hexdigest())
 
@@ -579,7 +580,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         base_commit = "c62ece165bd211888192e6f3bed0569536b40568"
-        stale_commit = "02f80f6c40089e7689b4e470c49b1b3289a13084"
+        stale_commit = "a" * 40
         base = (root / "migration-bases/gateway-capabilities-dev30.md").read_bytes()
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
@@ -628,7 +629,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
     def test_stale_gateway_lock_does_not_infer_from_nonmatching_capability_content(self):
         import json
 
-        stale_commit = "02f80f6c40089e7689b4e470c49b1b3289a13084"
+        stale_commit = "b" * 40
         base_commit = "c62ece165bd211888192e6f3bed0569536b40568"
         base = (Path(__file__).resolve().parents[1] / "migration-bases/gateway-capabilities-dev30.md").read_bytes()
         locator = {
@@ -661,7 +662,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         base_commit = "c62ece165bd211888192e6f3bed0569536b40568"
         alias_commit = "a" * 40
-        stale_commit = "02f80f6c40089e7689b4e470c49b1b3289a13084"
+        stale_commit = "c" * 40
         base = (Path(__file__).resolve().parents[1] / "migration-bases/gateway-capabilities-dev30.md").read_bytes()
         locator = {
             "schema_version": 1, "gateway_repository": "mojtaba-arvin/github-agent-gateway",
