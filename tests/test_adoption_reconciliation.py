@@ -16,6 +16,7 @@ from adoption_reconciliation import (
     RECONCILIATION_VERSION,
     GATEWAY_CAPABILITY_BASES,
     GATEWAY_CAPABILITIES_BASE_COMMIT,
+    GATEWAY_CAPABILITIES_BASE_SHA256,
     GATEWAY_CAPABILITIES_SOURCE_SHA256,
     GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
     GATEWAY_ROUTING_START,
@@ -658,6 +659,23 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 },
                 capability_bases={},
             )
+
+    def test_21_every_registered_gateway_base_has_a_verified_digest_and_child_migration_id(self):
+        for ref, entry in GATEWAY_CAPABILITY_BASES.items():
+            base = (ROOT / entry["source_path"]).read_bytes()
+            with self.subTest(ref=ref):
+                self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
+                self.assertEqual(digest(base), entry["sha256"])
+
+    def test_22_bootstrap_manifest_keeps_its_separate_template_reconciliation_digest(self):
+        manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
+        rule = manifest["desired_state"]["managed_paths"][".github/agent-capabilities.md"]["reconciliation"]
+        base_path = "migration-bases/gateway-capabilities-v2.md"
+        base = (ROOT / base_path).read_bytes()
+        self.assertEqual(rule["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(rule["base_source_path"], base_path)
+        self.assertEqual(rule["base_sha256"], GATEWAY_CAPABILITIES_BASE_SHA256)
+        self.assertEqual(digest(base), rule["base_sha256"])
 
 if __name__ == "__main__":
     unittest.main()
