@@ -46,7 +46,7 @@ class BranchLifecyclePolicyTests(unittest.TestCase):
         self.assertIn("source ref deleted", PLAYBOOK.lower())
 
     def test_inventory_and_reconciliation_stages_remain_separate(self):
-        for phrase in ("branch inventory", "PR inventory", "direct-ref", "classification"):
+        for phrase in ("branch inventory", "pr inventory", "direct-ref", "classification"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, SKILL.lower())
         self.assertIn("pagination", SKILL.lower())
