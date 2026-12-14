@@ -59,7 +59,7 @@ export function DiagramPlayer() {
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       playingRef.current = false
-      setPlaying(false)
+      requestAnimationFrame(() => setPlaying(false))
       timeRef.current = scenes[0].duration - 0.4
     }
 
