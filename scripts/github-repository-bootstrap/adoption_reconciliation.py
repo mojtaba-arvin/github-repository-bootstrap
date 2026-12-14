@@ -116,7 +116,7 @@ GATEWAY_CAPABILITIES_V1_BASE_COMMIT = "1e7789d9948655adafc62615d00926d4049377cb"
 GATEWAY_CAPABILITIES_V1_BASE_SHA256 = "6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8"
 GATEWAY_CAPABILITY_BASES = {
     GATEWAY_CAPABILITIES_V1_BASE_COMMIT: {
-        "migration_id": "gateway-capabilities-v1",
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": GATEWAY_CAPABILITIES_V1_BASE_SHA256,
         "source_path": "migration-bases/gateway-capabilities-v1.md",
         "version": "0.1.0-dev.7",
