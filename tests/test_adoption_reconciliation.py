@@ -481,9 +481,10 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(selected_base, base)
         self.assertEqual(selected_ref, ref)
 
+        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
         result = reconcile_file(
             path=".github/agent-capabilities.md",
-            source=base,
+            source=source,
             source_mode="100644",
             destination=destination,
             destination_mode="100644",
