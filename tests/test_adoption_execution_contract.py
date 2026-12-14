@@ -420,6 +420,16 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "read-only"):
             build_gateway_child_plan(**(kwargs | {"child_result": unsafe_execution}))
 
+        changed_source = copy.deepcopy(child)
+        capability_file = next(item for item in changed_source["files"] if item["path"] == ".github/agent-capabilities.md")
+        changed_bytes = base64.b64decode(capability_file["content_base64"]).replace(
+            b"Required operation routing", b"Required operation routing!"
+        )
+        capability_file["content_base64"] = base64.b64encode(changed_bytes).decode("ascii")
+        capability_file["sha256"] = hashlib.sha256(changed_bytes).hexdigest()
+        with self.assertRaisesRegex(ValueError, "pinned immutable source snapshot"):
+            build_gateway_child_plan(**(kwargs | {"child_result": changed_source}))
+
     def test_gateway_capability_base_is_selected_from_the_destination_lock(self):
         import json
         from adoption_reconciliation import GATEWAY_CAPABILITIES_BASE_COMMIT, GATEWAY_CAPABILITIES_V1_BASE_COMMIT
