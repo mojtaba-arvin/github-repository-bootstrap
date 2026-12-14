@@ -12,9 +12,9 @@ SCHEMA_PATH = ROOT / "tests/fixtures/gateway-request-v1.schema.json"
 GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
 GATEWAY_SKILL_VERSION = "0.1.0-dev.39"
 BOOTSTRAP_TEMPLATE_SOURCE = "70fe8321b15999ddafae07677ed96e60736e9b53"
-GATEWAY_REF = "2c05d343d76b5b9e471a19e5457df49227f9c3e4"
-SCHEMA_BLOB_SHA = "298a29f6ec8752b05c8e5b7362b918c27466775b"
-SCHEMA_SHA256 = "3cd7990bdeea4d93ce5c9f5dc1f133f3deb0f3d0cad3e278e39df55ad88ab567"
+GATEWAY_REF = "fd347f6e0aabbd04bbfa8d9f0f56e675c9bf93b2"
+SCHEMA_BLOB_SHA = "6618bf250e7f3249933fdd4de737eb7ee157eb62"
+SCHEMA_SHA256 = "ce6b945d4cc86dbf2aba57a994bed22ead4857347adeb747a9a488f57f42fea1"
 
 
 class GatewayPinnedRequestSchemaTests(unittest.TestCase):
@@ -53,9 +53,53 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
             "params": {
                 "ref": "heads/obsolete-branch",
                 "expected_sha": "1" * 40,
+                "expected_default_branch_sha": "2" * 40,
+                "lifecycle_disposition": "DELETE",
+                "lifecycle_evidence": "Reviewed heads/obsolete-branch at " + "1" * 40 + "; no unique content or active dependencies remain.",
+                "confirm_no_linked_issue_work": True,
             },
         }
         self.validator.validate(envelope)
+
+    def test_generated_batch_authorized_ref_delete_envelope_passes(self):
+        envelope = {
+            "schema_version": 1,
+            "request_id": "bootstrap-batch-ref-delete-20261214-174200-a1b2c3d4",
+            "operation": "rest.refs.delete",
+            "target": {"repository": "mojtaba-arvin/github-repository-bootstrap"},
+            "params": {
+                "ref": "heads/obsolete-branch",
+                "expected_sha": "1" * 40,
+                "expected_default_branch_sha": "2" * 40,
+                "lifecycle_disposition": "DELETE",
+                "lifecycle_evidence": "Reviewed heads/obsolete-branch at " + "1" * 40 + "; no unique content or active dependencies remain.",
+                "confirm_no_linked_issue_work": True,
+                "batch_authorization_issue_number": 563,
+                "batch_authorization_sha256": "a" * 64,
+                "batch_authorization_default_branch": "main",
+            },
+        }
+        self.validator.validate(envelope)
+
+    def test_batch_authorization_fields_must_be_supplied_as_a_complete_tuple(self):
+        base = {
+            "schema_version": 1,
+            "request_id": "bootstrap-batch-ref-delete-20261214-174200-a1b2c3d4",
+            "operation": "rest.refs.delete",
+            "target": {"repository": "mojtaba-arvin/github-repository-bootstrap"},
+            "params": {
+                "ref": "heads/obsolete-branch",
+                "expected_sha": "1" * 40,
+                "expected_default_branch_sha": "2" * 40,
+                "lifecycle_disposition": "DELETE",
+                "lifecycle_evidence": "Reviewed heads/obsolete-branch at " + "1" * 40 + "; no unique content or active dependencies remain.",
+                "confirm_no_linked_issue_work": True,
+                "batch_authorization_issue_number": 563,
+                "batch_authorization_sha256": "a" * 64,
+            },
+        }
+        with self.assertRaises(ValidationError):
+            self.validator.validate(base)
 
     def test_generated_gateway_qualification_envelope_passes_the_pinned_schema(self):
         envelope = {

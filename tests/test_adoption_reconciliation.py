@@ -430,7 +430,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "2c05d343d76b5b9e471a19e5457df49227f9c3e4",
+            "commit": "fd347f6e0aabbd04bbfa8d9f0f56e675c9bf93b2",
             "version": "0.1.0-dev.39",
         }
         locator = {
