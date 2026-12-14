@@ -67,7 +67,7 @@ class WorkflowSecurityTests(unittest.TestCase):
                 self.assertIn("queue: single", snapshot)
                 self.assertIn("cancel-in-progress: false", snapshot)
         event_workflow = (ROOT / ".github/workflows/pending-actions.yml").read_text(encoding="utf-8")
-        self.assertIn("pull_request_target:", event_workflow)
+        self.assertNotIn("pull_request_target:", event_workflow)
         self.assertNotIn("pull_request:", event_workflow)
         self.assertNotIn("github.event.pull_request.head.sha", event_workflow)
         manual_workflow = (ROOT / ".github/workflows/pending-actions-manual.yml").read_text(encoding="utf-8")
