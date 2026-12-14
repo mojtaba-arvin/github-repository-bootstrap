@@ -4,6 +4,13 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.26] - 2026-12-14
+
+### Fixed
+- Publish the pending-actions workflow correction from a release commit whose VERSION, manifest, and compatibility metadata agree.
+- Supersede the immutable dev25 publication, whose tag was created before the dev25 release-metadata commit and therefore resolves to the dev24 source snapshot.
+- Keep future GitHub Release titles byte-for-byte equal to their version tags.
+
 ## [0.1.0-dev.25] - 2026-12-14
 
 ### Fixed
