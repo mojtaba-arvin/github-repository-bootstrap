@@ -363,6 +363,82 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(plan["gateway_child_validation"]["capability_base_commit"], GATEWAY_CAPABILITIES_V1_BASE_COMMIT)
         self.assertIn("gateway-generated-pin-update-v1", [item["migration_id"] for item in plan["reconciliation_evidence"]])
 
+        # An adopter already at the exact current immutable pin is a read-only
+        # no-op even when no historical migration base exists for that ref.
+        current_locator = json.loads(locator)
+        current_lock = json.loads(lock)
+        for serialized_locator, serialized_lock in (
+            (locator, lock),
+            (json.dumps(current_locator, indent=2).encode(), json.dumps(current_lock, indent=4).encode()),
+        ):
+            current_destination = {
+                ".github/agent-gateway.json": serialized_locator,
+                ".github/agent-gateway-skill.json": serialized_lock,
+                ".github/agent-capabilities.md": capability_candidate,
+            }
+            current_plan = build_gateway_child_plan(
+                child_result=child, target_repository="example/legacy", default_branch="main",
+                destination_base_sha="1" * 40, gateway_source=gateway_source,
+                destination_files=current_destination,
+                destination_modes={path: "100644" for path in current_destination},
+                capability_base=None, capability_base_commit=None,
+            )
+            self.assertEqual(current_plan["status"], "READY")
+            self.assertEqual(current_plan["operations"], [])
+            expected_status = (
+                "VERIFIED_IDENTICAL" if serialized_locator == locator and serialized_lock == lock
+                else "CURRENT_PIN_PRESERVED"
+            )
+            expected_preserved = set() if expected_status == "VERIFIED_IDENTICAL" else {
+                ".github/agent-gateway.json", ".github/agent-gateway-skill.json",
+            }
+            self.assertEqual(set(current_plan["preserved_destination_paths"]), expected_preserved)
+            for path in (".github/agent-gateway.json", ".github/agent-gateway-skill.json"):
+                evidence = next(item for item in current_plan["destination_verification"] if item["path"] == path)
+                self.assertEqual(evidence["status"], expected_status)
+                self.assertEqual(evidence["actual_sha256"], evidence.get("planned_sha256", evidence["actual_sha256"]))
+
+        mismatched_lock = json.loads(lock)
+        mismatched_lock["source"]["ref"] = "0" * 40
+        mismatch_destination = {
+            ".github/agent-gateway.json": locator,
+            ".github/agent-gateway-skill.json": json.dumps(mismatched_lock).encode(),
+            ".github/agent-capabilities.md": capability_candidate,
+        }
+        mismatch_plan = build_gateway_child_plan(
+            child_result=child, target_repository="example/legacy", default_branch="main",
+            destination_base_sha="1" * 40, gateway_source=gateway_source,
+            destination_files=mismatch_destination,
+            destination_modes={path: "100644" for path in mismatch_destination},
+            capability_base=None, capability_base_commit=None,
+        )
+        self.assertEqual(mismatch_plan["status"], "BLOCKED")
+        self.assertTrue(mismatch_plan["conflicts"])
+        self.assertEqual(mismatch_plan["operations"], [])
+        self.assertTrue({item["path"] for item in mismatch_plan["conflicts"]}.issubset({
+            ".github/agent-gateway.json", ".github/agent-gateway-skill.json",
+        }))
+
+        customized_locator = json.loads(locator)
+        customized_locator["operator_override"] = True
+        customized_destination = {
+            ".github/agent-gateway.json": json.dumps(customized_locator).encode(),
+            ".github/agent-gateway-skill.json": lock,
+            ".github/agent-capabilities.md": capability_candidate,
+        }
+        customized_plan = build_gateway_child_plan(
+            child_result=child, target_repository="example/legacy", default_branch="main",
+            destination_base_sha="1" * 40, gateway_source=gateway_source,
+            destination_files=customized_destination,
+            destination_modes={path: "100644" for path in customized_destination},
+            capability_base=None, capability_base_commit=None,
+        )
+        self.assertEqual(customized_plan["status"], "BLOCKED")
+        self.assertTrue(customized_plan["conflicts"])
+        self.assertEqual(customized_plan["operations"], [])
+        self.assertIn(".github/agent-gateway.json", {item["path"] for item in customized_plan["conflicts"]})
+
+
     def test_gateway_child_result_rejects_stale_target_and_unverified_file_digest(self):
         import base64
         import hashlib
