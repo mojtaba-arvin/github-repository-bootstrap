@@ -63,11 +63,15 @@ class ComponentCompatibilityTests(unittest.TestCase):
                 "github-repository-bootstrap": "0.1.0-dev.26",
                 "github-agent-gateway": "0.1.0-rc.5",
             },
+            {
+                "github-repository-bootstrap": "0.1.0-dev.27",
+                "github-agent-gateway": "0.1.0-rc.5",
+            },
         ]
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0-dev.26")
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "10f942d267183301d1cfe464cb98ade35e4d3608")
-        self.assertEqual(MATRIX["policy_version"], "1.0.9")
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0-dev.27")
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "23fb3b3544ebfa3c9864ccd01192af400043de83")
+        self.assertEqual(MATRIX["policy_version"], "1.0.10")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.0-rc.5")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "72b81a9ec8310aa73dbd326dd56f411b64bac384")
         self.assertEqual(actual, expected)
