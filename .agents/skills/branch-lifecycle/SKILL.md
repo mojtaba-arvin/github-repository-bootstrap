@@ -157,7 +157,7 @@ Before cleanup, inspect the branch's unique commits, changed files, metadata, an
 - Choose `ARCHIVE_THEN_DELETE` only when the user explicitly requires recoverability and the unique material cannot reasonably be integrated into the default branch or an existing durable record. Name the exact material and why ordinary records are insufficient; preserve only the minimum required content.
 - If useful unique information exists but its destination or disposition is unclear, keep the branch `UNRESOLVED`; do not discard or archive it by reflex.
 
-Archiving is an exceptional preservation mechanism that requires the user's explicit preservation request; it is never a default intermediate step before deletion. A tag is not a substitute for integrating wanted work or recording its meaning.
+Archiving is an exceptional preservation mechanism; it is not a default action and requires the user's explicit preservation request. A tag is not a substitute for integrating wanted work or recording its meaning.
 
 ## Evidence preservation
 
