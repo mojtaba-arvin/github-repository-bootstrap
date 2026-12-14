@@ -9,6 +9,17 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.23] - 2026-12-14
+
+### Added
+- Register verified immutable historical Gateway capability bases and pin the Gateway child capability source by exact content digest.
+
+### Changed
+- Make branch cleanup a direct disposition decision: no default archive/provenance step; archive only on explicit preservation request and discard only with explicit authorization.
+
+### Fixed
+- Normalize manifest-state timestamps with `datetime.UTC` without changing the emitted UTC timestamp format.
+
 ## [0.1.0-dev.22] - 2026-12-13
 
 ### Added
