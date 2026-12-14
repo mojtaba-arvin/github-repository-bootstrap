@@ -70,7 +70,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         ]
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0-dev.27")
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "23fb3b3544ebfa3c9864ccd01192af400043de83")
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "4da4d4877bfef74f2a6b2a693f22d23ced2ae3ad")
         self.assertEqual(MATRIX["policy_version"], "1.0.10")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.0-rc.5")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "72b81a9ec8310aa73dbd326dd56f411b64bac384")
