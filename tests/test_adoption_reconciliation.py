@@ -15,6 +15,7 @@ from adoption_contract import select_gateway_capability_base, _is_exact_lockless
 from adoption_reconciliation import (
     RECONCILIATION_VERSION,
     GATEWAY_CAPABILITY_BASES,
+    GATEWAY_CAPABILITIES_SOURCE_SHA256,
     GATEWAY_CAPABILITIES_BASE_COMMIT,
     GATEWAY_ROUTING_START,
     GATEWAY_ROUTING_END,
@@ -119,7 +120,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_05_customized_gateway_capabilities_receive_only_pinned_routing_section(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
-        source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
         destination = base + b"\n\nKeep every local operation and note.\n"
         result = reconcile_file(path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
@@ -279,7 +280,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
     def test_11_gateway_routing_partial_markers_block(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         destination = b"# Local doc\\n<!-- github-agent-gateway:required-operation-routing:start -->\\n"
-        result = reconcile_file(path=".github/agent-capabilities.md", source=base, source_mode="100644",
+        result = reconcile_file(path=".github/agent-capabilities.md", source=(ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes(), source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule("gateway-capabilities-v2", base))
         self.assertEqual(result["status"], "BLOCKED")
@@ -504,6 +505,104 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         )
         self.assertEqual(blocked["status"], "BLOCKED")
         self.assertEqual(blocked["reason"], "GATEWAY_ROUTING_MARKER_CONFLICT")
+
+    def test_17_verified_historical_gateway_bases_match_exact_template_bytes_and_preserve_destination(self):
+        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        self.assertEqual(digest(source), GATEWAY_CAPABILITIES_SOURCE_SHA256)
+        expected = {
+            "f0449ac02c74de7bf2c195b63e70a8198f842d97": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-rc2-f0449.md", "94fdcb957799b917911da096ce4377773db07f426b31077232d00f6a444ca422"),
+            "02f80f6c40089e7689b4e470c49b1b3289a13084": ("0.1.0-dev.24", "migration-bases/gateway-capabilities-v2.md", "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"),
+            "6ec2cf505cae86b296542a37fabaeaeb2d3ca254": ("0.1.0-dev.16", "migration-bases/gateway-capabilities-v2.md", "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"),
+            "c12ccf84905e40ab645cc883d153374b1e21260f": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-current-source.md", "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea"),
+        }
+        for ref, (version, source_path, expected_sha) in expected.items():
+            entry = GATEWAY_CAPABILITY_BASES[ref]
+            base = (ROOT / source_path).read_bytes()
+            with self.subTest(ref=ref):
+                self.assertEqual(entry["version"], version)
+                self.assertEqual(entry["source_path"], source_path)
+                self.assertEqual(entry["sha256"], expected_sha)
+                self.assertEqual(digest(base), expected_sha)
+                destination = base + b"\\n\\nKeep destination-only capability notes.\\n"
+                result = reconcile_file(
+                    path=".github/agent-capabilities.md",
+                    source=source,
+                    source_mode="100644",
+                    destination=destination,
+                    destination_mode="100644",
+                    base=base,
+                    rule=self.rule(entry["migration_id"], base),
+                )
+                self.assertEqual(result["status"], "READY")
+                self.assertIn(b"Keep destination-only capability notes.", result["content"])
+
+    def test_18_customized_historical_routing_section_fails_closed(self):
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        text = base.decode("utf-8")
+        heading = "## Required operation routing — do not stop at Connector capability gaps"
+        index = text.index(heading)
+        customized = text[:index] + text[index:].replace(
+            "### Canonical Gateway lifecycle Skill",
+            "### Canonical Gateway lifecycle Skill (local customization)",
+            1,
+        )
+        result = reconcile_file(
+            path=".github/agent-capabilities.md",
+            source=source,
+            source_mode="100644",
+            destination=customized.encode("utf-8"),
+            destination_mode="100644",
+            base=base,
+            rule=self.rule("gateway-capabilities-v2", base),
+        )
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], "GATEWAY_ROUTING_SECTION_CUSTOMIZED")
+
+    def test_19_unknown_locked_gateway_ref_remains_blocked(self):
+        ref = "1" * 40
+        version = "0.1.0-rc.2"
+        gateway_source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "commit": "ccb321f784b06babd8f17486511e55f10f78289f",
+            "version": "0.1.0-dev.39",
+        }
+        locator = {
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_repository_id": gateway_source["repository_id"],
+            "gateway_app_id": gateway_source["app_id"],
+            "gateway_ref": ref,
+            "gateway_visibility": gateway_source["visibility"],
+            "gateway_skill_version": version,
+        }
+        lock = {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "ref": ref,
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+            },
+            "version": version,
+        }
+        with self.assertRaisesRegex(ValueError, "GATEWAY_CAPABILITY_BASE_UNKNOWN"):
+            select_gateway_capability_base(
+                gateway_source=gateway_source,
+                destination_files={
+                    ".github/agent-capabilities.md": b"# customized capability document\\n",
+                    ".github/agent-gateway.json": json.dumps(locator).encode("utf-8"),
+                    ".github/agent-gateway-skill.json": json.dumps(lock).encode("utf-8"),
+                },
+                capability_bases={},
+            )
 
 if __name__ == "__main__":
     unittest.main()
