@@ -12,7 +12,7 @@ SCHEMA_PATH = ROOT / "tests/fixtures/gateway-request-v1.schema.json"
 GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
 GATEWAY_SKILL_VERSION = "0.1.0-dev.39"
 BOOTSTRAP_TEMPLATE_SOURCE = "70fe8321b15999ddafae07677ed96e60736e9b53"
-GATEWAY_REF = "fd347f6e0aabbd04bbfa8d9f0f56e675c9bf93b2"
+GATEWAY_REF = "ccb321f784b06babd8f17486511e55f10f78289f"
 SCHEMA_BLOB_SHA = "6618bf250e7f3249933fdd4de737eb7ee157eb62"
 SCHEMA_SHA256 = "ce6b945d4cc86dbf2aba57a994bed22ead4857347adeb747a9a488f57f42fea1"
 

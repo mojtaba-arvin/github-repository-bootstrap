@@ -519,7 +519,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "fd347f6e0aabbd04bbfa8d9f0f56e675c9bf93b2",
+            "commit": "ccb321f784b06babd8f17486511e55f10f78289f",
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",

@@ -12,7 +12,7 @@
   },
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "fd347f6e0aabbd04bbfa8d9f0f56e675c9bf93b2",
+    "commit": "ccb321f784b06babd8f17486511e55f10f78289f",
     "enabled_task_types": [
       "inspect",
       "test",
@@ -136,7 +136,7 @@
         "repository": "mojtaba-arvin/github-agent-gateway",
         "version": "0.1.0-dev.39",
         "channel": "development",
-        "commit": "fd347f6e0aabbd04bbfa8d9f0f56e675c9bf93b2",
+        "commit": "ccb321f784b06babd8f17486511e55f10f78289f",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
@@ -305,7 +305,7 @@
       ".agents/skills/branch-lifecycle/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/SKILL.md",
-        "sha256": "dbe28b908ffee5ea4552d3df5777949fcb6acffcc342f0a005f87eb1086271c8"
+        "sha256": "6e556a5c42473474af4810fa48e6c7544606988ca6248985b10346186a5af9fa"
       },
       ".agents/skills/branch-policy-implementation/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -500,7 +500,7 @@
       ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md",
-        "sha256": "13fc184ffa2186c6160123167e21a7e88b9e33ed55f9721805238fd2a28d8d07"
+        "sha256": "9ec8d2b5ab14afcb4361816da9342ee32bdb762573bcf901010758b668395884"
       },
       "docs/architecture/bootstrap-self-adoption.md": {
         "owner": "repository-owned"

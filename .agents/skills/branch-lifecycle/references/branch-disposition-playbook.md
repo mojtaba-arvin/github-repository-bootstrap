@@ -188,3 +188,8 @@ Provide a compact but complete reconciliation:
 - Confirmation that no protected default branch was rewritten and no required checks were bypassed.
 
 Never report "all branches resolved" if any branch is UNRESOLVED or inventory is incomplete. Separate completed actions from proposed next actions.
+
+
+### Machine-maintained state indexes
+
+A Bootstrap pending-work index is not itself linked user work. The pinned Gateway GH-005 implementation excludes it only when authored by `github-actions[bot]` and labelled exactly `bootstrap:state` or `gateway:state`; the excluded count remains in preflight evidence. Never ask an operator to close or edit the index to permit deletion. Human-authored Issues and bot Issues without the exact state label continue to block deletion. See the [Gateway state-index policy](https://github.com/mojtaba-arvin/github-agent-gateway/blob/main/docs/security/gh005-batch-authorization.md#machine-maintained-state-indexes).
