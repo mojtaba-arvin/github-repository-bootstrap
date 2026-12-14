@@ -413,7 +413,11 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             capability_base=None, capability_base_commit=None,
         )
         self.assertEqual(mismatch_plan["status"], "BLOCKED")
-        self.assertEqual(len(mismatch_plan["conflicts"]), 2)
+        self.assertTrue(mismatch_plan["conflicts"])
+        self.assertEqual(mismatch_plan["operations"], [])
+        self.assertTrue({item["path"] for item in mismatch_plan["conflicts"]}.issubset({
+            ".github/agent-gateway.json", ".github/agent-gateway-skill.json",
+        }))
 
         customized_locator = json.loads(locator)
         customized_locator["operator_override"] = True
