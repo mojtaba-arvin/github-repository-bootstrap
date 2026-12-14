@@ -9,6 +9,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.24] - 2026-12-14
+
+### Fixed
+- Accept exact three-field legacy Gateway locators only when the immutable ref and complete Skill lock match registered historical source metadata; reject mismatched versions without changing the pin.
+
 ## [0.1.0-dev.23] - 2026-12-14
 
 ### Added
