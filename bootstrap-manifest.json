@@ -290,7 +290,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "8abc4c7545134b83c1d498027114052781449adb69b87a60c82a6e0fb3fd98d5"
+        "sha256": "22148432bc2bafef6ac3a3f5720b5baabfecc7a9c1c7babb51d7502ae5801b22"
       },
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -508,7 +508,7 @@
       ".agents/skills/ci-optimization/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/SKILL.md",
-        "sha256": "6d99f28f7813aa26d92a57d4886f5c08ec5b5d03fade031a756481b869d84674"
+        "sha256": "88710fbd943dd2b17cff3f4d33c0e94e55b4d9ffaf01f02a4d0725c2ce034b69"
       },
       ".agents/skills/ci-optimization/references/scenario-matrix.md": {
         "owner": "bootstrap-managed",
@@ -523,16 +523,16 @@
       ".agents/skills/versioning-and-release-engineering/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/versioning-and-release-engineering/SKILL.md",
-        "sha256": "576b1b0746e36b16f8c7b0d862c29098bac418ea49e17dbb43eafba936ad6e2f"
+        "sha256": "58ee3dfc518bfcf5bca6ec5135b98a71bd313620d42c604675b9c7c6f56db7da"
       },
       ".github/workflows/pending-actions.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "2dd81e2d370986daf4f54ad80d72b8c9cc4a6586958620b88a4b3cf9537e10f5",
+        "sha256": "0c098d4898bb43766bf25bc2a802820e479eb998b94459a05e6d4a7b7fe67a5e",
         "source_path": ".github/workflows/pending-actions.yml"
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
         "owner": "bootstrap-managed",
-        "sha256": "abf285b7fc74df69e805e9d5f100f48231b8a6f1036f0326c1559a8682674f4f",
+        "sha256": "61b5f5c9e3256d107fd65aeda47b76e11e584588946989539f25521a1f322f54",
         "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
       },
       "scripts/github-repository-bootstrap/configure_auto_merge.py": {
@@ -542,7 +542,7 @@
       },
       "docs/architecture/pending-work-recovery.md": {
         "owner": "bootstrap-managed",
-        "sha256": "ffc7f590aa4d1acf968b61348b5a1a405cd60d11362ecf48221a2ebab54c2616",
+        "sha256": "b436d2b3fb999685799b74b37ac31acf04daf07c902a0b29229780d2c6d7d0a9",
         "source_path": "docs/architecture/pending-work-recovery.md"
       },
       "schemas/pending-actions-v2.schema.json": {
@@ -553,12 +553,32 @@
       ".github/workflows/pending-actions-manual.yml": {
         "owner": "bootstrap-managed",
         "source_path": ".github/workflows/pending-actions-manual.yml",
-        "sha256": "b8ef1541aea967f5b09ab6286e13aa426020ab91ad93bb10da5e6a73c2b60b29"
+        "sha256": "a66771e864bb4a6b0299e3792484d34a24a7423dc7e85ce4ba4eda2222df4424"
       },
       "docs/architecture/canonical-contracts.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/canonical-contracts.md",
-        "sha256": "7ddd30fc0f9b98855f31b7c262dc043bc5022401791edf796c7da14a22ea3702"
+        "sha256": "9083294a37d1b380116e7607222be22437e91a5b3cdcf9173d43fe48bef32147"
+      },
+      ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md",
+        "sha256": "360b5d12cea4c905c02beab6be9ebb7b2cac3621e92ab533f524dcdbbbef3407"
+      },
+      ".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md",
+        "sha256": "8fc6d107e7b5cd17914929d2528b733e05051e853ca05ea167d1a14874c6482d"
+      },
+      ".agents/skills/versioning-and-release-engineering/references/versioning-policy.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/versioning-and-release-engineering/references/versioning-policy.md",
+        "sha256": "1a6380dce0aaf56cbfc2f617c5d3c13929fb62366ab1e5a0d4841a876bd22794"
+      },
+      "scripts/github-repository-bootstrap/actionlint_compat.py": {
+        "owner": "bootstrap-managed",
+        "source_path": "scripts/github-repository-bootstrap/actionlint_compat.py",
+        "sha256": "bd91203c5dd5b502725495cdd6b014fac99099c9d3f511bae2e1e10e09399193"
       }
     }
   },

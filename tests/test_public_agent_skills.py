@@ -128,6 +128,7 @@ class PublicAgentSkillTests(unittest.TestCase):
             "data-enablement": ["new-repository-onboarding.md", "domain-adaptation.md"],
             "prebuilt-image-external-acceptance": ["e-002-case-study.md", "registry-blob-diagnostics.md", "image-transfer-optimization.md"],
             "commit-message-audit": ["conventional-commit-baseline.md", "ci-enforcement-contract.md"],
+            "ci-optimization": ["learning-log.md", "scenario-matrix.md", "actionlint-concurrency-queue.md"],
         }
         for skill, files in expected.items():
             for name in files:
@@ -205,8 +206,9 @@ class PublicAgentSkillTests(unittest.TestCase):
             self.assertNotIn("The workflow is the canonical writer", content)
 
     def test_versioning_and_release_documents_have_separate_authorities(self):
-        versioning = (ROOT / "docs/versioning-policy.md").read_text(encoding="utf-8")
-        release = (ROOT / "docs/release-lifecycle.md").read_text(encoding="utf-8")
+        skill_dir = SKILLS_DIR / "versioning-and-release-engineering"
+        versioning = (skill_dir / "references/versioning-policy.md").read_text(encoding="utf-8")
+        release = (skill_dir / "references/release-lifecycle.md").read_text(encoding="utf-8")
         contract_map = (ROOT / "docs/architecture/canonical-contracts.md").read_text(encoding="utf-8")
         self.assertIn("source snapshot", versioning.lower())
         self.assertIn("release lifecycle", versioning.lower())
@@ -214,6 +216,13 @@ class PublicAgentSkillTests(unittest.TestCase):
         self.assertNotIn("The GitHub Release `name` must equal its `tag_name` exactly", release)
         self.assertIn("Version semantics and compatibility", contract_map)
         self.assertIn("Release transaction and publication evidence", contract_map)
+        package = json.loads((ROOT / "package-integrity.json").read_text(encoding="utf-8"))["packages"][0]
+        members = {item["path"] for item in package["members"]}
+        dependencies = {item["path"] for item in package["dependencies"]}
+        self.assertIn(".agents/skills/versioning-and-release-engineering/references/versioning-policy.md", members)
+        self.assertIn(".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md", members)
+        self.assertNotIn("docs/versioning-policy.md", dependencies)
+        self.assertNotIn("docs/release-lifecycle.md", dependencies)
 
     def test_issue_authoring_and_adoption_skills_delegate_shared_contracts(self):
         authoring = (SKILLS_DIR / "issue-creation-decision" / "references" / "issue-authoring.md").read_text(encoding="utf-8")

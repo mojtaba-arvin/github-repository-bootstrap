@@ -56,8 +56,8 @@ jobs:
         if: always()
         run: |
           {
-            echo "### Pending work index"
-            echo "- Storage: the open Issue labeled `bootstrap:state`"
-            echo "- Routine state-Issue events are excluded; close/delete/edit/unlabel events are admitted for recovery."
-            echo "- This is an eventually consistent read model, not a real-time event ledger."
+            printf '%s\n' '### Pending work index'
+            printf '%s\n' '- Storage: the open Issue labeled `bootstrap:state`'
+            printf '%s\n' '- Routine state-Issue events are excluded; close/delete/edit/unlabel events are admitted for recovery.'
+            printf '%s\n' '- This is an eventually consistent read model, not a real-time event ledger.'
           } >> "$GITHUB_STEP_SUMMARY"
