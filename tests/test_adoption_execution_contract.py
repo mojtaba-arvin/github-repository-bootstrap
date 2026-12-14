@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import base64
 import copy
+import hashlib
 import sys
 import unittest
 from unittest.mock import patch
@@ -20,6 +22,7 @@ from adoption_apply import (  # noqa: E402
     _verify_destination_author_email_binding,
     _verify_github_resolved_commit_identity,
 )
+from adoption_reconciliation import GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID  # noqa: E402
 from adoption_contract import (  # noqa: E402
     build_apply_request,
     build_gateway_child_plan,
@@ -281,12 +284,12 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         capability_base = (root / "migration-bases/gateway-capabilities-v1.md").read_bytes()
-        capability_candidate = (root / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        capability_candidate = (root / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": GATEWAY_CAPABILITIES_BASE_COMMIT,
+            "commit": "ccb321f784b06babd8f17486511e55f10f78289f",
             "repository_id": 1485549376, "app_id": 6081322, "visibility": "public",
-            "version": "0.1.0-dev.9",
+            "version": "0.1.0-dev.39",
         }
         locator = json.dumps({
             "schema_version": 1,
@@ -368,13 +371,14 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         capability_base = (root / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        capability_source = (root / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
         gateway_source = {"repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": GATEWAY_CAPABILITIES_BASE_COMMIT, "repository_id": 1485549376,
-            "app_id": 6081322, "visibility": "public", "version": "0.1.0-dev.9"}
+            "commit": "ccb321f784b06babd8f17486511e55f10f78289f", "repository_id": 1485549376,
+            "app_id": 6081322, "visibility": "public", "version": "0.1.0-dev.39"}
         contents = {
             ".github/agent-gateway.json": json.dumps({"schema_version": 1, "gateway_repository": gateway_source["repository"], "gateway_ref": gateway_source["commit"], "gateway_repository_id": gateway_source["repository_id"], "gateway_app_id": gateway_source["app_id"], "gateway_visibility": gateway_source["visibility"], "gateway_skill_version": gateway_source["version"]}).encode(),
             ".github/agent-gateway-skill.json": json.dumps({"schema_version": 1, "document_type": "gateway_agent_skill_lock", "skill": "github-agent-gateway", "source": {"repository_config": ".github/agent-gateway.json", "repository_field": "gateway_repository", "ref_field": "gateway_ref", "path": "skills/github-agent-gateway/SKILL.md", "version_file": "VERSION", "ref": gateway_source["commit"]}, "version": gateway_source["version"]}).encode(),
-            ".github/agent-capabilities.md": capability_base,
+            ".github/agent-capabilities.md": capability_source,
         }
         sources = {
             ".github/agent-gateway.json": "templates/target-agent-gateway.json",
@@ -418,6 +422,16 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         unsafe_execution["execution"]["creates_commit"] = True
         with self.assertRaisesRegex(ValueError, "read-only"):
             build_gateway_child_plan(**(kwargs | {"child_result": unsafe_execution}))
+
+        changed_source = copy.deepcopy(child)
+        capability_file = next(item for item in changed_source["files"] if item["path"] == ".github/agent-capabilities.md")
+        changed_bytes = base64.b64decode(capability_file["content_base64"]).replace(
+            b"Required operation routing", b"Required operation routing!"
+        )
+        capability_file["content_base64"] = base64.b64encode(changed_bytes).decode("ascii")
+        capability_file["sha256"] = hashlib.sha256(changed_bytes).hexdigest()
+        with self.assertRaisesRegex(ValueError, "pinned immutable source snapshot"):
+            build_gateway_child_plan(**(kwargs | {"child_result": changed_source}))
 
     def test_gateway_capability_base_is_selected_from_the_destination_lock(self):
         import json
@@ -513,7 +527,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         commit = "4e860a14efc0376661e05930d1394481d61162fd"
         base = (root / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         entry = GATEWAY_CAPABILITY_BASES[commit]
-        self.assertEqual(entry["migration_id"], "gateway-capabilities-v2")
+        self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
         self.assertEqual(entry["version"], "0.1.0-dev.19")
         self.assertEqual(entry["sha256"], __import__("hashlib").sha256(base).hexdigest())
 
@@ -566,7 +580,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         base_commit = "c62ece165bd211888192e6f3bed0569536b40568"
-        stale_commit = "02f80f6c40089e7689b4e470c49b1b3289a13084"
+        stale_commit = "a" * 40
         base = (root / "migration-bases/gateway-capabilities-dev30.md").read_bytes()
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
@@ -615,7 +629,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
     def test_stale_gateway_lock_does_not_infer_from_nonmatching_capability_content(self):
         import json
 
-        stale_commit = "02f80f6c40089e7689b4e470c49b1b3289a13084"
+        stale_commit = "b" * 40
         base_commit = "c62ece165bd211888192e6f3bed0569536b40568"
         base = (Path(__file__).resolve().parents[1] / "migration-bases/gateway-capabilities-dev30.md").read_bytes()
         locator = {
@@ -648,7 +662,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         base_commit = "c62ece165bd211888192e6f3bed0569536b40568"
         alias_commit = "a" * 40
-        stale_commit = "02f80f6c40089e7689b4e470c49b1b3289a13084"
+        stale_commit = "c" * 40
         base = (Path(__file__).resolve().parents[1] / "migration-bases/gateway-capabilities-dev30.md").read_bytes()
         locator = {
             "schema_version": 1, "gateway_repository": "mojtaba-arvin/github-agent-gateway",
