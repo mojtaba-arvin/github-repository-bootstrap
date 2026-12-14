@@ -387,20 +387,32 @@ def select_gateway_capability_base(
         locator = json.loads(locator_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination Gateway locator is invalid") from exc
+    legacy_locator = (
+        isinstance(locator, dict)
+        and set(locator) == {"schema_version", "gateway_repository", "gateway_ref"}
+        and locator.get("schema_version") == 1
+        and locator.get("gateway_repository") == gateway_source.get("repository")
+        and locator.get("gateway_ref") == base_commit
+    )
     if (
         not isinstance(locator, dict)
         or locator.get("schema_version") != 1
         or locator.get("gateway_repository") != gateway_source.get("repository")
         or locator.get("gateway_ref") != base_commit
-        or locator.get("gateway_repository_id") != gateway_source.get("repository_id")
-        or locator.get("gateway_app_id") != gateway_source.get("app_id")
-        or locator.get("gateway_visibility") != gateway_source.get("visibility")
+        or (
+            not legacy_locator
+            and (
+                locator.get("gateway_repository_id") != gateway_source.get("repository_id")
+                or locator.get("gateway_app_id") != gateway_source.get("app_id")
+                or locator.get("gateway_visibility") != gateway_source.get("visibility")
+            )
+        )
         or not isinstance(lock, dict)
         or lock.get("schema_version") != 1
         or lock.get("document_type") != "gateway_agent_skill_lock"
         or lock.get("skill") != "github-agent-gateway"
         or not isinstance(lock_source, dict)
-        or locator.get("gateway_skill_version") != lock.get("version")
+        or (not legacy_locator and locator.get("gateway_skill_version") != lock.get("version"))
         or lock_source.get("repository_config") != ".github/agent-gateway.json"
         or lock_source.get("repository_field") != "gateway_repository"
         or lock_source.get("ref_field") != "gateway_ref"
@@ -449,10 +461,37 @@ def _is_exact_lockless_legacy_locator(
 ) -> bool:
     """Accept only the exact two-field locator when its legacy policy pin is verified."""
     metadata = GATEWAY_CAPABILITY_BASES.get(capability_base_commit) if capability_base_commit else None
+    if metadata is None or not isinstance(existing_doc, dict):
+        return False
+    if set(existing_doc) == {"schema_version", "gateway_repository", "gateway_ref"}:
+        if (
+            existing_doc.get("schema_version") != 1
+            or existing_doc.get("gateway_repository") != gateway_source.get("repository")
+            or existing_doc.get("gateway_ref") != capability_base_commit
+        ):
+            return False
+        lock_bytes = destination_files.get(".github/agent-gateway-skill.json")
+        try:
+            lock = json.loads(lock_bytes.decode("utf-8")) if lock_bytes is not None else None
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return False
+        source = lock.get("source") if isinstance(lock, dict) else None
+        return (
+            isinstance(lock, dict)
+            and lock.get("schema_version") == 1
+            and lock.get("document_type") == "gateway_agent_skill_lock"
+            and lock.get("skill") == "github-agent-gateway"
+            and lock.get("version") == metadata["version"]
+            and isinstance(source, dict)
+            and source.get("repository_config") == ".github/agent-gateway.json"
+            and source.get("repository_field") == "gateway_repository"
+            and source.get("ref_field") == "gateway_ref"
+            and source.get("ref") == capability_base_commit
+            and source.get("path") == "skills/github-agent-gateway/SKILL.md"
+            and source.get("version_file") == "VERSION"
+        )
     if (
-        metadata is None
-        or not isinstance(existing_doc, dict)
-        or set(existing_doc) != {"schema_version", "gateway_repository"}
+        set(existing_doc) != {"schema_version", "gateway_repository"}
         or existing_doc.get("schema_version") != 1
         or existing_doc.get("gateway_repository") != gateway_source.get("repository")
     ):
