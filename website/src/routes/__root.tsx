@@ -9,7 +9,8 @@ import '../styles.css'
 
 const siteName = 'Repository Bootstrap — agent state that lives in your repo'
 const siteDescription =
-  'A recovery contract for AI agents without a new control plane. State lives in one GitHub Issue, written only by an event-driven workflow.'
+  'GitHub Repository Bootstrap is a reusable repository template for AI agent pending-work recovery, safe shared standards, and repository-native coordination without an external control plane.'
+const siteUrl = 'https://mojtaba-arvin.github.io/github-repository-bootstrap/'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -37,6 +38,10 @@ export const Route = createRootRoute({
         content: siteDescription,
       },
       {
+        property: 'og:url',
+        content: siteUrl,
+      },
+      {
         property: 'og:type',
         content: 'website',
       },
@@ -46,6 +51,10 @@ export const Route = createRootRoute({
       },
     ],
     links: [
+      {
+        rel: 'canonical',
+        href: siteUrl,
+      },
       { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
       {
         rel: 'preconnect',
@@ -60,11 +69,6 @@ export const Route = createRootRoute({
         rel: 'icon',
         type: 'image/svg+xml',
         href: import.meta.env.BASE_URL + 'favicon.svg',
-      },
-      {
-        rel: 'icon',
-        sizes: '32x32',
-        href: import.meta.env.BASE_URL + 'favicon.ico',
       },
     ],
   }),
