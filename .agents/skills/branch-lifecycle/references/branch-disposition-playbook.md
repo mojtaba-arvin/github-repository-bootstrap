@@ -110,11 +110,11 @@ For each terminal branch, compare its unique commits and changed files with the 
 - Put necessary provenance and decisions in the existing durable record that best owns them. Include exact commit SHAs when they materially improve traceability.
 - If the useful information is already present in merged history, a PR/review, an Issue, a manifest/report, or an evidence index, do not treat the branch or its commit pointer as unique material.
 - When no unique tree content or active dependency remains, use `DELETE` directly if cleanup is authorized. Do not create an archive tag or retain a branch merely for ceremony or redundant history.
-- Review every unique tree path. Integrate wanted content through a reviewed PR/durable record. Use `DISCARD` only after the user explicitly determines the unique content is unwanted; require exact branch SHA, exact default-branch SHA, `lifecycle_disposition=DISCARD`, and `confirm_unique_content_discard=true` on Gateway GH-005. Verify the discarded-path list and ref absence.
+- Review every unique tree path. Integrate wanted content through a reviewed PR/durable record. Use `DISCARD` only after the user explicitly determines the unique content is unwanted; require exact branch SHA in `expected_sha`, exact default-branch SHA in `expected_default_branch_sha`, `lifecycle_disposition=DISCARD`, and `confirm_unique_content_discard=true` on Gateway GH-005. Verify the discarded-path list and ref absence.
 - Use `ARCHIVE_THEN_DELETE` only when the user explicitly requires recoverability and the material cannot reasonably be integrated into the default branch or an existing durable record. Preserve the minimum necessary content.
 - If unique information has no clear destination or explicit disposition, keep the branch unresolved; do not discard or archive it by reflex.
 
-Archiving is exceptional and requires the user's explicit preservation request; it is not a default step before deletion. A tag cannot replace integrating wanted work or recording its meaning.
+Archiving is exceptional; it is not a default action and requires the user's explicit preservation request. A tag cannot replace integrating wanted work or recording its meaning.
 
 ## 7. Evidence and artifact preservation
 
