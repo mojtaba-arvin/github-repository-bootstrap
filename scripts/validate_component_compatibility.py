@@ -90,18 +90,35 @@ def validate_commit_ref(value: Any) -> bool:
     return isinstance(value, str) and bool(SHA_RE.fullmatch(value))
 
 
-def gateway_dev_version_at_or_above(actual: Any, minimum: Any) -> bool:
-    """Accept only the declared Gateway development line at or above its baseline."""
-    actual_match = GATEWAY_DEV_LINE_RE.fullmatch(actual) if isinstance(actual, str) else None
-    minimum_match = GATEWAY_DEV_LINE_RE.fullmatch(minimum) if isinstance(minimum, str) else None
-    if not actual_match or not minimum_match:
+def gateway_version_compatible(actual: Any, baseline: Any) -> bool:
+    """Accept Gateway versions that are not older than the declared dev/RC/stable baseline."""
+    if not isinstance(actual, str) or not isinstance(baseline, str):
         return False
-    return actual_match.groups()[:3] == minimum_match.groups()[:3] and int(actual_match.group(4)) >= int(minimum_match.group(4))
+    if actual == baseline:
+        return True
+
+    baseline_dev = GATEWAY_DEV_LINE_RE.fullmatch(baseline)
+    actual_dev = GATEWAY_DEV_LINE_RE.fullmatch(actual)
+    baseline_rc = GATEWAY_RC_LINE_RE.fullmatch(baseline)
+    actual_rc = GATEWAY_RC_LINE_RE.fullmatch(actual)
+    actual_stable = GATEWAY_STABLE_LINE_RE.fullmatch(actual)
+
+    if baseline_dev and actual_dev:
+        return actual_dev.groups()[:3] == baseline_dev.groups()[:3] and int(actual_dev.group(4)) >= int(baseline_dev.group(4))
+    if baseline_rc and actual_rc:
+        return actual_rc.groups()[:3] == baseline_rc.groups()[:3] and int(actual_rc.group(4)) >= int(baseline_rc.group(4))
+    if actual_stable:
+        actual_core = tuple(int(part) for part in actual_stable.groups())
+        baseline_core_match = baseline_dev or baseline_rc or GATEWAY_STABLE_LINE_RE.fullmatch(baseline)
+        if baseline_core_match:
+            baseline_core = tuple(int(part) for part in baseline_core_match.groups()[:3])
+            return actual_core >= baseline_core
+    return False
 
 
 def component_version_compatible(name: str, actual: Any, baseline: Any) -> bool:
     if name == "github-agent-gateway":
-        return gateway_dev_version_at_or_above(actual, baseline)
+        return gateway_version_compatible(actual, baseline)
     return actual == baseline
 
 
