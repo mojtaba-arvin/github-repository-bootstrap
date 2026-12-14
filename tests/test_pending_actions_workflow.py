@@ -47,6 +47,19 @@ class PendingActionsWorkflowTests(unittest.TestCase):
                 self.assertIn("unknown", text)
                 self.assertIn("claim_status", text)
 
+    def test_workflow_summaries_use_printf_without_shell_backtick_substitution(self):
+        for path in (WORKFLOW, MANUAL_WORKFLOW):
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(workflow=path.name):
+                self.assertIn("printf '%s\\n'", text)
+                self.assertNotRegex(text, r'echo \"[^\"]*`')
+
+    def test_pending_action_generator_uses_datetime_utc_alias(self):
+        source = (ROOT / "scripts/github-repository-bootstrap/pending_actions.py").read_text(encoding="utf-8")
+        self.assertIn("from datetime import UTC, datetime", source)
+        self.assertIn("datetime.now(UTC)", source)
+        self.assertNotIn("timezone.utc", source)
+
     def test_event_workflow_has_no_manual_input_context(self):
         text = WORKFLOW.read_text(encoding="utf-8")
         self.assertNotIn("workflow_dispatch:", text)
