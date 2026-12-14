@@ -9,7 +9,8 @@
           "path": ".agents/skills/actions-policy-blocker-remediation/SKILL.md"
         },
         {
-          "path": ".agents/skills/bootstrap-adoption/SKILL.md"
+          "path": ".agents/skills/bootstrap-adoption/SKILL.md",
+          "sha256": "353b174bd69a98a1f77042e165e6e0b53f1b7a9f24da08504e03625e9352f980"
         },
         {
           "path": ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md"
