@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.31] - 2026-12-15
+
+### Fixed
+- Report valid consumer-owned agent-policy allowlists as preserved customization in Template Update Preview without masking unsafe modes or unrelated policy drift.
+- Include exact replacement pull request evidence in branch-lifecycle requests when a merged replacement PR proves every branch-specific changed path.
+
 ## [0.1.0-dev.30] - 2026-12-15
 
 ### Fixed
