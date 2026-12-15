@@ -26,6 +26,7 @@ from template_update import (  # noqa: E402
     GitHubAPIError,
     destination_head_is_current,
     plan_update,
+    agent_policy_preservation_verification,
     prepare_self_adoption_target_manifest,
     SELF_ADOPTION_COMMIT_MESSAGE,
     SELF_ADOPTION_PR_TITLE,
@@ -377,6 +378,22 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "NOOP")
         self.assertEqual(result["operations"], [])
+
+    def test_agent_policy_preservation_verification_reports_valid_customization(self):
+        source_policy = b'{"schema_version":1,"trusted_actor_ids":[],"enabled_task_types":["inspect","test","build"]}\n'
+        destination_policy = b'{"schema_version":1,"trusted_actor_ids":[6056661],"enabled_task_types":["inspect","test","build"]}\n'
+        result = agent_policy_preservation_verification(
+            ".github/agent-policy.json", digest(source_policy), destination_policy, "100644", None,
+        )
+        self.assertEqual(result["status"], "PRESERVED_CUSTOMIZATION")
+        self.assertEqual(result["actual_sha256"], digest(destination_policy))
+        self.assertEqual(result["planned_sha256"], digest(destination_policy))
+        self.assertIsNone(agent_policy_preservation_verification(
+            ".github/agent-policy.json", digest(source_policy), destination_policy, "100644", {"path": ".github/agent-policy.json"},
+        ))
+        self.assertIsNone(agent_policy_preservation_verification(
+            ".github/agent-policy.json", digest(source_policy), destination_policy, "120000", None,
+        ))
 
     def test_target_trusted_actor_allowlist_is_preserved_and_update_is_idempotent(self):
         path = ".github/agent-policy.json"
