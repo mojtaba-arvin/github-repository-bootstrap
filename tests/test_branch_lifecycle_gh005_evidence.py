@@ -1,0 +1,28 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILL = ROOT / ".agents/skills/branch-lifecycle/SKILL.md"
+PLAYBOOK = ROOT / ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md"
+
+
+class BranchLifecycleGh005EvidenceContractTests(unittest.TestCase):
+    def test_skill_requires_literal_ref_and_full_expected_sha_in_evidence(self):
+        content = SKILL.read_text(encoding="utf-8")
+        self.assertIn("Required GH-005 child evidence", content)
+        self.assertIn("complete target ref including the `heads/` prefix", content)
+        self.assertIn("complete 40-character `expected_sha`", content)
+        self.assertIn("expected_default_branch_sha", content)
+        self.assertIn("Generic statements", content)
+
+    def test_playbook_rejects_generic_evidence_and_requires_discard_path_review(self):
+        content = PLAYBOOK.read_text(encoding="utf-8")
+        self.assertIn("Required per-ref `lifecycle_evidence` payload", content)
+        self.assertIn("reviewed obsolete working ref", content)
+        self.assertIn("exact unique paths", content)
+        self.assertIn("UNRESOLVED", content)
+
+
+if __name__ == "__main__":
+    unittest.main()
