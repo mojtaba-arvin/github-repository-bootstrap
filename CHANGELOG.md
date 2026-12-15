@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.29] - 2026-12-15
+
+### Fixed
+- Require GH-005 child deletion evidence to identify the exact ref, full expected SHA, protected default branch, and full default SHA inside `lifecycle_evidence`.
+- Reject generic lifecycle evidence and add regression coverage for branch-specific dependency and unique-content review.
+
 ## [0.1.0-dev.28] - 2026-12-14
 
 ### Fixed
