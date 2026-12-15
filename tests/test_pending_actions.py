@@ -419,6 +419,30 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["active_issues"][0]["branches"][0]["name"], "docs/issue-233-update-docs")
         self.assertEqual(snapshot["unlinked_branches"], [])
 
+
+    def test_tracking_only_marker_suppresses_pr_head_name_inference(self):
+        snapshot = build_snapshot(
+            "example/project", self.repo,
+            [{
+                "number": 235,
+                "headRefName": "docs/issue-234-progress",
+                "headRefOid": "d" * 40,
+                "updatedAt": "2026-12-13T10:00:00Z",
+                "closingIssuesReferences": {"nodes": []},
+            }],
+            [{
+                "number": 234,
+                "body": "Tracking-only coordinator. " + TRACKING_ONLY_MARKER,
+                "assignees": {"nodes": []},
+                "labels": {"nodes": []},
+            }],
+            [],
+            self.coverage, generated_at="2026-12-13T10:01:00Z",
+        )
+        self.assertEqual(snapshot["open_pull_requests"][0]["linked_issues"], [])
+        self.assertEqual(snapshot["active_issues"], [])
+
+
     def test_explicit_pr_closing_reference_is_preserved_for_tracking_only_issue(self):
         snapshot = build_snapshot(
             "example/project", self.repo,
