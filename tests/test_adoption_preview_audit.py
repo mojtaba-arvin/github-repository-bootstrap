@@ -111,6 +111,48 @@ class PreviewAuditTests(unittest.TestCase):
         self.assertEqual(decision["before_sha256"], digest(b"owner file"))
         self.assertEqual(decision["after_sha256"], digest(b"owner file"))
 
+    def test_generated_fields_updated_is_reported_as_update(self):
+        plan = self.make_plan()
+        before = digest(b"old generated gateway locator")
+        planned = digest(b"new generated gateway locator")
+        plan["destination_verification"][0].update({
+            "status": "GENERATED_FIELDS_UPDATED",
+            "actual_sha256": before,
+            "planned_sha256": planned,
+            "planned_mode": "100644",
+        })
+        decision = finalize_preview(plan)["file_decisions"][0]
+        self.assertEqual(decision["status"], "MATCH")
+        self.assertEqual(decision["decision"], "UPDATE")
+        self.assertEqual(decision["before_sha256"], before)
+        self.assertEqual(decision["after_sha256"], planned)
+
+    def test_preserved_destination_path_wins_over_source_only_entry(self):
+        plan = self.make_plan()
+        path = ".github/agent-policy.json"
+        plan["source_verification"][0]["path"] = path
+        plan["destination_verification"] = []
+        plan["preserved_destination_paths"] = [path]
+        decision = finalize_preview(plan)["file_decisions"][0]
+        self.assertEqual(decision["path"], path)
+        self.assertEqual(decision["status"], "MATCH")
+        self.assertEqual(decision["decision"], "PRESERVE")
+
+    def test_blocked_destination_remains_conflict_even_when_listed_as_preserved(self):
+        plan = self.make_plan()
+        path = ".github/agent-policy.json"
+        plan["source_verification"][0]["path"] = path
+        plan["destination_verification"][0].update({
+            "path": path,
+            "status": "BLOCKED",
+            "actual_sha256": digest(b"local edit"),
+            "code": "DESTINATION_PATH_COLLISION",
+        })
+        plan["preserved_destination_paths"] = [path]
+        decision = finalize_preview(plan)["file_decisions"][0]
+        self.assertEqual(decision["status"], "CONFLICT")
+        self.assertEqual(decision["decision"], "CONFLICT")
+
     def test_broken_hasher_aborts_preview_as_validation_error(self):
         path = ".agents/skills/x/SKILL.md"
         data = b"valid source bytes"
