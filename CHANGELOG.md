@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.30] - 2026-12-15
+
+### Fixed
+- Report generated Gateway child fields as planned updates and preserve owner-managed destination paths consistently in Template Update Preview.
+- Keep blocked destination states as hard conflicts and add regression coverage for generated, preserved, and blocked path decisions.
+
 ## [0.1.0-dev.29] - 2026-12-15
 
 ### Fixed
