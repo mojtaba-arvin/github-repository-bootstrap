@@ -191,6 +191,27 @@ Archiving is an exceptional preservation mechanism; it is not a default action a
 - Re-enumerate the full branch and open-PR inventories after cleanup and verify pagination completion.
 - Prefer GitHub's automatic deletion after a merged PR when configured; do not manually delete an unmerged or advanced branch.
 
+### Required GH-005 child evidence (non-optional)
+
+Before creating each per-ref `rest.refs.delete` Gateway request, write a self-contained, branch-specific `lifecycle_evidence` string. The string MUST contain, verbatim:
+
+- The complete target ref including the `heads/` prefix (for example, `heads/feature/example`).
+- The complete 40-character `expected_sha` for that exact ref.
+- The exact protected default-branch name and its complete 40-character `expected_default_branch_sha`.
+- The selected disposition (`DELETE` or `DISCARD`) and why this exact ref is terminal.
+- The completed branch/PR/linked-Issue/active-workflow checks and the evidence that no active dependency remains.
+- For `DISCARD`, the exact unique paths reviewed, why each is explicitly unwanted, and confirmation that no wanted change is being thrown away. A closed Issue or merged PR alone does not establish that unique content is unwanted.
+
+Generic statements such as "reviewed obsolete working ref", "no active work remains", or "exact SHA revalidated" are invalid on their own. They do not identify which ref or SHA the evidence concerns and Gateway request validation will reject them. Do not rely on sibling requests, the batch authorization Issue, or the request's other fields to supply identifiers missing from `lifecycle_evidence`.
+
+Use this shape, substituting actual observed values before submitting the request (never submit angle-bracket placeholders):
+
+```text
+Exact target ref heads/<branch> at expected SHA <40-character-expected_sha>. Protected default branch <default_branch> was revalidated at expected SHA <40-character-expected_default_branch_sha>. Disposition: <DELETE-or-DISCARD>. Branch and PR inventories are complete; exact PR, linked Issue, and active-workflow checks found no remaining dependency on this ref. <State the branch-specific reason it is terminal. For DISCARD, enumerate every reviewed unique path and state why it is explicitly unwanted.> The exact batch authorization record and per-ref tuple were verified.
+```
+
+The `<...>` tokens above are documentation placeholders only. The submitted string must contain the actual full ref and actual full SHAs. If any value or inventory evidence is unavailable, do not create the request; keep that branch UNRESOLVED.
+
 ## Execution routing
 
 - Use the authenticated GitHub integration for ordinary supported GitHub reads and PR collaboration.
