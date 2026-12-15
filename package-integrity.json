@@ -13,10 +13,12 @@
           "sha256": "353b174bd69a98a1f77042e165e6e0b53f1b7a9f24da08504e03625e9352f980"
         },
         {
-          "path": ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md"
+          "path": ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md",
+          "sha256": "ac903e2d265d201b5d48971ac410ede0e40be853e831914d59a6cb6c7d9ef1fb"
         },
         {
-          "path": ".agents/skills/branch-lifecycle/SKILL.md"
+          "path": ".agents/skills/branch-lifecycle/SKILL.md",
+          "sha256": "fce797f42390bcbec1fd97a2b01c4c84ec0dd501ccf47463d651d09ef28e9d0d"
         },
         {
           "path": ".agents/skills/branch-policy-implementation/SKILL.md"
