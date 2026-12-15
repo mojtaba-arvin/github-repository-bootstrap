@@ -27,6 +27,15 @@
           "path": ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md"
         },
         {
+          "path": ".agents/skills/ci-optimization/references/cache-security-and-correctness.md"
+        },
+        {
+          "path": ".agents/skills/ci-optimization/references/language-build-adapters.md"
+        },
+        {
+          "path": ".agents/skills/ci-optimization/references/layer-1-performance-engineering.md"
+        },
+        {
           "path": ".agents/skills/ci-optimization/references/learning-log.md"
         },
         {

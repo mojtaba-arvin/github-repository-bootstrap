@@ -128,7 +128,7 @@ class PublicAgentSkillTests(unittest.TestCase):
             "data-enablement": ["new-repository-onboarding.md", "domain-adaptation.md"],
             "prebuilt-image-external-acceptance": ["e-002-case-study.md", "registry-blob-diagnostics.md", "image-transfer-optimization.md"],
             "commit-message-audit": ["conventional-commit-baseline.md", "ci-enforcement-contract.md"],
-            "ci-optimization": ["learning-log.md", "scenario-matrix.md", "actionlint-concurrency-queue.md"],
+            "ci-optimization": ["learning-log.md", "scenario-matrix.md", "actionlint-concurrency-queue.md", "layer-1-performance-engineering.md", "language-build-adapters.md", "cache-security-and-correctness.md"],
         }
         for skill, files in expected.items():
             for name in files:
@@ -419,5 +419,22 @@ class PublicAgentSkillTests(unittest.TestCase):
             with self.subTest(term=term):
                 self.assertIn(term, policy)
 
+
+    def test_ci_optimization_adapters_and_performance_contracts_are_actionable(self):
+        skill = (SKILLS_DIR / "ci-optimization" / "SKILL.md").read_text(encoding="utf-8")
+        layer1 = (SKILLS_DIR / "ci-optimization" / "references/layer-1-performance-engineering.md").read_text(encoding="utf-8")
+        adapters = (SKILLS_DIR / "ci-optimization" / "references/language-build-adapters.md").read_text(encoding="utf-8")
+        cache = (SKILLS_DIR / "ci-optimization" / "references/cache-security-and-correctness.md").read_text(encoding="utf-8")
+        for marker in ("layer-1-performance-engineering.md", "language-build-adapters.md", "cache-security-and-correctness.md"):
+            self.assertIn(marker, skill)
+        for marker in ("Queue time", "Critical-path", "runner-minutes", "Duration-aware test sharding", "immutable artifact"):
+            self.assertIn(marker.lower(), layer1.lower())
+        for ecosystem in ("Python", "Go", "TypeScript and JavaScript", "Rust", "Swift and Xcode", "C and C++", "Docker and OCI"):
+            with self.subTest(ecosystem=ecosystem):
+                self.assertIn(ecosystem, adapters)
+        for marker in ("Cache is disposable acceleration", "Trust boundaries", "fork PRs", "cache miss"):
+            self.assertIn(marker.lower(), cache.lower())
+        self.assertIn("Do not prescribe", skill)
+        self.assertIn("Consumer customization", skill)
 if __name__ == "__main__":
     unittest.main()
