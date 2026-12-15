@@ -127,6 +127,31 @@ class PreviewAuditTests(unittest.TestCase):
         self.assertEqual(decision["before_sha256"], before)
         self.assertEqual(decision["after_sha256"], planned)
 
+    def test_preserved_agent_policy_customization_is_not_a_conflict(self):
+        plan = self.make_plan()
+        path = ".github/agent-policy.json"
+        before = digest(b"consumer trusted actor allowlist")
+        plan["source_verification"] = [{
+            "path": path, "status": "VERIFIED", "actual_sha256": digest(b"upstream policy"),
+            "expected_sha256": digest(b"upstream policy"), "code": None,
+        }]
+        plan["destination_verification"] = [{
+            "path": path, "status": "PRESERVED_CUSTOMIZATION", "code": "AGENT_POLICY_CUSTOMIZATION_PRESERVED",
+            "expected_sha256": digest(b"upstream policy"), "actual_sha256": before,
+            "planned_sha256": before, "mode": "100644", "planned_mode": "100644",
+        }]
+        plan["operations"] = []
+        plan["preserved_destination_paths"] = [path]
+        plan["conflicts"] = []
+        result = finalize_preview(plan)
+        decision = result["file_decisions"][0]
+        self.assertEqual(decision["path"], path)
+        self.assertEqual(decision["status"], "MATCH")
+        self.assertEqual(decision["decision"], "PRESERVE")
+        self.assertEqual(decision["before_sha256"], before)
+        self.assertEqual(decision["after_sha256"], before)
+        self.assertEqual(result["preview_report"]["counts"]["conflict"], 0)
+
     def test_preserved_destination_path_wins_over_source_only_entry(self):
         plan = self.make_plan()
         path = ".github/agent-policy.json"
