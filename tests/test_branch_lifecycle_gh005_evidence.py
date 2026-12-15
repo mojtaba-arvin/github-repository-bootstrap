@@ -15,6 +15,9 @@ class BranchLifecycleGh005EvidenceContractTests(unittest.TestCase):
         self.assertIn("complete 40-character `expected_sha`", content)
         self.assertIn("expected_default_branch_sha", content)
         self.assertIn("Generic statements", content)
+        self.assertIn("replacement_pr_number", content)
+        self.assertIn("PR #N", content)
+        self.assertIn("blob SHA", content)
 
     def test_playbook_rejects_generic_evidence_and_requires_discard_path_review(self):
         content = PLAYBOOK.read_text(encoding="utf-8")
@@ -22,6 +25,8 @@ class BranchLifecycleGh005EvidenceContractTests(unittest.TestCase):
         self.assertIn("reviewed obsolete working ref", content)
         self.assertIn("exact unique paths", content)
         self.assertIn("UNRESOLVED", content)
+        self.assertIn("replacement_pr_number", content)
+        self.assertIn("replacement PR", content)
 
 
 if __name__ == "__main__":

@@ -205,6 +205,37 @@ def reconcile_agent_policy(source: bytes, destination: bytes) -> bytes | None:
     return (json.dumps(merged, indent=2) + "\n").encode("utf-8")
 
 
+def agent_policy_preservation_verification(
+    managed_path: str,
+    source_digest: str,
+    current: bytes | None,
+    current_mode: str | None,
+    operation: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Describe the valid consumer-owned actor allowlist when no policy write is needed."""
+    if (
+        managed_path != ".github/agent-policy.json"
+        or current is None
+        or current_mode not in ("100644", "100755")
+        or operation is not None
+    ):
+        return None
+    current_digest = sha256(current, managed_path)
+    if current_digest == source_digest:
+        return None
+    return {
+        "path": managed_path,
+        "status": "PRESERVED_CUSTOMIZATION",
+        "code": "AGENT_POLICY_CUSTOMIZATION_PRESERVED",
+        "expected_sha256": source_digest,
+        "actual_sha256": current_digest,
+        "planned_sha256": current_digest,
+        "mode": current_mode,
+        "planned_mode": current_mode,
+        "owner": "bootstrap-managed",
+    }
+
+
 def destination_head_is_current(expected_sha: str, actual_sha: str | None) -> bool:
     return bool(SHA_RE.fullmatch(expected_sha)) and actual_sha == expected_sha
 
@@ -1384,10 +1415,22 @@ def create_update_pr(
                     "planned_sha256": operation["expected_sha256"], "mode": current_mode,
                     "planned_mode": source_mode,
                 })
+            else:
+                policy_preservation = agent_policy_preservation_verification(
+                    managed_path, source_digest, current, current_mode, operation,
+                )
+                if policy_preservation is not None:
+                    destination_verification.append(policy_preservation)
 
         preserved_paths = sorted(
-            path for path, entry in target_manifest["desired_state"]["managed_paths"].items()
-            if entry.get("owner") in ("repository-owned", "owner-managed")
+            {
+                path for path, entry in target_manifest["desired_state"]["managed_paths"].items()
+                if entry.get("owner") in ("repository-owned", "owner-managed")
+            }
+            | {
+                item["path"] for item in destination_verification
+                if item.get("status") == "PRESERVED_CUSTOMIZATION"
+            }
         )
         bootstrap_plan = {
             "status": "READY",
