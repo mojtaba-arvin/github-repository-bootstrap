@@ -72,6 +72,10 @@ class ComponentCompatibilityTests(unittest.TestCase):
                 "github-agent-gateway": "0.1.0-rc.5",
             },
             {
+                "github-repository-bootstrap": "0.1.0-dev.29",
+                "github-agent-gateway": "0.1.0-rc.5",
+            },
+            {
                 "github-repository-bootstrap": "0.1.0-dev.30",
                 "github-agent-gateway": "0.1.0-rc.5",
             },
