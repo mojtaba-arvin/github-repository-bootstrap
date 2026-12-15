@@ -51,7 +51,7 @@ Use [the scenario matrix](references/scenario-matrix.md). A path class is an imp
 Load [layer-1 performance engineering](references/layer-1-performance-engineering.md) when analyzing scheduling, runners, sharding, duplicated work, or end-to-end feedback latency.
 
 Keep the following invariants:
-- Fail closed for unknown paths, malformed/unavailable diffs, missing base SHA, and uncertain impact.
+- Unknown paths, malformed/unavailable diffs, missing base SHA, and uncertain impact must fail closed to a conservative full-validation plan.
 - Mixed changes select the union of every applicable validation dimension.
 - Keep stable required check names through a reliable aggregate gate. It must reject failed, cancelled, unexpectedly skipped, and missing required jobs.
 - Keep fast policy checks and the required aggregate gate on every relevant PR; do not let workflow-level path filters suppress required PR checks.
@@ -59,6 +59,10 @@ Keep the following invariants:
 - Parallelize independent jobs; do not remove real prerequisites or required platform coverage.
 - Cancel superseded idempotent PR validation only. Do not cancel non-idempotent release, deploy, migration, or publication operations without an explicit safety design.
 - Build expensive artifacts once where practical and hand off immutable artifact IDs/digests across jobs/workflows.
+
+#### Artifact producer/consumer boundaries
+
+Treat each expensive build output as a distinct lifecycle: identify its complete transitive byte-affecting input closure, build once, publish only through the protected path, and pass immutable artifact identity (digest/SHA) to downstream validation. Separate baked inputs from runtime-fetched inputs; do not rebuild an image for a runtime-only change when a bounded preflight against the correct immutable image proves the needed behavior. Keep unrelated/docs/workflow-only changes out of publication unless they affect artifact bytes or the producer contract. Never consume a mutable tag as the identity under test.
 
 ### 4. Optimize layer 2 — language and build systems
 
@@ -98,7 +102,7 @@ CI optimization is complete only when:
 - intended scenarios select the correct validation, with unknown/high-risk cases failing closed;
 - required checks, security boundaries, supported platforms, and artifact integrity remain intact;
 - cache and sharding behavior is deterministic and correctness-preserving;
-- exact candidate-SHA CI confirms job selection and gate behavior;
+- CI on the exact candidate SHA confirms job selection and gate behavior;
 - comparable before/after measurements exist, or performance impact is explicitly unmeasured;
 - PR, merge commit, workflow runs, evidence, and remaining limitations are linked.
 
