@@ -159,6 +159,18 @@ Treat evidence as a first-class deliverable. Inspect manifest, report, test inve
 
 Gateway GH-005 documents a non-atomic preflight SHA comparison: GitHub's delete-ref endpoint has no atomic compare-and-delete. For a multi-branch cleanup, create one closed Gateway Issue using the versioned `gateway-authorization:v1` JSON contract in the [Gateway batch authorization guide](https://github.com/mojtaba-arvin/github-agent-gateway/blob/main/docs/security/gh005-batch-authorization.md). Pin the exact UTF-8 Issue body SHA-256 and carry `batch_authorization_issue_number`, `batch_authorization_sha256`, and `batch_authorization_default_branch` in every per-ref child request. The record binds one target repository, default-branch name/SHA, the non-atomic acknowledgement, and the complete unique `(ref, expected_sha, disposition)` set. Do not ask the user to repeat the same race acknowledgement for every branch. Gateway verifies the closed record, actor, digest, and exact child membership before Apply dispatch; every child still receives independent live preflight and terminal evidence. A child outside the record, or any changed SHA/default SHA/disposition, is rejected or stopped independently. Batch authorization cannot override safety checks or extend to a different repository/ref/SHA set. If the exact live Gateway contract, expected SHA, or explicit acknowledgement is unavailable, stop and preserve the branch. Never claim atomicity or fall back to raw REST/GraphQL/CLI deletion.
 
+### Required per-ref `lifecycle_evidence` payload
+
+Every GH-005 child request must carry a self-contained `lifecycle_evidence` string containing the literal full `heads/<branch>` ref, that ref's full 40-character `expected_sha`, the exact default-branch name and full `expected_default_branch_sha`, disposition, branch-specific terminal rationale, complete inventory/read-back evidence, and the absence of active PR, linked-Issue, or workflow dependencies. These values must appear inside the evidence string itself; the adjacent request fields and batch authorization record do not substitute for them.
+
+Reject generic evidence such as "reviewed obsolete working ref" or "no active work remains". For `DISCARD`, enumerate the exact unique paths and explain why each is explicitly unwanted; never infer permission to discard from branch age, closure, or supersession. Replace all documentation placeholders with the actual observed ref and full SHAs before submitting. If exact values or complete inventory evidence are unavailable, preserve the branch as UNRESOLVED and do not submit a request.
+
+Example shape (documentation only; angle-bracket values must be replaced):
+
+```text
+Exact target ref heads/<branch> at expected SHA <expected_sha>. Protected default branch <default_branch> was revalidated at expected SHA <expected_default_branch_sha>. Disposition: <DELETE-or-DISCARD>. Branch/PR inventories and linked-Issue/active-workflow checks are complete; no active dependency remains. <Branch-specific terminal rationale and, for DISCARD, exact reviewed unwanted paths.>
+```
+
 ## 9. Stop conditions
 
 Stop destructive actions and mark the branch UNRESOLVED if any of the following applies:
