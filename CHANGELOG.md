@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.32] - 2026-12-15
+
+### Added
+- Define a mandatory dedicated-host execution boundary: deliver only immutable bundles or digest-pinned images, prohibit repository clone, checkout, and worktrees on the host, clean temporary inputs, and upload verified evidence to durable storage.
+
 ## [0.1.0-dev.31] - 2026-12-15
 
 ### Fixed
