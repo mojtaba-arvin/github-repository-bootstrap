@@ -508,7 +508,7 @@
       ".agents/skills/ci-optimization/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/SKILL.md",
-        "sha256": "ad2053669c09fd854aa6958c57e1eb9624f75f88159610e00f2861ecb5c0511a"
+        "sha256": "efb57bb95242d599dfdc2d29c543b0d8129311126232b40843c85a4446f5f856"
       },
       ".agents/skills/ci-optimization/references/scenario-matrix.md": {
         "owner": "bootstrap-managed",
