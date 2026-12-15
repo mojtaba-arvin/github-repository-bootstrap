@@ -532,7 +532,7 @@
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
         "owner": "bootstrap-managed",
-        "sha256": "554fa8d009e2707324ebd31a9e55fdc2e8133fadd43761f548ad489141f9b97a",
+        "sha256": "e659d1dad84d65c8408eb9405c8580cd7d5d663378181b68b5af5d05f8e90ebf",
         "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
       },
       "scripts/github-repository-bootstrap/configure_auto_merge.py": {
@@ -542,13 +542,13 @@
       },
       "docs/architecture/pending-work-recovery.md": {
         "owner": "bootstrap-managed",
-        "sha256": "89293617a8894cb16bdaec6e8a7b0ac70b2fcbcb89e025b141e2e8d060807ba1",
+        "sha256": "d0f20d04383872bc05437ae4f35d84e62cd3242bc440355b3b31ba566975eb1f",
         "source_path": "docs/architecture/pending-work-recovery.md"
       },
       "schemas/pending-actions-v2.schema.json": {
         "owner": "bootstrap-managed",
         "source_path": "schemas/pending-actions-v2.schema.json",
-        "sha256": "2fa35e43b4518b72a9a44cce949f074272175ee2ee2676032707004ac339f85c"
+        "sha256": "5151ff3c27de810e1e97168adaa963ddb312478cec197a17642dd7ebd96ddbbb"
       },
       ".github/workflows/pending-actions-manual.yml": {
         "owner": "bootstrap-managed",
