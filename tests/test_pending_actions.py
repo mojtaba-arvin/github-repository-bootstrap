@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 from pending_actions import (  # noqa: E402
     STATE_LABEL,
     STATE_MARKER,
+    TRACKING_ONLY_MARKER,
     SnapshotError,
     build_snapshot,
     publish_snapshot,
@@ -380,6 +381,67 @@ class PendingActionsSnapshotTests(unittest.TestCase):
             self.assertEqual(publish_snapshot("example/project", "token", snapshot, [existing]), 94)
         self.assertEqual(request.call_count, 2)
         self.assertEqual([call.args[0] for call in request.call_args_list], ["GET", "GET"])
+
+
+    def test_tracking_only_coordinator_branch_is_unlinked_and_not_claimed(self):
+        snapshot = build_snapshot(
+            "example/project", self.repo, [],
+            [{
+                "number": 232,
+                "body": "Tracking-only coordinator. " + TRACKING_ONLY_MARKER,
+                "assignees": {"nodes": []},
+                "labels": {"nodes": []},
+            }],
+            [{
+                "name": "docs/issue-232-refresh-progress",
+                "target": {"oid": "a" * 40, "committedDate": "2026-12-13T10:00:00Z"},
+            }],
+            self.coverage, generated_at="2026-12-13T10:01:00Z",
+        )
+        self.assertEqual(snapshot["active_issues"], [])
+        self.assertEqual(snapshot["unlinked_branches"], [{
+            "name": "docs/issue-232-refresh-progress",
+            "sha": "a" * 40,
+            "last_activity_at": "2026-12-13T10:00:00Z",
+        }])
+
+    def test_tracking_only_marker_does_not_change_ordinary_issue_branch_matching(self):
+        snapshot = build_snapshot(
+            "example/project", self.repo, [],
+            [{"number": 233, "body": "Implementation Issue", "assignees": {"nodes": []}, "labels": {"nodes": []}}],
+            [{
+                "name": "docs/issue-233-update-docs",
+                "target": {"oid": "b" * 40, "committedDate": "2026-12-13T10:00:00Z"},
+            }],
+            self.coverage, generated_at="2026-12-13T10:01:00Z",
+        )
+        self.assertEqual(snapshot["active_issues"][0]["claim_status"], "claimed")
+        self.assertEqual(snapshot["active_issues"][0]["branches"][0]["name"], "docs/issue-233-update-docs")
+        self.assertEqual(snapshot["unlinked_branches"], [])
+
+    def test_explicit_pr_closing_reference_is_preserved_for_tracking_only_issue(self):
+        snapshot = build_snapshot(
+            "example/project", self.repo,
+            [{
+                "number": 234,
+                "headRefName": "docs/issue-234-progress",
+                "headRefOid": "c" * 40,
+                "updatedAt": "2026-12-13T10:00:00Z",
+                "closingIssuesReferences": {"nodes": [{"number": 234}]},
+            }],
+            [{
+                "number": 234,
+                "body": "Tracking-only coordinator. " + TRACKING_ONLY_MARKER,
+                "assignees": {"nodes": []},
+                "labels": {"nodes": []},
+            }],
+            [],
+            self.coverage, generated_at="2026-12-13T10:01:00Z",
+        )
+        self.assertEqual(snapshot["open_pull_requests"][0]["linked_issues"], [234])
+        self.assertEqual(snapshot["active_issues"][0]["pull_requests"], [234])
+        self.assertEqual(snapshot["active_issues"][0]["claim_status"], "claimed")
+        self.assertEqual(snapshot["active_issues"][0]["branches"], [])
 
 
 if __name__ == "__main__":
