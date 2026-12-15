@@ -419,9 +419,6 @@ class PublicAgentSkillTests(unittest.TestCase):
             with self.subTest(term=term):
                 self.assertIn(term, policy)
 
-if __name__ == "__main__":
-    unittest.main()
-
 
     def test_ci_optimization_adapters_and_performance_contracts_are_actionable(self):
         skill = (SKILLS_DIR / "ci-optimization" / "SKILL.md").read_text(encoding="utf-8")
@@ -439,3 +436,5 @@ if __name__ == "__main__":
             self.assertIn(marker.lower(), cache.lower())
         self.assertIn("Do not prescribe", skill)
         self.assertIn("Consumer customization", skill)
+if __name__ == "__main__":
+    unittest.main()
