@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.31] - 2026-12-15
+
+### Fixed
+- Report a reconciled consumer-owned `trusted_actor_ids` policy as `PRESERVED_CUSTOMIZATION` in Template Update Preview, keeping per-file decisions and verification counts consistent without rewriting the policy.
+- Teach branch-lifecycle producers to include `replacement_pr_number` when a separate merged replacement PR proves exact preservation of all branch-specific changed paths.
+
 ## [0.1.0-dev.30] - 2026-12-15
 
 ### Fixed
