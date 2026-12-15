@@ -40,10 +40,13 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
     source_checks = {item.get("path"): item for item in plan.get("source_verification", [])}
     destination_checks = {item.get("path"): item for item in plan.get("destination_verification", [])}
     decisions: list[dict[str, Any]] = []
+    preserved_paths = set(plan.get("preserved_destination_paths", []))
     for path in sorted(set(source_checks) | set(destination_checks)):
         source = source_checks.get(path, {})
         destination = destination_checks.get(path, {})
-        if destination.get("status") in ("PRESERVED", "PRESERVED_CUSTOMIZATION"):
+        if destination.get("status") in ("PRESERVED", "PRESERVED_CUSTOMIZATION") or (
+            path in preserved_paths and destination.get("status") != "BLOCKED"
+        ):
             state, decision = "MATCH", "PRESERVE"
         elif source.get("status") != "VERIFIED" or destination.get("status") == "BLOCKED":
             state, decision = "CONFLICT", "CONFLICT"
@@ -51,7 +54,7 @@ def finalize_preview(plan: dict[str, Any]) -> dict[str, Any]:
             state, decision = "MATCH", "ADD"
         elif destination.get("status") == "VERIFIED_IDENTICAL":
             state, decision = "MATCH", "NOOP"
-        elif destination.get("status") in ("THREE_WAY_MERGED", "MODE_ONLY_DRIFT"):
+        elif destination.get("status") in ("THREE_WAY_MERGED", "MODE_ONLY_DRIFT", "GENERATED_FIELDS_UPDATED"):
             state, decision = "MATCH", "UPDATE"
         else:
             state, decision = "CONFLICT", "CONFLICT"
