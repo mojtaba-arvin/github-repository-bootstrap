@@ -141,7 +141,7 @@ class PreviewAuditTests(unittest.TestCase):
             "planned_sha256": before, "mode": "100644", "planned_mode": "100644",
         }]
         plan["operations"] = []
-        plan["preserved_destination_paths"] = [path]
+        plan["preserved_destination_paths"] = []
         plan["conflicts"] = []
         result = finalize_preview(plan)
         decision = result["file_decisions"][0]
