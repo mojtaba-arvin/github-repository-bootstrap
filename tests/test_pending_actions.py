@@ -67,7 +67,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         }])
         self.assertEqual(set(snapshot), {
             "schema_version", "repository", "generated_at", "coverage",
-            "open_pull_requests", "active_issues",
+            "open_pull_requests", "active_issues", "unlinked_branches",
         })
 
     def test_includes_assigned_and_issue_branch_work_but_not_backlog_or_state_issue(self):
