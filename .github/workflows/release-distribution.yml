@@ -1,7 +1,7 @@
 # Repository-owned release pipeline. Intentionally excluded from bootstrap-manifest managed paths.
 name: Bootstrap Release Distribution
 
-run-name: Bootstrap Release Distribution / ${{ inputs.source_tag || github.ref_name }}
+run-name: Bootstrap Release Distribution / ${{ inputs.gateway_request_id || inputs.source_tag || github.ref_name }}
 
 on:
   push:
@@ -12,6 +12,10 @@ on:
       source_tag:
         description: Exact existing v-prefixed tag to build
         required: true
+        type: string
+      gateway_request_id:
+        description: Correlation identifier injected by the Gateway for exact run matching
+        required: false
         type: string
 
 permissions:
@@ -46,6 +50,7 @@ jobs:
         id: distribution
         env:
           SOURCE_TAG: ${{ inputs.source_tag || github.ref_name }}
+          PYTHONDONTWRITEBYTECODE: "1"
         shell: bash
         run: |
           set -euo pipefail
