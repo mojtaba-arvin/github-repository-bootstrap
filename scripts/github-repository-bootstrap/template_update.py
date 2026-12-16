@@ -640,8 +640,27 @@ def merge_source_components(destination_manifest: dict, source_manifest: dict) -
     return updated
 
 
+def _permissions_cover(granted: dict, required: dict) -> bool:
+    """Return whether every required GitHub permission is granted at the required level."""
+    levels = {"read": 1, "write": 2, "admin": 3}
+    if not isinstance(granted, dict) or not isinstance(required, dict):
+        return False
+    for permission, minimum in required.items():
+        actual = granted.get(permission)
+        if minimum not in levels or actual not in levels or levels[actual] < levels[minimum]:
+            return False
+    return True
+
+
+TASK_V1_PERSISTENT_GATEWAY_PERMISSIONS = {
+    "actions": "write",
+    "contents": "read",
+    "metadata": "read",
+}
+
+
 def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
-    """Synchronize the destination manifest with the exact qualified Gateway child plan."""
+    """Update child files without downgrading the persistent Gateway instance qualification."""
     if not isinstance(manifest, dict) or not isinstance(validation, dict) or validation.get("status") != "READY":
         raise ValueError("Gateway child manifest update requires a READY validation")
     source = validation.get("source")
@@ -687,13 +706,8 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     current_gateway = manifest.get("gateway")
     if not isinstance(current_gateway, dict):
         raise ValueError("destination manifest has no Gateway component metadata")
-    # BOOTSTRAP_CHILD only reads the pinned Gateway source and returns a
-    # verified three-file plan. Its GH-022 qualification is intentionally
-    # contents:read-only. enabled_task_types describes the target-local
-    # read-only inspect/test/build contract; it does not authorize or require
-    # central workflow dispatch during Template Update. Operations that
-    # dispatch workflows must qualify actions:write separately at execution time.
-
+    # BOOTSTRAP_CHILD is intentionally contents:read-only. Keep its evidence
+    # separate from the persistent Task-v1 instance qualification.
     expected_paths = {
         ".github/agent-gateway.json",
         ".github/agent-gateway-skill.json",
@@ -736,6 +750,11 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     gateway = updated["gateway"]
     previous_gateway_ref = gateway.get("commit")
     previous_gateway_version = gateway.get("skill_version")
+    previous_child_bundle = gateway.get("child_bundle")
+    previous_child_attestation = (
+        previous_child_bundle.get("qualification_attestation_sha256")
+        if isinstance(previous_child_bundle, dict) else None
+    )
     gateway.update({
         "repository": source["repository"],
         "commit": source["commit"],
@@ -747,7 +766,6 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
             "status": "INSTALLED_QUALIFIED",
             "source_commit": source["commit"],
             "skill_version": source["version"],
-            "qualification_attestation_sha256": digest,
             "files": file_hashes,
         },
     })
@@ -757,23 +775,50 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     if not isinstance(evidence, dict):
         raise ValueError("destination manifest has no verification evidence map")
     previous_qualification = evidence.get("gateway_instance_qualification")
-    current_qualification = {
-        "status": qualification.get("status"),
-        "gateway_ref": source["commit"],
-        "gateway_skill_version": source["version"],
-        "target_repository_id": target["repository_id"],
-        "installation_id": installation["installation_id"],
-        "app_id": installation["app_id"],
-        "permissions": copy.deepcopy(permissions),
-        "previous_gateway_ref": previous_gateway_ref,
-        "previous_gateway_skill_version": previous_gateway_version,
-        "attestation_sha256": digest,
-    }
-    if isinstance(previous_qualification, dict):
-        current_qualification["previous_qualification"] = copy.deepcopy(previous_qualification)
-    evidence["gateway_instance_qualification"] = current_qualification
+    previous_permissions = (
+        previous_qualification.get("permissions")
+        if isinstance(previous_qualification, dict) else None
+    )
+    may_replace_persistent = (
+        _permissions_cover(permissions, TASK_V1_PERSISTENT_GATEWAY_PERMISSIONS)
+        and (
+            not isinstance(previous_qualification, dict)
+            or _permissions_cover(permissions, previous_permissions)
+        )
+    )
+    if may_replace_persistent:
+        current_qualification = {
+            "status": qualification.get("status"),
+            "gateway_ref": source["commit"],
+            "gateway_skill_version": source["version"],
+            "target_repository_id": target["repository_id"],
+            "installation_id": installation["installation_id"],
+            "app_id": installation["app_id"],
+            "permissions": copy.deepcopy(permissions),
+            "previous_gateway_ref": previous_gateway_ref,
+            "previous_gateway_skill_version": previous_gateway_version,
+            "attestation_sha256": digest,
+        }
+        if isinstance(previous_qualification, dict):
+            current_qualification["previous_qualification"] = copy.deepcopy(previous_qualification)
+        evidence["gateway_instance_qualification"] = current_qualification
+        updated["gateway"]["child_bundle"]["qualification_attestation_sha256"] = digest
+    else:
+        if isinstance(previous_qualification, dict):
+            evidence["gateway_instance_qualification"] = copy.deepcopy(previous_qualification)
+        evidence["gateway_child_read_only_qualification"] = {
+            "status": qualification.get("status"),
+            "gateway_ref": source["commit"],
+            "gateway_skill_version": source["version"],
+            "target_repository_id": target["repository_id"],
+            "installation_id": installation["installation_id"],
+            "app_id": installation["app_id"],
+            "permissions": copy.deepcopy(permissions),
+            "attestation_sha256": digest,
+        }
+        if isinstance(previous_child_attestation, str) and re.fullmatch(r"[0-9a-f]{64}", previous_child_attestation):
+            updated["gateway"]["child_bundle"]["qualification_attestation_sha256"] = previous_child_attestation
     return updated
-
 
 def decode_blob(repository: str, entry: dict, cache: dict[str, bytes]) -> bytes:
     return _repository_access.decode_blob(repository, entry, cache, graphql_fn=graphql)
