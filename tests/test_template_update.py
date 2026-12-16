@@ -37,6 +37,7 @@ from template_update import (  # noqa: E402
     merge_existing_pr_trees,
     merge_agents_guidance_after_full_file_move,
     validate_existing_pr_context,
+    target_merge_policy,
     resolve_update_pull_request,
     git_blob_sha,
     resolve_commit,
@@ -757,7 +758,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             ],
         }
 
-    def test_gateway_child_manifest_tracks_qualified_pin_and_exact_files(self):
+    def test_gateway_child_manifest_preserves_stronger_task_v1_qualification_and_attestation(self):
         manifest = copy.deepcopy(MANIFEST)
         manifest["repository"] = "mojtaba-arvin/agent-native"
         manifest["gateway"] = {
@@ -770,6 +771,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             "enabled_task_types": ["inspect", "test", "build"],
             "workflow_source": ".github/workflows/agent-task.yml",
             "initialization_protocol": "gateway-request:v1",
+            "child_bundle": {"qualification_attestation_sha256": "a" * 64},
         }
         verification = manifest.setdefault("verification", {})
         evidence = verification.setdefault("evidence", {})
@@ -780,7 +782,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             "target_repository_id": 1459775151,
             "installation_id": 189590100,
             "app_id": 6081322,
-            "permissions": {"actions": "write", "contents": "read"},
+            "permissions": {"actions": "write", "contents": "read", "metadata": "read"},
             "qualification_request_id": "previous-qualification",
         }
         evidence["gateway_task_v1"] = {
@@ -791,7 +793,9 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         old_qualification = copy.deepcopy(evidence["gateway_instance_qualification"])
         old_task_evidence = copy.deepcopy(evidence["gateway_task_v1"])
         validation = self.make_gateway_child_validation(manifest)
-        validation["qualification"]["installation"]["permissions"] = {"contents": "read"}
+        validation["qualification"]["installation"]["permissions"] = {
+            "contents": "read", "metadata": "read"
+        }
 
         updated = update_gateway_child_manifest(manifest, validation)
 
@@ -801,43 +805,91 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertEqual(gateway["child_bundle"]["status"], "INSTALLED_QUALIFIED")
         self.assertEqual(gateway["child_bundle"]["source_commit"], validation["source"]["commit"])
         self.assertEqual(gateway["child_bundle"]["skill_version"], validation["source"]["version"])
-        self.assertEqual(gateway["child_bundle"]["qualification_attestation_sha256"], "f" * 64)
+        self.assertEqual(gateway["child_bundle"]["qualification_attestation_sha256"], "a" * 64)
         self.assertEqual(
             gateway["child_bundle"]["files"],
             {item["path"]: item["after_sha256"] for item in validation["files"]},
         )
         for item in validation["files"]:
             path = item["path"]
-            self.assertEqual(
-                updated["desired_state"]["managed_paths"][path]["owner"],
-                "externally-managed",
-            )
-            self.assertEqual(
-                updated["desired_state"]["managed_paths"][path]["sha256"],
-                item["after_sha256"],
-            )
+            self.assertEqual(updated["desired_state"]["managed_paths"][path]["owner"], "externally-managed")
+            self.assertEqual(updated["desired_state"]["managed_paths"][path]["sha256"], item["after_sha256"])
         evidence = updated["verification"]["evidence"]
-        current_qualification = evidence["gateway_instance_qualification"]
-        self.assertEqual(current_qualification["gateway_ref"], validation["source"]["commit"])
-        self.assertEqual(current_qualification["gateway_skill_version"], validation["source"]["version"])
-        self.assertEqual(current_qualification["permissions"], {"contents": "read"})
-        self.assertEqual(current_qualification["previous_qualification"], old_qualification)
+        self.assertEqual(evidence["gateway_instance_qualification"], old_qualification)
+        self.assertEqual(
+            evidence["gateway_child_read_only_qualification"]["attestation_sha256"],
+            "f" * 64,
+        )
+        self.assertEqual(evidence["gateway_child_read_only_qualification"]["permissions"], {
+            "contents": "read", "metadata": "read"
+        })
         self.assertEqual(evidence["gateway_task_v1"], old_task_evidence)
         self.assertEqual(gateway["enabled_task_types"], manifest["gateway"]["enabled_task_types"])
 
-    def test_gateway_child_manifest_preserves_task_types_with_read_only_qualification(self):
+    def test_gateway_child_read_only_qualification_is_separate_when_no_persistent_qualification_exists(self):
         manifest = copy.deepcopy(MANIFEST)
         manifest["repository"] = "mojtaba-arvin/agent-native"
         manifest["gateway"] = {"enabled_task_types": ["inspect", "test", "build"]}
         validation = self.make_gateway_child_validation(manifest)
-        validation["qualification"]["installation"]["permissions"] = {"contents": "read"}
+        validation["qualification"]["installation"]["permissions"] = {
+            "contents": "read", "metadata": "read"
+        }
 
         updated = update_gateway_child_manifest(manifest, validation)
 
-        self.assertEqual(updated["gateway"]["enabled_task_types"], ["inspect", "test", "build"])
+        evidence = updated["verification"]["evidence"]
+        self.assertNotIn("gateway_instance_qualification", evidence)
         self.assertEqual(
-            updated["verification"]["evidence"]["gateway_instance_qualification"]["permissions"],
-            {"contents": "read"},
+            evidence["gateway_child_read_only_qualification"]["attestation_sha256"],
+            "f" * 64,
+        )
+        self.assertNotIn("qualification_attestation_sha256", updated["gateway"]["child_bundle"])
+        self.assertEqual(updated["gateway"]["enabled_task_types"], ["inspect", "test", "build"])
+
+    def test_gateway_child_manifest_replaces_persistent_qualification_only_with_full_write_grant(self):
+        manifest = copy.deepcopy(MANIFEST)
+        manifest["repository"] = "mojtaba-arvin/agent-native"
+        manifest["gateway"] = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "commit": "4" * 40,
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "skill_version": "0.1.0-dev.19",
+            "child_bundle": {"qualification_attestation_sha256": "a" * 64},
+        }
+        evidence = manifest.setdefault("verification", {}).setdefault("evidence", {})
+        evidence["gateway_instance_qualification"] = {
+            "status": "GATEWAY_INSTANCE_QUALIFIED",
+            "gateway_ref": "4" * 40,
+            "gateway_skill_version": "0.1.0-dev.19",
+            "target_repository_id": 1459775151,
+            "installation_id": 189590100,
+            "app_id": 6081322,
+            "permissions": {"actions": "write", "contents": "read", "metadata": "read"},
+            "qualification_request_id": "previous-task-v1-qualification",
+        }
+        old_qualification = copy.deepcopy(evidence["gateway_instance_qualification"])
+        validation = self.make_gateway_child_validation(manifest)
+        full_write_permissions = {
+            "actions": "write",
+            "contents": "write",
+            "issues": "write",
+            "pull_requests": "write",
+            "workflows": "write",
+            "metadata": "read",
+        }
+        validation["qualification"]["installation"]["permissions"] = full_write_permissions
+
+        updated = update_gateway_child_manifest(manifest, validation)
+
+        current = updated["verification"]["evidence"]["gateway_instance_qualification"]
+        self.assertEqual(current["permissions"], full_write_permissions)
+        self.assertEqual(current["attestation_sha256"], "f" * 64)
+        self.assertEqual(current["previous_qualification"], old_qualification)
+        self.assertEqual(
+            updated["gateway"]["child_bundle"]["qualification_attestation_sha256"],
+            "f" * 64,
         )
 
     def test_source_manifest_and_component_matrix_must_agree_before_mutation(self):
@@ -1172,7 +1224,7 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
         self.assertEqual(git_blob_sha(content), expected)
 
 
-    def test_existing_pr_apply_replay_requires_exact_marker_and_parent_order(self):
+    def test_existing_pr_apply_replay_requires_exact_marker_and_single_parent_when_base_is_ancestor(self):
         repository = "example/video-service"
         context = {
             "pull_request_number": 398,
@@ -1199,16 +1251,23 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
             "url": "https://github.com/example/video-service/pull/398",
         }
         issue = {"state": "OPEN", "body": "Machine correlation marker: adoption"}
-        ref = {"target": {"oid": applied_head}}
-        commit = {
-            "message": marker,
-            "parents": {"nodes": [{"oid": context["head_sha"]}, {"oid": destination}]},
+        policy = {
+            "allowed_merge_methods": ["rebase"],
+            "required_linear_history": False,
+            "applicable_ruleset_ids": [27708604],
         }
         with (
             patch("template_update.graphql_pull", return_value=pull),
             patch("template_update.graphql_issue", return_value=issue),
-            patch("template_update.graphql_ref", return_value=ref),
-            patch("template_update.graphql_commit", return_value=commit),
+            patch("template_update.graphql_ref", return_value={"target": {"oid": applied_head}}),
+            patch("template_update.graphql_commit", return_value={
+                "message": marker,
+                "parents": {"nodes": [{"oid": context["head_sha"]}]},
+            }),
+            patch("template_update.api_get_compare", return_value={
+                "merge_base_commit": {"sha": destination}, "files": []
+            }),
+            patch("template_update.target_merge_policy", return_value=policy),
         ):
             state = validate_existing_pr_context(
                 repository,
@@ -1219,10 +1278,12 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
                 idempotency_key=idempotency_key,
             )
         self.assertTrue(state["already_applied"])
+        self.assertTrue(state["base_is_ancestor"])
+        self.assertEqual(state["merge_policy"]["allowed_merge_methods"], ["rebase"])
         self.assertEqual(state["applied_head_sha"], applied_head)
         self.assertEqual(state["pull_request_number"], 398)
 
-    def test_existing_pr_replay_rejects_wrong_parent_order(self):
+    def test_existing_pr_replay_rejects_redundant_two_parent_commit_on_rebase_only_target(self):
         repository = "example/video-service"
         context = {
             "pull_request_number": 398,
@@ -1252,14 +1313,150 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
             patch("template_update.graphql_ref", return_value={"target": {"oid": applied_head}}),
             patch("template_update.graphql_commit", return_value={
                 "message": marker,
-                "parents": {"nodes": [{"oid": destination}, {"oid": context["head_sha"]}]},
+                "parents": {"nodes": [
+                    {"oid": context["head_sha"]}, {"oid": destination}
+                ]},
+            }),
+            patch("template_update.api_get_compare", return_value={
+                "merge_base_commit": {"sha": destination}, "files": []
+            }),
+            patch("template_update.target_merge_policy", return_value={
+                "allowed_merge_methods": ["rebase"],
+                "required_linear_history": False,
+                "applicable_ruleset_ids": [27708604],
             }),
         ):
-            with self.assertRaisesRegex(ValueError, "EXISTING_PR_HEAD_SHA_CHANGED"):
-                validate_existing_pr_context(
-                    repository, "develop", destination, context,
-                    expected_plan_digest=digest, idempotency_key=idempotency_key,
-                )
+            state = validate_existing_pr_context(
+                repository, "develop", destination, context,
+                expected_plan_digest=digest, idempotency_key=idempotency_key,
+            )
+        self.assertEqual(
+            state["merge_policy_conflict"]["code"],
+            "EXISTING_PR_NONLINEAR_APPLY",
+        )
+        self.assertFalse(state.get("already_applied", False))
+
+    def test_rebase_only_target_blocks_non_ancestor_base_before_apply(self):
+        repository = "example/video-service"
+        context = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption",
+            "head_sha": "d" * 40,
+        }
+        destination = "b" * 40
+        pull = {
+            "state": "OPEN",
+            "headRefName": context["head_branch"],
+            "headRefOid": context["head_sha"],
+            "baseRefName": "develop",
+            "headRepository": {"nameWithOwner": repository},
+            "baseRepository": {"nameWithOwner": repository},
+            "body": "Closes #397",
+            "url": "https://github.com/example/video-service/pull/398",
+        }
+        issue = {"state": "OPEN", "body": "Machine correlation marker: adoption"}
+        with (
+            patch("template_update.graphql_pull", return_value=pull),
+            patch("template_update.graphql_issue", return_value=issue),
+            patch("template_update.graphql_ref", return_value={"target": {"oid": context["head_sha"]}}),
+            patch("template_update.api_get_compare", return_value={
+                "merge_base_commit": {"sha": "a" * 40}, "files": []
+            }),
+            patch("template_update.target_merge_policy", return_value={
+                "allowed_merge_methods": ["rebase"],
+                "required_linear_history": False,
+                "applicable_ruleset_ids": [27708604],
+            }),
+        ):
+            state = validate_existing_pr_context(repository, "develop", destination, context)
+        self.assertFalse(state["base_is_ancestor"])
+        self.assertEqual(
+            state["merge_policy_conflict"]["code"],
+            "LINEAR_HEAD_REQUIRES_BASE_ANCESTOR",
+        )
+
+
+
+class TargetMergePolicyTests(unittest.TestCase):
+    def repository_methods(self, methods):
+        return {
+            "mergeCommitAllowed": "merge" in methods,
+            "squashMergeAllowed": "squash" in methods,
+            "rebaseMergeAllowed": "rebase" in methods,
+        }
+
+    def test_merge_only_squash_only_rebase_only_and_mixed_repository_settings(self):
+        cases = (
+            (["merge"], ["merge"]),
+            (["squash"], ["squash"]),
+            (["rebase"], ["rebase"]),
+            (["merge", "squash", "rebase"], ["merge", "squash", "rebase"]),
+        )
+        for configured, expected in cases:
+            with self.subTest(configured=configured):
+                with (
+                    patch("template_update.repository_snapshot", return_value=self.repository_methods(configured)),
+                    patch("template_update.api_get_repository_rulesets", return_value=[]),
+                ):
+                    policy = target_merge_policy("owner/repo", "main")
+                self.assertEqual(policy["allowed_merge_methods"], expected)
+                self.assertFalse(policy["required_linear_history"])
+
+    def test_active_base_ruleset_intersects_allowed_methods_and_enforces_linear_history(self):
+        summaries = [{"id": 27708604, "target": "branch", "enforcement": "active"}]
+        detail = {
+            "id": 27708604,
+            "target": "branch",
+            "enforcement": "active",
+            "conditions": {
+                "ref_name": {
+                    "include": ["refs/heads/main"],
+                    "exclude": [],
+                }
+            },
+            "rules": [
+                {"type": "pull_request", "parameters": {
+                    "allowed_merge_methods": ["rebase"],
+                    "required_review_thread_resolution": True,
+                }},
+                {"type": "required_linear_history"},
+            ],
+        }
+        with (
+            patch("template_update.repository_snapshot", return_value=self.repository_methods(["merge", "squash", "rebase"])),
+            patch("template_update.api_get_repository_rulesets", return_value=summaries),
+            patch("template_update.api_get_repository_ruleset", return_value=detail),
+        ):
+            policy = target_merge_policy("owner/repo", "main")
+        self.assertEqual(policy["allowed_merge_methods"], ["rebase"])
+        self.assertTrue(policy["required_linear_history"])
+        self.assertEqual(policy["applicable_ruleset_ids"], [27708604])
+
+    def test_ruleset_for_another_branch_does_not_change_base_merge_policy(self):
+        summaries = [{"id": 27363699, "target": "branch", "enforcement": "active"}]
+        detail = {
+            "id": 27363699,
+            "target": "branch",
+            "enforcement": "active",
+            "conditions": {
+                "ref_name": {
+                    "include": ["refs/heads/main"],
+                    "exclude": [],
+                }
+            },
+            "rules": [
+                {"type": "allowed_merge_methods", "parameters": {"allowed_merge_methods": ["rebase"]}}
+            ],
+        }
+        with (
+            patch("template_update.repository_snapshot", return_value=self.repository_methods(["merge", "squash"])),
+            patch("template_update.api_get_repository_rulesets", return_value=summaries),
+            patch("template_update.api_get_repository_ruleset", return_value=detail),
+        ):
+            policy = target_merge_policy("owner/repo", "research/reboot-core")
+        self.assertEqual(policy["allowed_merge_methods"], ["merge", "squash"])
+        self.assertEqual(policy["applicable_ruleset_ids"], [])
 
 
 

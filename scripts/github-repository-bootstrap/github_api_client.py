@@ -91,7 +91,7 @@ class GitHubTokenApiClient:
         r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:git/(?:blobs|trees|commits|refs)|pulls)$"
     )
     _ALLOWED_GET = re.compile(
-        r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:releases|tags|compare/[0-9a-f]{40}\.\.\.[0-9a-f]{40})(?:\?per_page=100)?$"
+        r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(?:releases|tags|compare/[0-9a-f]{40}\.\.\.[0-9a-f]{40}|rulesets(?:/[0-9]+)?)(?:\?per_page=100)?$"
     )
     _ALLOWED_PATCH = re.compile(
         r"^repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/git/refs/heads/[A-Za-z0-9._/-]+$"

@@ -63,6 +63,36 @@ def api_patch_ref(repository: str, branch: str, sha: str) -> dict:
         raise GitHubAPIError("GitHub did not confirm the requested fast-forward ref update")
     return result
 
+def api_get_repository_rulesets(repository: str) -> list[dict]:
+    """Read a bounded list of repository ruleset identities for merge-policy inspection."""
+    if not valid_repository(repository):
+        raise ValueError("ruleset inventory requires an exact owner/name repository")
+    endpoint = f"repos/{repository}/rulesets?per_page=100"
+    try:
+        result = current_github_api_client().rest("GET", endpoint)
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc), status_code=getattr(exc, "status_code", None)) from exc
+    if not isinstance(result, list) or len(result) >= 100:
+        raise GitHubAPIError("repository ruleset inventory is invalid or exceeds the complete 100-item bound")
+    if any(not isinstance(item, dict) for item in result):
+        raise GitHubAPIError("repository ruleset inventory contains an invalid entry")
+    return result
+
+
+def api_get_repository_ruleset(repository: str, ruleset_id: int) -> dict:
+    """Read one exact ruleset including its branch conditions and rules."""
+    if not valid_repository(repository) or type(ruleset_id) is not int or ruleset_id <= 0:
+        raise ValueError("ruleset detail requires an exact repository and positive ruleset ID")
+    endpoint = f"repos/{repository}/rulesets/{ruleset_id}"
+    try:
+        result = current_github_api_client().rest("GET", endpoint)
+    except (RuntimeError, ValueError) as exc:
+        raise GitHubAPIError(str(exc), status_code=getattr(exc, "status_code", None)) from exc
+    if not isinstance(result, dict) or result.get("id") != ruleset_id:
+        raise GitHubAPIError("GitHub ruleset detail did not match the requested ruleset ID")
+    return result
+
+
 def graphql(query: str, variables: dict) -> dict:
     """Execute a bounded GraphQL operation through the caller-injected client."""
     try:
@@ -106,7 +136,7 @@ def repository_snapshot(repository: str, *, graphql_fn=None) -> dict:
     call_graphql = graphql_fn or graphql
     owner, name = repository.split("/", 1)
     data = call_graphql(
-        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){id nameWithOwner isArchived isDisabled defaultBranchRef{name target{oid}}}}",
+        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){id nameWithOwner isArchived isDisabled mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed defaultBranchRef{name target{oid}}}}",
         {"owner": owner, "name": name},
     )
     snapshot = data.get("repository")

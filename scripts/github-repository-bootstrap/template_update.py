@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import base64
 import copy
 import hashlib
@@ -83,6 +84,14 @@ def api_get_compare(repository: str, base_sha: str, head_sha: str) -> dict:
     return _repository_access.api_get_compare(repository, base_sha, head_sha)
 
 
+
+
+def api_get_repository_rulesets(repository: str) -> list[dict]:
+    return _repository_access.api_get_repository_rulesets(repository)
+
+
+def api_get_repository_ruleset(repository: str, ruleset_id: int) -> dict:
+    return _repository_access.api_get_repository_ruleset(repository, ruleset_id)
 
 
 def api_patch_ref(repository: str, branch: str, sha: str) -> dict:
@@ -640,8 +649,27 @@ def merge_source_components(destination_manifest: dict, source_manifest: dict) -
     return updated
 
 
+def _permissions_cover(granted: dict, required: dict) -> bool:
+    """Return whether every required GitHub permission is granted at the required level."""
+    levels = {"read": 1, "write": 2, "admin": 3}
+    if not isinstance(granted, dict) or not isinstance(required, dict):
+        return False
+    for permission, minimum in required.items():
+        actual = granted.get(permission)
+        if minimum not in levels or actual not in levels or levels[actual] < levels[minimum]:
+            return False
+    return True
+
+
+TASK_V1_PERSISTENT_GATEWAY_PERMISSIONS = {
+    "actions": "write",
+    "contents": "read",
+    "metadata": "read",
+}
+
+
 def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
-    """Synchronize the destination manifest with the exact qualified Gateway child plan."""
+    """Update child files without downgrading the persistent Gateway instance qualification."""
     if not isinstance(manifest, dict) or not isinstance(validation, dict) or validation.get("status") != "READY":
         raise ValueError("Gateway child manifest update requires a READY validation")
     source = validation.get("source")
@@ -687,13 +715,8 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     current_gateway = manifest.get("gateway")
     if not isinstance(current_gateway, dict):
         raise ValueError("destination manifest has no Gateway component metadata")
-    # BOOTSTRAP_CHILD only reads the pinned Gateway source and returns a
-    # verified three-file plan. Its GH-022 qualification is intentionally
-    # contents:read-only. enabled_task_types describes the target-local
-    # read-only inspect/test/build contract; it does not authorize or require
-    # central workflow dispatch during Template Update. Operations that
-    # dispatch workflows must qualify actions:write separately at execution time.
-
+    # BOOTSTRAP_CHILD is intentionally contents:read-only. Keep its evidence
+    # separate from the persistent Task-v1 instance qualification.
     expected_paths = {
         ".github/agent-gateway.json",
         ".github/agent-gateway-skill.json",
@@ -736,6 +759,11 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     gateway = updated["gateway"]
     previous_gateway_ref = gateway.get("commit")
     previous_gateway_version = gateway.get("skill_version")
+    previous_child_bundle = gateway.get("child_bundle")
+    previous_child_attestation = (
+        previous_child_bundle.get("qualification_attestation_sha256")
+        if isinstance(previous_child_bundle, dict) else None
+    )
     gateway.update({
         "repository": source["repository"],
         "commit": source["commit"],
@@ -747,7 +775,6 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
             "status": "INSTALLED_QUALIFIED",
             "source_commit": source["commit"],
             "skill_version": source["version"],
-            "qualification_attestation_sha256": digest,
             "files": file_hashes,
         },
     })
@@ -757,23 +784,50 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     if not isinstance(evidence, dict):
         raise ValueError("destination manifest has no verification evidence map")
     previous_qualification = evidence.get("gateway_instance_qualification")
-    current_qualification = {
-        "status": qualification.get("status"),
-        "gateway_ref": source["commit"],
-        "gateway_skill_version": source["version"],
-        "target_repository_id": target["repository_id"],
-        "installation_id": installation["installation_id"],
-        "app_id": installation["app_id"],
-        "permissions": copy.deepcopy(permissions),
-        "previous_gateway_ref": previous_gateway_ref,
-        "previous_gateway_skill_version": previous_gateway_version,
-        "attestation_sha256": digest,
-    }
-    if isinstance(previous_qualification, dict):
-        current_qualification["previous_qualification"] = copy.deepcopy(previous_qualification)
-    evidence["gateway_instance_qualification"] = current_qualification
+    previous_permissions = (
+        previous_qualification.get("permissions")
+        if isinstance(previous_qualification, dict) else None
+    )
+    may_replace_persistent = (
+        _permissions_cover(permissions, TASK_V1_PERSISTENT_GATEWAY_PERMISSIONS)
+        and (
+            not isinstance(previous_qualification, dict)
+            or _permissions_cover(permissions, previous_permissions)
+        )
+    )
+    if may_replace_persistent:
+        current_qualification = {
+            "status": qualification.get("status"),
+            "gateway_ref": source["commit"],
+            "gateway_skill_version": source["version"],
+            "target_repository_id": target["repository_id"],
+            "installation_id": installation["installation_id"],
+            "app_id": installation["app_id"],
+            "permissions": copy.deepcopy(permissions),
+            "previous_gateway_ref": previous_gateway_ref,
+            "previous_gateway_skill_version": previous_gateway_version,
+            "attestation_sha256": digest,
+        }
+        if isinstance(previous_qualification, dict):
+            current_qualification["previous_qualification"] = copy.deepcopy(previous_qualification)
+        evidence["gateway_instance_qualification"] = current_qualification
+        updated["gateway"]["child_bundle"]["qualification_attestation_sha256"] = digest
+    else:
+        if isinstance(previous_qualification, dict):
+            evidence["gateway_instance_qualification"] = copy.deepcopy(previous_qualification)
+        evidence["gateway_child_read_only_qualification"] = {
+            "status": qualification.get("status"),
+            "gateway_ref": source["commit"],
+            "gateway_skill_version": source["version"],
+            "target_repository_id": target["repository_id"],
+            "installation_id": installation["installation_id"],
+            "app_id": installation["app_id"],
+            "permissions": copy.deepcopy(permissions),
+            "attestation_sha256": digest,
+        }
+        if isinstance(previous_child_attestation, str) and re.fullmatch(r"[0-9a-f]{64}", previous_child_attestation):
+            updated["gateway"]["child_bundle"]["qualification_attestation_sha256"] = previous_child_attestation
     return updated
-
 
 def decode_blob(repository: str, entry: dict, cache: dict[str, bytes]) -> bytes:
     return _repository_access.decode_blob(repository, entry, cache, graphql_fn=graphql)
@@ -792,6 +846,116 @@ def git_blob_sha(content: bytes) -> str:
     return hashlib.sha1(b"blob " + str(len(content)).encode("ascii") + b"\0" + content).hexdigest()
 
 
+def _ruleset_applies_to_branch(ruleset: dict, branch: str, default_branch: str) -> bool:
+    """Evaluate the bounded GitHub branch-ref patterns used by repository rulesets."""
+    if ruleset.get("target") != "branch" or ruleset.get("enforcement") != "active":
+        return False
+    conditions = ruleset.get("conditions")
+    if not isinstance(conditions, dict):
+        return True
+    ref_condition = conditions.get("ref_name", conditions.get("refName"))
+    if not isinstance(ref_condition, dict):
+        return True
+    include = ref_condition.get("include", [])
+    exclude = ref_condition.get("exclude", [])
+    if not isinstance(include, list) or not isinstance(exclude, list):
+        raise ValueError("TARGET_RULESET_SCOPE_UNAVAILABLE")
+
+    def matches(pattern: object) -> bool:
+        if not isinstance(pattern, str) or not pattern:
+            raise ValueError("TARGET_RULESET_SCOPE_INVALID")
+        if pattern == "~DEFAULT_BRANCH":
+            return branch == default_branch
+        if pattern == "~ALL":
+            return True
+        if pattern.startswith("refs/heads/"):
+            pattern = pattern[len("refs/heads/"):]
+        return fnmatch.fnmatchcase(branch, pattern)
+
+    return (not include or any(matches(pattern) for pattern in include)) and not any(
+        matches(pattern) for pattern in exclude
+    )
+
+
+def target_merge_policy(repository: str, default_branch: str) -> dict:
+    """Read repository merge methods and every active ruleset that applies to the PR base."""
+    snapshot = repository_snapshot(repository)
+    if not isinstance(snapshot, dict):
+        raise ValueError("TARGET_MERGE_POLICY_UNAVAILABLE")
+    method_fields = (
+        ("merge", "mergeCommitAllowed"),
+        ("squash", "squashMergeAllowed"),
+        ("rebase", "rebaseMergeAllowed"),
+    )
+    allowed = []
+    for method, field in method_fields:
+        value = snapshot.get(field)
+        if type(value) is not bool:
+            raise ValueError(f"TARGET_MERGE_METHODS_UNAVAILABLE:{field}")
+        if value:
+            allowed.append(method)
+
+    summaries = api_get_repository_rulesets(repository)
+    if not isinstance(summaries, list):
+        raise ValueError("TARGET_RULESET_INVENTORY_UNAVAILABLE")
+    applicable_ids = []
+    required_linear_history = False
+    for summary in summaries:
+        if not isinstance(summary, dict):
+            raise ValueError("TARGET_RULESET_INVENTORY_INVALID")
+        if summary.get("target") != "branch" or summary.get("enforcement") != "active":
+            continue
+        ruleset_id = summary.get("id")
+        if type(ruleset_id) is not int or ruleset_id <= 0:
+            raise ValueError("TARGET_RULESET_ID_INVALID")
+        detail = api_get_repository_ruleset(repository, ruleset_id)
+        if not _ruleset_applies_to_branch(detail, default_branch, default_branch):
+            continue
+        applicable_ids.append(ruleset_id)
+        if detail.get("required_linear_history") is True:
+            required_linear_history = True
+        rules = detail.get("rules", [])
+        if not isinstance(rules, list):
+            raise ValueError(f"TARGET_RULESET_RULES_UNAVAILABLE:{ruleset_id}")
+        overrides = detail.get("allowed_merge_methods")
+        for rule in rules:
+            if not isinstance(rule, dict):
+                raise ValueError(f"TARGET_RULESET_RULE_INVALID:{ruleset_id}")
+            rule_type = rule.get("type")
+            if rule_type == "required_linear_history":
+                required_linear_history = True
+            if rule_type in {"allowed_merge_methods", "merge_methods", "pull_request"}:
+                parameters = rule.get("parameters")
+                if rule_type == "pull_request" and (
+                    not isinstance(parameters, dict) or "allowed_merge_methods" not in parameters
+                ):
+                    continue
+                if not isinstance(parameters, dict):
+                    raise ValueError(f"TARGET_RULESET_MERGE_METHODS_INVALID:{ruleset_id}")
+                overrides = parameters.get(
+                    "allowed_merge_methods",
+                    parameters.get("merge_methods", parameters.get("methods")),
+                )
+                if not isinstance(overrides, list) or not overrides or any(
+                    method not in {"merge", "squash", "rebase"} for method in overrides
+                ):
+                    raise ValueError(f"TARGET_RULESET_MERGE_METHODS_INVALID:{ruleset_id}")
+        if overrides is not None:
+            if not isinstance(overrides, list) or any(
+                method not in {"merge", "squash", "rebase"} for method in overrides
+            ):
+                raise ValueError(f"TARGET_RULESET_MERGE_METHODS_INVALID:{ruleset_id}")
+            allowed = [method for method in allowed if method in overrides]
+
+    if required_linear_history:
+        allowed = [method for method in allowed if method != "merge"]
+    return {
+        "allowed_merge_methods": allowed,
+        "required_linear_history": required_linear_history,
+        "applicable_ruleset_ids": sorted(applicable_ids),
+    }
+
+
 def validate_existing_pr_context(
     repository: str,
     default_branch: str,
@@ -801,7 +965,7 @@ def validate_existing_pr_context(
     expected_plan_digest: str | None = None,
     idempotency_key: str | None = None,
 ) -> dict:
-    """Bind the update to one open adoption PR, its tracking Issue, and exact current refs."""
+    """Bind the update to one open adoption PR, its tracking Issue, refs, and live merge policy."""
     required = {"pull_request_number", "tracking_issue_number", "head_branch", "head_sha"}
     if not isinstance(requested, dict) or set(requested) != required:
         raise ValueError("existing_pr must contain exactly pull_request_number, tracking_issue_number, head_branch, and head_sha")
@@ -836,36 +1000,6 @@ def validate_existing_pr_context(
     actual_ref_sha = ((ref or {}).get("target") or {}).get("oid")
     if actual_ref_sha != pull.get("headRefOid"):
         raise ValueError("EXISTING_PR_HEAD_REF_MISMATCH")
-    if actual_ref_sha != head_sha:
-        if not (
-            isinstance(expected_plan_digest, str) and re.fullmatch(r"[0-9a-f]{64}", expected_plan_digest)
-            and isinstance(idempotency_key, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}", idempotency_key)
-        ):
-            raise ValueError("EXISTING_PR_HEAD_SHA_CHANGED")
-        applied_commit = graphql_commit(repository, actual_ref_sha)
-        applied_parents = [
-            item.get("oid") for item in (applied_commit.get("parents") or {}).get("nodes", [])
-        ]
-        marker = (
-            f"Bootstrap-Existing-PR-Update: {pr_number}:{issue_number}:"
-            f"{head_sha}:{destination_base_sha}:{expected_plan_digest}:{idempotency_key}"
-        )
-        if (
-            marker not in (applied_commit.get("message") or "")
-            or applied_parents != [head_sha, destination_base_sha]
-        ):
-            raise ValueError("EXISTING_PR_HEAD_SHA_CHANGED")
-        return {
-            "pull_request_number": pr_number,
-            "tracking_issue_number": issue_number,
-            "head_branch": branch,
-            "head_sha": head_sha,
-            "applied_head_sha": actual_ref_sha,
-            "base_branch": default_branch,
-            "destination_base_sha": destination_base_sha,
-            "already_applied": True,
-            "pull_request_url": pull.get("url"),
-        }
 
     comparison = api_get_compare(repository, destination_base_sha, head_sha)
     merge_base_sha = ((comparison.get("merge_base_commit") or {}).get("sha"))
@@ -886,6 +1020,76 @@ def validate_existing_pr_context(
         changed_paths.append(path)
     if len(changed_paths) != len(set(changed_paths)):
         raise ValueError("EXISTING_PR_CHANGED_PATH_DUPLICATE")
+
+    merge_policy = target_merge_policy(repository, default_branch)
+    base_is_ancestor = merge_base_sha == destination_base_sha
+    linear_pr_head_required = (
+        merge_policy["required_linear_history"]
+        or merge_policy["allowed_merge_methods"] == ["rebase"]
+    )
+    merge_policy_conflict = None
+    if not merge_policy["allowed_merge_methods"]:
+        merge_policy_conflict = {
+            "code": "NO_ALLOWED_MERGE_METHOD",
+            "message": "The target repository and active base rulesets allow no compatible PR merge method.",
+        }
+    elif linear_pr_head_required and not base_is_ancestor:
+        merge_policy_conflict = {
+            "code": "LINEAR_HEAD_REQUIRES_BASE_ANCESTOR",
+            "message": (
+                "The target permits only linear/rebase-compatible PR history, but the destination base "
+                "is not an ancestor of the existing PR head; a two-parent update commit would be required."
+            ),
+        }
+
+    if actual_ref_sha != head_sha:
+        if not (
+            isinstance(expected_plan_digest, str) and re.fullmatch(r"[0-9a-f]{64}", expected_plan_digest)
+            and isinstance(idempotency_key, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{7,127}", idempotency_key)
+        ):
+            raise ValueError("EXISTING_PR_HEAD_SHA_CHANGED")
+        applied_commit = graphql_commit(repository, actual_ref_sha)
+        applied_parents = [
+            item.get("oid") for item in (applied_commit.get("parents") or {}).get("nodes", [])
+        ]
+        marker = (
+            f"Bootstrap-Existing-PR-Update: {pr_number}:{issue_number}:"
+            f"{head_sha}:{destination_base_sha}:{expected_plan_digest}:{idempotency_key}"
+        )
+        expected_parents = [head_sha] if base_is_ancestor else [head_sha, destination_base_sha]
+        if (
+            marker in (applied_commit.get("message") or "")
+            and applied_parents == expected_parents
+            and merge_policy_conflict is None
+        ):
+            return {
+                "pull_request_number": pr_number,
+                "tracking_issue_number": issue_number,
+                "head_branch": branch,
+                "head_sha": head_sha,
+                "applied_head_sha": actual_ref_sha,
+                "base_branch": default_branch,
+                "destination_base_sha": destination_base_sha,
+                "merge_base_sha": merge_base_sha,
+                "base_is_ancestor": base_is_ancestor,
+                "merge_policy": merge_policy,
+                "already_applied": True,
+                "pull_request_url": pull.get("url"),
+            }
+        if (
+            marker in (applied_commit.get("message") or "")
+            and base_is_ancestor
+            and applied_parents == [head_sha, destination_base_sha]
+        ):
+            merge_policy_conflict = {
+                "code": "EXISTING_PR_NONLINEAR_APPLY",
+                "message": "The previous Apply created a redundant two-parent commit although the destination base was already an ancestor.",
+            }
+        elif marker not in (applied_commit.get("message") or ""):
+            raise ValueError("EXISTING_PR_HEAD_SHA_CHANGED")
+        elif merge_policy_conflict is None:
+            raise ValueError("EXISTING_PR_HEAD_SHA_CHANGED")
+
     return {
         "pull_request_number": pr_number,
         "tracking_issue_number": issue_number,
@@ -894,6 +1098,9 @@ def validate_existing_pr_context(
         "base_branch": default_branch,
         "destination_base_sha": destination_base_sha,
         "merge_base_sha": merge_base_sha,
+        "base_is_ancestor": base_is_ancestor,
+        "merge_policy": merge_policy,
+        "merge_policy_conflict": merge_policy_conflict,
         "changed_paths": sorted(changed_paths),
         "pull_request_url": pull.get("url"),
     }
@@ -1342,6 +1549,19 @@ def create_update_pr(
             expected_plan_digest=expected_plan_digest,
             idempotency_key=idempotency_key,
         )
+        if existing_pr_state.get("merge_policy_conflict"):
+            return {
+                "status": "BLOCKED_TARGET_MERGE_POLICY",
+                "repository": repository,
+                "pull_request_number": existing_pr_state["pull_request_number"],
+                "tracking_issue_number": existing_pr_state["tracking_issue_number"],
+                "destination_base_sha": target_base_sha,
+                "merge_base_sha": existing_pr_state.get("merge_base_sha"),
+                "merge_policy": existing_pr_state.get("merge_policy"),
+                "conflicts": [existing_pr_state["merge_policy_conflict"]],
+                "no_writes": True,
+                "writes_performed": False,
+            }
         if existing_pr_state.get("already_applied"):
             return {
                 "status": "EXISTING_PR_ALREADY_UPDATED",
@@ -1735,10 +1955,12 @@ def create_update_pr(
                 "base_branch": existing_pr_state["base_branch"],
                 "destination_base_sha": existing_pr_state["destination_base_sha"],
                 "merge_base_sha": existing_pr_state["merge_base_sha"],
+                "base_is_ancestor": existing_pr_state["base_is_ancestor"],
+                "merge_policy": existing_pr_state["merge_policy"],
                 "pr_delta": existing_pr_merge_evidence,
             }
             plan["next_action"] = (
-                "Review the read-only three-way plan. Apply updates this exact existing PR branch in place with a fast-forward merge commit; no new Issue, branch, or PR is created."
+                "Review the read-only three-way plan and the target merge policy. Apply updates this exact existing PR branch in place; it uses a single-parent commit when the destination base is already an ancestor and a two-parent commit only when the active target rules permit it. No new Issue, branch, or PR is created."
             )
         else:
             plan["next_action"] = (
@@ -2052,6 +2274,14 @@ def create_update_pr(
         tree_sha = new_tree.get("sha")
         if not isinstance(tree_sha, str) or not SHA_RE.fullmatch(tree_sha):
             raise ValueError("GitHub did not return a valid update tree SHA")
+        commit_parents = (
+            [existing_pr_state["head_sha"]]
+            if existing_pr_state is not None and existing_pr_state.get("base_is_ancestor") is True
+            else (
+                [existing_pr_state["head_sha"], target_base_sha]
+                if existing_pr_state is not None else [target_base_sha]
+            )
+        )
         commit_payload = {
             "message": (
                 SELF_ADOPTION_COMMIT_MESSAGE
@@ -2070,10 +2300,7 @@ def create_update_pr(
                 )
             ),
             "tree": tree_sha,
-            "parents": (
-                [existing_pr_state["head_sha"], target_base_sha]
-                if existing_pr_state is not None else [target_base_sha]
-            ),
+            "parents": commit_parents,
         }
         if commit_identity is not None:
             name = commit_identity.get("name") if isinstance(commit_identity, dict) else None
@@ -2230,7 +2457,7 @@ def create_update_pr(
         "head_sha": new_commit_sha,
         "verified_paths": sorted(verification_paths),
         **({
-            "parent_shas": [existing_pr_state["head_sha"], target_base_sha],
+            "parent_shas": commit_parents,
             "updated_existing_pull_request": True,
         } if existing_pr_state is not None else {}),
     }
