@@ -5,9 +5,9 @@
   "components": {
     "github-repository-bootstrap": {
       "repository": "mojtaba-arvin/github-repository-bootstrap",
-      "version": "0.1.0-dev.35",
+      "version": "0.1.0-dev.36",
       "channel": "development",
-      "commit": "32680a89a327a4e0da9cd4080e893ec39940886a",
+      "commit": "b68d86e722e3c272acb221f7faeff6211fb8888c",
       "contracts": {
         "manifest_schemas": [
           2
@@ -220,6 +220,16 @@
       "gateway_protocol": "gateway-request:v1",
       "task_contract": "task-v1",
       "reason": "The immutable v0.1.0-dev.25 tag points to a commit whose canonical VERSION is 0.1.0-dev.24. Do not consume or repair that tag; use the corrected v0.1.0-dev.26 release."
+    }
+    ,{
+      "id": "bootstrap-dev36-gateway-rc5",
+      "components": {
+        "github-repository-bootstrap": "0.1.0-dev.36",
+        "github-agent-gateway": "0.1.0-rc.5"
+      },
+      "manifest_schema": 2,
+      "gateway_protocol": "gateway-request:v1",
+      "task_contract": "task-v1"
     }
   ]
 }
