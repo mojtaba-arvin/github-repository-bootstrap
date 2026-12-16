@@ -42,7 +42,7 @@ class RepositoryAccessBoundaryTests(unittest.TestCase):
         tree = ast.parse(source)
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
         wrappers = {
-            "api", "api_get_compare", "api_patch_ref", "graphql", "create_pull_request_rest",
+            "api", "api_get_compare", "api_get_repository_rulesets", "api_get_repository_ruleset", "api_patch_ref", "graphql", "create_pull_request_rest",
             "repository_snapshot", "graphql_commit", "graphql_ref", "graphql_tree_entries",
             "graphql_blob_text", "graphql_open_issues", "graphql_open_pulls", "graphql_pull",
             "graphql_issue", "valid_repository", "valid_relative_path", "decode_blob", "tree_map",
