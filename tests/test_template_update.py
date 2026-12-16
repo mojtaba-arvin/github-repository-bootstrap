@@ -538,7 +538,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["operations"], [])
-        self.assertEqual(result["conflicts"][0]["reconciliation_reason"], "OVERLAPPING_EDITS")
+        self.assertEqual(result["conflicts"][0]["reconciliation_reason"], "THREE_WAY_CONFLICT")
 
     def test_declared_reconciliation_rejects_missing_or_mismatched_base(self):
         path = ".github/workflows/agent-task.yml"
