@@ -560,6 +560,58 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(selected_base, base)
         self.assertEqual(selected_ref, ref)
 
+    def test_16c_gateway_rc5_historical_pin_selects_its_exact_capability_base(self):
+        ref = "55ec64eb37f031fd6a5fc92a323f0931fbf69e80"
+        entry = GATEWAY_CAPABILITY_BASES[ref]
+        base = (ROOT / entry["source_path"]).read_bytes()
+        self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
+        self.assertEqual(entry["version"], "0.1.0-rc.5")
+        self.assertEqual(entry["sha256"], "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58")
+        self.assertEqual(digest(base), entry["sha256"])
+
+        gateway_source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
+            "version": "0.1.0-rc.5",
+        }
+        locator = {
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_repository_id": gateway_source["repository_id"],
+            "gateway_app_id": gateway_source["app_id"],
+            "gateway_ref": ref,
+            "gateway_visibility": gateway_source["visibility"],
+            "gateway_skill_version": entry["version"],
+        }
+        lock = {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "ref": ref,
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+            },
+            "version": entry["version"],
+        }
+        selected_base, selected_ref = select_gateway_capability_base(
+            gateway_source=gateway_source,
+            destination_files={
+                ".github/agent-capabilities.md": base,
+                ".github/agent-gateway.json": json.dumps(locator).encode("utf-8"),
+                ".github/agent-gateway-skill.json": json.dumps(lock).encode("utf-8"),
+            },
+            capability_bases={ref: base},
+        )
+        self.assertEqual(selected_base, base)
+        self.assertEqual(selected_ref, ref)
+
     def test_17_verified_historical_gateway_bases_match_exact_template_bytes_and_preserve_destination(self):
         source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
         self.assertEqual(digest(source), GATEWAY_CAPABILITIES_SOURCE_SHA256)
@@ -568,6 +620,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "02f80f6c40089e7689b4e470c49b1b3289a13084": ("0.1.0-dev.24", "migration-bases/gateway-capabilities-v2.md", "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"),
             "6ec2cf505cae86b296542a37fabaeaeb2d3ca254": ("0.1.0-dev.16", "migration-bases/gateway-capabilities-v2.md", "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"),
             "c12ccf84905e40ab645cc883d153374b1e21260f": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-current-source.md", "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea"),
+            "55ec64eb37f031fd6a5fc92a323f0931fbf69e80": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
         }
         for ref, (version, source_path, expected_sha) in expected.items():
             entry = GATEWAY_CAPABILITY_BASES[ref]

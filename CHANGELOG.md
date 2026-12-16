@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Register the exact historical Gateway RC5 capability template required by existing adopters without aliasing distinct immutable refs.
+
 ## [0.1.0-dev.32] - 2026-12-15
 
 ### Added
