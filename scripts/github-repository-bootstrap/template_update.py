@@ -640,6 +640,119 @@ def merge_source_components(destination_manifest: dict, source_manifest: dict) -
     return updated
 
 
+def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
+    """Synchronize the destination manifest with the exact qualified Gateway child plan."""
+    if not isinstance(manifest, dict) or not isinstance(validation, dict) or validation.get("status") != "READY":
+        raise ValueError("Gateway child manifest update requires a READY validation")
+    source = validation.get("source")
+    qualification = validation.get("qualification")
+    if not isinstance(source, dict) or not isinstance(qualification, dict):
+        raise ValueError("Gateway child source and qualification evidence are required")
+    gateway_identity = qualification.get("gateway")
+    installation = qualification.get("installation")
+    target = qualification.get("target")
+    attestation = qualification.get("attestation")
+    digest = ((attestation or {}).get("digest") or {}).get("value") if isinstance(attestation, dict) else None
+    if (
+        source.get("repository") != "mojtaba-arvin/github-agent-gateway"
+        or not SHA_RE.fullmatch(source.get("commit", "") if isinstance(source.get("commit"), str) else "")
+        or not isinstance(source.get("version"), str)
+        or not source.get("version")
+        or type(source.get("repository_id")) is not int
+        or type(source.get("app_id")) is not int
+        or not isinstance(gateway_identity, dict)
+        or gateway_identity.get("repository") != source.get("repository")
+        or gateway_identity.get("ref") != source.get("commit")
+        or gateway_identity.get("skill_version") != source.get("version")
+        or not isinstance(installation, dict)
+        or installation.get("verified") is not True
+        or installation.get("app_id") != source.get("app_id")
+        or type(installation.get("installation_id")) is not int
+        or not isinstance(target, dict)
+        or target.get("repository") != manifest.get("repository")
+        or type(target.get("repository_id")) is not int
+        or not isinstance(digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", digest)
+    ):
+        raise ValueError("Gateway child qualification does not match the exact pinned source and target")
+    permissions = installation.get("permissions")
+    if not isinstance(permissions, dict) or permissions.get("contents") not in ("read", "write", "admin"):
+        raise ValueError("Gateway child qualification does not prove Contents read access")
+    current_gateway = manifest.get("gateway")
+    if not isinstance(current_gateway, dict):
+        raise ValueError("destination manifest has no Gateway component metadata")
+    if current_gateway.get("enabled_task_types") and permissions.get("actions") not in ("write", "admin"):
+        raise ValueError("Gateway task dispatch requires Actions write permission on the qualified installation")
+
+    expected_paths = {
+        ".github/agent-gateway.json",
+        ".github/agent-gateway-skill.json",
+        ".github/agent-capabilities.md",
+    }
+    files = validation.get("files")
+    if not isinstance(files, list) or len(files) != len(expected_paths):
+        raise ValueError("Gateway child validation must contain exactly three managed files")
+    file_hashes: dict[str, str] = {}
+    for item in files:
+        if not isinstance(item, dict):
+            raise ValueError("Gateway child file validation entry is invalid")
+        path = item.get("path")
+        file_digest = item.get("after_sha256")
+        if (
+            path not in expected_paths
+            or path in file_hashes
+            or item.get("owner") != "externally-managed"
+            or not isinstance(file_digest, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", file_digest)
+        ):
+            raise ValueError("Gateway child file hashes or ownership are invalid")
+        file_hashes[path] = file_digest
+    if set(file_hashes) != expected_paths:
+        raise ValueError("Gateway child file validation is incomplete")
+
+    updated = copy.deepcopy(manifest)
+    gateway = updated["gateway"]
+    previous_gateway_ref = gateway.get("commit")
+    previous_gateway_version = gateway.get("skill_version")
+    gateway.update({
+        "repository": source["repository"],
+        "commit": source["commit"],
+        "repository_id": source["repository_id"],
+        "app_id": source["app_id"],
+        "visibility": source.get("visibility"),
+        "skill_version": source["version"],
+        "child_bundle": {
+            "status": "INSTALLED_QUALIFIED",
+            "source_commit": source["commit"],
+            "skill_version": source["version"],
+            "qualification_attestation_sha256": digest,
+            "files": file_hashes,
+        },
+    })
+
+    verification = updated.get("verification")
+    evidence = verification.get("evidence") if isinstance(verification, dict) else None
+    if not isinstance(evidence, dict):
+        raise ValueError("destination manifest has no verification evidence map")
+    previous_qualification = evidence.get("gateway_instance_qualification")
+    current_qualification = {
+        "status": qualification.get("status"),
+        "gateway_ref": source["commit"],
+        "gateway_skill_version": source["version"],
+        "target_repository_id": target["repository_id"],
+        "installation_id": installation["installation_id"],
+        "app_id": installation["app_id"],
+        "permissions": copy.deepcopy(permissions),
+        "previous_gateway_ref": previous_gateway_ref,
+        "previous_gateway_skill_version": previous_gateway_version,
+        "attestation_sha256": digest,
+    }
+    if isinstance(previous_qualification, dict):
+        current_qualification["previous_qualification"] = copy.deepcopy(previous_qualification)
+    evidence["gateway_instance_qualification"] = current_qualification
+    return updated
+
+
 def decode_blob(repository: str, entry: dict, cache: dict[str, bytes]) -> bytes:
     return _repository_access.decode_blob(repository, entry, cache, graphql_fn=graphql)
 
@@ -1549,6 +1662,22 @@ def create_update_pr(
                 "no_writes": True,
                 "writes_performed": False,
             }
+        try:
+            existing_update_manifest = update_gateway_child_manifest(
+                existing_update_manifest, plan["gateway_child_validation"]
+            )
+        except ValueError as exc:
+            return {
+                "status": "BLOCKED",
+                "error_codes": ["GATEWAY_CHILD_MANIFEST_RECONCILIATION_FAILED"],
+                "repository": repository,
+                "source_commit": source_commit,
+                "destination_base_sha": target_base_sha,
+                "message": str(exc),
+                "no_writes": True,
+                "writes_performed": False,
+            }
+        plan["updated_manifest"] = existing_update_manifest
         manifest_bytes = (
             json.dumps(existing_update_manifest, indent=2, ensure_ascii=False) + "\n"
         ).encode("utf-8")
