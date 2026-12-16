@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.37] - 2026-12-16
+
+### Fixed
+- Make the portable Branch Lifecycle Skill follow each target repository's branch-naming policy and executable validator; scope `work/issue-N-execution` to Bootstrap and consumers that explicitly adopt it.
+
 ## [0.1.0-dev.36] - 2026-12-16
 
 ### Fixed
