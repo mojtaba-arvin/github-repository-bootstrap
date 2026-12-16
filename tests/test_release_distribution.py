@@ -126,6 +126,8 @@ class SourceDistributionTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/release-distribution.yml").read_text(encoding="utf-8")
         self.assertIn('workflow_dispatch:', workflow)
         self.assertIn('PYTHONDONTWRITEBYTECODE: "1"', workflow)
+        self.assertIn('cat "$RUNNER_TEMP/bootstrap-source-distribution/release-manifest.json"', workflow)
+        self.assertIn('cat "$RUNNER_TEMP/bootstrap-source-distribution/SHA256SUMS"', workflow)
         self.assertIn("gateway_request_id:", workflow)
         self.assertIn("inputs.gateway_request_id", workflow)
         self.assertIn('tags:\n      - "v*"', workflow)
