@@ -1955,10 +1955,12 @@ def create_update_pr(
                 "base_branch": existing_pr_state["base_branch"],
                 "destination_base_sha": existing_pr_state["destination_base_sha"],
                 "merge_base_sha": existing_pr_state["merge_base_sha"],
+                "base_is_ancestor": existing_pr_state["base_is_ancestor"],
+                "merge_policy": existing_pr_state["merge_policy"],
                 "pr_delta": existing_pr_merge_evidence,
             }
             plan["next_action"] = (
-                "Review the read-only three-way plan. Apply updates this exact existing PR branch in place with a fast-forward merge commit; no new Issue, branch, or PR is created."
+                "Review the read-only three-way plan and the target merge policy. Apply updates this exact existing PR branch in place; it uses a single-parent commit when the destination base is already an ancestor and a two-parent commit only when the active target rules permit it. No new Issue, branch, or PR is created."
             )
         else:
             plan["next_action"] = (
@@ -2455,7 +2457,7 @@ def create_update_pr(
         "head_sha": new_commit_sha,
         "verified_paths": sorted(verification_paths),
         **({
-            "parent_shas": [existing_pr_state["head_sha"], target_base_sha],
+            "parent_shas": commit_parents,
             "updated_existing_pull_request": True,
         } if existing_pr_state is not None else {}),
     }
