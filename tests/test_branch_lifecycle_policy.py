@@ -51,6 +51,16 @@ class BranchLifecyclePolicyTests(unittest.TestCase):
                 self.assertIn(phrase, SKILL.lower())
         self.assertIn("pagination", SKILL.lower())
 
+    def test_issue_branch_claim_follows_target_repository_validator(self):
+        section = SKILL.split("## Atomic Issue work claims", 1)[1].split("\\n## ", 1)[0]
+        self.assertIn("target repository's own branch-naming policy", section)
+        self.assertIn("executable branch-name validator", section)
+        self.assertIn("hard constraints", section)
+        self.assertIn("Bootstrap repository only", section)
+        self.assertIn("<type>/issue-N-<slug>", section)
+        self.assertIn("not a universal consumer branch name", section)
+        self.assertNotIn("use exactly `work/issue-N-execution`", section)
+
 
 if __name__ == "__main__":
     unittest.main()
