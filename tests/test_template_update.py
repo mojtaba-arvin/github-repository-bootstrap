@@ -459,6 +459,124 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertEqual(result["operations"], [])
         self.assertEqual(result["conflicts"], [{"path": self.path, "reason": "MANAGED_PATH_DRIFT"}])
 
+    def test_declared_legacy_workflow_reconciliation_merges_disjoint_changes_and_is_idempotent(self):
+        path = ".github/workflows/agent-task.yml"
+        base = b"line-a\nline-b\nline-c\n"
+        source_content = b"line-a\nsource-addition\nline-b\nline-c\n"
+        destination_content = b"line-a\nline-b\ndestination-addition\nline-c\n"
+        rule = {
+            "version": 1,
+            "migration_id": "legacy-agent-workflow-v1",
+            "base_sha256": digest(base),
+            "base_source_path": "migration-bases/legacy-agent-workflow-v1.yml",
+        }
+        source = {
+            "schema_version": 2,
+            "desired_state": {"managed_paths": {
+                path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(source_content)}
+            }},
+        }
+        destination = {
+            "schema_version": 2,
+            "desired_state": {"managed_paths": {
+                path: {
+                    "owner": "bootstrap-managed",
+                    "source_path": path,
+                    "sha256": digest(base),
+                    "reconciliation": rule,
+                }
+            }},
+            "applied_state": {"status": "NOT_RECORDED", "operations": []},
+        }
+        result = plan_update(
+            destination, source,
+            {path: destination_content}, {path: source_content},
+            {path: "100644"}, {path: "100644"},
+            reconciliation_bases={path: base}, **self.common,
+        )
+        self.assertEqual(result["status"], "READY", result)
+        expected = b"line-a\nsource-addition\nline-b\ndestination-addition\nline-c\n"
+        self.assertEqual(result["operations"][0]["content"], expected)
+        self.assertEqual(result["reconciliation_evidence"][0]["migration_id"], "legacy-agent-workflow-v1")
+        self.assertTrue(result["reconciliation_evidence"][0]["preserved_destination_changes"])
+        self.assertEqual(
+            result["updated_manifest"]["desired_state"]["managed_paths"][path]["reconciliation"],
+            rule,
+        )
+
+        repeated = plan_update(
+            result["updated_manifest"], source,
+            {path: expected}, {path: source_content},
+            {path: "100644"}, {path: "100644"},
+            reconciliation_bases={path: base}, **self.common,
+        )
+        self.assertEqual(repeated["status"], "NOOP", repeated)
+        self.assertEqual(repeated["operations"], [])
+
+    def test_declared_reconciliation_blocks_overlapping_edits(self):
+        path = ".github/workflows/agent-task.yml"
+        base = b"line-a\nline-b\n"
+        source_content = b"line-a\nsource-change\n"
+        destination_content = b"line-a\ndestination-change\n"
+        rule = {
+            "version": 1,
+            "migration_id": "legacy-agent-workflow-v1",
+            "base_sha256": digest(base),
+            "base_source_path": "migration-bases/legacy-agent-workflow-v1.yml",
+        }
+        source = {"schema_version": 2, "desired_state": {"managed_paths": {
+            path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(source_content)}
+        }}}
+        destination = {"schema_version": 2, "desired_state": {"managed_paths": {
+            path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(base), "reconciliation": rule}
+        }}}
+        result = plan_update(
+            destination, source,
+            {path: destination_content}, {path: source_content},
+            {path: "100644"}, {path: "100644"},
+            reconciliation_bases={path: base}, **self.common,
+        )
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["operations"], [])
+        self.assertEqual(result["conflicts"][0]["reconciliation_reason"], "THREE_WAY_CONFLICT")
+
+    def test_declared_reconciliation_rejects_missing_or_mismatched_base(self):
+        path = ".github/workflows/agent-task.yml"
+        base = b"verified base\n"
+        source_content = b"new source\n"
+        destination_content = b"local destination\n"
+        rule = {
+            "version": 1,
+            "migration_id": "legacy-agent-workflow-v1",
+            "base_sha256": digest(b"another base\n"),
+            "base_source_path": "migration-bases/legacy-agent-workflow-v1.yml",
+        }
+        source = {"schema_version": 2, "desired_state": {"managed_paths": {
+            path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(source_content)}
+        }}}
+        destination = {"schema_version": 2, "desired_state": {"managed_paths": {
+            path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(base), "reconciliation": rule}
+        }}}
+        mismatch = plan_update(
+            destination, source,
+            {path: destination_content}, {path: source_content},
+            {path: "100644"}, {path: "100644"},
+            reconciliation_bases={path: base}, **self.common,
+        )
+        self.assertEqual(mismatch["status"], "BLOCKED")
+        self.assertEqual(mismatch["operations"], [])
+        self.assertEqual(mismatch["conflicts"][0]["reconciliation_reason"], "INVALID_RECONCILIATION_RULE")
+
+        missing = plan_update(
+            destination, source,
+            {path: destination_content}, {path: source_content},
+            {path: "100644"}, {path: "100644"},
+            reconciliation_bases={}, **self.common,
+        )
+        self.assertEqual(missing["status"], "BLOCKED")
+        self.assertEqual(missing["operations"], [])
+        self.assertEqual(missing["conflicts"][0]["reconciliation_reason"], "RECONCILIATION_BASE_MISSING")
+
     def test_repository_owned_and_owner_managed_paths_are_never_replaced(self):
         source = copy.deepcopy(self.source)
         source["desired_state"]["managed_paths"]["README.md"] = {

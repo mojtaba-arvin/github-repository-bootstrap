@@ -466,7 +466,7 @@
       "docs/architecture/component-ownership.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/component-ownership.md",
-        "sha256": "4ce4ae3d06ed72d93d1b869f2655676ef64aea81f2484c8a032811fbb4df23fa"
+        "sha256": "f9504139f2276fc525f76c1e5c998e7e082a155759f282f2bcf85aeaea2aef67"
       },
       "docs/architecture/repository-engineering-lifecycle.md": {
         "owner": "bootstrap-managed",
