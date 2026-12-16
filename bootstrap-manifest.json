@@ -370,7 +370,7 @@
       ".agents/skills/github-operation-routing/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/github-operation-routing/SKILL.md",
-        "sha256": "890372859ecd25f3a6f52afd7e53fd39b9a21da32e5fbaa929d407300809910b"
+        "sha256": "9d4e55d4fd40546f5c886836bfc5ec753f597bd3f40a3ee415029f01f6f9eed7"
       },
       ".agents/skills/issue-creation-decision/SKILL.md": {
         "owner": "bootstrap-managed",
