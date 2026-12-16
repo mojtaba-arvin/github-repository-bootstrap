@@ -506,7 +506,7 @@ def plan_update(
                     conflicts.append({
                         "path": path,
                         "reason": "MANAGED_PATH_DRIFT",
-                        "reconciliation_reason": reconciled.get("reason") or reconciled.get("kind") or "RECONCILIATION_BLOCKED",
+                        "reconciliation_reason": reconciled.get("kind") or reconciled.get("reason") or "RECONCILIATION_BLOCKED",
                     })
                     continue
                 planned_content = reconciled["content"]
