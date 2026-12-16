@@ -126,6 +126,8 @@ class SourceDistributionTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/release-distribution.yml").read_text(encoding="utf-8")
         self.assertIn('workflow_dispatch:', workflow)
         self.assertIn('PYTHONDONTWRITEBYTECODE: "1"', workflow)
+        self.assertIn("gateway_request_id:", workflow)
+        self.assertIn("inputs.gateway_request_id", workflow)
         self.assertIn('tags:\n      - "v*"', workflow)
         self.assertIn("actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", workflow)
         self.assertIn("Gateway GH-008", workflow)
