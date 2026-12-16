@@ -71,7 +71,7 @@ This procedure is mandatory for every central Gateway Issue Inbox operation: GH-
 
 The consumer pin and the Gateway runtime answer different questions. Never collapse them into one source of truth.
 
-1. **Consumer identity and procedure:** read the target's `.github/agent-gateway.json` and `.github/agent-gateway-skill.json`. Fetch the canonical Skill, `VERSION`, and pinned schemas from the exact full `gateway_ref` in the config. Verify the lock's repository, ref, path, and version against the config and pinned files. This pin is the consumer's reviewed compatibility baseline; do not silently rewrite it or fetch a floating Skill as a replacement.
+1. **Consumer identity and procedure:** resolve the exact immutable pin from the target's `.github/agent-gateway.json` and `.github/agent-gateway-skill.json`. Fetch the canonical Skill, `VERSION`, and pinned schemas from that exact full `gateway_ref`. Verify the lock's repository, ref, path, and version against the config and pinned files. This pin is the consumer's reviewed compatibility baseline; do not silently rewrite it or fetch a floating Skill as a replacement. If the exact immutable pin cannot be read or verified, stop without creating an Inbox Issue.
 2. **Live implementation:** resolve the configured Gateway repository's current default-branch SHA from GitHub metadata. Inspect its current capability catalog, `gateway/api_contract.py`, request schemas, dispatch/handler code, relevant workflow files, and tests at that exact SHA. A README, capability table, old successful run, connector action name, or route string alone is not proof that the operation can execute.
 3. **Deployed runtime:** identify the exact Gateway SHA that will process the request from the current queue/dispatch workflow and its run evidence. After submission, use the queue marker and Apply run to confirm the actual `gateway_sha`. If the deployed SHA is not the inspected SHA, inspect the deployed SHA before relying on its behavior. Never assume that current `main` is already deployed.
 4. **Operation contract:** at the exact deployed SHA, verify the route, operation-specific schema/validator, strict parameter contract, dispatcher/handler, target scope, permission requirements, and relevant tests. Record the full SHA and blob identities for the files that establish the contract. Validate the request against the schema and operation registry that the deployed runtime actually uses.
@@ -88,11 +88,11 @@ Do not use the latest source as a silent replacement for the pinned Skill, and d
 
 Construct one JSON object with exactly these top-level keys and no others:
 
-- `schema_version`: the schema's required constant.
-- `request_id`: a new unique identifier satisfying the pinned schema.
+- `schema_version`: the deployed runtime schema's required constant, after protocol compatibility with the exact immutable pin has been established.
+- `request_id`: a new unique identifier satisfying the deployed runtime schema.
 - `operation`: the exact registered operation name.
 - `target`: the exact verified `owner/repository` target object.
-- `params`: only operation-specific parameters declared by the pinned registry. Include required parameters and any optional parameters needed for the requested operation (for example, `description` for `rest.repository.metadata.update`); reject every key not declared by that operation, even if the top-level schema permits additional properties.
+- `params`: only operation-specific parameters declared by the deployed runtime registry. Include required parameters and any optional parameters needed for the requested operation (for example, `description` for `rest.repository.metadata.update`); reject every key not declared by that operation, even if the top-level schema permits additional properties.
 
 Do not add actor identity, requester, URL, host, token, private key, installation token, JWT, or other metadata unless the pinned schema and registry explicitly define that field. Do not fence the JSON in the Issue body. Preserve the required `gateway-request:v1` first-line marker.
 
@@ -129,13 +129,13 @@ The generated value must still pass the pinned schema; an example is not permiss
 
 Before any Gateway Inbox write:
 
-1. Validate the complete envelope with a Draft 2020-12 JSON Schema validator loaded from the exact pinned schema.
-2. Validate operation-specific `params` against the registry contract from that same pinned commit.
+1. Validate the complete envelope with a Draft 2020-12 JSON Schema validator loaded from the exact deployed runtime schema, after confirming compatibility with the consumer's exact immutable pin.
+2. Validate operation-specific `params` against the strict registry contract from that same deployed runtime SHA.
 3. Check required fields, types, enums, patterns, lengths, exact target identity, permission prerequisites, privacy eligibility, actor trust, and unique request/idempotency identifiers.
 4. Confirm the operation is registered and enabled for the exact target installation.
 5. Search the configured Inbox for an existing identical request ID. If it exists, continue reading that same request; do not create a duplicate.
 
-If any check fails, correct source data or regenerate the identifier and validate again. If the schema/registry remains unavailable or any field remains invalid, stop. Do not create the Issue. Never submit a knowingly malformed envelope and rely on Gateway rejection as validation.
+If any check fails, correct source data or regenerate the identifier and validate again. If the schema/registry remains unavailable, the pin/runtime compatibility is unproven, or any field remains invalid, stop without creating an Inbox Issue. Never submit a knowingly malformed envelope and rely on Gateway rejection as validation.
 
 ### 7. Submit once, then inspect the terminal response and target
 
