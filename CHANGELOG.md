@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.37] - 2026-12-16
+
+### Fixed
+- Preserve stronger persistent Gateway Task-v1 qualification and its child-bundle attestation when read-only child validation runs; store read-only qualification evidence separately and replace persistent qualification only with an equal-or-stronger Task-v1 grant.
+- Inspect repository merge methods and active base-branch rulesets before existing-PR updates; use a single-parent commit when the destination base is already an ancestor and block incompatible rebase-only/linear-history updates before writes.
+
 ## [0.1.0-dev.36] - 2026-12-16
 
 ### Fixed
