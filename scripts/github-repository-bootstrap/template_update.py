@@ -660,8 +660,12 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
         or not source.get("version")
         or type(source.get("repository_id")) is not int
         or type(source.get("app_id")) is not int
+        or qualification.get("qualified") is not True
+        or qualification.get("status") != "GATEWAY_INSTANCE_QUALIFIED"
         or not isinstance(gateway_identity, dict)
         or gateway_identity.get("repository") != source.get("repository")
+        or gateway_identity.get("repository_id") != source.get("repository_id")
+        or gateway_identity.get("visibility") != source.get("visibility")
         or gateway_identity.get("ref") != source.get("commit")
         or gateway_identity.get("skill_version") != source.get("version")
         or not isinstance(installation, dict)
@@ -671,6 +675,8 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
         or not isinstance(target, dict)
         or target.get("repository") != manifest.get("repository")
         or type(target.get("repository_id")) is not int
+        or not isinstance(attestation, dict)
+        or (attestation.get("digest") or {}).get("algorithm") != "sha256"
         or not isinstance(digest, str)
         or not re.fullmatch(r"[0-9a-f]{64}", digest)
     ):
@@ -699,7 +705,8 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
         path = item.get("path")
         file_digest = item.get("after_sha256")
         if (
-            path not in expected_paths
+            not isinstance(path, str)
+            or path not in expected_paths
             or path in file_hashes
             or item.get("owner") != "externally-managed"
             or not isinstance(file_digest, str)
