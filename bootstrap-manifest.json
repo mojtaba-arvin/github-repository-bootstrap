@@ -508,7 +508,7 @@
       ".agents/skills/ci-optimization/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/SKILL.md",
-        "sha256": "9001ebdd729815cefa82c47a4f9524b0c5c7b0fbfd2d4dd6d47191ef287ce062"
+        "sha256": "0461d6b9e7edba51cb86032746ede6dfcff287497589c06cc7aeb902351c37f4"
       },
       ".agents/skills/ci-optimization/references/scenario-matrix.md": {
         "owner": "bootstrap-managed",
@@ -563,7 +563,7 @@
       ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md",
-        "sha256": "657e8867b52c08584f174853e0dd1bf5cd4fa16ea5feefa243d2b613824bc8ac"
+        "sha256": "748fa562372c50a895554ef8ee1d249539423319a915d45dfddf6b2b22911d43"
       },
       ".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md": {
         "owner": "bootstrap-managed",
