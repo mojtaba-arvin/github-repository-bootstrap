@@ -717,7 +717,18 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     if set(file_hashes) != expected_paths:
         raise ValueError("Gateway child file validation is incomplete")
 
+    managed_paths = manifest.get("desired_state", {}).get("managed_paths")
+    if not isinstance(managed_paths, dict):
+        raise ValueError("destination manifest has no managed-path ownership map")
+    for path in expected_paths:
+        entry = managed_paths.get(path)
+        if not isinstance(entry, dict) or entry.get("owner") != "externally-managed":
+            raise ValueError(f"Gateway child path is not declared externally-managed: {path}")
+
     updated = copy.deepcopy(manifest)
+    updated_managed_paths = updated["desired_state"]["managed_paths"]
+    for path, file_digest in file_hashes.items():
+        updated_managed_paths[path]["sha256"] = file_digest
     gateway = updated["gateway"]
     previous_gateway_ref = gateway.get("commit")
     previous_gateway_version = gateway.get("skill_version")
