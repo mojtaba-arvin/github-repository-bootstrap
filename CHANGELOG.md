@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.34] - 2026-12-16
+
+### Fixed
+- Keep the read-only Gateway child qualification limited to `contents:read`; do not block Template Update on `actions:write` merely because target-local inspect, test, or build task types are enabled. Workflow-dispatch permissions remain separately qualified for operations that actually dispatch workflows.
+
 ## [0.1.0-dev.33] - 2026-12-16
 
 ### Added

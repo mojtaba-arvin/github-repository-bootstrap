@@ -791,6 +791,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         old_qualification = copy.deepcopy(evidence["gateway_instance_qualification"])
         old_task_evidence = copy.deepcopy(evidence["gateway_task_v1"])
         validation = self.make_gateway_child_validation(manifest)
+        validation["qualification"]["installation"]["permissions"] = {"contents": "read"}
 
         updated = update_gateway_child_manifest(manifest, validation)
 
@@ -819,21 +820,25 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         current_qualification = evidence["gateway_instance_qualification"]
         self.assertEqual(current_qualification["gateway_ref"], validation["source"]["commit"])
         self.assertEqual(current_qualification["gateway_skill_version"], validation["source"]["version"])
-        self.assertEqual(current_qualification["permissions"]["actions"], "write")
-        self.assertEqual(current_qualification["permissions"]["contents"], "read")
+        self.assertEqual(current_qualification["permissions"], {"contents": "read"})
         self.assertEqual(current_qualification["previous_qualification"], old_qualification)
         self.assertEqual(evidence["gateway_task_v1"], old_task_evidence)
         self.assertEqual(gateway["enabled_task_types"], manifest["gateway"]["enabled_task_types"])
 
-    def test_gateway_child_manifest_rejects_missing_task_dispatch_permission(self):
+    def test_gateway_child_manifest_preserves_task_types_with_read_only_qualification(self):
         manifest = copy.deepcopy(MANIFEST)
         manifest["repository"] = "mojtaba-arvin/agent-native"
         manifest["gateway"] = {"enabled_task_types": ["inspect", "test", "build"]}
         validation = self.make_gateway_child_validation(manifest)
-        validation["qualification"]["installation"]["permissions"].pop("actions")
+        validation["qualification"]["installation"]["permissions"] = {"contents": "read"}
 
-        with self.assertRaisesRegex(ValueError, "Actions write"):
-            update_gateway_child_manifest(manifest, validation)
+        updated = update_gateway_child_manifest(manifest, validation)
+
+        self.assertEqual(updated["gateway"]["enabled_task_types"], ["inspect", "test", "build"])
+        self.assertEqual(
+            updated["verification"]["evidence"]["gateway_instance_qualification"]["permissions"],
+            {"contents": "read"},
+        )
 
     def test_source_manifest_and_component_matrix_must_agree_before_mutation(self):
         validate_contract(MANIFEST, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, MANIFEST["repository"])
