@@ -599,6 +599,11 @@
         "owner": "bootstrap-managed",
         "source_path": ".github/workflows/bootstrap-cancel-closed-pr-runs.yml",
         "sha256": "237ee28f2bdcb281743c462bf3dac445e91727d436bfa67aa6ee42767056f1ef"
+      },
+      "docs/architecture/repository-administration-reconciliation.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/repository-administration-reconciliation.md",
+        "sha256": "3bc9e6f27973fc77d9421eedc73779f20d33f708efbee3ff22e97940e6f6f808"
       }
     }
   },
