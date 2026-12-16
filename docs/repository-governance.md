@@ -15,6 +15,7 @@
 - Template initialization: `.github/workflows/initialize-template.yml` and `scripts/github-repository-bootstrap/initialize-template-ci.sh`
 - Manifest state and source pins: [bootstrap-manifest.json](../bootstrap-manifest.json), [v2 schema](../bootstrap-manifest.schema.json), and [legacy v1 schema](../bootstrap-manifest-v1.schema.json), and [observed snapshot schema](../bootstrap-observed-state.schema.json)
 - Trust boundaries: [ecosystem-architecture.md](ecosystem-architecture.md)
+- Repository administration lifecycle: [repository-administration-reconciliation.md](architecture/repository-administration-reconciliation.md)
 
 ## Portable engineering policy
 
