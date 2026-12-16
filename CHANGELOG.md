@@ -5,6 +5,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ## [Unreleased]
 
 ### Fixed
+- Remove ShellCheck SC2016 and whitespace failures from the managed pending-actions templates without weakening workflow validation.
 - Apply explicitly declared, SHA-256-verified three-way migration rules during Template Update, preserve disjoint adopter changes, and keep overlapping or unverifiable drift blocked.
 
 ## [0.1.0-dev.32] - 2026-12-15
