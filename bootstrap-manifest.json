@@ -624,5 +624,32 @@
         "status": "completed"
       }
     ]
+  },
+  "repository_administration": {
+    "contract_version": 1,
+    "desired": {
+      "allow_auto_merge": true,
+      "delete_branch_on_merge": true,
+      "merge_methods": "PRESERVE_EXISTING",
+      "rulesets": "PRESERVE_EXISTING"
+    },
+    "observed": {
+      "status": "NOT_OBSERVED",
+      "observed_at": null,
+      "settings": {
+        "allow_auto_merge": null,
+        "delete_branch_on_merge": null,
+        "allow_merge_commit": null,
+        "allow_rebase_merge": null,
+        "allow_squash_merge": null
+      },
+      "rulesets": "UNVERIFIED"
+    },
+    "reconciliation": {
+      "status": "NOT_REQUESTED",
+      "gateway_operation": "GH-024",
+      "request_id": null,
+      "readback": "NOT_ATTEMPTED"
+    }
   }
 }
