@@ -37,6 +37,7 @@ from template_update import (  # noqa: E402
     merge_existing_pr_trees,
     merge_agents_guidance_after_full_file_move,
     validate_existing_pr_context,
+    target_merge_policy,
     resolve_update_pull_request,
     git_blob_sha,
     resolve_commit,
@@ -1223,7 +1224,7 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
         self.assertEqual(git_blob_sha(content), expected)
 
 
-    def test_existing_pr_apply_replay_requires_exact_marker_and_parent_order(self):
+    def test_existing_pr_apply_replay_requires_exact_marker_and_single_parent_when_base_is_ancestor(self):
         repository = "example/video-service"
         context = {
             "pull_request_number": 398,
@@ -1250,16 +1251,23 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
             "url": "https://github.com/example/video-service/pull/398",
         }
         issue = {"state": "OPEN", "body": "Machine correlation marker: adoption"}
-        ref = {"target": {"oid": applied_head}}
-        commit = {
-            "message": marker,
-            "parents": {"nodes": [{"oid": context["head_sha"]}, {"oid": destination}]},
+        policy = {
+            "allowed_merge_methods": ["rebase"],
+            "required_linear_history": False,
+            "applicable_ruleset_ids": [27708604],
         }
         with (
             patch("template_update.graphql_pull", return_value=pull),
             patch("template_update.graphql_issue", return_value=issue),
-            patch("template_update.graphql_ref", return_value=ref),
-            patch("template_update.graphql_commit", return_value=commit),
+            patch("template_update.graphql_ref", return_value={"target": {"oid": applied_head}}),
+            patch("template_update.graphql_commit", return_value={
+                "message": marker,
+                "parents": {"nodes": [{"oid": context["head_sha"]}]},
+            }),
+            patch("template_update.api_get_compare", return_value={
+                "merge_base_commit": {"sha": destination}, "files": []
+            }),
+            patch("template_update.target_merge_policy", return_value=policy),
         ):
             state = validate_existing_pr_context(
                 repository,
@@ -1270,10 +1278,12 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
                 idempotency_key=idempotency_key,
             )
         self.assertTrue(state["already_applied"])
+        self.assertTrue(state["base_is_ancestor"])
+        self.assertEqual(state["merge_policy"]["allowed_merge_methods"], ["rebase"])
         self.assertEqual(state["applied_head_sha"], applied_head)
         self.assertEqual(state["pull_request_number"], 398)
 
-    def test_existing_pr_replay_rejects_wrong_parent_order(self):
+    def test_existing_pr_replay_rejects_redundant_two_parent_commit_on_rebase_only_target(self):
         repository = "example/video-service"
         context = {
             "pull_request_number": 398,
@@ -1303,14 +1313,147 @@ class ExistingAdoptionPullRequestMergeTests(unittest.TestCase):
             patch("template_update.graphql_ref", return_value={"target": {"oid": applied_head}}),
             patch("template_update.graphql_commit", return_value={
                 "message": marker,
-                "parents": {"nodes": [{"oid": destination}, {"oid": context["head_sha"]}]},
+                "parents": {"nodes": [
+                    {"oid": context["head_sha"]}, {"oid": destination}
+                ]},
+            }),
+            patch("template_update.api_get_compare", return_value={
+                "merge_base_commit": {"sha": destination}, "files": []
+            }),
+            patch("template_update.target_merge_policy", return_value={
+                "allowed_merge_methods": ["rebase"],
+                "required_linear_history": False,
+                "applicable_ruleset_ids": [27708604],
             }),
         ):
-            with self.assertRaisesRegex(ValueError, "EXISTING_PR_HEAD_SHA_CHANGED"):
-                validate_existing_pr_context(
-                    repository, "develop", destination, context,
-                    expected_plan_digest=digest, idempotency_key=idempotency_key,
-                )
+            state = validate_existing_pr_context(
+                repository, "develop", destination, context,
+                expected_plan_digest=digest, idempotency_key=idempotency_key,
+            )
+        self.assertEqual(
+            state["merge_policy_conflict"]["code"],
+            "EXISTING_PR_NONLINEAR_APPLY",
+        )
+        self.assertFalse(state.get("already_applied", False))
+
+    def test_rebase_only_target_blocks_non_ancestor_base_before_apply(self):
+        repository = "example/video-service"
+        context = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption",
+            "head_sha": "d" * 40,
+        }
+        destination = "b" * 40
+        pull = {
+            "state": "OPEN",
+            "headRefName": context["head_branch"],
+            "headRefOid": context["head_sha"],
+            "baseRefName": "develop",
+            "headRepository": {"nameWithOwner": repository},
+            "baseRepository": {"nameWithOwner": repository},
+            "body": "Closes #397",
+            "url": "https://github.com/example/video-service/pull/398",
+        }
+        issue = {"state": "OPEN", "body": "Machine correlation marker: adoption"}
+        with (
+            patch("template_update.graphql_pull", return_value=pull),
+            patch("template_update.graphql_issue", return_value=issue),
+            patch("template_update.graphql_ref", return_value={"target": {"oid": context["head_sha"]}}),
+            patch("template_update.api_get_compare", return_value={
+                "merge_base_commit": {"sha": "a" * 40}, "files": []
+            }),
+            patch("template_update.target_merge_policy", return_value={
+                "allowed_merge_methods": ["rebase"],
+                "required_linear_history": False,
+                "applicable_ruleset_ids": [27708604],
+            }),
+        ):
+            state = validate_existing_pr_context(repository, "develop", destination, context)
+        self.assertFalse(state["base_is_ancestor"])
+        self.assertEqual(
+            state["merge_policy_conflict"]["code"],
+            "LINEAR_HEAD_REQUIRES_BASE_ANCESTOR",
+        )
+
+
+
+class TargetMergePolicyTests(unittest.TestCase):
+    def repository_methods(self, methods):
+        return {
+            "mergeCommitAllowed": "merge" in methods,
+            "squashMergeAllowed": "squash" in methods,
+            "rebaseMergeAllowed": "rebase" in methods,
+        }
+
+    def test_merge_only_squash_only_rebase_only_and_mixed_repository_settings(self):
+        cases = (
+            (["merge"], ["merge"]),
+            (["squash"], ["squash"]),
+            (["rebase"], ["rebase"]),
+            (["merge", "squash", "rebase"], ["merge", "squash", "rebase"]),
+        )
+        for configured, expected in cases:
+            with self.subTest(configured=configured):
+                with (
+                    patch("template_update.repository_snapshot", return_value=self.repository_methods(configured)),
+                    patch("template_update.api_get_repository_rulesets", return_value=[]),
+                ):
+                    policy = target_merge_policy("owner/repo", "main")
+                self.assertEqual(policy["allowed_merge_methods"], expected)
+                self.assertFalse(policy["required_linear_history"])
+
+    def test_active_base_ruleset_intersects_allowed_methods_and_enforces_linear_history(self):
+        summaries = [{"id": 27708604, "target": "branch", "enforcement": "active"}]
+        detail = {
+            "id": 27708604,
+            "target": "branch",
+            "enforcement": "active",
+            "conditions": {
+                "ref_name": {
+                    "include": ["refs/heads/main"],
+                    "exclude": [],
+                }
+            },
+            "rules": [
+                {"type": "allowed_merge_methods", "parameters": {"allowed_merge_methods": ["rebase"]}},
+                {"type": "required_linear_history"},
+            ],
+        }
+        with (
+            patch("template_update.repository_snapshot", return_value=self.repository_methods(["merge", "squash", "rebase"])),
+            patch("template_update.api_get_repository_rulesets", return_value=summaries),
+            patch("template_update.api_get_repository_ruleset", return_value=detail),
+        ):
+            policy = target_merge_policy("owner/repo", "main")
+        self.assertEqual(policy["allowed_merge_methods"], ["rebase"])
+        self.assertTrue(policy["required_linear_history"])
+        self.assertEqual(policy["applicable_ruleset_ids"], [27708604])
+
+    def test_ruleset_for_another_branch_does_not_change_base_merge_policy(self):
+        summaries = [{"id": 27363699, "target": "branch", "enforcement": "active"}]
+        detail = {
+            "id": 27363699,
+            "target": "branch",
+            "enforcement": "active",
+            "conditions": {
+                "ref_name": {
+                    "include": ["refs/heads/main"],
+                    "exclude": [],
+                }
+            },
+            "rules": [
+                {"type": "allowed_merge_methods", "parameters": {"allowed_merge_methods": ["rebase"]}}
+            ],
+        }
+        with (
+            patch("template_update.repository_snapshot", return_value=self.repository_methods(["merge", "squash"])),
+            patch("template_update.api_get_repository_rulesets", return_value=summaries),
+            patch("template_update.api_get_repository_ruleset", return_value=detail),
+        ):
+            policy = target_merge_policy("owner/repo", "research/reboot-core")
+        self.assertEqual(policy["allowed_merge_methods"], ["merge", "squash"])
+        self.assertEqual(policy["applicable_ruleset_ids"], [])
 
 
 
