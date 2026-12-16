@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.36] - 2026-12-16
+
+### Fixed
+- Migrate only RC5-generated Gateway skill-lock pins that match the exact immutable base; preserve unknown operator customization and fail closed on mismatches.
+
 ## [0.1.0-dev.35] - 2026-12-16
 
 ### Added
