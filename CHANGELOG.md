@@ -4,15 +4,21 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.33] - 2026-12-16
+
+### Added
+- Build deterministic source archives with a release manifest and SHA256SUMS from the exact version tag; leave Release creation and asset publication to Gateway GH-008.
+
 ### Fixed
 - Register the exact historical Gateway RC5 capability template used by existing adopters without aliasing distinct immutable refs.
 - Remove ShellCheck SC2016 and whitespace failures from the managed pending-actions templates without weakening workflow validation.
 - Apply explicitly declared, SHA-256-verified three-way migration rules during Template Update, preserve disjoint adopter changes, and keep overlapping or unverifiable drift blocked.
 
+- Persist verified Gateway child source, qualification, and all three externally-managed file digests in adopter manifests before the composite plan digest; fail closed when task-dispatch permissions are insufficient.
+
 ## [0.1.0-dev.32] - 2026-12-15
 
 ### Added
-- Build deterministic source archives with a release manifest and SHA256SUMS from the exact version tag; leave Release creation and asset publication to Gateway GH-008.
 - Define a mandatory dedicated-host execution boundary: deliver only immutable bundles or digest-pinned images, prohibit repository clone, checkout, and worktrees on the host, clean temporary inputs, and upload verified evidence to durable storage.
 
 ## [0.1.0-dev.31] - 2026-12-15
