@@ -221,7 +221,8 @@
       "task_contract": "task-v1",
       "reason": "The immutable v0.1.0-dev.25 tag points to a commit whose canonical VERSION is 0.1.0-dev.24. Do not consume or repair that tag; use the corrected v0.1.0-dev.26 release."
     }
-    ,{
+    },
+    {
       "id": "bootstrap-dev36-gateway-rc5",
       "components": {
         "github-repository-bootstrap": "0.1.0-dev.36",
