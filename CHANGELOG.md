@@ -5,6 +5,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ## [Unreleased]
 
 ### Fixed
+- Register the exact historical Gateway RC5 capability template used by existing adopters without aliasing distinct immutable refs.
 - Remove ShellCheck SC2016 and whitespace failures from the managed pending-actions templates without weakening workflow validation.
 - Apply explicitly declared, SHA-256-verified three-way migration rules during Template Update, preserve disjoint adopter changes, and keep overlapping or unverifiable drift blocked.
 
