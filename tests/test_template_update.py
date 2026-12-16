@@ -757,7 +757,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             ],
         }
 
-    def test_gateway_child_manifest_tracks_qualified_pin_and_exact_files(self):
+    def test_gateway_child_manifest_preserves_stronger_task_v1_qualification_and_attestation(self):
         manifest = copy.deepcopy(MANIFEST)
         manifest["repository"] = "mojtaba-arvin/agent-native"
         manifest["gateway"] = {
@@ -770,6 +770,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             "enabled_task_types": ["inspect", "test", "build"],
             "workflow_source": ".github/workflows/agent-task.yml",
             "initialization_protocol": "gateway-request:v1",
+            "child_bundle": {"qualification_attestation_sha256": "a" * 64},
         }
         verification = manifest.setdefault("verification", {})
         evidence = verification.setdefault("evidence", {})
@@ -780,7 +781,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             "target_repository_id": 1459775151,
             "installation_id": 189590100,
             "app_id": 6081322,
-            "permissions": {"actions": "write", "contents": "read"},
+            "permissions": {"actions": "write", "contents": "read", "metadata": "read"},
             "qualification_request_id": "previous-qualification",
         }
         evidence["gateway_task_v1"] = {
@@ -791,7 +792,9 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         old_qualification = copy.deepcopy(evidence["gateway_instance_qualification"])
         old_task_evidence = copy.deepcopy(evidence["gateway_task_v1"])
         validation = self.make_gateway_child_validation(manifest)
-        validation["qualification"]["installation"]["permissions"] = {"contents": "read"}
+        validation["qualification"]["installation"]["permissions"] = {
+            "contents": "read", "metadata": "read"
+        }
 
         updated = update_gateway_child_manifest(manifest, validation)
 
@@ -801,43 +804,91 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertEqual(gateway["child_bundle"]["status"], "INSTALLED_QUALIFIED")
         self.assertEqual(gateway["child_bundle"]["source_commit"], validation["source"]["commit"])
         self.assertEqual(gateway["child_bundle"]["skill_version"], validation["source"]["version"])
-        self.assertEqual(gateway["child_bundle"]["qualification_attestation_sha256"], "f" * 64)
+        self.assertEqual(gateway["child_bundle"]["qualification_attestation_sha256"], "a" * 64)
         self.assertEqual(
             gateway["child_bundle"]["files"],
             {item["path"]: item["after_sha256"] for item in validation["files"]},
         )
         for item in validation["files"]:
             path = item["path"]
-            self.assertEqual(
-                updated["desired_state"]["managed_paths"][path]["owner"],
-                "externally-managed",
-            )
-            self.assertEqual(
-                updated["desired_state"]["managed_paths"][path]["sha256"],
-                item["after_sha256"],
-            )
+            self.assertEqual(updated["desired_state"]["managed_paths"][path]["owner"], "externally-managed")
+            self.assertEqual(updated["desired_state"]["managed_paths"][path]["sha256"], item["after_sha256"])
         evidence = updated["verification"]["evidence"]
-        current_qualification = evidence["gateway_instance_qualification"]
-        self.assertEqual(current_qualification["gateway_ref"], validation["source"]["commit"])
-        self.assertEqual(current_qualification["gateway_skill_version"], validation["source"]["version"])
-        self.assertEqual(current_qualification["permissions"], {"contents": "read"})
-        self.assertEqual(current_qualification["previous_qualification"], old_qualification)
+        self.assertEqual(evidence["gateway_instance_qualification"], old_qualification)
+        self.assertEqual(
+            evidence["gateway_child_read_only_qualification"]["attestation_sha256"],
+            "f" * 64,
+        )
+        self.assertEqual(evidence["gateway_child_read_only_qualification"]["permissions"], {
+            "contents": "read", "metadata": "read"
+        })
         self.assertEqual(evidence["gateway_task_v1"], old_task_evidence)
         self.assertEqual(gateway["enabled_task_types"], manifest["gateway"]["enabled_task_types"])
 
-    def test_gateway_child_manifest_preserves_task_types_with_read_only_qualification(self):
+    def test_gateway_child_read_only_qualification_is_separate_when_no_persistent_qualification_exists(self):
         manifest = copy.deepcopy(MANIFEST)
         manifest["repository"] = "mojtaba-arvin/agent-native"
         manifest["gateway"] = {"enabled_task_types": ["inspect", "test", "build"]}
         validation = self.make_gateway_child_validation(manifest)
-        validation["qualification"]["installation"]["permissions"] = {"contents": "read"}
+        validation["qualification"]["installation"]["permissions"] = {
+            "contents": "read", "metadata": "read"
+        }
 
         updated = update_gateway_child_manifest(manifest, validation)
 
-        self.assertEqual(updated["gateway"]["enabled_task_types"], ["inspect", "test", "build"])
+        evidence = updated["verification"]["evidence"]
+        self.assertNotIn("gateway_instance_qualification", evidence)
         self.assertEqual(
-            updated["verification"]["evidence"]["gateway_instance_qualification"]["permissions"],
-            {"contents": "read"},
+            evidence["gateway_child_read_only_qualification"]["attestation_sha256"],
+            "f" * 64,
+        )
+        self.assertNotIn("qualification_attestation_sha256", updated["gateway"]["child_bundle"])
+        self.assertEqual(updated["gateway"]["enabled_task_types"], ["inspect", "test", "build"])
+
+    def test_gateway_child_manifest_replaces_persistent_qualification_only_with_full_write_grant(self):
+        manifest = copy.deepcopy(MANIFEST)
+        manifest["repository"] = "mojtaba-arvin/agent-native"
+        manifest["gateway"] = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "commit": "4" * 40,
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "skill_version": "0.1.0-dev.19",
+            "child_bundle": {"qualification_attestation_sha256": "a" * 64},
+        }
+        evidence = manifest.setdefault("verification", {}).setdefault("evidence", {})
+        evidence["gateway_instance_qualification"] = {
+            "status": "GATEWAY_INSTANCE_QUALIFIED",
+            "gateway_ref": "4" * 40,
+            "gateway_skill_version": "0.1.0-dev.19",
+            "target_repository_id": 1459775151,
+            "installation_id": 189590100,
+            "app_id": 6081322,
+            "permissions": {"actions": "write", "contents": "read", "metadata": "read"},
+            "qualification_request_id": "previous-task-v1-qualification",
+        }
+        old_qualification = copy.deepcopy(evidence["gateway_instance_qualification"])
+        validation = self.make_gateway_child_validation(manifest)
+        full_write_permissions = {
+            "actions": "write",
+            "contents": "write",
+            "issues": "write",
+            "pull_requests": "write",
+            "workflows": "write",
+            "metadata": "read",
+        }
+        validation["qualification"]["installation"]["permissions"] = full_write_permissions
+
+        updated = update_gateway_child_manifest(manifest, validation)
+
+        current = updated["verification"]["evidence"]["gateway_instance_qualification"]
+        self.assertEqual(current["permissions"], full_write_permissions)
+        self.assertEqual(current["attestation_sha256"], "f" * 64)
+        self.assertEqual(current["previous_qualification"], old_qualification)
+        self.assertEqual(
+            updated["gateway"]["child_bundle"]["qualification_attestation_sha256"],
+            "f" * 64,
         )
 
     def test_source_manifest_and_component_matrix_must_agree_before_mutation(self):
