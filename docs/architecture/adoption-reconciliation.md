@@ -2,7 +2,7 @@
 
 ## Safety model
 
-Adoption remains all-or-nothing. The default collision behavior is still `BLOCKED`. Reconciliation is opt-in per managed-path manifest entry and requires a versioned, allowlisted migration identifier plus an immutable base file whose SHA-256 matches the manifest. Unknown migration IDs, missing bases, unsafe modes, invalid text, stale destination heads, and overlapping edits fail closed.
+Adoption and existing-adopter Template Update remain all-or-nothing. The default collision behavior is still `BLOCKED`. Reconciliation is opt-in per managed-path manifest entry and requires a versioned, allowlisted migration identifier plus an immutable base file whose SHA-256 matches the manifest. Template Update loads that base only from the exact pinned Bootstrap source commit. Unknown migration IDs, missing bases, unsafe modes, invalid text, stale destination heads, and overlapping edits fail closed.
 
 ## Supported decisions
 
