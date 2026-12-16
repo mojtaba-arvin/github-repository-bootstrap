@@ -527,7 +527,7 @@
       },
       ".github/workflows/pending-actions.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "83abfd324923f455c81574d25073e23eb751b28585cf4fa0d66db6be4a553785",
+        "sha256": "8cbb0b7cc8639369abd503ca2f110b3321a78fb33cfa64de19b52760f75d510f",
         "source_path": ".github/workflows/pending-actions.yml"
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
@@ -553,7 +553,7 @@
       ".github/workflows/pending-actions-manual.yml": {
         "owner": "bootstrap-managed",
         "source_path": ".github/workflows/pending-actions-manual.yml",
-        "sha256": "a66771e864bb4a6b0299e3792484d34a24a7423dc7e85ce4ba4eda2222df4424"
+        "sha256": "3cf835708dbf0749c25e311bf7b8fd758c1ee6e4a408a13f7b42aa2b680a0539"
       },
       "docs/architecture/canonical-contracts.md": {
         "owner": "bootstrap-managed",
@@ -573,7 +573,7 @@
       ".agents/skills/versioning-and-release-engineering/references/versioning-policy.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/versioning-and-release-engineering/references/versioning-policy.md",
-        "sha256": "1a6380dce0aaf56cbfc2f617c5d3c13929fb62366ab1e5a0d4841a876bd22794"
+        "sha256": "490220160a6836a61ec0bea158b8dcfcbfb4471801b18331cc0087091b9e80e2"
       },
       "scripts/github-repository-bootstrap/actionlint_compat.py": {
         "owner": "bootstrap-managed",
