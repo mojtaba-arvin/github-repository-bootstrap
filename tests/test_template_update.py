@@ -805,6 +805,16 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             gateway["child_bundle"]["files"],
             {item["path"]: item["after_sha256"] for item in validation["files"]},
         )
+        for item in validation["files"]:
+            path = item["path"]
+            self.assertEqual(
+                updated["desired_state"]["managed_paths"][path]["owner"],
+                "externally-managed",
+            )
+            self.assertEqual(
+                updated["desired_state"]["managed_paths"][path]["sha256"],
+                item["after_sha256"],
+            )
         evidence = updated["verification"]["evidence"]
         current_qualification = evidence["gateway_instance_qualification"]
         self.assertEqual(current_qualification["gateway_ref"], validation["source"]["commit"])
