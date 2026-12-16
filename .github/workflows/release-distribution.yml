@@ -70,6 +70,10 @@ jobs:
             --repo-root "$GITHUB_WORKSPACE" \
             --output-dir "$RUNNER_TEMP/bootstrap-source-distribution"
           (cd "$RUNNER_TEMP/bootstrap-source-distribution" && sha256sum --check SHA256SUMS)
+          echo "Verified release manifest:"
+          cat "$RUNNER_TEMP/bootstrap-source-distribution/release-manifest.json"
+          echo "Verified release asset checksums:"
+          cat "$RUNNER_TEMP/bootstrap-source-distribution/SHA256SUMS"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "artifact_name=bootstrap-$VERSION-distribution" >> "$GITHUB_OUTPUT"
           echo "- Source distribution built from tag $SOURCE_TAG at $(git rev-parse HEAD)." >> "$GITHUB_STEP_SUMMARY"
