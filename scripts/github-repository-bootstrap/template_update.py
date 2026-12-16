@@ -687,8 +687,12 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     current_gateway = manifest.get("gateway")
     if not isinstance(current_gateway, dict):
         raise ValueError("destination manifest has no Gateway component metadata")
-    if current_gateway.get("enabled_task_types") and permissions.get("actions") not in ("write", "admin"):
-        raise ValueError("Gateway task dispatch requires Actions write permission on the qualified installation")
+    # BOOTSTRAP_CHILD only reads the pinned Gateway source and returns a
+    # verified three-file plan. Its GH-022 qualification is intentionally
+    # contents:read-only. enabled_task_types describes the target-local
+    # read-only inspect/test/build contract; it does not authorize or require
+    # central workflow dispatch during Template Update. Operations that
+    # dispatch workflows must qualify actions:write separately at execution time.
 
     expected_paths = {
         ".github/agent-gateway.json",
