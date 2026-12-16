@@ -924,8 +924,12 @@ def target_merge_policy(repository: str, default_branch: str) -> dict:
             rule_type = rule.get("type")
             if rule_type == "required_linear_history":
                 required_linear_history = True
-            if rule_type in {"allowed_merge_methods", "merge_methods"}:
+            if rule_type in {"allowed_merge_methods", "merge_methods", "pull_request"}:
                 parameters = rule.get("parameters")
+                if rule_type == "pull_request" and (
+                    not isinstance(parameters, dict) or "allowed_merge_methods" not in parameters
+                ):
+                    continue
                 if not isinstance(parameters, dict):
                     raise ValueError(f"TARGET_RULESET_MERGE_METHODS_INVALID:{ruleset_id}")
                 overrides = parameters.get(
