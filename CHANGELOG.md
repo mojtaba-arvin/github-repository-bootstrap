@@ -4,6 +4,16 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.35] - 2026-12-16
+
+### Added
+- Add an explicit Gateway evidence model that separates the consumer's immutable pin, current Gateway source, and exact deployed runtime SHA.
+- Document safe diagnosis of Actions check-suite startup failures when no jobs or job-level logs exist, with exact evidence and escalation boundaries.
+
+### Changed
+- Require runtime route/schema/handler verification and protocol compatibility before Gateway requests; mutations beyond a pinned consumer Skill require reviewed compatibility.
+
+
 ## [0.1.0-dev.34] - 2026-12-16
 
 ### Fixed
