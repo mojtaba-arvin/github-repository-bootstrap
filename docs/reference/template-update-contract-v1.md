@@ -76,3 +76,7 @@ result = apply_template_update(
     gateway_child_result=verified_gateway_child_result,
 )
 ```
+
+## Repository administration is a separate lifecycle
+
+Template Update Preview/Apply reconciles repository files only. It must preserve the optional `repository_administration` manifest block and must not mutate GitHub repository settings, rulesets, branch protection, Actions permissions, or App installations. After the content PR is merged, the caller performs the separate administrative audit described in [Repository administration reconciliation](../architecture/repository-administration-reconciliation.md). If the target manifest declares `allow_auto_merge=true` and the observed repository setting is false, report `NEEDS_UPDATE`; do not attempt PR-level Auto-merge. An administrator-authorized reconciliation may use the configured Gateway GH-024 operation only after verifying the exact deployed operation implementation, schema, permission, and pinned Skill compatibility, and must independently read back the resulting setting. A missing Gateway capability or insufficient read/write permission is an explicit `BLOCKED`, `FORBIDDEN`, or `UNKNOWN` result, not a successful template update.
