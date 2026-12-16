@@ -123,9 +123,9 @@
     "components": {
       "github-repository-bootstrap": {
         "repository": "mojtaba-arvin/github-repository-bootstrap",
-        "version": "0.1.0-dev.33",
+        "version": "0.1.0-dev.34",
         "channel": "development",
-        "commit": "b088c0865c12fd22978c7efd42196ff33088f4dc",
+        "commit": "f1f8bdb3a37acf2aebbae33bc4c542abfe2405cd",
         "contracts": {
           "manifest_schemas": [
             2
@@ -441,7 +441,7 @@
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/bootstrap-adoption/SKILL.md",
-        "sha256": "353b174bd69a98a1f77042e165e6e0b53f1b7a9f24da08504e03625e9352f980"
+        "sha256": "6f7c0595a08d9839f0016cf153108de179331ee59c0a762c6b1298a01cf36f4f"
       },
       "docs/architecture/agent-skill-host-compatibility.md": {
         "owner": "bootstrap-managed",
@@ -456,7 +456,7 @@
       "docs/architecture/adoption-execution-contract.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/adoption-execution-contract.md",
-        "sha256": "195a1583a322a593fbddffacec5855ae95e1bcc5b0a26372bbc0cee09f019ca2"
+        "sha256": "0586113d6a5a43bf7466d91aa2fd723b3cdf869e4ad4a547038036632b61d731"
       },
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
