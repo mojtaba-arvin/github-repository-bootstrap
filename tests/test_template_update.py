@@ -33,6 +33,7 @@ from template_update import (  # noqa: E402
     gateway_child_update_required,
     gateway_child_plan_enabled,
     merge_source_components,
+    update_gateway_child_manifest,
     merge_existing_pr_trees,
     merge_agents_guidance_after_full_file_move,
     validate_existing_pr_context,
@@ -708,6 +709,121 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             destination["desired_state"]["components"]["github-agent-gateway"]["version"],
             "0.1.0-dev.7",
         )
+
+    def make_gateway_child_validation(self, manifest):
+        source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "commit": "a" * 40,
+            "repository_id": 1485549376,
+            "visibility": "public",
+            "app_id": 6081322,
+            "version": "0.1.0-rc.5",
+        }
+        qualification = {
+            "qualified": True,
+            "status": "GATEWAY_INSTANCE_QUALIFIED",
+            "gateway": {
+                "repository": source["repository"],
+                "repository_id": source["repository_id"],
+                "visibility": source["visibility"],
+                "ref": source["commit"],
+                "skill_version": source["version"],
+            },
+            "target": {
+                "repository": manifest["repository"],
+                "repository_id": 1459775151,
+                "visibility": "public",
+            },
+            "installation": {
+                "verified": True,
+                "app_id": source["app_id"],
+                "installation_id": 189590100,
+                "permissions": {"actions": "write", "contents": "read", "metadata": "read"},
+            },
+            "attestation": {"digest": {"algorithm": "sha256", "value": "f" * 64}},
+        }
+        paths = (
+            ".github/agent-gateway.json",
+            ".github/agent-gateway-skill.json",
+            ".github/agent-capabilities.md",
+        )
+        return {
+            "status": "READY",
+            "source": source,
+            "qualification": qualification,
+            "files": [
+                {"path": path, "owner": "externally-managed", "after_sha256": str(index) * 64}
+                for index, path in enumerate(paths, start=1)
+            ],
+        }
+
+    def test_gateway_child_manifest_tracks_qualified_pin_and_exact_files(self):
+        manifest = copy.deepcopy(MANIFEST)
+        manifest["repository"] = "mojtaba-arvin/agent-native"
+        manifest["gateway"] = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "commit": "4" * 40,
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "skill_version": "0.1.0-dev.19",
+            "enabled_task_types": ["inspect", "test", "build"],
+            "workflow_source": ".github/workflows/agent-task.yml",
+            "initialization_protocol": "gateway-request:v1",
+        }
+        verification = manifest.setdefault("verification", {})
+        evidence = verification.setdefault("evidence", {})
+        evidence["gateway_instance_qualification"] = {
+            "status": "GATEWAY_INSTANCE_QUALIFIED",
+            "gateway_ref": "4" * 40,
+            "gateway_skill_version": "0.1.0-dev.19",
+            "target_repository_id": 1459775151,
+            "installation_id": 189590100,
+            "app_id": 6081322,
+            "permissions": {"actions": "write", "contents": "read"},
+            "qualification_request_id": "previous-qualification",
+        }
+        evidence["gateway_task_v1"] = {
+            "status": "VERIFIED",
+            "end_to_end_gateway_status": "VERIFIED",
+            "tasks": [{"execution": "VERIFIED"} for _ in range(3)],
+        }
+        old_qualification = copy.deepcopy(evidence["gateway_instance_qualification"])
+        old_task_evidence = copy.deepcopy(evidence["gateway_task_v1"])
+        validation = self.make_gateway_child_validation(manifest)
+
+        updated = update_gateway_child_manifest(manifest, validation)
+
+        gateway = updated["gateway"]
+        self.assertEqual(gateway["commit"], validation["source"]["commit"])
+        self.assertEqual(gateway["skill_version"], validation["source"]["version"])
+        self.assertEqual(gateway["child_bundle"]["status"], "INSTALLED_QUALIFIED")
+        self.assertEqual(gateway["child_bundle"]["source_commit"], validation["source"]["commit"])
+        self.assertEqual(gateway["child_bundle"]["skill_version"], validation["source"]["version"])
+        self.assertEqual(gateway["child_bundle"]["qualification_attestation_sha256"], "f" * 64)
+        self.assertEqual(
+            gateway["child_bundle"]["files"],
+            {item["path"]: item["after_sha256"] for item in validation["files"]},
+        )
+        evidence = updated["verification"]["evidence"]
+        current_qualification = evidence["gateway_instance_qualification"]
+        self.assertEqual(current_qualification["gateway_ref"], validation["source"]["commit"])
+        self.assertEqual(current_qualification["gateway_skill_version"], validation["source"]["version"])
+        self.assertEqual(current_qualification["permissions"]["actions"], "write")
+        self.assertEqual(current_qualification["permissions"]["contents"], "read")
+        self.assertEqual(current_qualification["previous_qualification"], old_qualification)
+        self.assertEqual(evidence["gateway_task_v1"], old_task_evidence)
+        self.assertEqual(gateway["enabled_task_types"], manifest["gateway"]["enabled_task_types"])
+
+    def test_gateway_child_manifest_rejects_missing_task_dispatch_permission(self):
+        manifest = copy.deepcopy(MANIFEST)
+        manifest["repository"] = "mojtaba-arvin/agent-native"
+        manifest["gateway"] = {"enabled_task_types": ["inspect", "test", "build"]}
+        validation = self.make_gateway_child_validation(manifest)
+        validation["qualification"]["installation"]["permissions"].pop("actions")
+
+        with self.assertRaisesRegex(ValueError, "Actions write"):
+            update_gateway_child_manifest(manifest, validation)
 
     def test_source_manifest_and_component_matrix_must_agree_before_mutation(self):
         validate_contract(MANIFEST, MANIFEST_SCHEMA, MATRIX, MATRIX_SCHEMA, MANIFEST["repository"])
