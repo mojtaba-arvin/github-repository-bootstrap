@@ -1416,7 +1416,10 @@ class TargetMergePolicyTests(unittest.TestCase):
                 }
             },
             "rules": [
-                {"type": "allowed_merge_methods", "parameters": {"allowed_merge_methods": ["rebase"]}},
+                {"type": "pull_request", "parameters": {
+                    "allowed_merge_methods": ["rebase"],
+                    "required_review_thread_resolution": True,
+                }},
                 {"type": "required_linear_history"},
             ],
         }
