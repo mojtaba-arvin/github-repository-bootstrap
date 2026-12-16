@@ -760,14 +760,36 @@ class TemplateUpdatePlanTests(unittest.TestCase):
     def test_gateway_child_manifest_tracks_qualified_pin_and_exact_files(self):
         manifest = copy.deepcopy(MANIFEST)
         manifest["repository"] = "mojtaba-arvin/agent-native"
-        manifest["gateway"]["commit"] = "4" * 40
-        manifest["gateway"]["skill_version"] = "0.1.0-dev.19"
-        old_qualification = copy.deepcopy(
-            manifest["verification"]["evidence"]["gateway_instance_qualification"]
-        )
-        old_task_evidence = copy.deepcopy(
-            manifest["verification"]["evidence"]["gateway_task_v1"]
-        )
+        manifest["gateway"] = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "commit": "4" * 40,
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "skill_version": "0.1.0-dev.19",
+            "enabled_task_types": ["inspect", "test", "build"],
+            "workflow_source": ".github/workflows/agent-task.yml",
+            "initialization_protocol": "gateway-request:v1",
+        }
+        verification = manifest.setdefault("verification", {})
+        evidence = verification.setdefault("evidence", {})
+        evidence["gateway_instance_qualification"] = {
+            "status": "GATEWAY_INSTANCE_QUALIFIED",
+            "gateway_ref": "4" * 40,
+            "gateway_skill_version": "0.1.0-dev.19",
+            "target_repository_id": 1459775151,
+            "installation_id": 189590100,
+            "app_id": 6081322,
+            "permissions": {"actions": "write", "contents": "read"},
+            "qualification_request_id": "previous-qualification",
+        }
+        evidence["gateway_task_v1"] = {
+            "status": "VERIFIED",
+            "end_to_end_gateway_status": "VERIFIED",
+            "tasks": [{"execution": "VERIFIED"} for _ in range(3)],
+        }
+        old_qualification = copy.deepcopy(evidence["gateway_instance_qualification"])
+        old_task_evidence = copy.deepcopy(evidence["gateway_task_v1"])
         validation = self.make_gateway_child_validation(manifest)
 
         updated = update_gateway_child_manifest(manifest, validation)
@@ -796,6 +818,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
     def test_gateway_child_manifest_rejects_missing_task_dispatch_permission(self):
         manifest = copy.deepcopy(MANIFEST)
         manifest["repository"] = "mojtaba-arvin/agent-native"
+        manifest["gateway"] = {"enabled_task_types": ["inspect", "test", "build"]}
         validation = self.make_gateway_child_validation(manifest)
         validation["qualification"]["installation"]["permissions"].pop("actions")
 
