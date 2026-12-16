@@ -567,6 +567,9 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
         self.assertEqual(entry["version"], "0.1.0-rc.5")
         self.assertEqual(entry["sha256"], "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58")
+        self.assertEqual(entry["skill_blob_sha"], "de32b01524b859c3a81ad9fcbd955c433671c1fa")
+        self.assertEqual(entry["capability_catalog_path"], "templates/agent-capabilities.md")
+        self.assertEqual(entry["capability_catalog_blob_sha"], "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec")
         self.assertEqual(digest(base), entry["sha256"])
 
         gateway_source = {
