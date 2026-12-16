@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 
 from repository_access import GitHubAPIError
+from adoption_reconciliation import reconcile_file
 
 
 
@@ -406,6 +407,7 @@ def plan_update(
     source_repository: str,
     source_commit: str,
     target_base_sha: str,
+    reconciliation_bases: dict[str, bytes] | None = None,
 ) -> dict:
     """Build an all-or-nothing update plan without mutating either repository."""
     if not SHA_RE.fullmatch(source_commit):
@@ -420,6 +422,8 @@ def plan_update(
     updated_paths = updated["desired_state"]["managed_paths"]
     changes: list[dict] = []
     conflicts: list[dict] = []
+    reconciliation_evidence: list[dict] = []
+    reconciliation_bases = reconciliation_bases or {}
     seen_source_paths: set[str] = set()
 
     for path, source_entry in sorted(source_paths.items()):
@@ -479,6 +483,46 @@ def plan_update(
             current_digest = sha256(current_content, path)
             if current_digest == source_digest:
                 action = None
+            elif isinstance(destination_entry.get("reconciliation"), dict):
+                rule = destination_entry["reconciliation"]
+                base = reconciliation_bases.get(path)
+                if base is None:
+                    conflicts.append({
+                        "path": path,
+                        "reason": "MANAGED_PATH_DRIFT",
+                        "reconciliation_reason": "RECONCILIATION_BASE_MISSING",
+                    })
+                    continue
+                reconciled = reconcile_file(
+                    path=path,
+                    source=source_content,
+                    source_mode=source_mode,
+                    destination=current_content,
+                    destination_mode=current_mode,
+                    base=base,
+                    rule=rule,
+                )
+                if reconciled.get("status") != "READY" or not isinstance(reconciled.get("content"), bytes):
+                    conflicts.append({
+                        "path": path,
+                        "reason": "MANAGED_PATH_DRIFT",
+                        "reconciliation_reason": reconciled.get("reason") or reconciled.get("kind") or "RECONCILIATION_BLOCKED",
+                    })
+                    continue
+                planned_content = reconciled["content"]
+                if planned_content != current_content or source_mode != current_mode:
+                    action = "replace"
+                reconciliation_evidence.append({
+                    "path": path,
+                    "status": "READY",
+                    "kind": reconciled.get("kind", "THREE_WAY_MERGE"),
+                    "migration_id": reconciled.get("migration_id"),
+                    "base_sha256": reconciled.get("base_sha256"),
+                    "before_sha256": reconciled.get("before_sha256"),
+                    "source_sha256": reconciled.get("source_sha256"),
+                    "after_sha256": reconciled.get("after_sha256"),
+                    "preserved_destination_changes": reconciled.get("preserved_destination_changes") is True,
+                })
             elif current_digest == destination_entry.get("sha256"):
                 action = "replace"
             else:
@@ -486,11 +530,14 @@ def plan_update(
                 continue
 
         planned_digest = sha256(planned_content, path)
-        updated_paths[path] = {
+        updated_entry = {
             "owner": "bootstrap-managed",
             "sha256": planned_digest,
             "source_path": source_path,
         }
+        if isinstance(destination_entry, dict) and isinstance(destination_entry.get("reconciliation"), dict):
+            updated_entry["reconciliation"] = copy.deepcopy(destination_entry["reconciliation"])
+        updated_paths[path] = updated_entry
         if action:
             changes.append({
                 "path": path,
@@ -509,6 +556,7 @@ def plan_update(
             "status": "BLOCKED",
             "operations": [],
             "conflicts": conflicts,
+            "reconciliation_evidence": reconciliation_evidence,
             "updated_manifest": None,
         }
 
@@ -520,7 +568,13 @@ def plan_update(
     }
     prior_applied = updated.get("applied_state", {})
     if not changes and not manifest_changed and all(prior_applied.get(key) == value for key, value in provenance.items()):
-        return {"status": "NOOP", "operations": [], "conflicts": [], "updated_manifest": updated}
+        return {
+            "status": "NOOP",
+            "operations": [],
+            "conflicts": [],
+            "reconciliation_evidence": reconciliation_evidence,
+            "updated_manifest": updated,
+        }
 
     updated["applied_state"] = {
         "status": "APPLIED",
@@ -539,6 +593,7 @@ def plan_update(
         "status": "READY",
         "operations": changes,
         "conflicts": [],
+        "reconciliation_evidence": reconciliation_evidence,
         "updated_manifest": updated,
     }
 
@@ -1240,6 +1295,19 @@ def create_update_pr(
         source_files[source_path] = source_bytes(tree_entry, source_path)
         source_modes[source_path] = tree_entry.get("mode", "")
 
+    reconciliation_bases: dict[str, bytes] = {}
+    for managed_path, entry in target_manifest["desired_state"]["managed_paths"].items():
+        rule = entry.get("reconciliation")
+        if not isinstance(rule, dict):
+            continue
+        base_path = rule.get("base_source_path")
+        if not valid_relative_path(base_path):
+            continue
+        base_entry = source_tree.get(base_path)
+        if base_entry is None or base_entry.get("mode") not in ("100644", "100755"):
+            continue
+        reconciliation_bases[managed_path] = source_bytes(base_entry, base_path)
+
     destination_files: dict[str, bytes] = {}
     destination_modes: dict[str, str] = {}
     paths_to_read = {
@@ -1323,6 +1391,7 @@ def create_update_pr(
         target_manifest, source_manifest, destination_files, source_files,
         destination_modes, source_modes, source_repository=source_repository,
         source_commit=source_commit, target_base_sha=target_base_sha,
+        reconciliation_bases=reconciliation_bases,
     )
 
     existing_update_manifest = None
@@ -1438,7 +1507,7 @@ def create_update_pr(
             "source_verification": source_verification,
             "destination_verification": destination_verification,
             "adopt_identical": adopt_identical,
-            "reconciliation_evidence": [],
+            "reconciliation_evidence": list(plan.get("reconciliation_evidence", [])),
             "gateway_child_validation": {"status": "NOT_REQUIRED"},
             "agents_integration": agents_integration,
             "ownership": {},
