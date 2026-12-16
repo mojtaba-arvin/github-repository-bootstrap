@@ -7,6 +7,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ## [0.1.0-dev.33] - 2026-12-16
 
 ### Added
+- Document completion-driven, fail-closed `workflow_run` merge gates with exact PR/head/base correlation and safe post-merge verification.
 - Build deterministic source archives with a release manifest and SHA256SUMS from the exact version tag; leave Release creation and asset publication to Gateway GH-008.
 
 ### Fixed
