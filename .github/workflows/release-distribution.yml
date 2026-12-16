@@ -25,6 +25,8 @@ jobs:
   build:
     name: Build and verify tag-bound source assets
     runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
     timeout-minutes: 10
     permissions:
       contents: read
