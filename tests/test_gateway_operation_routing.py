@@ -73,6 +73,35 @@ class GatewayOperationRoutingContractTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertIn(required, section)
 
+    def test_separates_consumer_pin_live_source_and_deployed_runtime(self):
+        skill = (ROOT / ".agents/skills/github-operation-routing/SKILL.md").read_text()
+        section = skill.split("### 3. Resolve the immutable consumer pin and the live Gateway runtime separately", 1)[1].split("### 4. Construct the exact request envelope", 1)[0]
+        for required in (
+            "Consumer identity and procedure",
+            "Live implementation",
+            "Deployed runtime",
+            "exact deployed SHA",
+            "A read-only operation introduced after the consumer pin",
+            "A mutation absent from the pinned Skill",
+            "fresh target qualification",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, section)
+
+    def test_documents_zero_job_startup_failure_without_inventing_job_logs(self):
+        skill = (ROOT / ".agents/skills/github-operation-routing/SKILL.md").read_text()
+        section = skill.split("## Workflow startup diagnostics", 1)[1].split("## Verification", 1)[0]
+        for required in (
+            "`startup_failure`",
+            "`total_count: 0`",
+            "check-suite",
+            "no job-level logs to inspect",
+            "exact run IDs/attempts",
+            "GitHub Support",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, section)
+
     def test_keeps_gateway_credentials_out_of_targets(self):
         self.assertIn("GATEWAY_APP_PRIVATE_KEY", self.routing)
         self.assertIn("only in the Gateway repository", self.routing)
