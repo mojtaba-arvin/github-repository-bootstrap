@@ -5,6 +5,7 @@ from __future__ import annotations
 from hash_validation import verified_sha256
 from adoption_reconciliation import (
     GATEWAY_CAPABILITY_BASES,
+    GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID,
     GATEWAY_CAPABILITIES_BASE_COMMIT,
     GATEWAY_CAPABILITIES_SOURCE_SHA256,
     GATEWAY_ROUTING_START,
@@ -885,19 +886,42 @@ def build_gateway_child_plan(
                         old_ref = old_source.get("ref") if isinstance(old_source, dict) else None
                         old_version = existing_doc.get("version")
                         if isinstance(old_source, dict) and isinstance(new_source, dict):
+                            legacy_pin_fields = (
+                                "skill_blob_sha",
+                                "capability_catalog_path",
+                                "capability_catalog_blob_sha",
+                            )
+                            legacy_pin_fields_present = any(key in old_source for key in legacy_pin_fields)
+                            legacy_pin_fields_valid = True
+                            if legacy_pin_fields_present:
+                                expected_legacy_pin_fields = {
+                                    key: old_metadata.get(key) for key in legacy_pin_fields
+                                }
+                                legacy_pin_fields_valid = (
+                                    all(isinstance(value, str) and value for value in expected_legacy_pin_fields.values())
+                                    and all(old_source.get(key) == value for key, value in expected_legacy_pin_fields.items())
+                                    and all(key not in new_source for key in legacy_pin_fields)
+                                )
+                                if legacy_pin_fields_valid:
+                                    for key in legacy_pin_fields:
+                                        old_source.pop(key, None)
                             old_source["ref"] = new_source.get("ref")
                             normalized["version"] = candidate_doc.get("version")
                             safe_pin_update = (
                                 old_ref == capability_base_commit
                                 and old_version == old_metadata["version"]
+                                and legacy_pin_fields_valid
                                 and normalized == candidate_doc
                             )
+                            if safe_pin_update and legacy_pin_fields_present:
+                                migration_id = GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID
                 if safe_pin_update:
                     operations.append({"path": path, "source_path": source_path, "mode": mode,
                         "sha256": source_sha, "action": "replace",
                         "content_base64": base64.b64encode(content).decode("ascii"), "owner": "externally-managed"})
                     reconciliation_evidence.append({
-                        "path": path, "version": 1, "migration_id": "gateway-generated-pin-update-v1",
+                        "path": path, "version": 1,
+                        "migration_id": migration_id or "gateway-generated-pin-update-v1",
                         "owner": "externally-managed", "before_sha256": verified_sha256(existing),
                         "after_sha256": source_sha, "base_source_commit": capability_base_commit,
                         "reason": (
@@ -908,6 +932,8 @@ def build_gateway_child_plan(
                                 capability_base_commit=capability_base_commit,
                                 gateway_source=gateway_source,
                             )
+                            else "legacy generated skill/catalog blob pins exactly match the registered RC5 source base and are removed; only the immutable Gateway ref and matching Skill version changed, preserving all other fields"
+                            if path == ".github/agent-gateway-skill.json" and migration_id == GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID
                             else "only the immutable Gateway ref and matching Skill version changed; all operator identity fields are preserved"
                         ),
                     })
