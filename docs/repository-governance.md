@@ -15,6 +15,7 @@
 - Template initialization: `.github/workflows/initialize-template.yml` and `scripts/github-repository-bootstrap/initialize-template-ci.sh`
 - Manifest state and source pins: [bootstrap-manifest.json](../bootstrap-manifest.json), [v2 schema](../bootstrap-manifest.schema.json), and [legacy v1 schema](../bootstrap-manifest-v1.schema.json), and [observed snapshot schema](../bootstrap-observed-state.schema.json)
 - Trust boundaries: [ecosystem-architecture.md](ecosystem-architecture.md)
+- Repository administration lifecycle: [repository-administration-reconciliation.md](architecture/repository-administration-reconciliation.md)
 
 ## Portable engineering policy
 
@@ -38,7 +39,7 @@ Trusted actor IDs gate Task-v1 execution only. They do not restrict ordinary Git
 
 Then replace project-specific README content and review the copied instructions, tests, and workflows. Enable/review Actions, allowed actions, and workflow token permissions. Run `bash scripts/github-repository-bootstrap/bootstrap.sh OWNER/NEW-REPOSITORY` in audit mode; apply settings only after the required PR gate has succeeded on the exact current PR-head SHA.
 
-GitHub copies repository files, not repository administration state. Each destination must independently configure rulesets, branch protection, Actions settings, secrets, variables, environments, App installations, collaborators, Projects, and external CI services. These are destination setup tasks, not Organization prerequisites.
+GitHub copies repository files, not repository administration state. Bootstrap therefore records repository administration separately in `repository_administration` (schema contract v1): desired settings, observed settings/ruleset status, and reconciliation evidence. The baseline requires Auto-merge and delete-branch-on-merge enabled while preserving existing merge methods and rulesets. Adoption Preview remains read-only; after the adoption PR is merged, a separate administrator-authorized reconciliation checks the target settings and uses the configured Gateway GH-024 operation for Auto-merge only when the exact deployed handler, permission, and compatibility are verified. A missing permission or unreadable ruleset is recorded as `FORBIDDEN`/`UNKNOWN`, never treated as success. Each destination must still independently configure Actions settings, secrets, variables, environments, App installations, collaborators, Projects, and external CI services. These are destination setup tasks, not Organization prerequisites.
 
 ## Optional integrations
 
