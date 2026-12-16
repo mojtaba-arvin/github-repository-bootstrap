@@ -91,10 +91,14 @@ class ComponentCompatibilityTests(unittest.TestCase):
                 "github-repository-bootstrap": "0.1.0-dev.33",
                 "github-agent-gateway": "0.1.0-rc.5",
             },
+            {
+                "github-repository-bootstrap": "0.1.0-dev.34",
+                "github-agent-gateway": "0.1.0-rc.5",
+            },
         ]
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0-dev.33")
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "b088c0865c12fd22978c7efd42196ff33088f4dc")
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0-dev.34")
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "f1f8bdb3a37acf2aebbae33bc4c542abfe2405cd")
         self.assertEqual(MATRIX["policy_version"], "1.0.15")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.0-rc.5")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "72b81a9ec8310aa73dbd326dd56f411b64bac384")
