@@ -11,6 +11,7 @@ from typing import Any
 RECONCILIATION_VERSION = 1
 MAX_TEXT_BYTES = 1_000_000
 GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID = "gateway-child-capabilities-v1"
+GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID = "gateway-generated-skill-pin-update-v1"
 KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-policy-v1",
     "legacy-agent-workflow-v1",
@@ -18,6 +19,7 @@ KNOWN_MIGRATIONS = frozenset({
     "gateway-capabilities-v2",
     "gateway-capabilities-legacy-f0a74-v1",
     GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+    GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID,
 })
 
 
@@ -210,6 +212,9 @@ GATEWAY_CAPABILITY_BASES = {
         "sha256": "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
         "source_path": "migration-bases/gateway-capabilities-rc5-55ec64.md",
         "version": "0.1.0-rc.5",
+        "skill_blob_sha": "de32b01524b859c3a81ad9fcbd955c433671c1fa",
+        "capability_catalog_path": "templates/agent-capabilities.md",
+        "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
     },
 }
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
