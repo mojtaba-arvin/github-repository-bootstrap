@@ -12,6 +12,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ## [0.1.0-dev.32] - 2026-12-15
 
 ### Added
+- Build deterministic source archives with a release manifest and SHA256SUMS from the exact version tag; leave Release creation and asset publication to Gateway GH-008.
 - Define a mandatory dedicated-host execution boundary: deliver only immutable bundles or digest-pinned images, prohibit repository clone, checkout, and worktrees on the host, clean temporary inputs, and upload verified evidence to durable storage.
 
 ## [0.1.0-dev.31] - 2026-12-15
