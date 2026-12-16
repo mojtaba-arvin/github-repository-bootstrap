@@ -594,6 +594,10 @@
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/references/cache-security-and-correctness.md",
         "sha256": "efbfffd008fe53ac8aa91fa97ef0def8d361747e5d7ca13d639b4dcdc38335ea"
+      },
+      ".github/workflows/bootstrap-cancel-closed-pr-runs.yml": {
+        "owner": "bootstrap-managed",
+        "source_path": ".github/workflows/bootstrap-cancel-closed-pr-runs.yml"
       }
     }
   },
