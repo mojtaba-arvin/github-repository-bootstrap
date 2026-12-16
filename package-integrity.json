@@ -42,7 +42,8 @@
           "path": ".agents/skills/ci-optimization/references/scenario-matrix.md"
         },
         {
-          "path": ".agents/skills/ci-optimization/SKILL.md"
+          "path": ".agents/skills/ci-optimization/SKILL.md",
+          "sha256": "4ed90a817802bc8d40f77287d50d2ea5a338f9946171a9dfb9161e5ec729c0e4"
         },
         {
           "path": ".agents/skills/cli-data-efficiency/SKILL.md"
