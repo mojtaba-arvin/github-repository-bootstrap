@@ -115,3 +115,8 @@ Use the operator's configured Gateway instance and read its current files before
 - [Fork and operator setup](https://github.com/mojtaba-arvin/github-agent-gateway/blob/main/docs/operator/fork-setup.md)
 
 These links identify canonical upstream documentation, not a substitute for checking the configured fork's live state, visibility, permissions, and App installation.
+
+
+## Repository administrative settings reconciliation
+
+Repository settings are not files and are not installed by template creation or Adoption. Bootstrap tracks them in the versioned `repository_administration` manifest block. The default policy requires `allow_auto_merge=true` and `delete_branch_on_merge=true`, while preserving existing merge methods and rulesets. Adoption Preview is read-only. After the adoption PR is merged, perform a separate administrative audit and record the exact observation status and timestamp. If Auto-merge is disabled, use GH-024 `rest.repository.auto_merge.update` only after verifying the configured Gateway instance, exact deployed registry/handler/schema, target installation permission, pinned Skill compatibility, and explicit administrator authorization. Read back the target repository settings independently and record `APPLIED_VERIFIED` only when `allow_auto_merge=true` is confirmed. Missing permissions or unavailable reads are `FORBIDDEN`/`UNKNOWN`; do not infer success from a queued request. Do not change merge methods, rulesets, branch protections, required checks, review requirements, or merge-queue policy as part of this operation. The local `configure_auto_merge.py` command is a separate explicit administrator fallback and must never be invoked automatically by Adoption or Template Update.
