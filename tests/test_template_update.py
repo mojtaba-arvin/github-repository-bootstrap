@@ -714,11 +714,11 @@ class TemplateUpdatePlanTests(unittest.TestCase):
     def make_gateway_child_validation(self, manifest):
         source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
             "repository_id": 1485549376,
             "visibility": "public",
             "app_id": 6081322,
-            "version": "0.1.0-rc.7",
+            "version": "0.1.0",
         }
         qualification = {
             "qualified": True,
@@ -908,10 +908,10 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         }
 
         self.assertEqual(merged["default_branch"], "main")
-        self.assertEqual(merged["gateway"]["commit"], "aa4152fa0b4193078e78c1803b32bb343f19f3f8")
-        self.assertEqual(merged["gateway"]["skill_version"], "0.1.0-rc.7")
-        self.assertEqual(merged["gateway"]["child_bundle"]["source_commit"], "aa4152fa0b4193078e78c1803b32bb343f19f3f8")
-        self.assertEqual(merged["gateway"]["child_bundle"]["skill_version"], "0.1.0-rc.7")
+        self.assertEqual(merged["gateway"]["commit"], "86ae19a2c69c68d4b313d5480046d1590668b8ba")
+        self.assertEqual(merged["gateway"]["skill_version"], "0.1.0")
+        self.assertEqual(merged["gateway"]["child_bundle"]["source_commit"], "86ae19a2c69c68d4b313d5480046d1590668b8ba")
+        self.assertEqual(merged["gateway"]["child_bundle"]["skill_version"], "0.1.0")
         self.assertEqual(merged["gateway"]["child_bundle"]["files"], expected_files)
         self.assertEqual(merged["gateway"]["child_bundle"]["qualification_attestation_sha256"], "a" * 64)
         self.assertEqual(merged["verification"]["evidence"]["gateway_instance_qualification"], old_qualification)

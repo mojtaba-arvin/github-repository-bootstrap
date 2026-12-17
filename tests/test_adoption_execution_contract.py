@@ -287,9 +287,9 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         capability_candidate = (root / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
             "repository_id": 1485549376, "app_id": 6081322, "visibility": "public",
-            "version": "0.1.0-rc.7",
+            "version": "0.1.0",
         }
         locator = json.dumps({
             "schema_version": 1,
@@ -452,11 +452,11 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         capability_source = (root / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "version": "0.1.0-rc.7",
+            "version": "0.1.0",
         }
         locator = {
             "schema_version": 1,
@@ -599,11 +599,11 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         capability_source = (root / "migration-bases/gateway-capabilities-rc7-66a334.md").read_bytes()
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "version": "0.1.0-rc.7",
+            "version": "0.1.0",
         }
         current_locator = {
             "schema_version": 1,
@@ -721,8 +721,8 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         capability_base = (root / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         capability_source = (root / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         gateway_source = {"repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8", "repository_id": 1485549376,
-            "app_id": 6081322, "visibility": "public", "version": "0.1.0-rc.7"}
+            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba", "repository_id": 1485549376,
+            "app_id": 6081322, "visibility": "public", "version": "0.1.0"}
         contents = {
             ".github/agent-gateway.json": json.dumps({"schema_version": 1, "gateway_repository": gateway_source["repository"], "gateway_ref": gateway_source["commit"], "gateway_repository_id": gateway_source["repository_id"], "gateway_app_id": gateway_source["app_id"], "gateway_visibility": gateway_source["visibility"], "gateway_skill_version": gateway_source["version"]}).encode(),
             ".github/agent-gateway-skill.json": json.dumps({"schema_version": 1, "document_type": "gateway_agent_skill_lock", "skill": "github-agent-gateway", "source": {"repository_config": ".github/agent-gateway.json", "repository_field": "gateway_repository", "ref_field": "gateway_ref", "path": "skills/github-agent-gateway/SKILL.md", "version_file": "VERSION", "ref": gateway_source["commit"]}, "version": gateway_source["version"]}).encode(),
@@ -933,11 +933,11 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "version": "0.1.0-rc.7",
+            "version": "0.1.0",
         }
         locator = {
             "schema_version": 1,
