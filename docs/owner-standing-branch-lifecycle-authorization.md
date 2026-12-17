@@ -20,7 +20,7 @@ The policy scope is resolved by Gateway from authenticated actor and target repo
 
 ## Safety is not optional
 
-The standing authorization does not bypass default/protected branches, rulesets, required reviews/checks, privacy boundaries, exact-SHA checks, or repository-local stronger controls. GH-005's compare-then-delete race is acknowledged once at policy enrollment; it remains non-atomic and must be mitigated by immediate SHA revalidation, serialized mutations, and read-after-delete. No agent may describe it as atomic.
+The standing authorization does not bypass default/protected branches, rulesets, required reviews/checks, privacy boundaries, exact expected SHA checks, or repository-local stronger controls. GH-005's compare-then-delete race is acknowledged once at policy enrollment; it remains non-atomic and must be mitigated by immediate SHA revalidation, serialized mutations, and read-after-delete. No agent may describe it as atomic.
 
 Archive/provenance retention is not a default. Use it only when the owner explicitly requests recoverability and the information cannot be preserved in the normal PR, Issue, manifest, report, or evidence index.
 
