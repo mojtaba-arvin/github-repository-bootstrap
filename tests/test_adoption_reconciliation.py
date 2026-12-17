@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import copy
 import hashlib
 import json
 import sys
@@ -619,6 +620,105 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         )
         self.assertEqual(selected_base, base)
         self.assertEqual(selected_ref, ref)
+
+    def test_16d_mixed_gateway_child_bundle_uses_attested_previous_document_base_and_current_pin(self):
+        current_ref = "72b81a9ec8310aa73dbd326dd56f411b64bac384"
+        previous_ref = "4e860a14efc0376661e05930d1394481d61162fd"
+        current_entry = GATEWAY_CAPABILITY_BASES[current_ref]
+        previous_entry = GATEWAY_CAPABILITY_BASES[previous_ref]
+        current_base = (ROOT / current_entry["source_path"]).read_bytes()
+        previous_base = (ROOT / previous_entry["source_path"]).read_bytes()
+        self.assertEqual(digest(current_base), current_entry["sha256"])
+        self.assertEqual(digest(previous_base), previous_entry["sha256"])
+
+        gateway_source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "version": "0.1.0-rc.7",
+        }
+        locator = {
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_repository_id": gateway_source["repository_id"],
+            "gateway_app_id": gateway_source["app_id"],
+            "gateway_ref": current_ref,
+            "gateway_visibility": gateway_source["visibility"],
+            "gateway_skill_version": current_entry["version"],
+        }
+        lock = {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "ref": current_ref,
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+            },
+            "version": current_entry["version"],
+        }
+        locator_bytes = json.dumps(locator).encode("utf-8")
+        lock_bytes = json.dumps(lock).encode("utf-8")
+        destination_files = {
+            ".github/agent-gateway.json": locator_bytes,
+            ".github/agent-gateway-skill.json": lock_bytes,
+            ".github/agent-capabilities.md": previous_base,
+        }
+        attestation = "a" * 64
+        target_manifest = {
+            "gateway": {
+                "child_bundle": {
+                    "status": "INSTALLED_QUALIFIED",
+                    "source_commit": current_ref,
+                    "skill_version": current_entry["version"],
+                    "qualification_attestation_sha256": attestation,
+                    "files": {path: digest(content) for path, content in destination_files.items()},
+                }
+            },
+            "verification": {
+                "evidence": {
+                    "gateway_instance_qualification": {
+                        "status": "GATEWAY_INSTANCE_QUALIFIED",
+                        "gateway_ref": current_ref,
+                        "gateway_skill_version": current_entry["version"],
+                        "previous_gateway_ref": previous_ref,
+                        "previous_gateway_skill_version": previous_entry["version"],
+                        "attestation_sha256": attestation,
+                    }
+                }
+            },
+        }
+        capability_bases = {
+            current_ref: current_base,
+            previous_ref: previous_base,
+            "02f80f6c40089e7689b4e470c49b1b3289a13084": previous_base,
+            "6ec2cf505cae86b296542a37fabaeaeb2d3ca254": previous_base,
+        }
+        selected_base, selected_ref = select_gateway_capability_base(
+            gateway_source=gateway_source,
+            destination_files=destination_files,
+            capability_bases=capability_bases,
+            target_manifest=target_manifest,
+        )
+        self.assertEqual(selected_base, previous_base)
+        self.assertEqual(selected_ref, previous_ref)
+
+        invalid_manifest = copy.deepcopy(target_manifest)
+        invalid_manifest["verification"]["evidence"]["gateway_instance_qualification"]["previous_gateway_ref"] = current_ref
+        invalid_manifest["verification"]["evidence"]["gateway_instance_qualification"]["previous_gateway_skill_version"] = current_entry["version"]
+        with self.assertRaisesRegex(ValueError, "GATEWAY_CAPABILITY_BASE_AMBIGUOUS"):
+            select_gateway_capability_base(
+                gateway_source=gateway_source,
+                destination_files=destination_files,
+                capability_bases=capability_bases,
+                target_manifest=invalid_manifest,
+            )
+
 
     def test_17_verified_historical_gateway_bases_match_exact_template_bytes_and_preserve_destination(self):
         source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
