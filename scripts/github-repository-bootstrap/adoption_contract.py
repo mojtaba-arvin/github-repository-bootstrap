@@ -436,21 +436,27 @@ def select_gateway_capability_base(
     # A stale but internally consistent locator/lock may lag behind a separately
     # migrated capability document. Resolve only by exact bytes against the
     # immutable bases pinned in this Bootstrap source; never by version/name or
-    # partial-text similarity. This is safe only when exactly one base matches.
+    # partial-text similarity. Multiple historical refs may intentionally share
+    # one byte-identical snapshot. They are equivalent only when their registered
+    # migration IDs also agree; choose a deterministic representative for that
+    # content identity rather than pretending to identify the original ref.
     if isinstance(existing_capability, bytes):
         destination_digest = verified_sha256(existing_capability)
         matches = [
-            (candidate_commit, candidate_base)
+            (candidate_commit, candidate_base, candidate_metadata.get("migration_id"))
             for candidate_commit, candidate_metadata in GATEWAY_CAPABILITY_BASES.items()
             if isinstance(candidate_base := capability_bases.get(candidate_commit), bytes)
             and candidate_metadata.get("sha256") == destination_digest
             and candidate_base == existing_capability
             and verified_sha256(candidate_base) == candidate_metadata.get("sha256")
         ]
-        if len(matches) == 1:
-            return matches[0][1], matches[0][0]
-        if len(matches) > 1:
-            raise ValueError("GATEWAY_CAPABILITY_BASE_AMBIGUOUS: destination bytes match multiple registered immutable migration bases")
+        if matches:
+            migration_ids = {item[2] for item in matches}
+            base_contents = {item[1] for item in matches}
+            if len(migration_ids) == 1 and len(base_contents) == 1 and None not in migration_ids:
+                representative = min(item[0] for item in matches)
+                return existing_capability, representative
+            raise ValueError("GATEWAY_CAPABILITY_BASE_AMBIGUOUS: exact destination bytes map to incompatible registered migration bases")
 
     if metadata is None:
         raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination Gateway ref has no verified immutable migration base")
