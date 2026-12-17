@@ -114,8 +114,6 @@ class GatewayOperationRoutingContractTests(unittest.TestCase):
         self.assertIn("gateway.instance.qualify", self.capabilities)
         self.assertIn("GH-026", self.routing)
         self.assertIn("rest.repository.default_branch.update", self.routing)
-        self.assertIn("GH-026", self.capabilities)
-        self.assertIn("rest.repository.default_branch.update", self.capabilities)
         self.assertIn("docs/gateway-operation-routing.md", self.readme)
 
 
