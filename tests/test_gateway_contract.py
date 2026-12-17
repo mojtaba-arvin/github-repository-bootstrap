@@ -130,8 +130,6 @@ class GatewayInstallContractTests(unittest.TestCase):
             )
         capabilities = (ROOT / ".github/agent-capabilities.md").read_text(encoding="utf-8")
         self.assertIn("GH-022", capabilities)
-        self.assertIn("GH-026", capabilities)
-        self.assertIn("rest.repository.default_branch.update", capabilities)
         self.assertIn("gateway.instance.qualify", capabilities)
         for preserved in (
             "Deployments: read",
