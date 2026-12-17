@@ -753,7 +753,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             "source": source,
             "qualification": qualification,
             "files": [
-                {"path": path, "owner": "externally-managed", "after_sha256": str(index) * 64}
+                {"path": path, "owner": "externally-managed", "after_sha256": digest((ROOT / path).read_bytes())}
                 for index, path in enumerate(paths, start=1)
             ],
         }
@@ -937,8 +937,8 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         )
         self.assertEqual(merged["gateway"]["enabled_task_types"], ["inspect", "test", "build"])
 
-        source_policy = b'{"schema_version":1,"trusted_actor_ids":[],"enabled_task_types":["inspect","test","build"]}\\n'
-        destination_policy = b'{"schema_version":1,"trusted_actor_ids":[6056661],"enabled_task_types":["inspect","test","build"]}\\n'
+        source_policy = b'{"schema_version":1,"trusted_actor_ids":[],"enabled_task_types":["inspect","test","build"]}\n'
+        destination_policy = b'{"schema_version":1,"trusted_actor_ids":[6056661],"enabled_task_types":["inspect","test","build"]}\n'
         policy = agent_policy_preservation_verification(
             ".github/agent-policy.json", digest(source_policy), destination_policy, "100644", None,
         )
@@ -1594,7 +1594,7 @@ class ExistingPRCommitMessageTests(unittest.TestCase):
         subject, marker = message.split("\n\n")
         self.assertLessEqual(len(subject), 100)
         self.assertTrue(subject.startswith("chore(template): update existing pull request 398"))
-        self.assertNotIn("\\n", message)
+        self.assertNotIn("\n", message)
         self.assertEqual(validate_commit_message(message), [])
         self.assertTrue(marker.startswith("Bootstrap-Existing-PR-Update: 398:397:"))
         self.assertIn("template-update-v1:", marker)
