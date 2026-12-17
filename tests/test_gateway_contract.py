@@ -132,8 +132,6 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertIn("GH-022", capabilities)
         self.assertIn("GH-026", capabilities)
         self.assertIn("rest.repository.default_branch.update", capabilities)
-        self.assertIn("GH-026", capabilities)
-        self.assertIn("rest.repository.default_branch.update", capabilities)
         self.assertIn("gateway.instance.qualify", capabilities)
         for preserved in (
             "Deployments: read",
