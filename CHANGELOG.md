@@ -5,6 +5,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ## [Unreleased]
 
 ### Changed
+- Require self-adoption candidate commits to postdate immutable source Release publication, so only a release that already existed when the candidate was created can be selected as its prior source.
+
+### Changed
 - Document the dev39 self-adoption rule: an immutable prior release may be an ancestor of the destination while the manifest-only update preserves all current managed file contents.
 
 ### Fixed
