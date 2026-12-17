@@ -318,6 +318,7 @@ def select_gateway_capability_base(
     gateway_source: dict[str, Any],
     destination_files: dict[str, bytes],
     capability_bases: dict[str, bytes],
+    target_manifest: dict[str, Any] | None = None,
 ) -> tuple[bytes | None, str | None]:
     """Select a historical capability base from the destination's immutable Gateway lock."""
     existing_capability = destination_files.get(".github/agent-capabilities.md")
@@ -425,6 +426,45 @@ def select_gateway_capability_base(
         )
     ):
         raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination locator and Skill lock disagree")
+
+    # A previously qualified mixed child bundle can have a current RC locator/lock
+    # while the capability document is still byte-identical to its recorded previous
+    # Gateway source. Use that previous ref only when the manifest attests both the
+    # current pin and the exact previous document digest.
+    if isinstance(existing_capability, bytes) and isinstance(target_manifest, dict):
+        target_gateway = target_manifest.get("gateway")
+        child_bundle = target_gateway.get("child_bundle") if isinstance(target_gateway, dict) else None
+        verification = target_manifest.get("verification")
+        evidence = verification.get("evidence") if isinstance(verification, dict) else None
+        qualification = evidence.get("gateway_instance_qualification") if isinstance(evidence, dict) else None
+        previous_ref = qualification.get("previous_gateway_ref") if isinstance(qualification, dict) else None
+        previous_version = qualification.get("previous_gateway_skill_version") if isinstance(qualification, dict) else None
+        previous_metadata = GATEWAY_CAPABILITY_BASES.get(previous_ref) if isinstance(previous_ref, str) else None
+        previous_base = capability_bases.get(previous_ref) if isinstance(previous_ref, str) else None
+        child_files = child_bundle.get("files") if isinstance(child_bundle, dict) else None
+        destination_capability_sha = verified_sha256(existing_capability)
+        if (
+            isinstance(child_bundle, dict)
+            and child_bundle.get("status") == "INSTALLED_QUALIFIED"
+            and child_bundle.get("source_commit") == base_commit
+            and child_bundle.get("skill_version") == lock.get("version")
+            and isinstance(child_files, dict)
+            and child_files.get(".github/agent-gateway.json") == verified_sha256(locator_bytes)
+            and child_files.get(".github/agent-gateway-skill.json") == verified_sha256(existing_lock)
+            and child_files.get(".github/agent-capabilities.md") == destination_capability_sha
+            and isinstance(qualification, dict)
+            and qualification.get("status") == "GATEWAY_INSTANCE_QUALIFIED"
+            and qualification.get("gateway_ref") == base_commit
+            and qualification.get("gateway_skill_version") == lock.get("version")
+            and qualification.get("attestation_sha256") == child_bundle.get("qualification_attestation_sha256")
+            and isinstance(previous_metadata, dict)
+            and previous_metadata.get("version") == previous_version
+            and isinstance(previous_base, bytes)
+            and previous_base == existing_capability
+            and previous_metadata.get("sha256") == destination_capability_sha
+            and verified_sha256(previous_base) == previous_metadata.get("sha256")
+        ):
+            return previous_base, previous_ref
 
     metadata = GATEWAY_CAPABILITY_BASES.get(base_commit)
     if metadata is None and base_commit == gateway_source.get("commit") and lock.get("version") == gateway_source.get("version") and locator.get("gateway_skill_version") == gateway_source.get("version"):
@@ -741,6 +781,23 @@ def build_gateway_child_plan(
     else:
         _require(capability_base_commit, capability_base_commit is None or capability_base_commit == gateway_source["commit"],
             "Gateway capability migration base ref is invalid")
+    existing_lock_bytes = destination_files.get(".github/agent-gateway-skill.json")
+    pin_base_commit = capability_base_commit
+    if existing_lock_bytes is not None:
+        try:
+            pin_lock = json.loads(existing_lock_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            pin_base_commit = None
+        else:
+            pin_source = pin_lock.get("source") if isinstance(pin_lock, dict) else None
+            locked_ref = pin_source.get("ref") if isinstance(pin_source, dict) else None
+            locked_metadata = GATEWAY_CAPABILITY_BASES.get(locked_ref) if isinstance(locked_ref, str) else None
+            pin_base_commit = (
+                locked_ref
+                if isinstance(locked_metadata, dict) and pin_lock.get("version") == locked_metadata.get("version")
+                else None
+            )
+    pin_base_ref = pin_base_commit if existing_lock_bytes is not None else capability_base_commit
     capability_bytes = decoded[".github/agent-capabilities.md"][0]
     _require(capability_bytes, verified_sha256(capability_bytes) == GATEWAY_CAPABILITIES_SOURCE_SHA256,
         "Gateway child capability document does not match the pinned immutable source snapshot")
@@ -866,7 +923,7 @@ def build_gateway_child_plan(
                     "planned_mode": existing_mode,
                 })
             else:
-                old_metadata = GATEWAY_CAPABILITY_BASES.get(capability_base_commit) if capability_base_commit else None
+                old_metadata = GATEWAY_CAPABILITY_BASES.get(pin_base_ref) if pin_base_ref else None
                 safe_pin_update = False
                 if old_metadata and isinstance(existing_doc, dict) and isinstance(candidate_doc, dict):
                     if path == ".github/agent-gateway.json":
@@ -874,14 +931,14 @@ def build_gateway_child_plan(
                         normalized["gateway_ref"] = candidate_doc.get("gateway_ref")
                         normalized["gateway_skill_version"] = candidate_doc.get("gateway_skill_version")
                         safe_pin_update = (
-                            existing_doc.get("gateway_ref") == capability_base_commit
+                            existing_doc.get("gateway_ref") == pin_base_ref
                             and existing_doc.get("gateway_skill_version") == old_metadata["version"]
                             and normalized == candidate_doc
                         )
                         legacy_locator_migration = _is_exact_lockless_legacy_locator(
                             existing_doc=existing_doc,
                             destination_files=destination_files,
-                            capability_base_commit=capability_base_commit,
+                            capability_base_commit=pin_base_ref,
                             gateway_source=gateway_source,
                         )
                         safe_pin_update = safe_pin_update or legacy_locator_migration
@@ -914,7 +971,7 @@ def build_gateway_child_plan(
                             old_source["ref"] = new_source.get("ref")
                             normalized["version"] = candidate_doc.get("version")
                             safe_pin_update = (
-                                old_ref == capability_base_commit
+                                old_ref == pin_base_ref
                                 and old_version == old_metadata["version"]
                                 and legacy_pin_fields_valid
                                 and normalized == candidate_doc
@@ -929,13 +986,13 @@ def build_gateway_child_plan(
                         "path": path, "version": 1,
                         "migration_id": migration_id or "gateway-generated-pin-update-v1",
                         "owner": "externally-managed", "before_sha256": verified_sha256(existing),
-                        "after_sha256": source_sha, "base_source_commit": capability_base_commit,
+                        "after_sha256": source_sha, "base_source_commit": pin_base_ref,
                         "reason": (
                             "exact minimal legacy locator replaced only after matching policy pin and capability base verification"
                             if path == ".github/agent-gateway.json" and _is_exact_lockless_legacy_locator(
                                 existing_doc=existing_doc,
                                 destination_files=destination_files,
-                                capability_base_commit=capability_base_commit,
+                                capability_base_commit=pin_base_ref,
                                 gateway_source=gateway_source,
                             )
                             else "legacy generated skill/catalog blob pins exactly match the registered RC5 source base and are removed; only the immutable Gateway ref and matching Skill version changed, preserving all other fields"
@@ -979,6 +1036,7 @@ def build_gateway_child_plan(
         "files": validation_files,
         "routing_block_sha256": routing_block_sha,
         "capability_base_commit": capability_base_commit,
+        "pin_base_commit": pin_base_ref,
         "capability_base_sha256": base_metadata["sha256"] if base_metadata else None,
         "capability_migration_id": base_metadata["migration_id"] if base_metadata else None,
         "qualification": qualification_evidence,
