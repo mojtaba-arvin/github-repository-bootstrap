@@ -212,6 +212,6 @@ A Bootstrap pending-work index is not itself linked user work. The pinned Gatewa
 
 ## Owner policy replaces per-operation confirmation
 
-When the target is covered by the configured Gateway `owner-branch-lifecycle-authorization:v1`, agents must not request separate owner confirmation for each branch, each batch, or the GH-005 non-atomic SHA-preflight/delete limitation. The policy records that risk once. Gateway creates internal authorization Issues and child requests automatically, then independently validates each exact ref/SHA, default-branch SHA, protection, dependency, and read-after-delete result.
+When the target is covered by the configured Gateway `owner-branch-lifecycle-authorization:v1`, agents must not request separate owner confirmation per-branch, per-batch, or for the GH-005 non-atomic SHA-preflight/delete limitation. The policy records that risk once. Gateway creates internal authorization Issues and child requests automatically, then independently validates each exact ref/SHA, default-branch SHA, protection, dependency, and read-after-delete result.
 
 The standing policy authorizes bounded autonomous lifecycle decisions, not arbitrary data loss. Integrate wanted unique changes through reviewed PRs; discard only content proven redundant or obsolete under the task and policy; preserve ambiguous unique content while continuing unrelated work. If one child fails a live guard, continue other independent branches. Never bypass repository protections or represent GH-005 as atomic.
