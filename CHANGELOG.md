@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Changed
+- Document the dev39 self-adoption rule: an immutable prior release may be an ancestor of the destination while the manifest-only update preserves all current managed file contents.
+
 ### Fixed
 - Pin the Gateway child capability digest to the exact RC7 installation template while retaining distinct RC5 lock snapshots for historical adopters.
 
