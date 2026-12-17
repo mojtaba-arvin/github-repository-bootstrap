@@ -109,14 +109,19 @@ def resolve_prior_release_source(
 
 
 def validate_self_adoption_base(source_sha: str, destination_base_sha: str, candidate_sha: str) -> None:
-    """Refuse a self-adoption plan that could downgrade a destination."""
+    """Require a distinct immutable prior release and exact destination/candidate snapshots.
+
+    Prior-release ancestry is verified by resolve_prior_release_source before this
+    validator is called. The destination may legitimately be ahead of that release:
+    self-adoption writes only the manifest provenance record and preserves all
+    managed file contents. Requiring source_sha == destination_base_sha incorrectly
+    rejects every repository with commits made after its last published release.
+    """
     for name, value in (("source", source_sha), ("destination base", destination_base_sha), ("candidate", candidate_sha)):
         if not isinstance(value, str) or not SHA_RE.fullmatch(value):
             raise ValueError(f"{name} revision must be a full lowercase immutable commit SHA")
     if source_sha == candidate_sha:
         raise ValueError("SELF_ADOPTION_SOURCE_IS_CANDIDATE: the candidate cannot be its own source")
-    if source_sha != destination_base_sha:
-        raise ValueError("SELF_ADOPTION_SOURCE_NOT_DESTINATION_BASE: self-adoption cannot downgrade a destination ahead of the released source")
 
 
 def prepare_self_adoption_manifest(
