@@ -125,9 +125,11 @@ class PriorReleaseSelectionTests(unittest.TestCase):
         self.assertEqual(updated["applied_state"]["operations"], ["preserved-operation"])
         self.assertEqual(manifest["template_provenance"]["used"], False)
 
-    def test_self_adoption_rejects_source_that_would_downgrade_destination(self):
-        with self.assertRaisesRegex(ValueError, "SELF_ADOPTION_SOURCE_NOT_DESTINATION_BASE"):
-            validate_self_adoption_base(OLDER, NEWER, CANDIDATE)
+    def test_self_adoption_accepts_prior_release_ancestor_of_newer_destination(self):
+        # The prior release is selected by immutable tag and ancestry checks;
+        # manifest-only adoption preserves destination managed-file contents.
+        validate_self_adoption_base(OLDER, NEWER, CANDIDATE)
+
 
     def test_self_adoption_rejects_candidate_as_its_own_source(self):
         with self.assertRaisesRegex(ValueError, "SELF_ADOPTION_SOURCE_IS_CANDIDATE"):
