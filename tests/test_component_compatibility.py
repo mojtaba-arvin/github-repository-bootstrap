@@ -33,91 +33,95 @@ class ComponentCompatibilityTests(unittest.TestCase):
         expected = [
             {
                 "github-repository-bootstrap": "0.1.0-dev.18",
-                "github-agent-gateway": "0.1.0-dev.31",
+                "github-agent-gateway": "0.1.0-dev.31"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.19",
-                "github-agent-gateway": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-dev.39"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.20",
-                "github-agent-gateway": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-dev.39"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.21",
-                "github-agent-gateway": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-dev.39"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.22",
-                "github-agent-gateway": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-dev.39"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.23",
-                "github-agent-gateway": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-dev.39"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.24",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.26",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.27",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.28",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.29",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.30",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.31",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.32",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.33",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.34",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.35",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.36",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.37",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.38",
-                "github-agent-gateway": "0.1.0-rc.5",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
+            {
+                "github-repository-bootstrap": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-rc.7"
+            }
         ]
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0-dev.38")
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "6365e6090bc072d291e34fc4259aee15bfef34d1")
-        self.assertEqual(MATRIX["policy_version"], "1.0.18")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.0-rc.5")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "72b81a9ec8310aa73dbd326dd56f411b64bac384")
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0-dev.39")
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "a9d05b6175bc092f911b7e2c4609b79d4ec4d5e9")
+        self.assertEqual(MATRIX["policy_version"], "1.0.19")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.0-rc.7")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "aa4152fa0b4193078e78c1803b32bb343f19f3f8")
         self.assertEqual(actual, expected)
         for combination in MATRIX["supported_combinations"]:
             with self.subTest(combination=combination["id"]):
@@ -157,7 +161,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_manifest_accepts_newer_gateway_version_with_immutable_commit(self):
         manifest = json.loads(json.dumps(MANIFEST))
         gateway = manifest["desired_state"]["components"]["github-agent-gateway"]
-        gateway["version"] = "0.1.0-rc.6"
+        gateway["version"] = "0.1.0-rc.8"
         gateway["commit"] = "a" * 40
         self.assertEqual(validate_manifest_compatibility(manifest, MATRIX), [])
 

@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0-dev.39] - 2026-12-17
+
+### Changed
+- Upgrade the canonical Gateway child bundle to immutable Gateway source `aa4152fa0b4193078e78c1803b32bb343f19f3f8` / `0.1.0-rc.7`, including the GH-026 guarded default-branch update guidance.
+- Refresh the Bootstrap/Gateway compatibility contract and RC7 child-bundle regression checks.
+
 ## [0.1.0-dev.38] - 2026-12-16
 
 ### Fixed

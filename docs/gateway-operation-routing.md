@@ -120,3 +120,12 @@ These links identify canonical upstream documentation, not a substitute for chec
 ## Repository administrative settings reconciliation
 
 Repository settings are not files and are not installed by template creation or Adoption. Bootstrap tracks them in the versioned `repository_administration` manifest block. The default policy requires `allow_auto_merge=true` and `delete_branch_on_merge=true`, while preserving existing merge methods and rulesets. Adoption Preview is read-only. After the adoption PR is merged, perform a separate administrative audit and record the exact observation status and timestamp. If Auto-merge is disabled, use GH-024 `rest.repository.auto_merge.update` only after verifying the configured Gateway instance, exact deployed registry/handler/schema, target installation permission, pinned Skill compatibility, and explicit administrator authorization. Read back the target repository settings independently and record `APPLIED_VERIFIED` only when `allow_auto_merge=true` is confirmed. Missing permissions or unavailable reads are `FORBIDDEN`/`UNKNOWN`; do not infer success from a queued request. Do not change merge methods, rulesets, branch protections, required checks, review requirements, or merge-queue policy as part of this operation. The local `configure_auto_merge.py` command is a separate explicit administrator fallback and must never be invoked automatically by Adoption or Template Update.
+
+
+## GH-026 — guarded repository default-branch update
+
+The canonical Gateway child Skill at the pinned RC7 source documents the typed `rest.repository.default_branch.update` operation. It is a high-risk, allowlisted repository-administration operation requiring `administration:write`.
+
+A request must bind the exact current default branch, the requested existing branch, and that target branch's full expected commit SHA. Gateway rechecks both branch preconditions immediately before changing only the repository `default_branch` field, then reads back repository metadata and the target ref. Stale or mismatched preconditions fail without mutation.
+
+This operation does not create, move, or delete refs and does not change protections, rulesets, visibility, or other repository settings. Do not use a direct API/CLI fallback. The RC7 capability catalog currently records GH-026 as implemented but pending live App-backed acceptance; a source pin or contract test alone is not operational acceptance.
