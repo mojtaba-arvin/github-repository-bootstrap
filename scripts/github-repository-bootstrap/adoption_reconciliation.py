@@ -216,6 +216,15 @@ GATEWAY_CAPABILITY_BASES = {
         "capability_catalog_path": "templates/agent-capabilities.md",
         "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
     },
+    "72b81a9ec8310aa73dbd326dd56f411b64bac384": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": GATEWAY_CAPABILITIES_SOURCE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-current-source.md",
+        "version": "0.1.0-rc.5",
+        "skill_blob_sha": "5ee15fa2dab3469d2e129e4aa8fa11c0567e954e",
+        "capability_catalog_path": "templates/agent-capabilities.md",
+        "capability_catalog_blob_sha": "eaeb92a906dc8b6885f189dc38c670f68db407b5",
+    },
 }
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
 GATEWAY_ROUTING_END = "<!-- github-agent-gateway:required-operation-routing:end -->"
