@@ -528,8 +528,10 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         }
         old_locator = copy.deepcopy(locator)
         old_locator["gateway_ref"] = legacy_ref
+        old_locator["gateway_skill_version"] = metadata["version"]
         old_lock = copy.deepcopy(lock)
         old_lock["source"]["ref"] = legacy_ref
+        old_lock["version"] = metadata["version"]
         old_lock["source"].update({
             "skill_blob_sha": metadata["skill_blob_sha"],
             "capability_catalog_path": metadata["capability_catalog_path"],

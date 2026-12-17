@@ -460,10 +460,15 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "version": entry["version"],
         }
         base_text = base.decode("utf-8")
+        source_text = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_text(encoding="utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         self.assertEqual(base_text.count(heading), 1)
+        source_index = source_text.find(heading)
+        self.assertGreaterEqual(source_index, 0)
+        source_section = source_text[source_index:].rstrip()
+        base_index = base_text.find(heading)
         destination_text = (
-            base_text.replace(heading, GATEWAY_ROUTING_START + "\n" + heading, 1).rstrip()
+            base_text[:base_index] + GATEWAY_ROUTING_START + "\n" + source_section
             + "\n" + GATEWAY_ROUTING_END + "\n"
         )
         destination = destination_text.encode("utf-8")
