@@ -17,7 +17,7 @@ class AutonomousBranchPolicyPropagationTests(unittest.TestCase):
 
     def test_policy_retains_safety_and_continues_independent_work(self):
         policy = (ROOT / "docs/owner-standing-branch-lifecycle-authorization.md").read_text(encoding="utf-8")
-        for phrase in ("protected branches", "exact-SHA", "active dependency", "continue", "Archive/provenance retention is not a default"):
+        for phrase in ("protected branches", "expected SHA", "active dependency", "continue", "Archive/provenance retention is not a default"):
             self.assertIn(phrase, policy)
 
 
