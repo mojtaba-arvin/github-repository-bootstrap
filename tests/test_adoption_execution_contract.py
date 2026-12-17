@@ -948,8 +948,29 @@ class AdoptionExecutionContractTests(unittest.TestCase):
                 "ref_field": "gateway_ref", "ref": stale_commit, "path": "skills/github-agent-gateway/SKILL.md",
                 "version_file": "VERSION"},
         }
-        alias = {"sha256": GATEWAY_CAPABILITY_BASES[base_commit]["sha256"]}
+        alias = {
+            "sha256": GATEWAY_CAPABILITY_BASES[base_commit]["sha256"],
+            "migration_id": GATEWAY_CAPABILITY_BASES[base_commit]["migration_id"],
+        }
         with patch.dict(GATEWAY_CAPABILITY_BASES, {alias_commit: alias}):
+            selected, selected_commit = select_gateway_capability_base(
+                gateway_source={"repository": "mojtaba-arvin/github-agent-gateway", "commit": "9fa3901e16c99b66569ca147c78c8c567ef2677c",
+                    "repository_id": 1485549376, "app_id": 6081322, "visibility": "public", "version": "0.1.0-dev.31"},
+                destination_files={".github/agent-gateway.json": json.dumps(locator).encode(),
+                    ".github/agent-gateway-skill.json": json.dumps(lock).encode(),
+                    ".github/agent-capabilities.md": base},
+                capability_bases={base_commit: base, alias_commit: base},
+            )
+            self.assertEqual(selected, base)
+            self.assertEqual(selected_commit, min(base_commit, alias_commit))
+
+        # Exact byte matches are still rejected when registered aliases assign
+        # incompatible migration semantics to the same content.
+        incompatible_alias = {
+            "sha256": GATEWAY_CAPABILITY_BASES[base_commit]["sha256"],
+            "migration_id": "gateway-capabilities-v1",
+        }
+        with patch.dict(GATEWAY_CAPABILITY_BASES, {alias_commit: incompatible_alias}):
             with self.assertRaisesRegex(ValueError, "GATEWAY_CAPABILITY_BASE_AMBIGUOUS"):
                 select_gateway_capability_base(
                     gateway_source={"repository": "mojtaba-arvin/github-agent-gateway", "commit": "9fa3901e16c99b66569ca147c78c8c567ef2677c",
