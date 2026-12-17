@@ -582,6 +582,132 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertIn(".github/agent-gateway-skill.json", {item["path"] for item in customized_plan["conflicts"]})
 
 
+    def test_gateway_child_plan_migrates_mixed_rc5_pin_and_dev19_capability_document(self):
+        import base64
+        import hashlib
+        import json
+        from adoption_reconciliation import GATEWAY_CAPABILITY_BASES
+
+        root = Path(__file__).resolve().parents[1]
+        current_ref = "72b81a9ec8310aa73dbd326dd56f411b64bac384"
+        previous_ref = "4e860a14efc0376661e05930d1394481d61162fd"
+        current_metadata = GATEWAY_CAPABILITY_BASES[current_ref]
+        previous_metadata = GATEWAY_CAPABILITY_BASES[previous_ref]
+        capability_base = (root / previous_metadata["source_path"]).read_bytes()
+        capability_source = (root / "migration-bases/gateway-capabilities-rc7-66a334.md").read_bytes()
+        gateway_source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "version": "0.1.0-rc.7",
+        }
+        current_locator = {
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_repository_id": gateway_source["repository_id"],
+            "gateway_app_id": gateway_source["app_id"],
+            "gateway_ref": current_ref,
+            "gateway_visibility": gateway_source["visibility"],
+            "gateway_skill_version": current_metadata["version"],
+        }
+        current_lock = {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "ref": current_ref,
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+            },
+            "version": current_metadata["version"],
+        }
+        source_locator = dict(current_locator)
+        source_locator["gateway_ref"] = gateway_source["commit"]
+        source_locator["gateway_skill_version"] = gateway_source["version"]
+        source_lock = copy.deepcopy(current_lock)
+        source_lock["source"]["ref"] = gateway_source["commit"]
+        source_lock["version"] = gateway_source["version"]
+        raw = {
+            ".github/agent-gateway.json": ("templates/target-agent-gateway.json", json.dumps(source_locator).encode()),
+            ".github/agent-gateway-skill.json": ("templates/target-agent-skill.json", json.dumps(source_lock).encode()),
+            ".github/agent-capabilities.md": ("templates/agent-capabilities.md", capability_source),
+        }
+        files = [{
+            "path": path, "source_path": source_path, "owner": "externally-managed",
+            "mode": "100644", "sha256": hashlib.sha256(content).hexdigest(),
+            "content_base64": base64.b64encode(content).decode("ascii"),
+        } for path, (source_path, content) in raw.items()]
+        child = {
+            "schema_version": 1, "mode": "BOOTSTRAP_CHILD", "status": "READY",
+            "source_qualification": {
+                "status": "VERIFIED", "repository": gateway_source["repository"],
+                "commit": gateway_source["commit"], "repository_id": gateway_source["repository_id"],
+                "app_id": gateway_source["app_id"], "visibility": gateway_source["visibility"],
+                "version": gateway_source["version"],
+            },
+            "qualification": {
+                "qualified": True, "status": "GATEWAY_INSTANCE_QUALIFIED",
+                "gateway": {
+                    "repository_id": gateway_source["repository_id"], "repository": gateway_source["repository"],
+                    "visibility": gateway_source["visibility"], "ref": gateway_source["commit"],
+                    "skill_version": gateway_source["version"],
+                },
+                "target": {"repository_id": 12345, "repository": "mojtaba-arvin/agent-native", "visibility": "public"},
+                "installation": {"verified": True, "app_id": gateway_source["app_id"],
+                    "installation_id": 98765, "permissions": {"contents": "read"}},
+                "required_permissions": {"contents": "read"},
+            },
+            "execution": {
+                "creates_issue": False, "creates_branch": False, "creates_commit": False,
+                "creates_pull_request": False, "starts_workflow": False, "merges": False,
+            },
+            "target_scope": {
+                "status": "VERIFIED", "repository": "mojtaba-arvin/agent-native",
+                "repository_id": 12345, "visibility": "public", "installation_id": 98765,
+                "destination_base_sha": "1" * 40,
+            },
+            "target": {
+                "repository": "mojtaba-arvin/agent-native", "repository_id": 12345,
+                "visibility": "public", "default_branch": "main", "destination_base_sha": "1" * 40,
+            },
+            "source": gateway_source, "files": files,
+        }
+        destination_files = {
+            ".github/agent-gateway.json": json.dumps(current_locator).encode(),
+            ".github/agent-gateway-skill.json": json.dumps(current_lock).encode(),
+            ".github/agent-capabilities.md": capability_base,
+        }
+        plan = build_gateway_child_plan(
+            child_result=child, target_repository="mojtaba-arvin/agent-native",
+            default_branch="main", destination_base_sha="1" * 40,
+            gateway_source=gateway_source, destination_files=destination_files,
+            destination_modes={path: "100644" for path in destination_files},
+            capability_base=capability_base, capability_base_commit=previous_ref,
+        )
+        self.assertEqual(plan["status"], "READY")
+        self.assertEqual(plan["conflicts"], [])
+        self.assertEqual(plan["gateway_child_validation"]["capability_base_commit"], previous_ref)
+        self.assertEqual(plan["gateway_child_validation"]["pin_base_commit"], current_ref)
+        self.assertEqual({item["path"] for item in plan["operations"]}, set(destination_files))
+        locator_operation = next(item for item in plan["operations"] if item["path"] == ".github/agent-gateway.json")
+        lock_operation = next(item for item in plan["operations"] if item["path"] == ".github/agent-gateway-skill.json")
+        migrated_locator = json.loads(base64.b64decode(locator_operation["content_base64"]).decode())
+        migrated_lock = json.loads(base64.b64decode(lock_operation["content_base64"]).decode())
+        self.assertEqual(migrated_locator["gateway_ref"], gateway_source["commit"])
+        self.assertEqual(migrated_lock["source"]["ref"], gateway_source["commit"])
+        self.assertEqual(migrated_lock["version"], gateway_source["version"])
+        pin_evidence = [item for item in plan["reconciliation_evidence"] if item["path"] in {
+            ".github/agent-gateway.json", ".github/agent-gateway-skill.json",
+        }]
+        self.assertEqual({item["base_source_commit"] for item in pin_evidence}, {current_ref})
+        capability_evidence = next(item for item in plan["reconciliation_evidence"] if item["path"] == ".github/agent-capabilities.md")
+        self.assertEqual(capability_evidence["base_source_commit"], previous_ref)
+
     def test_gateway_child_result_rejects_stale_target_and_unverified_file_digest(self):
         import base64
         import hashlib
