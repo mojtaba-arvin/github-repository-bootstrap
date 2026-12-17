@@ -783,6 +783,23 @@ def build_gateway_child_plan(
     else:
         _require(capability_base_commit, capability_base_commit is None or capability_base_commit == gateway_source["commit"],
             "Gateway capability migration base ref is invalid")
+    existing_lock_bytes = destination_files.get(".github/agent-gateway-skill.json")
+    pin_base_commit = capability_base_commit
+    if existing_lock_bytes is not None:
+        try:
+            pin_lock = json.loads(existing_lock_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            pin_base_commit = None
+        else:
+            pin_source = pin_lock.get("source") if isinstance(pin_lock, dict) else None
+            locked_ref = pin_source.get("ref") if isinstance(pin_source, dict) else None
+            locked_metadata = GATEWAY_CAPABILITY_BASES.get(locked_ref) if isinstance(locked_ref, str) else None
+            pin_base_commit = (
+                locked_ref
+                if isinstance(locked_metadata, dict) and pin_lock.get("version") == locked_metadata.get("version")
+                else None
+            )
+    pin_base_ref = pin_base_commit if existing_lock_bytes is not None else capability_base_commit
     capability_bytes = decoded[".github/agent-capabilities.md"][0]
     _require(capability_bytes, verified_sha256(capability_bytes) == GATEWAY_CAPABILITIES_SOURCE_SHA256,
         "Gateway child capability document does not match the pinned immutable source snapshot")
@@ -908,23 +925,6 @@ def build_gateway_child_plan(
                     "planned_mode": existing_mode,
                 })
             else:
-                existing_lock_bytes = destination_files.get(".github/agent-gateway-skill.json")
-                pin_base_commit = capability_base_commit
-                if existing_lock_bytes is not None:
-                    try:
-                        pin_lock = json.loads(existing_lock_bytes.decode("utf-8"))
-                    except (UnicodeDecodeError, json.JSONDecodeError):
-                        pin_base_commit = None
-                    else:
-                        pin_source = pin_lock.get("source") if isinstance(pin_lock, dict) else None
-                        locked_ref = pin_source.get("ref") if isinstance(pin_source, dict) else None
-                        locked_metadata = GATEWAY_CAPABILITY_BASES.get(locked_ref) if isinstance(locked_ref, str) else None
-                        pin_base_commit = (
-                            locked_ref
-                            if isinstance(locked_metadata, dict) and pin_lock.get("version") == locked_metadata.get("version")
-                            else None
-                        )
-                pin_base_ref = pin_base_commit or capability_base_commit
                 old_metadata = GATEWAY_CAPABILITY_BASES.get(pin_base_ref) if pin_base_ref else None
                 safe_pin_update = False
                 if old_metadata and isinstance(existing_doc, dict) and isinstance(candidate_doc, dict):
@@ -1038,7 +1038,7 @@ def build_gateway_child_plan(
         "files": validation_files,
         "routing_block_sha256": routing_block_sha,
         "capability_base_commit": capability_base_commit,
-        "pin_base_commit": pin_base_ref if "pin_base_ref" in locals() else capability_base_commit,
+        "pin_base_commit": pin_base_ref,
         "capability_base_sha256": base_metadata["sha256"] if base_metadata else None,
         "capability_migration_id": base_metadata["migration_id"] if base_metadata else None,
         "qualification": qualification_evidence,
