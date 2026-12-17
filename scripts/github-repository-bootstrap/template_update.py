@@ -1879,6 +1879,7 @@ def create_update_pr(
             gateway_source=gateway_source,
             destination_files=gateway_destination_files,
             capability_bases=gateway_capability_bases,
+            target_manifest=target_manifest,
         )
         gateway_plan = build_gateway_child_plan(
             child_result=gateway_child_result,
