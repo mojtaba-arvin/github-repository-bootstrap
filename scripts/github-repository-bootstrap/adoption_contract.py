@@ -466,6 +466,19 @@ def select_gateway_capability_base(
         ):
             return previous_base, previous_ref
 
+        # A manifest that claims an installed, qualified child bundle and the
+        # current pin must not fall through to a weaker historical-base guess when
+        # its attested previous capability-document provenance is inconsistent.
+        if (
+            isinstance(child_bundle, dict)
+            and child_bundle.get("status") == "INSTALLED_QUALIFIED"
+            and child_bundle.get("source_commit") == base_commit
+            and isinstance(qualification, dict)
+            and qualification.get("status") == "GATEWAY_INSTANCE_QUALIFIED"
+            and qualification.get("gateway_ref") == base_commit
+        ):
+            raise ValueError("GATEWAY_CAPABILITY_BASE_AMBIGUOUS: manifest-attested mixed child bundle does not match its exact previous capability base")
+
     metadata = GATEWAY_CAPABILITY_BASES.get(base_commit)
     if metadata is None and base_commit == gateway_source.get("commit") and lock.get("version") == gateway_source.get("version") and locator.get("gateway_skill_version") == gateway_source.get("version"):
         return None, base_commit
