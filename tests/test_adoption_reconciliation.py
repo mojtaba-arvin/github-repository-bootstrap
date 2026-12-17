@@ -433,8 +433,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
-            "version": "0.1.0-rc.5",
+            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "version": "0.1.0-rc.7",
         }
         locator = {
             "schema_version": 1,
@@ -460,10 +460,15 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "version": entry["version"],
         }
         base_text = base.decode("utf-8")
+        source_text = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_text(encoding="utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         self.assertEqual(base_text.count(heading), 1)
+        source_index = source_text.find(heading)
+        self.assertGreaterEqual(source_index, 0)
+        source_section = source_text[source_index:].rstrip()
+        base_index = base_text.find(heading)
         destination_text = (
-            base_text.replace(heading, GATEWAY_ROUTING_START + "\n" + heading, 1).rstrip()
+            base_text[:base_index] + GATEWAY_ROUTING_START + "\n" + source_section
             + "\n" + GATEWAY_ROUTING_END + "\n"
         )
         destination = destination_text.encode("utf-8")
@@ -481,7 +486,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(selected_base, base)
         self.assertEqual(selected_ref, ref)
 
-        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         result = reconcile_file(
             path=".github/agent-capabilities.md",
             source=source,
@@ -522,8 +527,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
-            "version": "0.1.0-rc.5",
+            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "version": "0.1.0-rc.7",
         }
         locator = {
             "schema_version": 1,
@@ -577,8 +582,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
-            "version": "0.1.0-rc.5",
+            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "version": "0.1.0-rc.7",
         }
         locator = {
             "schema_version": 1,
@@ -616,14 +621,16 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(selected_ref, ref)
 
     def test_17_verified_historical_gateway_bases_match_exact_template_bytes_and_preserve_destination(self):
-        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         self.assertEqual(digest(source), GATEWAY_CAPABILITIES_SOURCE_SHA256)
         expected = {
             "f0449ac02c74de7bf2c195b63e70a8198f842d97": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-rc2-f0449.md", "94fdcb957799b917911da096ce4377773db07f426b31077232d00f6a444ca422"),
             "02f80f6c40089e7689b4e470c49b1b3289a13084": ("0.1.0-dev.24", "migration-bases/gateway-capabilities-v2.md", "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"),
             "6ec2cf505cae86b296542a37fabaeaeb2d3ca254": ("0.1.0-dev.16", "migration-bases/gateway-capabilities-v2.md", "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"),
             "c12ccf84905e40ab645cc883d153374b1e21260f": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-current-source.md", "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea"),
+            "72b81a9ec8310aa73dbd326dd56f411b64bac384": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-current-source.md", "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea"),
             "55ec64eb37f031fd6a5fc92a323f0931fbf69e80": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
+            "aa4152fa0b4193078e78c1803b32bb343f19f3f8": ("0.1.0-rc.7", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
         }
         for ref, (version, source_path, expected_sha) in expected.items():
             entry = GATEWAY_CAPABILITY_BASES[ref]
@@ -649,7 +656,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_18_customized_historical_routing_section_fails_closed(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
-        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         text = base.decode("utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         index = text.index(heading)
@@ -676,14 +683,17 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
-            "version": "0.1.0-rc.5",
+            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "version": "0.1.0-rc.7",
         }
         expected = {
             "f0449ac02c74de7bf2c195b63e70a8198f842d97": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-rc2-f0449.md"),
             "02f80f6c40089e7689b4e470c49b1b3289a13084": ("0.1.0-dev.24", "migration-bases/gateway-capabilities-v2.md"),
             "6ec2cf505cae86b296542a37fabaeaeb2d3ca254": ("0.1.0-dev.16", "migration-bases/gateway-capabilities-v2.md"),
             "c12ccf84905e40ab645cc883d153374b1e21260f": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-current-source.md"),
+            "72b81a9ec8310aa73dbd326dd56f411b64bac384": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-current-source.md"),
+            "55ec64eb37f031fd6a5fc92a323f0931fbf69e80": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md"),
+            "aa4152fa0b4193078e78c1803b32bb343f19f3f8": ("0.1.0-rc.7", "migration-bases/gateway-capabilities-rc5-55ec64.md"),
         }
         for ref, (version, source_path) in expected.items():
             base = (ROOT / source_path).read_bytes()
@@ -731,8 +741,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
-            "version": "0.1.0-rc.5",
+            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "version": "0.1.0-rc.7",
         }
         locator = {
             "schema_version": 1,
@@ -798,8 +808,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
-            "version": "0.1.0-rc.5",
+            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
+            "version": "0.1.0-rc.7",
         }
         locator = {
             "schema_version": 1,

@@ -112,7 +112,7 @@ def verify_destination_base(expected_sha: str, actual_sha: str) -> dict[str, Any
 
 GATEWAY_CAPABILITIES_BASE_COMMIT = "bf0f9a8904b66ce827e7790f3b22be2c32b8b141"
 GATEWAY_CAPABILITIES_BASE_SHA256 = "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
-GATEWAY_CAPABILITIES_SOURCE_SHA256 = "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea"
+GATEWAY_CAPABILITIES_SOURCE_SHA256 = "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"
 GATEWAY_CAPABILITIES_MIGRATION_ID = "gateway-capabilities-v2"
 GATEWAY_CAPABILITIES_V1_BASE_COMMIT = "1e7789d9948655adafc62615d00926d4049377cb"
 GATEWAY_CAPABILITIES_V1_BASE_SHA256 = "6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8"
@@ -203,9 +203,18 @@ GATEWAY_CAPABILITY_BASES = {
     },
     "c12ccf84905e40ab645cc883d153374b1e21260f": {
         "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
-        "sha256": GATEWAY_CAPABILITIES_SOURCE_SHA256,
+        "sha256": "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea",
         "source_path": "migration-bases/gateway-capabilities-current-source.md",
         "version": "0.1.0-rc.2",
+    },
+    "72b81a9ec8310aa73dbd326dd56f411b64bac384": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea",
+        "source_path": "migration-bases/gateway-capabilities-current-source.md",
+        "version": "0.1.0-rc.5",
+        "skill_blob_sha": "5ee15fa2dab3469d2e129e4aa8fa11c0567e954e",
+        "capability_catalog_path": "templates/agent-capabilities.md",
+        "capability_catalog_blob_sha": "eaeb92a906dc8b6885f189dc38c670f68db407b5",
     },
     "55ec64eb37f031fd6a5fc92a323f0931fbf69e80": {
         "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
@@ -213,6 +222,15 @@ GATEWAY_CAPABILITY_BASES = {
         "source_path": "migration-bases/gateway-capabilities-rc5-55ec64.md",
         "version": "0.1.0-rc.5",
         "skill_blob_sha": "de32b01524b859c3a81ad9fcbd955c433671c1fa",
+        "capability_catalog_path": "templates/agent-capabilities.md",
+        "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
+    },
+    "aa4152fa0b4193078e78c1803b32bb343f19f3f8": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
+        "source_path": "migration-bases/gateway-capabilities-rc5-55ec64.md",
+        "version": "0.1.0-rc.7",
+        "skill_blob_sha": "1d0506784d03ebde7342a88cfc840a78ace843fa",
         "capability_catalog_path": "templates/agent-capabilities.md",
         "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
     },
