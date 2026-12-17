@@ -714,11 +714,11 @@ class TemplateUpdatePlanTests(unittest.TestCase):
     def make_gateway_child_validation(self, manifest):
         source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "a" * 40,
+            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
             "repository_id": 1485549376,
             "visibility": "public",
             "app_id": 6081322,
-            "version": "0.1.0-rc.5",
+            "version": "0.1.0-rc.7",
         }
         qualification = {
             "qualified": True,
@@ -763,11 +763,11 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         manifest["repository"] = "mojtaba-arvin/agent-native"
         manifest["gateway"] = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "4" * 40,
+            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "skill_version": "0.1.0-dev.19",
+            "skill_version": "0.1.0-rc.5",
             "enabled_task_types": ["inspect", "test", "build"],
             "workflow_source": ".github/workflows/agent-task.yml",
             "initialization_protocol": "gateway-request:v1",
@@ -777,8 +777,8 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         evidence = verification.setdefault("evidence", {})
         evidence["gateway_instance_qualification"] = {
             "status": "GATEWAY_INSTANCE_QUALIFIED",
-            "gateway_ref": "4" * 40,
-            "gateway_skill_version": "0.1.0-dev.19",
+            "gateway_ref": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
+            "gateway_skill_version": "0.1.0-rc.5",
             "target_repository_id": 1459775151,
             "installation_id": 189590100,
             "app_id": 6081322,
@@ -825,6 +825,125 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         })
         self.assertEqual(evidence["gateway_task_v1"], old_task_evidence)
         self.assertEqual(gateway["enabled_task_types"], manifest["gateway"]["enabled_task_types"])
+
+    def test_rc5_to_rc7_adopter_transition_preserves_policy_and_refreshes_child_digests(self):
+        source_manifest = copy.deepcopy(MANIFEST)
+        destination = copy.deepcopy(MANIFEST)
+        destination["repository"] = "mojtaba-arvin/agent-native"
+        destination["default_branch"] = "main"
+        destination["desired_state"]["components"]["github-repository-bootstrap"] = {
+            "repository": "mojtaba-arvin/github-repository-bootstrap",
+            "version": "0.1.0-dev.38",
+            "commit": "6365e6090bc072d291e34fc4259aee15bfef34d1",
+        }
+        destination["desired_state"]["components"]["github-agent-gateway"] = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "version": "0.1.0-rc.5",
+            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
+        }
+        destination["desired_state"]["components"]["consumer-extension"] = {
+            "repository": "example/consumer-extension",
+            "version": "1.2.3",
+            "channel": "stable",
+            "commit": "8" * 40,
+        }
+        destination["gateway"] = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "skill_version": "0.1.0-rc.5",
+            "enabled_task_types": ["inspect", "test", "build"],
+            "workflow_source": ".github/workflows/agent-task.yml",
+            "initialization_protocol": "gateway-request:v1",
+            "child_bundle": {
+                "status": "INSTALLED_QUALIFIED",
+                "source_commit": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
+                "skill_version": "0.1.0-rc.5",
+                "files": {
+                    ".github/agent-gateway.json": "1" * 64,
+                    ".github/agent-gateway-skill.json": "2" * 64,
+                    ".github/agent-capabilities.md": "3" * 64,
+                },
+                "qualification_attestation_sha256": "a" * 64,
+            },
+        }
+        evidence = destination.setdefault("verification", {}).setdefault("evidence", {})
+        old_qualification = {
+            "status": "GATEWAY_INSTANCE_QUALIFIED",
+            "gateway_ref": "72b81a9ec8310aa73dbd326dd56f411b64bac384",
+            "gateway_skill_version": "0.1.0-rc.5",
+            "target_repository_id": 1459775151,
+            "installation_id": 189590100,
+            "app_id": 6081322,
+            "permissions": {"actions": "write", "contents": "read", "metadata": "read"},
+            "qualification_request_id": "previous-rc5-qualification",
+        }
+        evidence["gateway_instance_qualification"] = copy.deepcopy(old_qualification)
+        evidence["gateway_task_v1"] = {
+            "status": "VERIFIED",
+            "end_to_end_gateway_status": "VERIFIED",
+            "tasks": [{"execution": "VERIFIED"} for _ in range(3)],
+        }
+
+        validation = self.make_gateway_child_validation(destination)
+        validation["qualification"]["installation"]["permissions"] = {
+            "contents": "read", "metadata": "read"
+        }
+
+        self.assertTrue(gateway_child_update_required(source_manifest, destination))
+        self.assertTrue(gateway_child_plan_enabled(source_manifest, destination, None))
+        self.assertTrue(gateway_child_plan_enabled(source_manifest, destination, validation))
+
+        updated = update_gateway_child_manifest(destination, validation)
+        merged = merge_source_components(updated, source_manifest)
+        expected_files = {
+            path: digest((ROOT / path).read_bytes())
+            for path in (
+                ".github/agent-gateway.json",
+                ".github/agent-gateway-skill.json",
+                ".github/agent-capabilities.md",
+            )
+        }
+
+        self.assertEqual(merged["default_branch"], "main")
+        self.assertEqual(merged["gateway"]["commit"], "aa4152fa0b4193078e78c1803b32bb343f19f3f8")
+        self.assertEqual(merged["gateway"]["skill_version"], "0.1.0-rc.7")
+        self.assertEqual(merged["gateway"]["child_bundle"]["source_commit"], "aa4152fa0b4193078e78c1803b32bb343f19f3f8")
+        self.assertEqual(merged["gateway"]["child_bundle"]["skill_version"], "0.1.0-rc.7")
+        self.assertEqual(merged["gateway"]["child_bundle"]["files"], expected_files)
+        self.assertEqual(merged["gateway"]["child_bundle"]["qualification_attestation_sha256"], "a" * 64)
+        self.assertEqual(merged["verification"]["evidence"]["gateway_instance_qualification"], old_qualification)
+        self.assertEqual(
+            merged["verification"]["evidence"]["gateway_child_read_only_qualification"]["attestation_sha256"],
+            "f" * 64,
+        )
+        self.assertEqual(
+            merged["verification"]["evidence"]["gateway_child_read_only_qualification"]["permissions"],
+            {"contents": "read", "metadata": "read"},
+        )
+        self.assertEqual(
+            merged["desired_state"]["components"]["github-agent-gateway"],
+            source_manifest["desired_state"]["components"]["github-agent-gateway"],
+        )
+        self.assertEqual(
+            merged["desired_state"]["components"]["github-repository-bootstrap"],
+            source_manifest["desired_state"]["components"]["github-repository-bootstrap"],
+        )
+        self.assertEqual(
+            merged["desired_state"]["components"]["consumer-extension"],
+            destination["desired_state"]["components"]["consumer-extension"],
+        )
+        self.assertEqual(merged["gateway"]["enabled_task_types"], ["inspect", "test", "build"])
+
+        source_policy = b'{"schema_version":1,"trusted_actor_ids":[],"enabled_task_types":["inspect","test","build"]}\\n'
+        destination_policy = b'{"schema_version":1,"trusted_actor_ids":[6056661],"enabled_task_types":["inspect","test","build"]}\\n'
+        policy = agent_policy_preservation_verification(
+            ".github/agent-policy.json", digest(source_policy), destination_policy, "100644", None,
+        )
+        self.assertEqual(policy["status"], "PRESERVED_CUSTOMIZATION")
+        self.assertEqual(json.loads(destination_policy)["trusted_actor_ids"], [6056661])
 
     def test_gateway_child_read_only_qualification_is_separate_when_no_persistent_qualification_exists(self):
         manifest = copy.deepcopy(MANIFEST)
