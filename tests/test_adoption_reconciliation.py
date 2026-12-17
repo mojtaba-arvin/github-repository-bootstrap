@@ -730,6 +730,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "c12ccf84905e40ab645cc883d153374b1e21260f": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-current-source.md", "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea"),
             "72b81a9ec8310aa73dbd326dd56f411b64bac384": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-current-source.md", "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea"),
             "55ec64eb37f031fd6a5fc92a323f0931fbf69e80": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
+            "86ae19a2c69c68d4b313d5480046d1590668b8ba": ("0.1.0", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
             "aa4152fa0b4193078e78c1803b32bb343f19f3f8": ("0.1.0-rc.7", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
         }
         for ref, (version, source_path, expected_sha) in expected.items():
@@ -783,8 +784,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
-            "version": "0.1.0-rc.7",
+            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
+            "version": "0.1.0",
         }
         expected = {
             "f0449ac02c74de7bf2c195b63e70a8198f842d97": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-rc2-f0449.md"),
@@ -793,7 +794,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "c12ccf84905e40ab645cc883d153374b1e21260f": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-current-source.md"),
             "72b81a9ec8310aa73dbd326dd56f411b64bac384": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-current-source.md"),
             "55ec64eb37f031fd6a5fc92a323f0931fbf69e80": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md"),
-            "aa4152fa0b4193078e78c1803b32bb343f19f3f8": ("0.1.0-rc.7", "migration-bases/gateway-capabilities-rc5-55ec64.md"),
+            "86ae19a2c69c68d4b313d5480046d1590668b8ba": ("0.1.0", "migration-bases/gateway-capabilities-rc5-55ec64.md"),
         }
         for ref, (version, source_path) in expected.items():
             base = (ROOT / source_path).read_bytes()
@@ -841,8 +842,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
-            "version": "0.1.0-rc.7",
+            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
+            "version": "0.1.0",
         }
         locator = {
             "schema_version": 1,
@@ -908,8 +909,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "commit": "aa4152fa0b4193078e78c1803b32bb343f19f3f8",
-            "version": "0.1.0-rc.7",
+            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
+            "version": "0.1.0",
         }
         locator = {
             "schema_version": 1,

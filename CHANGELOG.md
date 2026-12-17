@@ -4,17 +4,22 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-17
+
+### Added
+- Publish the first stable Bootstrap release with tag-bound source archives, a release manifest, and a SHA256SUMS integrity file.
+- Pin the Gateway child to stable Gateway v0.1.0 at immutable release commit `86ae19a2c69c68d4b313d5480046d1590668b8ba`, including the matching Gateway Skill v0.1.0 and exact child-source registry entry.
+- Add the supported stable compatibility tuple Bootstrap v0.1.0 + Gateway v0.1.0.
+
 ### Changed
+- Promote the Bootstrap component matrix and self-adopter manifest to stable v0.1.0 while retaining the exact dev39 self-adoption provenance as the source snapshot.
 - Require self-adoption candidate commits to postdate immutable source Release publication, so only a release that already existed when the candidate was created can be selected as its prior source.
-
-### Changed
 - Document the dev39 self-adoption rule: an immutable prior release may be an ancestor of the destination while the manifest-only update preserves all current managed file contents.
-
-### Fixed
-- Pin the Gateway child capability digest to the exact RC7 installation template while retaining distinct RC5 lock snapshots for historical adopters.
+- Keep Gateway child pins distinct from historical RC7/RC5 refs; stable v0.1.0 reuses only the byte-identical capability document snapshot and records its own exact Skill blob.
 
 ### Fixed
 - Resolve byte-identical historical Gateway capability-base aliases by exact content and shared migration semantics; retain fail-closed behavior for incompatible aliases.
+- Pin the stable Gateway child capability digest and Skill blob to the exact v0.1.0 release source before reconciliation.
 
 ## [0.1.0-dev.39] - 2026-12-17
 

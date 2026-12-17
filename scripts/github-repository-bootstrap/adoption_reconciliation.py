@@ -225,6 +225,15 @@ GATEWAY_CAPABILITY_BASES = {
         "capability_catalog_path": "templates/agent-capabilities.md",
         "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
     },
+    "86ae19a2c69c68d4b313d5480046d1590668b8ba": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
+        "source_path": "migration-bases/gateway-capabilities-rc5-55ec64.md",
+        "version": "0.1.0",
+        "skill_blob_sha": "7373f8a70e73e331d2f19ae22841918ae87ac313",
+        "capability_catalog_path": "templates/agent-capabilities.md",
+        "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
+    },
     "aa4152fa0b4193078e78c1803b32bb343f19f3f8": {
         "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
