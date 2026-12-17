@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Resolve byte-identical historical Gateway capability-base aliases by exact content and shared migration semantics; retain fail-closed behavior for incompatible aliases.
+
 ## [0.1.0-dev.39] - 2026-12-17
 
 ### Changed
