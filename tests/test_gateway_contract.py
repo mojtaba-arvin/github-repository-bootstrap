@@ -60,7 +60,7 @@ class GatewayInstallContractTests(unittest.TestCase):
     def test_gateway_capability_document_matches_pinned_baseline_digest(self):
         capabilities = (ROOT / ".github/agent-capabilities.md").read_bytes()
         self.assertEqual(hashlib.sha256(capabilities).hexdigest(),
-                         "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e")
+                         "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58")
 
     def test_bootstrap_adoption_requires_live_gateway_instance_qualification(self):
         skill = (ROOT / ".agents/skills/bootstrap-adoption/SKILL.md").read_text(encoding="utf-8")
@@ -130,6 +130,8 @@ class GatewayInstallContractTests(unittest.TestCase):
             )
         capabilities = (ROOT / ".github/agent-capabilities.md").read_text(encoding="utf-8")
         self.assertIn("GH-022", capabilities)
+        self.assertIn("GH-026", capabilities)
+        self.assertIn("rest.repository.default_branch.update", capabilities)
         self.assertIn("gateway.instance.qualify", capabilities)
         for preserved in (
             "Deployments: read",
