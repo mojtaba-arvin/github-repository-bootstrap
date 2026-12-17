@@ -4,7 +4,7 @@
 
 Bootstrap adopters inherit `owner-branch-lifecycle-authorization:v1` from the configured central Gateway. The Gateway policy is the sole source of owner authorization; this template must not create a second per-repository confirmation ceremony.
 
-For repositories covered by the owner's standing policy, agents must not ask for per-branch deletion approval, per-batch authorization, repeated GH-005 race acknowledgement, or confirmation to continue routine merge/repair/cleanup work. Gateway creates internal authorization records and child requests automatically.
+For repositories covered by the owner's standing policy, agents must not ask for per-branch deletion approval, per-batch authorization, repeated GH-005 race acknowledgement, or confirmation to continue routine merge/repair/cleanup work. Gateway creates internal authorization records and child requests automatically. The internal authorization record is not a user-facing confirmation request.
 
 The policy scope is resolved by Gateway from authenticated actor and target repository identity. A consumer must never infer that a repository is covered merely because it uses Bootstrap. If the owner policy is unavailable, revoked, or does not cover the target, continue non-destructive work and report the exact missing policy capability without asking a question whose answer is already represented by owner policy.
 
