@@ -33,88 +33,92 @@ class ComponentCompatibilityTests(unittest.TestCase):
         expected = [
             {
                 "github-repository-bootstrap": "0.1.0-dev.18",
-                "github-agent-gateway": "0.1.0-dev.31",
+                "github-agent-gateway": "0.1.0-dev.31"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.19",
-                "github-agent-gateway": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-dev.39"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.20",
-                "github-agent-gateway": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-dev.39"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.21",
-                "github-agent-gateway": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-dev.39"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.22",
-                "github-agent-gateway": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-dev.39"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.23",
-                "github-agent-gateway": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-dev.39"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.24",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.26",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.27",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.28",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.29",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.30",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.31",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.32",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.33",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.34",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.35",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.36",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.37",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
             {
                 "github-repository-bootstrap": "0.1.0-dev.38",
-                "github-agent-gateway": "0.1.0-rc.7",
+                "github-agent-gateway": "0.1.0-rc.5"
             },
+            {
+                "github-repository-bootstrap": "0.1.0-dev.39",
+                "github-agent-gateway": "0.1.0-rc.7"
+            }
         ]
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0-dev.38")
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "6365e6090bc072d291e34fc4259aee15bfef34d1")
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0-dev.39")
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "a9d05b6175bc092f911b7e2c4609b79d4ec4d5e9")
         self.assertEqual(MATRIX["policy_version"], "1.0.19")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.0-rc.7")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "aa4152fa0b4193078e78c1803b32bb343f19f3f8")
