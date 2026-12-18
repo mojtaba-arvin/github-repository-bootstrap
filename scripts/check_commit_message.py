@@ -11,7 +11,7 @@ TYPES = {"feat", "fix", "docs", "test", "refactor", "perf", "build", "ci", "chor
 HEADER = re.compile(
     r"^(?P<type>feat|fix|docs|test|refactor|perf|build|ci|chore|revert)"
     r"(?:\((?P<scope>[a-z0-9]+(?:-[a-z0-9]+)*)\))?"
-    r"(?P<breaking>!)?: (?P<summary>[a-z0-9][a-z0-9 ,:'\"/()+=_-]*)$"
+    r"(?P<breaking>!)?: (?P<summary>[a-z0-9][a-z0-9 ,:'\"/().+=_-]*)$"
 )
 GENERIC = {"updates", "update", "work", "misc", "fix stuff", "wip", "changes", "various updates"}
 
