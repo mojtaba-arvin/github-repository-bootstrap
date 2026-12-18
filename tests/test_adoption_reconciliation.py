@@ -537,6 +537,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             destination_mode="100644",
             base=base,
             rule=self.rule(entry["migration_id"], base),
+            source_sha256="b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
         )
         self.assertEqual(blocked["status"], "BLOCKED")
         self.assertEqual(blocked["reason"], "GATEWAY_ROUTING_MARKER_CONFLICT")
