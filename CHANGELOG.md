@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Bind the final Gateway RC5 child capability source to its exact pinned template snapshot and digest; keep the pre-release compatibility snapshot distinct.
+
 ## [0.2.0-rc.1] - 2026-12-18
 
 ### Added
