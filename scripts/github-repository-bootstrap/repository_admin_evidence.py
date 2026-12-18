@@ -274,7 +274,7 @@ def main() -> int:
         source_commit=args.source_commit,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + chr(10), encoding="utf-8")
     print(f"wrote {len(report['targets'])} adopter records to {args.output}")
     return 0
 
