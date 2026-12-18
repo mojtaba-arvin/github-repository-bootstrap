@@ -479,14 +479,20 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         legacy_ref = "55ec64eb37f031fd6a5fc92a323f0931fbf69e80"
         metadata = GATEWAY_CAPABILITY_BASES[legacy_ref]
         capability_base = (root / metadata["source_path"]).read_bytes()
-        capability_source = (root / "migration-bases/gateway-capabilities-rc1-8aaf71.md").read_bytes()
+        capability_source = (root / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        final_metadata = GATEWAY_CAPABILITY_BASES[gateway_source["commit"]]
+        self.assertEqual(final_metadata["source_path"], "migration-bases/gateway-capabilities-current-source.md")
+        self.assertEqual(final_metadata["capability_catalog_path"], "templates/agent-capabilities.md")
+        self.assertEqual(final_metadata["capability_catalog_blob_sha"], "eaeb92a906dc8b6885f189dc38c670f68db407b5")
+        self.assertEqual(final_metadata["child_source_sha256"], "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea")
+        self.assertEqual(hashlib.sha256(capability_source).hexdigest(), final_metadata["child_source_sha256"])
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
+            "commit": "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc",
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "version": "0.1.0",
+            "version": "0.1.1-rc.5",
         }
         locator = {
             "schema_version": 1,
@@ -570,7 +576,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         destination_files = {
             ".github/agent-gateway.json": json.dumps(old_locator).encode(),
             ".github/agent-gateway-skill.json": json.dumps(old_lock).encode(),
-            ".github/agent-capabilities.md": capability_base + b"\n\nKeep this project-specific text.\n",
+            ".github/agent-capabilities.md": b"".join(capability_base.splitlines(keepends=True)[:2]) + b"Keep this project-specific text.\n\n" + b"".join(capability_base.splitlines(keepends=True)[2:]),
         }
         destination_modes = {path: "100644" for path in destination_files}
         kwargs = {
