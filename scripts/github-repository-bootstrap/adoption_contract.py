@@ -492,6 +492,15 @@ def select_gateway_capability_base(
             return previous_base, previous_ref
 
         if (
+            isinstance(child_bundle, dict)
+            and child_bundle.get("status") == "INSTALLED_QUALIFIED"
+            and isinstance(qualification, dict)
+            and qualification.get("status") == "GATEWAY_INSTANCE_QUALIFIED"
+            and qualification.get("previous_gateway_ref") is not None
+        ):
+            raise ValueError("GATEWAY_CAPABILITY_BASE_AMBIGUOUS: explicit previous Gateway provenance did not match the immutable child bundle")
+
+        if (
             isinstance(existing_capability, bytes)
             and isinstance(route_base, bytes)
             and isinstance(route_metadata, dict)
