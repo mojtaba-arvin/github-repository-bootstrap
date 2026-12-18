@@ -651,13 +651,35 @@
         "allow_rebase_merge": null,
         "allow_squash_merge": null
       },
-      "rulesets": "UNVERIFIED"
+      "rulesets": "UNVERIFIED",
+      "evidence": {
+        "source_merged_pr_number": null,
+        "source_merge_sha": null,
+        "audit_request_id": null,
+        "audit_idempotency_key": null,
+        "manifest_blob_sha": null,
+        "target_repository_id": null,
+        "gateway_sha": null,
+        "rulesets_sha256": null,
+        "branch_protection_state": null
+      }
     },
     "reconciliation": {
       "status": "NOT_REQUESTED",
       "gateway_operation": "GH-024",
       "request_id": null,
-      "readback": "NOT_ATTEMPTED"
+      "readback": "NOT_ATTEMPTED",
+      "terminal_evidence": {
+        "request_id": null,
+        "issue_number": null,
+        "terminal_status": null,
+        "run_url": null,
+        "result_url": null,
+        "result_sha256": null,
+        "readback_value": null,
+        "readback_at": null,
+        "authorization_issue_number": null
+      }
     }
   }
 }
