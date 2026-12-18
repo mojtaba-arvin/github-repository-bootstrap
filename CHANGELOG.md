@@ -8,6 +8,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 - Add a fail-closed repository-administration evidence recorder and fleet report. Persist exact audit/terminal evidence, retain `NOT_CONFIGURED` and `UNKNOWN` states, and mark reconciliation `APPLIED_VERIFIED` only after terminal GH-024 success plus independent read-back.
 
 ### Fixed
+- Require the canonical Gateway primary source pin for new GH-021 Template Update previews and upgrade stale Gateway child installations before Bootstrap Template Update.
 - Pin the Bootstrap Gateway instance and child Skill lock to immutable Gateway commit `174bcf2389a904b535635aa131632affc4e17d7e` (`0.1.1-rc.4`) so adopter qualification uses the corrected exact-target installation verification flow.
 - Align the desired Gateway child pin to the verified `0.1.1-rc.3` source, register its exact Skill identity and shared capability/routing snapshots, and retain RC2/RC1 pins as historical migration bases.
 - Register the exact Gateway v0.1.1-rc.1 immutable capability base, including its Skill and capability-catalog blob identities, so Template Update can reconcile that current pin while preserving target-local content and failing closed on unknown refs.
