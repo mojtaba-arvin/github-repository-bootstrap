@@ -154,6 +154,17 @@ class RepositoryAdminEvidenceTests(unittest.TestCase):
                 source_commit="a" * 40,
             )
 
+    def test_fleet_report_rejects_unconfigured_manifest(self):
+        other = copy.deepcopy(manifest())
+        other["repository"] = "mojtaba-arvin/unconfigured"
+        with self.assertRaisesRegex(ValueError, "unconfigured repositories"):
+            build_fleet_report(
+                ["mojtaba-arvin/resilient-delivery"],
+                [other],
+                generated_at="2026-12-18T06:02:00Z",
+                source_commit="a" * 40,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
