@@ -862,7 +862,9 @@ def build_gateway_child_plan(
             )
     pin_base_ref = pin_base_commit if existing_lock_bytes is not None else capability_base_commit
     capability_bytes = decoded[".github/agent-capabilities.md"][0]
-    _require(capability_bytes, verified_sha256(capability_bytes) == GATEWAY_CAPABILITIES_SOURCE_SHA256,
+    source_metadata = GATEWAY_CAPABILITY_BASES.get(gateway_source["commit"], {})
+    expected_capability_sha256 = source_metadata.get("child_source_sha256", GATEWAY_CAPABILITIES_SOURCE_SHA256)
+    _require(capability_bytes, verified_sha256(capability_bytes) == expected_capability_sha256,
         "Gateway child capability document does not match the pinned immutable source snapshot")
     capability_text = capability_bytes.decode("utf-8")
     heading = "## Required operation routing — do not stop at Connector capability gaps"
