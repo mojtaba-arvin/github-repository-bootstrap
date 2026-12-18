@@ -11,6 +11,7 @@ from typing import Any
 RECONCILIATION_VERSION = 1
 MAX_TEXT_BYTES = 1_000_000
 GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID = "gateway-child-capabilities-v1"
+GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID = "gateway-capabilities-rc4-self-document-v1"
 GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID = "gateway-generated-skill-pin-update-v1"
 KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-policy-v1",
@@ -19,6 +20,7 @@ KNOWN_MIGRATIONS = frozenset({
     "gateway-capabilities-v2",
     "gateway-capabilities-legacy-f0a74-v1",
     GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+    GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID,
     GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID,
 })
 
@@ -210,6 +212,15 @@ GATEWAY_CAPABILITY_BASES = {
         "source_path": "migration-bases/gateway-capabilities-current-source.md",
         "version": "0.1.0-rc.2",
     },
+    "174bcf2389a904b535635aa131632affc4e17d7e": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID,
+        "sha256": "c8919cde179c72956381d3fd174ed891494125863c8110f0a18fd33e38003ea0",
+        "source_path": "migration-bases/gateway-capabilities-rc4-self-document.md",
+        "version": "0.1.1-rc.4",
+        "skill_blob_sha": "273c55e9c67fc44f063dfbaf6f2b406de9d80e5a",
+        "capability_catalog_path": ".github/agent-capabilities.md",
+        "capability_catalog_blob_sha": "15a4ff3dc494e0c0838f67dd2218ecf3ad892066",
+    },
     "72b81a9ec8310aa73dbd326dd56f411b64bac384": {
         "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea",
@@ -225,6 +236,15 @@ GATEWAY_CAPABILITY_BASES = {
         "source_path": "migration-bases/gateway-capabilities-rc5-55ec64.md",
         "version": "0.1.0-rc.5",
         "skill_blob_sha": "de32b01524b859c3a81ad9fcbd955c433671c1fa",
+        "capability_catalog_path": "templates/agent-capabilities.md",
+        "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
+    },
+    "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": GATEWAY_CAPABILITIES_SOURCE_SHA256,
+        "source_path": "migration-bases/gateway-capabilities-rc5-55ec64.md",
+        "version": "0.1.1-rc.5",
+        "skill_blob_sha": "ee1547a72f9ac322826ba1554195d0bffc0b963f",
         "capability_catalog_path": "templates/agent-capabilities.md",
         "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
     },
@@ -461,6 +481,10 @@ def reconcile_file(
             else:
                 expected_base_sha = GATEWAY_CAPABILITIES_BASE_SHA256 if migration_id == GATEWAY_CAPABILITIES_MIGRATION_ID else GATEWAY_CAPABILITIES_V1_BASE_SHA256
             merged = _reconcile_gateway_capabilities(base, source, destination, expected_base_sha)
+        elif migration_id == GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID:
+            # Replace the known RC4 repository self-document with the consumer template.
+            # Whole-file merge preserves only non-conflicting destination-specific edits.
+            merged = three_way_merge(base, source, destination)
         elif migration_id == GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID:
             merged = _reconcile_gateway_capabilities(
                 base, source, destination, validated["base_sha256"], GATEWAY_CAPABILITIES_SOURCE_SHA256
