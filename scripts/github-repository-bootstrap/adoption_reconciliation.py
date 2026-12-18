@@ -333,8 +333,13 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
     source_index = source_text.find(heading)
     if base_index < 0 or source_index < 0:
         return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "reason": "GATEWAY_ROUTING_SECTION_MISSING"}
-    old_section = base_text[base_index:].rstrip()
-    new_section = source_text[source_index:].rstrip()
+    def routing_section(document: str, heading_index: int) -> str:
+        end_index = document.find(GATEWAY_ROUTING_END, heading_index)
+        section_end = end_index if end_index >= 0 else len(document)
+        return document[heading_index:section_end].rstrip()
+
+    old_section = routing_section(base_text, base_index)
+    new_section = routing_section(source_text, source_index)
     managed_block = GATEWAY_ROUTING_START + "\n" + new_section + "\n" + GATEWAY_ROUTING_END
     has_start = GATEWAY_ROUTING_START in destination_text
     has_end = GATEWAY_ROUTING_END in destination_text
