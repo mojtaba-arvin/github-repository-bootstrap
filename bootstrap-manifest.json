@@ -395,12 +395,12 @@
       ".agents/skills/prebuilt-image-external-acceptance/ACCEPTANCE-PLAN-TEMPLATE.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/prebuilt-image-external-acceptance/ACCEPTANCE-PLAN-TEMPLATE.md",
-        "sha256": "945d0ffbaddc9355db81ed04adc23c3bf90e680b98669eba19709396b94b2964"
+        "sha256": "f0388c6cec0677d380d8efe5448ed31798ec96caf8a272a1cfaa9588e5189faf"
       },
       ".agents/skills/prebuilt-image-external-acceptance/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/prebuilt-image-external-acceptance/SKILL.md",
-        "sha256": "d96aae03a6eebee53dbe701c98c0821ab42d2b64d72bfd219b6ba73ef2da1f4f"
+        "sha256": "077070fb2ae9f2d9d42852805652277cdad01ff1c662c93b0f77f80932ffd1ed"
       },
       ".agents/skills/prebuilt-image-external-acceptance/references/e-002-case-study.md": {
         "owner": "bootstrap-managed",
