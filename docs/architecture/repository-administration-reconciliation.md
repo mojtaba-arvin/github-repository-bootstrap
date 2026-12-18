@@ -26,7 +26,7 @@ The default Bootstrap baseline is intentionally narrow:
 
 The policy does not infer a desired merge-method set from the source template. A destination may legitimately have a different allowed method set.
 
-Legacy schema-v2 manifests without this optional object remain valid. They are reported as `NOT_CONFIGURED` by administrative audit; they are not silently backfilled as verified.
+Legacy schema-v2 manifests without this optional object remain valid and are reported as `NOT_CONFIGURED` until an explicit Template Update migration is merged. That migration copies only the desired contract from the exact pinned Bootstrap source. It initializes destination observations to `NOT_OBSERVED` (all setting values null and rulesets `UNVERIFIED`) and reconciliation to `NOT_REQUESTED` (`request_id=null`, `readback=NOT_ATTEMPTED`). It never copies source-repository observations, request IDs, terminal results, or read-back evidence. Existing destination administration blocks are preserved rather than replaced.
 
 ## Lifecycle
 
