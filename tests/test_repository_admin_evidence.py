@@ -194,6 +194,18 @@ class RepositoryAdminEvidenceTests(unittest.TestCase):
                 source_commit="a" * 40,
             )
 
+    def test_legacy_audit_is_persisted_without_inventing_desired_state(self):
+        legacy = {"repository": "mojtaba-arvin/legacy-adopter", "schema_version": 2}
+        result = record_repository_admin_evidence(
+            legacy,
+            audit(status="NOT_CONFIGURED", audit_status="NOT_CONFIGURED"),
+        )
+        admin = result["repository_administration"]
+        self.assertIsNone(admin["desired"])
+        self.assertEqual(admin["observed"]["status"], "NOT_CONFIGURED")
+        self.assertEqual(admin["observed"]["settings"]["allow_auto_merge"], True)
+        self.assertEqual(admin["reconciliation"]["status"], "NOT_REQUESTED")
+
     def test_fleet_report_reports_legacy_manifest_without_admin_contract(self):
         legacy = {"repository": "mojtaba-arvin/legacy-adopter", "schema_version": 2}
         report = build_fleet_report(
