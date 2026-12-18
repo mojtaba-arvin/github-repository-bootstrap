@@ -191,6 +191,8 @@ def build_fleet_report(
         raise ValueError("configured_repositories must be a non-empty list")
     if len(set(configured_repositories)) != len(configured_repositories):
         raise ValueError("configured_repositories contains duplicates")
+    for index, repository in enumerate(configured_repositories):
+        _require_text(repository, f"configured_repositories[{index}]")
     _require_text(generated_at, "generated_at")
     _require_text(source_commit, "source_commit")
     by_repo: dict[str, dict[str, Any]] = {}
@@ -201,6 +203,10 @@ def build_fleet_report(
         if repository in by_repo:
             raise ValueError(f"duplicate manifest for {repository}")
         by_repo[repository] = manifest
+
+    unexpected = set(by_repo) - set(configured_repositories)
+    if unexpected:
+        raise ValueError(f"manifests contain unconfigured repositories: {sorted(unexpected)}")
 
     targets = []
     for repository in configured_repositories:
