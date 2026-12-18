@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "gateway_repository": "mojtaba-arvin/github-agent-gateway",
+  "gateway_ref": "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc",
   "gateway_repository_id": 1485549376,
   "gateway_app_id": 6081322,
-  "gateway_ref": "174bcf2389a904b535635aa131632affc4e17d7e",
   "gateway_visibility": "public",
-  "gateway_skill_version": "0.1.1-rc.4"
+  "gateway_skill_version": "0.1.1-rc.5"
 }
