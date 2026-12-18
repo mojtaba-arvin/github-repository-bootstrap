@@ -242,7 +242,7 @@ GATEWAY_CAPABILITY_BASES = {
         "sha256": GATEWAY_CAPABILITIES_SOURCE_SHA256,
         "source_path": "migration-bases/gateway-capabilities-rc5-55ec64.md",
         "version": "0.1.1-rc.5",
-        "skill_blob_sha": "ee1547b123f5c2b9f4d0f9f30e2f5e9c9b9f1a0d",
+        "skill_blob_sha": "ee1547a72f9ac322826ba1554195d0bffc0b963f",
         "capability_catalog_path": "templates/agent-capabilities.md",
         "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
     },
