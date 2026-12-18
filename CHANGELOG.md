@@ -1,3 +1,7 @@
+## Unreleased
+
+- Pin the Bootstrap Gateway instance and child Skill lock to the immutable Gateway RC4 merge commit `3a46eef64de7932054916dcfe3acda0c2f6ae392` (`0.1.1-rc.4`) so adopter qualification uses the corrected installation-token verification flow.
+
 # Changelog
 
 All notable user-visible changes to GitHub Repository Bootstrap are recorded here. Entries describe impact and compatibility, not just implementation activity.
