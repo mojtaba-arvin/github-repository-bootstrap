@@ -784,13 +784,9 @@ def build_gateway_child_plan(
     expected = {
         ".github/agent-gateway.json": ("templates/target-agent-gateway.json",),
         ".github/agent-gateway-skill.json": ("templates/target-agent-skill.json",),
-        # Gateway moved this source into .github while retaining the same target destination.
-        # Both paths are accepted only because the pinned child manifest independently declares
-        # and verifies the exact source path before this parent contract is evaluated.
-        ".github/agent-capabilities.md": (
-            ".github/agent-capabilities.md",
-            "templates/agent-capabilities.md",
-        ),
+        # Only the consumer template is valid; the Gateway repository-root self-document
+        # must never be copied into an adopter.
+        ".github/agent-capabilities.md": ("templates/agent-capabilities.md",),
     }
     raw_files = child_result.get("files")
     _require(raw_files, isinstance(raw_files, list) and len(raw_files) == len(expected), "Gateway child must return exactly the three Gateway-owned artifacts")
