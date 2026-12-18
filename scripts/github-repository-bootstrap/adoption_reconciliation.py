@@ -258,6 +258,18 @@ GATEWAY_CAPABILITY_BASES = {
         "routing_document_sha256": "f9fa1a7006594ac148c0d73b714f970d351bf8b97cc5e5211dca50e894582156",
         "routing_document_blob_sha": "6e92c8592ef61228246d98d2040e377e5dd2db1c",
     },
+    "875be29368d8d49ce4d811ed21e9b6db635b5299": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
+        "source_path": "migration-bases/gateway-capabilities-rc2-875be.md",
+        "version": "0.1.1-rc.2",
+        "skill_blob_sha": "88b7e3c52c0f1527c0eeef1f89c3ccb23d0e592a",
+        "capability_catalog_path": "templates/agent-capabilities.md",
+        "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
+        "routing_document_source_path": "migration-bases/gateway-routing-rc2-875be.md",
+        "routing_document_sha256": "c8919cde179c72956381d3fd174ed891494125863c8110f0a18fd33e38003ea0",
+        "routing_document_blob_sha": "15a4ff3dc494e0c0838f67dd2218ecf3ad892066",
+    },
 }
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
 GATEWAY_ROUTING_END = "<!-- github-agent-gateway:required-operation-routing:end -->"
