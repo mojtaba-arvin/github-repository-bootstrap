@@ -42,7 +42,8 @@
               "OBSERVED",
               "PARTIAL",
               "FORBIDDEN",
-              "UNKNOWN"
+              "UNKNOWN",
+              "NOT_CONFIGURED"
             ]
           },
           "desired": {
