@@ -83,17 +83,6 @@ Preview creates no Issue, branch, ref, commit, PR, workflow run, or setting chan
 
 Adoption is a one-time ownership-establishment operation. After a successful adoption PR is merged, do not run this Skill again for routine updates. Route each future request by the live destination manifest:
 
-
-### Canonical Template Update source selection and Gateway child freshness
-
-Before submitting any new schema-v2 GH-021 Template Update Preview:
-
-1. Read the exact destination `.github/agent-gateway.json` and `.github/agent-gateway-skill.json`; require the configured repository/ref and lock source/ref/version to agree. Qualify the exact target installation and operation permissions through the configured Gateway before any Preview request.
-2. Compare the installed Gateway SHA/version with the Gateway child source required by the current Bootstrap Template Update source. If the installed child is older or inconsistent, invoke the canonical Gateway Skill's `UPGRADE` procedure first and complete its normal issue-linked target PR. Re-read both locator and lock after merge, then rerun the Bootstrap Template Update Preview. Do not expect GH-021 to update Gateway-owned files; those are `externally-managed` and outside Bootstrap updater ownership.
-3. At the exact configured Gateway immutable ref, inspect `gateway/api_contract.py`. For a **new** `template_update_preview`, use only the primary `BOOTSTRAP_TEMPLATE_UPDATE_SOURCE_COMMIT` value. The `BOOTSTRAP_TEMPLATE_UPDATE_SOURCE_COMMITS` collection is a compatibility allowlist, not a menu of equally current sources. A compatibility-only/historical SHA may be reused only to continue a previously admitted Preview/Apply pair that is already bound to that exact SHA; it must never be selected for a new Preview. Cross-check the Gateway capability document's current Template Update pin against the registry constant.
-4. Never copy `source_commit` from an older Gateway Issue, a previous failed request, a release-note entry, or a historical compatibility record. Never choose an older Bootstrap source to work around `GATEWAY_CHILD_QUALIFICATION_FAILED`, `GATEWAY_CHILD_PLAN_INVALID`, `BOOTSTRAP_CHILD_FILES_INVALID`, or manifest-contract errors. Diagnose the exact child pin/source mismatch, upgrade the Gateway child when required, and only then retry with a new Gateway Issue and unique request ID. If the primary registry constant and capability document disagree, fail closed and create a contract/documentation Issue; do not guess.
-
-
 | Destination state | Correct route |
 |---|---|
 | `bootstrap-manifest.json` absent | This Bootstrap Adoption Skill: read-only Preview, then one reviewed adoption PR. |
