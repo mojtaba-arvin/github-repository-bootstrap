@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "repository-administration-adopters-v1.schema.json",
+  "title": "Repository administration adopter inventory",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source_issue",
+    "repositories"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "source_issue": {
+      "type": "string",
+      "const": "mojtaba-arvin/github-repository-bootstrap#747"
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+      }
+    }
+  }
+}
