@@ -211,7 +211,7 @@ def build_fleet_report(
         terminal = reconciliation.get("terminal_evidence") or {}
         targets.append({
             "repository": repository,
-            "status": observed.get("status", "NOT_RECORDED"),
+            "status": "NOT_RECORDED" if observed.get("status", "NOT_OBSERVED") == "NOT_OBSERVED" else observed.get("status", "NOT_RECORDED"),
             "desired": copy.deepcopy(administration.get("desired")),
             "settings": copy.deepcopy(observed.get("settings")),
             "rulesets": observed.get("rulesets", "UNVERIFIED"),
@@ -220,11 +220,21 @@ def build_fleet_report(
             "source_merge_sha": evidence.get("source_merge_sha"),
             "audit_request_id": evidence.get("audit_request_id"),
             "audit_idempotency_key": evidence.get("audit_idempotency_key"),
+            "target_repository_id": evidence.get("target_repository_id"),
+            "manifest_blob_sha": evidence.get("manifest_blob_sha"),
+            "gateway_sha": evidence.get("gateway_sha"),
+            "rulesets_sha256": evidence.get("rulesets_sha256"),
+            "branch_protection_state": evidence.get("branch_protection_state", "UNKNOWN"),
             "reconciliation_status": reconciliation.get("status", "NOT_REQUESTED"),
             "gh024_request_id": terminal.get("request_id"),
+            "gh024_issue_number": terminal.get("issue_number"),
             "gh024_terminal_status": terminal.get("terminal_status"),
+            "gh024_run_url": terminal.get("run_url"),
+            "gh024_result_url": terminal.get("result_url"),
+            "gh024_result_sha256": terminal.get("result_sha256"),
             "gh024_readback_value": terminal.get("readback_value"),
             "gh024_readback_at": terminal.get("readback_at"),
+            "authorization_issue_number": terminal.get("authorization_issue_number"),
         })
     return {
         "schema_version": 1,
