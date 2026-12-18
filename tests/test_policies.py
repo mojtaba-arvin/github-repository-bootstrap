@@ -70,6 +70,7 @@ class CommitMessageTests(unittest.TestCase):
             "feat(api)!: remove the legacy endpoint\n\nBREAKING CHANGE: clients must use the v2 endpoint",
             "docs(agents): align repository guidance with GitHub-native gateway",
             "fix(security): enforce actor authorization in target task workflow",
+            "chore(release): advance bootstrap to 0.1.1-rc.1",
         ]
         for message in valid:
             with self.subTest(message=message):
