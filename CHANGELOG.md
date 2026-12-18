@@ -4,6 +4,8 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.0-rc.1] - 2026-12-18
+
 ### Added
 - Add a fail-closed repository-administration evidence recorder and fleet report. Persist exact audit/terminal evidence, retain `NOT_CONFIGURED` and `UNKNOWN` states, and mark reconciliation `APPLIED_VERIFIED` only after terminal GH-024 success plus independent read-back.
 
