@@ -176,6 +176,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             path=".github/agent-capabilities.md", source=source, source_mode="100644",
             destination=destination, destination_mode="100644", base=base,
             rule=self.rule(GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID, base),
+            source_sha256="b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
         )
 
         self.assertEqual(result["status"], "READY")
@@ -520,6 +521,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             destination_mode="100644",
             base=base,
             rule=self.rule(entry["migration_id"], base),
+            source_sha256="b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
         )
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["content"], destination)
@@ -811,6 +813,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             destination_mode="100644",
             base=base,
             rule=self.rule(GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID, base),
+            source_sha256="b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
         )
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["reason"], "GATEWAY_ROUTING_MARKER_CONFLICT")
