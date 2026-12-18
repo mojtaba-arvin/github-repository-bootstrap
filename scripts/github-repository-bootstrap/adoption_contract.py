@@ -782,9 +782,15 @@ def build_gateway_child_plan(
         and source.get("version") == gateway_source["version"],
         "Gateway child source does not match the pinned parent config and lock")
     expected = {
-        ".github/agent-gateway.json": "templates/target-agent-gateway.json",
-        ".github/agent-gateway-skill.json": "templates/target-agent-skill.json",
-        ".github/agent-capabilities.md": "templates/agent-capabilities.md",
+        ".github/agent-gateway.json": ("templates/target-agent-gateway.json",),
+        ".github/agent-gateway-skill.json": ("templates/target-agent-skill.json",),
+        # Gateway moved this source into .github while retaining the same target destination.
+        # Both paths are accepted only because the pinned child manifest independently declares
+        # and verifies the exact source path before this parent contract is evaluated.
+        ".github/agent-capabilities.md": (
+            ".github/agent-capabilities.md",
+            "templates/agent-capabilities.md",
+        ),
     }
     raw_files = child_result.get("files")
     _require(raw_files, isinstance(raw_files, list) and len(raw_files) == len(expected), "Gateway child must return exactly the three Gateway-owned artifacts")
@@ -793,7 +799,8 @@ def build_gateway_child_plan(
         _require(item, isinstance(item, dict), "Gateway child file entry must be an object")
         path = item.get("path")
         _require(path, path in expected and path not in decoded, "Gateway child returned an unexpected or duplicate destination")
-        _require(item.get("source_path"), item.get("source_path") == expected[path], "Gateway child source path differs from the pinned installation manifest")
+        source_path = item.get("source_path")
+        _require(item.get("source_path"), source_path in expected[path], "Gateway child source path differs from the pinned installation manifest")
         _require(item.get("owner"), item.get("owner") == "externally-managed", "Gateway child file ownership must be externally-managed")
         mode = item.get("mode")
         _require(mode, mode in ("100644", "100755"), "Gateway child file mode is unsafe")
@@ -805,7 +812,7 @@ def build_gateway_child_plan(
             raise ValueError("Gateway child file content is not valid base64") from exc
         actual = verified_sha256(content)
         _require(item.get("sha256"), item.get("sha256") == actual, "Gateway child file SHA-256 does not match its content")
-        decoded[path] = (content, mode, expected[path])
+        decoded[path] = (content, mode, source_path)
     _require(decoded, set(decoded) == set(expected), "Gateway child artifact set is incomplete")
 
     locator = json.loads(decoded[".github/agent-gateway.json"][0].decode("utf-8"))
