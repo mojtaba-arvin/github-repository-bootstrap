@@ -1411,17 +1411,17 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(selected, base)
         self.assertEqual(selected_commit, commit)
 
-    def test_gateway_rc2_capability_base_is_selected_from_destination_lock(self):
+    def test_gateway_rc3_capability_base_is_selected_from_destination_lock(self):
         import json
         from adoption_reconciliation import GATEWAY_CAPABILITY_BASES
 
         root = Path(__file__).resolve().parents[1]
-        commit = "875be29368d8d49ce4d811ed21e9b6db635b5299"
+        commit = "ffb4ad06a19341c4f072181ba2191e0209228769"
         base = (root / "migration-bases/gateway-capabilities-rc2-875be.md").read_bytes()
         metadata = GATEWAY_CAPABILITY_BASES[commit]
-        self.assertEqual(metadata["version"], "0.1.1-rc.2")
+        self.assertEqual(metadata["version"], "0.1.1-rc.3")
         self.assertEqual(metadata["sha256"], hashlib.sha256(base).hexdigest())
-        self.assertEqual(metadata["skill_blob_sha"], "88b7e3c52c0f1527c0eeef1f89c3ccb23d0e592a")
+        self.assertEqual(metadata["skill_blob_sha"], "a0514cae514076e849711391f86855068751f2d1")
         self.assertEqual(metadata["capability_catalog_blob_sha"], "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec")
         self.assertEqual(metadata["routing_document_source_path"], "migration-bases/gateway-routing-rc2-875be.md")
         routing_base = (root / metadata["routing_document_source_path"]).read_bytes()
@@ -1430,11 +1430,11 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "875be29368d8d49ce4d811ed21e9b6db635b5299",
+            "commit": "ffb4ad06a19341c4f072181ba2191e0209228769",
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "version": "0.1.1-rc.2",
+            "version": "0.1.1-rc.3",
         }
         locator = {
             "schema_version": 1,
@@ -1443,7 +1443,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "gateway_app_id": gateway_source["app_id"],
             "gateway_visibility": "public",
             "gateway_ref": commit,
-            "gateway_skill_version": "0.1.1-rc.2",
+            "gateway_skill_version": "0.1.1-rc.3",
         }
         lock = {
             "schema_version": 1,
@@ -1457,7 +1457,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
                 "path": "skills/github-agent-gateway/SKILL.md",
                 "version_file": "VERSION",
             },
-            "version": "0.1.1-rc.2",
+            "version": "0.1.1-rc.3",
         }
         selected, selected_commit = select_gateway_capability_base(
             gateway_source=gateway_source,
