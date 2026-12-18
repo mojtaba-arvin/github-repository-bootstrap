@@ -77,9 +77,35 @@ def record_repository_admin_evidence(
     result = copy.deepcopy(manifest)
     administration = result.get("repository_administration")
     if not isinstance(administration, dict):
-        raise ValueError("manifest.repository_administration is not configured")
+        if audit["status"] != "NOT_CONFIGURED" or audit["audit_status"] != "NOT_CONFIGURED":
+            raise ValueError("manifest.repository_administration is not configured")
+        administration = {
+            "contract_version": 1,
+            "desired": None,
+            "observed": {
+                "status": "NOT_OBSERVED",
+                "observed_at": None,
+                "settings": {
+                    "allow_auto_merge": None, "delete_branch_on_merge": None,
+                    "allow_merge_commit": None, "allow_rebase_merge": None,
+                    "allow_squash_merge": None,
+                },
+                "rulesets": "UNVERIFIED",
+            },
+            "reconciliation": {
+                "status": "NOT_REQUESTED",
+                "gateway_operation": "NOT_APPLICABLE",
+                "request_id": None,
+                "readback": "NOT_ATTEMPTED",
+            },
+        }
+        result["repository_administration"] = administration
     desired = administration.get("desired")
-    if not isinstance(desired, dict) or desired.get("allow_auto_merge") is not True or desired.get("delete_branch_on_merge") is not True:
+    legacy_unconfigured = desired is None
+    if legacy_unconfigured:
+        if audit["status"] != "NOT_CONFIGURED" or audit["audit_status"] != "NOT_CONFIGURED":
+            raise ValueError("a legacy manifest without desired state must have a NOT_CONFIGURED audit")
+    elif not isinstance(desired, dict) or desired.get("allow_auto_merge") is not True or desired.get("delete_branch_on_merge") is not True:
         raise ValueError("repository administration desired state is not the supported baseline")
     observed = administration.setdefault("observed", {})
     reconciliation = administration.setdefault("reconciliation", {})
@@ -120,6 +146,21 @@ def record_repository_admin_evidence(
     }
 
     allow_auto_merge = settings.get("allow_auto_merge")
+    if legacy_unconfigured:
+        admin["reconciliation"] = {
+            "status": "NOT_REQUESTED",
+            "gateway_operation": "NOT_APPLICABLE",
+            "request_id": None,
+            "readback": "UNAVAILABLE",
+            "terminal_evidence": {
+                "request_id": None, "issue_number": None, "terminal_status": "NOT_REQUESTED",
+                "run_url": None, "result_url": None, "result_sha256": None,
+                "readback_value": None, "readback_at": None,
+                "authorization_issue_number": None,
+            },
+        }
+        return result
+
     if gh024_result is None:
         if audit["audit_status"] != "OBSERVED" or audit["status"] in {"FORBIDDEN", "UNKNOWN", "NOT_CONFIGURED"}:
             status, operation, gh_request, readback = (
