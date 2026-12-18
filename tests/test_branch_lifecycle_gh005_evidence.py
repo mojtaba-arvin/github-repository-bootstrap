@@ -29,5 +29,14 @@ class BranchLifecycleGh005EvidenceContractTests(unittest.TestCase):
         self.assertIn("replacement PR", content)
 
 
+    def test_skill_treats_admitted_gateway_request_as_immutable_and_requires_new_issue(self):
+        content = SKILL.read_text(encoding="utf-8")
+        self.assertIn("Gateway request immutability and replacement", content)
+        self.assertIn("A Gateway request Issue is an immutable transport envelope once it has been admitted", content)
+        self.assertIn("never edit the Issue body", content)
+        self.assertIn("new unique request_id", content)
+        self.assertIn("already absent", content)
+
+
 if __name__ == "__main__":
     unittest.main()
