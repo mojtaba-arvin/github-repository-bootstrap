@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -283,7 +283,7 @@ def main() -> int:
         raise ValueError("adopter registry repositories must be an array")
     if not isinstance(manifests, list):
         raise ValueError("manifests input must be a JSON array")
-    generated_at = args.generated_at or datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    generated_at = args.generated_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     report = build_fleet_report(
         repositories,
         manifests,
