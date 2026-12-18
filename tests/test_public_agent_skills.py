@@ -258,6 +258,15 @@ class PublicAgentSkillTests(unittest.TestCase):
         self.assertIn("failed or partial launcher download", skill)
         self.assertIn("isolated `DOCKER_CONFIG`", skill)
         self.assertIn("preservation of a pre-existing host Docker login", skill)
+        self.assertIn("newest **complete, published, non-draft, non-prerelease** release", skill)
+        self.assertIn("verify SHA-256 before extraction or execution", skill)
+        self.assertIn("A preflight installer MUST NOT", skill)
+        self.assertIn("MEASURED_COHORT_DISPATCHED", skill)
+        self.assertIn("HOST_PREFLIGHT_PASS", skill)
+        self.assertIn("no measured-cohort dispatch", skill)
+        self.assertIn("Standalone release-bundle preflight", template)
+        self.assertIn("Measured cohort dispatch from installer: **forbidden**", template)
+        self.assertIn("measured-cohort dispatch and measured acceptance are separately", template)
 
     def test_governance_guidance_resolves_gateway_from_the_installed_lock(self):
         content = (SKILLS_DIR / "repository-engineering-governance" / "references" / "governance-repair.md").read_text(encoding="utf-8")
