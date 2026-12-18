@@ -122,14 +122,18 @@ class ComponentCompatibilityTests(unittest.TestCase):
             {
                 "github-repository-bootstrap": "0.1.0",
                 "github-agent-gateway": "0.1.1-rc.2"
+            },
+            {
+                "github-repository-bootstrap": "0.1.0",
+                "github-agent-gateway": "0.1.1-rc.3"
             }
         ]
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0")
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "92fe0d3943af80a24e6ea6930586dde4ed81ba90")
-        self.assertEqual(MATRIX["policy_version"], "1.0.21")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.1-rc.2")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "875be29368d8d49ce4d811ed21e9b6db635b5299")
+        self.assertEqual(MATRIX["policy_version"], "1.0.22")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.1-rc.3")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "ffb4ad06a19341c4f072181ba2191e0209228769")
         self.assertEqual(actual, expected)
         for combination in MATRIX["supported_combinations"]:
             with self.subTest(combination=combination["id"]):
