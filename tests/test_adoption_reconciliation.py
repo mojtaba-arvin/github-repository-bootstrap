@@ -786,11 +786,10 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         text = base.decode("utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         index = text.index(heading)
-        old_gh005 = "- GH-005 guarded branch deletion: exact ref and expected SHA; rejects default/protected branches, active ruleset matches, and open PR references; verifies ref absence."
-        customized = text.replace(
-            old_gh005,
-            "- GH-005 guarded branch deletion: preserve a repository-specific deletion policy.",
-            1,
+        customized = (
+            text.rstrip()
+            + "\n\n### GH-025 — fixed process-pause flag\n\n"
+            + "- **Fixed scope:** preserve a conflicting repository-specific value.\n"
         )
         result = reconcile_file(
             path=".github/agent-capabilities.md",
