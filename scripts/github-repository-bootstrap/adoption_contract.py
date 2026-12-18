@@ -763,7 +763,7 @@ def build_gateway_child_plan(
     expected = {
         ".github/agent-gateway.json": "templates/target-agent-gateway.json",
         ".github/agent-gateway-skill.json": "templates/target-agent-skill.json",
-        ".github/agent-capabilities.md": "templates/agent-capabilities.md",
+        ".github/agent-capabilities.md": ".github/agent-capabilities.md",
     }
     raw_files = child_result.get("files")
     _require(raw_files, isinstance(raw_files, list) and len(raw_files) == len(expected), "Gateway child must return exactly the three Gateway-owned artifacts")
@@ -815,7 +815,7 @@ def build_gateway_child_plan(
     if capability_base is not None:
         _require(capability_base, isinstance(capability_base, bytes)
             and base_metadata is not None
-            and verified_sha256(capability_base) == base_metadata["sha256"],
+            and verified_sha256(capability_base) in {base_metadata["sha256"], base_metadata.get("routing_document_sha256")},
             "Gateway capability migration base is not a registered immutable revision")
     else:
         _require(capability_base_commit, capability_base_commit is None or capability_base_commit == gateway_source["commit"],
@@ -910,7 +910,7 @@ def build_gateway_child_plan(
                         "code": "GATEWAY_CAPABILITY_BASE_UNKNOWN", "expected_sha256": source_sha,
                         "actual_sha256": verified_sha256(existing), "mode": existing_mode})
             else:
-                base_sha = base_metadata["sha256"]
+                base_sha = verified_sha256(capability_base)
                 merged = reconcile_file(path=path, source=content, source_mode=mode,
                     destination=existing, destination_mode=existing_mode, base=capability_base,
                     rule={"version": 1, "migration_id": migration_id, "base_sha256": base_sha})
