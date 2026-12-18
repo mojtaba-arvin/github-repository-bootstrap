@@ -757,6 +757,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "55ec64eb37f031fd6a5fc92a323f0931fbf69e80": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
             "86ae19a2c69c68d4b313d5480046d1590668b8ba": ("0.1.0", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
             "aa4152fa0b4193078e78c1803b32bb343f19f3f8": ("0.1.0-rc.7", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
+            "875be29368d8d49ce4d811ed21e9b6db635b5299": ("0.1.1-rc.2", "migration-bases/gateway-capabilities-rc2-875be.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
+            "ffb4ad06a19341c4f072181ba2191e0209228769": ("0.1.1-rc.3", "migration-bases/gateway-capabilities-rc2-875be.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
         }
         for ref, (version, source_path, expected_sha) in expected.items():
             entry = GATEWAY_CAPABILITY_BASES[ref]

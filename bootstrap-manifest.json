@@ -12,7 +12,7 @@
   },
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
+    "commit": "ffb4ad06a19341c4f072181ba2191e0209228769",
     "enabled_task_types": [
       "inspect",
       "test",
@@ -36,7 +36,7 @@
     "repository_id": 1485549376,
     "app_id": 6081322,
     "visibility": "public",
-    "skill_version": "0.1.0"
+    "skill_version": "0.1.1-rc.3"
   },
   "identity": {
     "trusted_actor_ids": []
@@ -134,9 +134,9 @@
       },
       "github-agent-gateway": {
         "repository": "mojtaba-arvin/github-agent-gateway",
-        "version": "0.1.0",
-        "channel": "stable",
-        "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
+        "version": "0.1.1-rc.3",
+        "channel": "development",
+        "commit": "ffb4ad06a19341c4f072181ba2191e0209228769",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
@@ -433,10 +433,12 @@
         "sha256": "ef4f1b2b04822ebe19b161451854427cdb6ce7db20a129565ca6429a742dec61"
       },
       ".github/agent-gateway.json": {
-        "owner": "externally-managed"
+        "owner": "externally-managed",
+        "sha256": "856c5747232e1680f459a16e1d8578a3e891bbf44750ef7b91e818198abf5ffd"
       },
       ".github/agent-gateway-skill.json": {
-        "owner": "externally-managed"
+        "owner": "externally-managed",
+        "sha256": "5e5bcfc68a5fac9ba8fe10923bce1f17be00eb91fb1d4dcb49f6b80f5a6139eb"
       },
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -456,7 +458,7 @@
       "docs/architecture/adoption-execution-contract.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/adoption-execution-contract.md",
-        "sha256": "d6c78002ae7831f51a03e7c0a327e3f181b547cafd7f54e4e25e60f7f2546666"
+        "sha256": "2f627bd5cceecf8942f8657ad2eea11a1239949bc38ca15972d02253f9ed8975"
       },
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
@@ -485,7 +487,8 @@
           "migration_id": "gateway-capabilities-v2",
           "base_source_path": "migration-bases/gateway-capabilities-v2.md",
           "base_sha256": "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
-        }
+        },
+        "sha256": "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"
       },
       ".agents/skills/issue-naming/SKILL.md": {
         "owner": "bootstrap-managed",
