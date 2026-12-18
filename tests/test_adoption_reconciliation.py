@@ -180,7 +180,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["status"], "READY")
         self.assertTrue(result["preserved_destination_changes"])
         self.assertIn(b"Preserve this adopter-owned service boundary.", result["content"])
-        self.assertIn(b"## Public personal-owner installation inventory (GH-023)", result["content"])
+        self.assertIn(b"### GH-025", result["content"])
         self.assertEqual(result["content"].count(GATEWAY_ROUTING_START.encode("utf-8")), 1)
         self.assertEqual(result["content"].count(GATEWAY_ROUTING_END.encode("utf-8")), 1)
 
@@ -695,6 +695,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         attestation = "a" * 64
         target_manifest = {
             "gateway": {
+                "commit": current_ref,
+                "skill_version": current_entry["version"],
                 "child_bundle": {
                     "status": "INSTALLED_QUALIFIED",
                     "source_commit": current_ref,
@@ -784,9 +786,10 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         text = base.decode("utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         index = text.index(heading)
-        customized = text[:index] + text[index:].replace(
-            "### Canonical Gateway lifecycle Skill",
-            "### Canonical Gateway lifecycle Skill (local customization)",
+        old_gh005 = "- GH-005 guarded branch deletion: exact ref and expected SHA; rejects default/protected branches, active ruleset matches, and open PR references; verifies ref absence."
+        customized = text.replace(
+            old_gh005,
+            "- GH-005 guarded branch deletion: preserve a repository-specific deletion policy.",
             1,
         )
         result = reconcile_file(
@@ -799,7 +802,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             rule=self.rule(GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID, base),
         )
         self.assertEqual(result["status"], "BLOCKED")
-        self.assertEqual(result["reason"], "GATEWAY_ROUTING_SECTION_CUSTOMIZED")
+        self.assertEqual(result["reason"], "GATEWAY_ROUTING_SECTION_OVERLAP")
 
     def test_19_verified_historical_gateway_refs_are_selected_from_exact_locks(self):
         gateway_source = {
