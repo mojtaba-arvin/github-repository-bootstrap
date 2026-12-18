@@ -939,7 +939,8 @@ def build_gateway_child_plan(
                 base_sha = verified_sha256(capability_base)
                 merged = reconcile_file(path=path, source=content, source_mode=mode,
                     destination=existing, destination_mode=existing_mode, base=capability_base,
-                    rule={"version": 1, "migration_id": migration_id, "base_sha256": base_sha})
+                    rule={"version": 1, "migration_id": migration_id, "base_sha256": base_sha},
+                    source_sha256=source_metadata["sha256"])
                 if merged.get("status") != "READY" or "content" not in merged:
                     conflicts.append({"path": path, "reason": merged.get("reason", merged.get("kind", "THREE_WAY_CONFLICT")),
                         "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
