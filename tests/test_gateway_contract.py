@@ -49,12 +49,12 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(config["gateway_repository_id"], 1485549376)
         self.assertEqual(config["gateway_app_id"], 6081322)
         self.assertEqual(config["gateway_visibility"], "public")
-        self.assertEqual(config["gateway_skill_version"], "0.1.0")
+        self.assertEqual(config["gateway_skill_version"], "0.1.1-rc.2")
         self.assertEqual(config["gateway_ref"], GATEWAY_SHA)
         self.assertEqual(lock["source"]["repository_config"], ".github/agent-gateway.json")
         self.assertEqual(lock["source"]["ref_field"], "gateway_ref")
         self.assertEqual(lock["source"]["ref"], config["gateway_ref"])
-        self.assertEqual(lock["version"], "0.1.0")
+        self.assertEqual(lock["version"], "0.1.1-rc.2")
         self.assertNotIn("gateway_ref", policy)
 
     def test_gateway_capability_document_matches_pinned_baseline_digest(self):
