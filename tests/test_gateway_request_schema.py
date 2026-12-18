@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "tests/fixtures/gateway-request-v1.schema.json"
 GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
 GATEWAY_SKILL_VERSION = "0.1.1-rc.2"
-BOOTSTRAP_TEMPLATE_SOURCE = "a9d05b6175bc092f911b7e2c4609b79d4ec4d5e9"
+BOOTSTRAP_TEMPLATE_SOURCE = "653aa7f005ee95a56cbf709ace7608cde36ac82a"
 GATEWAY_REF = "875be29368d8d49ce4d811ed21e9b6db635b5299"
 SCHEMA_BLOB_SHA = "eb16b26a818384146467413858b5593b28be545f"
 SCHEMA_SHA256 = "a8a01dc8935b2c4e215ff85748dd57b85650aa1efa9cbb70b782244e74f39edb"
@@ -56,7 +56,6 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
                 "expected_default_branch_sha": "2" * 40,
                 "lifecycle_disposition": "DELETE",
                 "lifecycle_evidence": "Reviewed heads/obsolete-branch at " + "1" * 40 + "; no unique content or active dependencies remain.",
-                "confirm_no_linked_issue_work": True,
             },
         }
         self.validator.validate(envelope)
@@ -165,6 +164,21 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
                     "head_branch": "chore/issue-358-template-update-81f72f0ed35a",
                     "head_sha": "05f34a158bfe51c94133d769f335feaaca93b996",
                 },
+            },
+        }
+        self.validator.validate(envelope)
+
+    def test_repository_admin_audit_envelope_passes_the_pinned_gateway_schema(self):
+        envelope = {
+            "schema_version": 1,
+            "request_id": "bootstrap-admin-audit-20261218-000001",
+            "operation": "bootstrap.adoption",
+            "target": {"repository": "mojtaba-arvin/health-monitoring-helmet"},
+            "params": {
+                "contract_version": 1,
+                "operation": "repository_admin_audit",
+                "merged_pr_number": 713,
+                "merge_sha": "a" * 40,
             },
         }
         self.validator.validate(envelope)
