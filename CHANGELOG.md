@@ -5,6 +5,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ## [Unreleased]
 
 ### Fixed
+- Align the desired Gateway child pin to the verified `0.1.1-rc.2` source, register its exact capability and routing-document snapshots, and retain prior pins as historical migration bases.
 - Register the exact Gateway v0.1.1-rc.1 immutable capability base, including its Skill and capability-catalog blob identities, so Template Update can reconcile that current pin while preserving target-local content and failing closed on unknown refs.
 - Backfill the repository-administration desired-state contract into legacy schema-v2 adopters during Template Update without copying source observations or reconciliation evidence; preserve any existing destination administration state.
 
