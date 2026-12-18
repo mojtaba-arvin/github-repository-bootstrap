@@ -318,9 +318,11 @@ def select_gateway_capability_base(
     gateway_source: dict[str, Any],
     destination_files: dict[str, bytes],
     capability_bases: dict[str, bytes],
+    routing_document_bases: dict[str, bytes] | None = None,
     target_manifest: dict[str, Any] | None = None,
 ) -> tuple[bytes | None, str | None]:
-    """Select a historical capability base from the destination's immutable Gateway lock."""
+    """Select the exact historical child-document base from attested destination provenance."""
+    routing_document_bases = routing_document_bases or {}
     existing_capability = destination_files.get(".github/agent-capabilities.md")
     existing_lock = destination_files.get(".github/agent-gateway-skill.json")
     if existing_lock is None:
@@ -427,13 +429,51 @@ def select_gateway_capability_base(
     ):
         raise ValueError("GATEWAY_CAPABILITY_BASE_UNKNOWN: destination locator and Skill lock disagree")
 
-    # A previously qualified mixed child bundle can have a current RC locator/lock
-    # while the capability document is still byte-identical to its recorded previous
-    # Gateway source. Use that previous ref only when the manifest attests both the
-    # current pin and the exact previous document digest.
+    if isinstance(target_manifest, dict):
+        verification = target_manifest.get("verification")
+        evidence = verification.get("evidence") if isinstance(verification, dict) else None
+        qualification = evidence.get("gateway_instance_qualification") if isinstance(evidence, dict) else None
+        attestation = qualification.get("attestation") if isinstance(qualification, dict) else None
+        attested_gateway = attestation.get("gateway") if isinstance(attestation, dict) else None
+        attested_source = attestation.get("source") if isinstance(attestation, dict) else None
+        attested_routing = attested_source.get("routing_document") if isinstance(attested_source, dict) else None
+        attested_target = attestation.get("target") if isinstance(attestation, dict) else None
+        readback = evidence.get("gateway_installation_readback") if isinstance(evidence, dict) else None
+        readback_checks = readback.get("checks") if isinstance(readback, dict) else None
+        attested_ref = attested_gateway.get("ref") if isinstance(attested_gateway, dict) else None
+        attested_sha = attested_routing.get("sha256") if isinstance(attested_routing, dict) else None
+        route_metadata = GATEWAY_CAPABILITY_BASES.get(attested_ref) if isinstance(attested_ref, str) else None
+        route_base = routing_document_bases.get(attested_ref) if isinstance(attested_ref, str) else None
+        target_identity = target_manifest.get("identity")
+        target_repository_id = target_identity.get("repository_id") if isinstance(target_identity, dict) else None
+        if (
+            isinstance(existing_capability, bytes)
+            and isinstance(route_base, bytes)
+            and isinstance(route_metadata, dict)
+            and route_metadata.get("routing_document_sha256") == attested_sha
+            and verified_sha256(route_base) == attested_sha
+            and verified_sha256(existing_capability) == attested_sha
+            and isinstance(attested_gateway, dict)
+            and attested_gateway.get("repository") == gateway_source.get("repository")
+            and attested_gateway.get("repository_id") == gateway_source.get("repository_id")
+            and attested_gateway.get("visibility") == gateway_source.get("visibility")
+            and isinstance(attested_target, dict)
+            and attested_target.get("repository") == target_manifest.get("repository")
+            and (target_repository_id is None or attested_target.get("repository_id") == target_repository_id)
+            and isinstance(readback_checks, dict)
+            and readback_checks.get("capabilities_sha256_matches_manifest") == attested_sha
+        ):
+            return route_base, attested_ref
+
+    # The child bundle can retain a previous capability document while the
+    # destination locator and lock have advanced independently. Select the
+    # previous document base only when the child-bundle source, qualification,
+    # previous-ref digest, and current locator/lock are each independently exact.
     if isinstance(existing_capability, bytes) and isinstance(target_manifest, dict):
         target_gateway = target_manifest.get("gateway")
         child_bundle = target_gateway.get("child_bundle") if isinstance(target_gateway, dict) else None
+        manifest_gateway_ref = target_gateway.get("commit") if isinstance(target_gateway, dict) else None
+        manifest_gateway_version = target_gateway.get("skill_version") if isinstance(target_gateway, dict) else None
         verification = target_manifest.get("verification")
         evidence = verification.get("evidence") if isinstance(verification, dict) else None
         qualification = evidence.get("gateway_instance_qualification") if isinstance(evidence, dict) else None
@@ -442,42 +482,28 @@ def select_gateway_capability_base(
         previous_metadata = GATEWAY_CAPABILITY_BASES.get(previous_ref) if isinstance(previous_ref, str) else None
         previous_base = capability_bases.get(previous_ref) if isinstance(previous_ref, str) else None
         child_files = child_bundle.get("files") if isinstance(child_bundle, dict) else None
-        destination_capability_sha = verified_sha256(existing_capability)
+        current_metadata = GATEWAY_CAPABILITY_BASES.get(base_commit)
         if (
             isinstance(child_bundle, dict)
             and child_bundle.get("status") == "INSTALLED_QUALIFIED"
-            and child_bundle.get("source_commit") == base_commit
-            and child_bundle.get("skill_version") == lock.get("version")
-            and isinstance(child_files, dict)
-            and child_files.get(".github/agent-gateway.json") == verified_sha256(locator_bytes)
-            and child_files.get(".github/agent-gateway-skill.json") == verified_sha256(existing_lock)
-            and child_files.get(".github/agent-capabilities.md") == destination_capability_sha
+            and child_bundle.get("source_commit") == manifest_gateway_ref
+            and child_bundle.get("skill_version") == manifest_gateway_version
             and isinstance(qualification, dict)
             and qualification.get("status") == "GATEWAY_INSTANCE_QUALIFIED"
-            and qualification.get("gateway_ref") == base_commit
-            and qualification.get("gateway_skill_version") == lock.get("version")
+            and qualification.get("gateway_ref") == manifest_gateway_ref
+            and qualification.get("gateway_skill_version") == manifest_gateway_version
             and qualification.get("attestation_sha256") == child_bundle.get("qualification_attestation_sha256")
             and isinstance(previous_metadata, dict)
             and previous_metadata.get("version") == previous_version
             and isinstance(previous_base, bytes)
-            and previous_base == existing_capability
-            and previous_metadata.get("sha256") == destination_capability_sha
+            and isinstance(child_files, dict)
+            and child_files.get(".github/agent-capabilities.md") == previous_metadata.get("sha256")
             and verified_sha256(previous_base) == previous_metadata.get("sha256")
+            and isinstance(current_metadata, dict)
+            and lock.get("version") == current_metadata.get("version")
+            and locator.get("gateway_skill_version") == current_metadata.get("version")
         ):
             return previous_base, previous_ref
-
-        # A manifest that claims an installed, qualified child bundle and the
-        # current pin must not fall through to a weaker historical-base guess when
-        # its attested previous capability-document provenance is inconsistent.
-        if (
-            isinstance(child_bundle, dict)
-            and child_bundle.get("status") == "INSTALLED_QUALIFIED"
-            and child_bundle.get("source_commit") == base_commit
-            and isinstance(qualification, dict)
-            and qualification.get("status") == "GATEWAY_INSTANCE_QUALIFIED"
-            and qualification.get("gateway_ref") == base_commit
-        ):
-            raise ValueError("GATEWAY_CAPABILITY_BASE_AMBIGUOUS: manifest-attested mixed child bundle does not match its exact previous capability base")
 
     metadata = GATEWAY_CAPABILITY_BASES.get(base_commit)
     if metadata is None and base_commit == gateway_source.get("commit") and lock.get("version") == gateway_source.get("version") and locator.get("gateway_skill_version") == gateway_source.get("version"):
