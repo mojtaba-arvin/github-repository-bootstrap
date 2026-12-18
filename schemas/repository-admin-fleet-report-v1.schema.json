@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "repository-admin-fleet-report-v1.schema.json",
+  "title": "Repository administration fleet audit report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "source_commit",
+    "targets"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repository",
+          "status"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "NOT_RECORDED",
+              "OBSERVED",
+              "PARTIAL",
+              "FORBIDDEN",
+              "UNKNOWN",
+              "NOT_CONFIGURED"
+            ]
+          },
+          "desired": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "settings": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "rulesets": {
+            "enum": [
+              "UNVERIFIED",
+              "PRESERVED",
+              "DRIFT",
+              "FORBIDDEN",
+              "UNKNOWN"
+            ]
+          },
+          "observed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_merged_pr_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "source_merge_sha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "audit_request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "audit_idempotency_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "reconciliation_status": {
+            "enum": [
+              "NOT_RECORDED",
+              "NOT_REQUESTED",
+              "NEEDS_UPDATE",
+              "AWAITING_ADMIN_AUTHORIZATION",
+              "APPLIED_VERIFIED",
+              "BLOCKED",
+              "UNKNOWN"
+            ]
+          },
+          "gh024_request_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "gh024_terminal_status": {
+            "enum": [
+              "NOT_REQUESTED",
+              "ok",
+              "failed",
+              "forbidden",
+              "unknown",
+              null
+            ]
+          },
+          "gh024_readback_value": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "gh024_readback_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "target_repository_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "manifest_blob_sha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "gateway_sha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "rulesets_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "branch_protection_state": {
+            "enum": [
+              "CONFIGURED",
+              "NOT_CONFIGURED",
+              "FORBIDDEN",
+              "UNKNOWN",
+              null
+            ]
+          },
+          "gh024_issue_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "gh024_run_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "gh024_result_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "gh024_result_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "authorization_issue_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
+}
