@@ -1,0 +1,215 @@
+"""Record verified post-merge repository-administration evidence and build fleet reports.
+
+This module is pure: it never performs network requests or repository mutations.
+Gateway owns exact-target reads and PR transport; this module validates and
+normalizes the evidence that Gateway returns.
+"""
+from __future__ import annotations
+
+import copy
+from typing import Any
+
+AUDIT_STATUSES = {"MATCH", "NEEDS_UPDATE", "NOT_CONFIGURED", "FORBIDDEN", "UNKNOWN"}
+OBSERVED_STATUSES = {"OBSERVED", "PARTIAL", "FORBIDDEN", "UNKNOWN"}
+RULESET_STATES = {"UNVERIFIED", "PRESERVED", "DRIFT", "FORBIDDEN", "UNKNOWN"}
+BRANCH_PROTECTION_STATES = {"CONFIGURED", "NOT_CONFIGURED", "FORBIDDEN", "UNKNOWN"}
+
+
+def _require_text(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be a non-empty string")
+    return value
+
+
+def record_repository_admin_evidence(
+    manifest: dict[str, Any],
+    audit: dict[str, Any],
+    gh024_result: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Return a manifest with evidence; APPLIED_VERIFIED requires terminal GH-024 + true read-back."""
+    if not isinstance(manifest, dict) or not isinstance(audit, dict):
+        raise ValueError("manifest and audit must be objects")
+    repository = _require_text(manifest.get("repository"), "manifest.repository")
+    if audit.get("repository") != repository:
+        raise ValueError("audit repository does not match manifest repository")
+    if audit.get("status") not in AUDIT_STATUSES:
+        raise ValueError("audit.status is not a recognized terminal audit status")
+    if audit.get("audit_status") not in OBSERVED_STATUSES:
+        raise ValueError("audit.audit_status is not a recognized observation status")
+
+    merged_pr_number = audit.get("merged_pr_number")
+    merge_sha = _require_text(audit.get("merge_sha"), "audit.merge_sha")
+    request_id = _require_text(audit.get("request_id"), "audit.request_id")
+    idempotency_key = _require_text(audit.get("idempotency_key"), "audit.idempotency_key")
+    observed_at = _require_text(audit.get("observed_at"), "audit.observed_at")
+    settings = audit.get("settings")
+    if not isinstance(merged_pr_number, int) or merged_pr_number <= 0:
+        raise ValueError("audit.merged_pr_number must be positive")
+    if not isinstance(settings, dict):
+        raise ValueError("audit.settings must be an object")
+    required_settings = {
+        "allow_auto_merge", "delete_branch_on_merge", "allow_merge_commit",
+        "allow_rebase_merge", "allow_squash_merge",
+    }
+    if set(settings) != required_settings or any(
+        value is not None and type(value) is not bool for value in settings.values()
+    ):
+        raise ValueError("audit.settings must contain the five exact nullable boolean settings")
+
+    administration = manifest.get("repository_administration")
+    if not isinstance(administration, dict):
+        raise ValueError("manifest.repository_administration is not configured")
+    desired = administration.get("desired")
+    if not isinstance(desired, dict):
+        raise ValueError("manifest.repository_administration.desired is unavailable")
+    observed = administration.setdefault("observed", {})
+    reconciliation = administration.setdefault("reconciliation", {})
+    existing_evidence = observed.get("evidence") if isinstance(observed, dict) else None
+    if isinstance(existing_evidence, dict):
+        if existing_evidence.get("audit_idempotency_key") == idempotency_key:
+            if existing_evidence.get("source_merge_sha") != merge_sha:
+                raise ValueError("idempotency key was reused for a different merge SHA")
+            return copy.deepcopy(manifest)
+        if existing_evidence.get("source_merge_sha") == merge_sha:
+            raise ValueError("a different audit request already records this merged PR")
+
+    rulesets_state = audit.get("rulesets")
+    if rulesets_state not in RULESET_STATES:
+        raise ValueError("audit.rulesets is not a recognized state")
+    branch_protection_state = audit.get("branch_protection_state")
+    if branch_protection_state not in BRANCH_PROTECTION_STATES:
+        raise ValueError("audit.branch_protection_state is not a recognized state")
+
+    result = copy.deepcopy(manifest)
+    admin = result["repository_administration"]
+    admin["observed"] = {
+        "status": audit["audit_status"],
+        "observed_at": observed_at,
+        "settings": copy.deepcopy(settings),
+        "rulesets": rulesets_state,
+        "evidence": {
+            "source_merged_pr_number": merged_pr_number,
+            "source_merge_sha": merge_sha,
+            "audit_request_id": request_id,
+            "audit_idempotency_key": idempotency_key,
+            "manifest_blob_sha": audit.get("manifest_blob_sha"),
+            "target_repository_id": audit.get("target_repository_id"),
+            "gateway_sha": audit.get("gateway_sha"),
+            "rulesets_sha256": audit.get("rulesets_sha256"),
+            "branch_protection_state": branch_protection_state,
+        },
+    }
+
+    allow_auto_merge = settings.get("allow_auto_merge")
+    if gh024_result is None:
+        if allow_auto_merge is True:
+            status, operation, gh_request, readback = (
+                "NOT_REQUESTED", "NOT_APPLICABLE", None, "MATCH"
+            )
+        elif allow_auto_merge is False:
+            status, operation, gh_request, readback = (
+                "AWAITING_ADMIN_AUTHORIZATION", "GH-024", None, "MISMATCH"
+            )
+        else:
+            status, operation, gh_request, readback = (
+                "UNKNOWN", "NOT_APPLICABLE", None, "UNAVAILABLE"
+            )
+        terminal = {
+            "request_id": None, "issue_number": None, "terminal_status": "NOT_REQUESTED",
+            "run_url": None, "result_url": None, "result_sha256": None,
+            "readback_value": allow_auto_merge, "readback_at": observed_at,
+            "authorization_issue_number": None,
+        }
+    else:
+        terminal_status = gh024_result.get("terminal_status")
+        gh_request = _require_text(gh024_result.get("request_id"), "gh024_result.request_id")
+        readback_value = gh024_result.get("readback_value")
+        verified = (
+            terminal_status == "ok"
+            and gh024_result.get("data", {}).get("verified") is True
+            and gh024_result.get("data", {}).get("allow_auto_merge") is True
+            and readback_value is True
+            and allow_auto_merge is True
+        )
+        status = "APPLIED_VERIFIED" if verified else "UNKNOWN"
+        operation = "GH-024"
+        readback = "MATCH" if readback_value is True else "MISMATCH" if readback_value is False else "UNAVAILABLE"
+        terminal = {
+            "request_id": gh_request,
+            "issue_number": gh024_result.get("issue_number"),
+            "terminal_status": terminal_status if terminal_status in {"ok", "failed", "forbidden", "unknown"} else "unknown",
+            "run_url": gh024_result.get("run_url"),
+            "result_url": gh024_result.get("result_url"),
+            "result_sha256": gh024_result.get("result_sha256"),
+            "readback_value": readback_value if type(readback_value) is bool else None,
+            "readback_at": gh024_result.get("readback_at"),
+            "authorization_issue_number": gh024_result.get("authorization_issue_number"),
+        }
+
+    admin["reconciliation"] = {
+        "status": status,
+        "gateway_operation": operation,
+        "request_id": gh_request,
+        "readback": readback,
+        "terminal_evidence": terminal,
+    }
+    return result
+
+
+def build_fleet_report(
+    configured_repositories: list[str],
+    manifests: list[dict[str, Any]],
+    *,
+    generated_at: str,
+    source_commit: str,
+) -> dict[str, Any]:
+    """Build a deterministic report for every configured adopter, including missing evidence."""
+    if not isinstance(configured_repositories, list) or not configured_repositories:
+        raise ValueError("configured_repositories must be a non-empty list")
+    if len(set(configured_repositories)) != len(configured_repositories):
+        raise ValueError("configured_repositories contains duplicates")
+    _require_text(generated_at, "generated_at")
+    _require_text(source_commit, "source_commit")
+    by_repo: dict[str, dict[str, Any]] = {}
+    for manifest in manifests:
+        if not isinstance(manifest, dict):
+            raise ValueError("each manifest must be an object")
+        repository = _require_text(manifest.get("repository"), "manifest.repository")
+        if repository in by_repo:
+            raise ValueError(f"duplicate manifest for {repository}")
+        by_repo[repository] = manifest
+
+    targets = []
+    for repository in configured_repositories:
+        manifest = by_repo.get(repository)
+        if manifest is None:
+            targets.append({"repository": repository, "status": "NOT_RECORDED"})
+            continue
+        administration = manifest.get("repository_administration") or {}
+        observed = administration.get("observed") or {}
+        reconciliation = administration.get("reconciliation") or {}
+        evidence = observed.get("evidence") or {}
+        terminal = reconciliation.get("terminal_evidence") or {}
+        targets.append({
+            "repository": repository,
+            "status": observed.get("status", "NOT_RECORDED"),
+            "desired": copy.deepcopy(administration.get("desired")),
+            "settings": copy.deepcopy(observed.get("settings")),
+            "rulesets": observed.get("rulesets", "UNVERIFIED"),
+            "observed_at": observed.get("observed_at"),
+            "source_merged_pr_number": evidence.get("source_merged_pr_number"),
+            "source_merge_sha": evidence.get("source_merge_sha"),
+            "audit_request_id": evidence.get("audit_request_id"),
+            "audit_idempotency_key": evidence.get("audit_idempotency_key"),
+            "reconciliation_status": reconciliation.get("status", "NOT_REQUESTED"),
+            "gh024_request_id": terminal.get("request_id"),
+            "gh024_terminal_status": terminal.get("terminal_status"),
+            "gh024_readback_value": terminal.get("readback_value"),
+            "gh024_readback_at": terminal.get("readback_at"),
+        })
+    return {
+        "schema_version": 1,
+        "generated_at": generated_at,
+        "source_commit": source_commit,
+        "targets": targets,
+    }
