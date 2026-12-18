@@ -355,21 +355,20 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         )
         self.assertEqual(plan["status"], "READY")
 
-        # Current Gateway installations may source this destination from .github itself.
-        current_manifest_child = copy.deepcopy(child)
-        current_manifest_capability = next(
-            item for item in current_manifest_child["files"]
+        # The Gateway repository-root self-document is never a valid consumer source.
+        selfdoc_child = copy.deepcopy(child)
+        selfdoc_capability = next(
+            item for item in selfdoc_child["files"]
             if item["path"] == ".github/agent-capabilities.md"
         )
-        current_manifest_capability["source_path"] = ".github/agent-capabilities.md"
-        current_manifest_plan = build_gateway_child_plan(
-            child_result=current_manifest_child, target_repository="example/legacy", default_branch="main",
-            destination_base_sha="1" * 40, gateway_source=gateway_source,
-            destination_files=destination_files, destination_modes=destination_modes,
-            capability_base=capability_base, capability_base_commit=GATEWAY_CAPABILITIES_V1_BASE_COMMIT,
-        )
-        self.assertEqual(current_manifest_plan["status"], "READY")
-        self.assertEqual(len(current_manifest_plan["operations"]), 3)
+        selfdoc_capability["source_path"] = ".github/agent-capabilities.md"
+        with self.assertRaisesRegex(ValueError, "source path differs"):
+            build_gateway_child_plan(
+                child_result=selfdoc_child, target_repository="example/legacy", default_branch="main",
+                destination_base_sha="1" * 40, gateway_source=gateway_source,
+                destination_files=destination_files, destination_modes=destination_modes,
+                capability_base=capability_base, capability_base_commit=GATEWAY_CAPABILITIES_V1_BASE_COMMIT,
+            )
 
         invalid_manifest_child = copy.deepcopy(child)
         invalid_manifest_capability = next(
