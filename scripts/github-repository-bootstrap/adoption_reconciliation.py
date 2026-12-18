@@ -350,14 +350,14 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
                     "before_sha256": content_sha256(destination), "source_sha256": content_sha256(source),
                     "after_sha256": content_sha256(destination), "base_sha256": content_sha256(base),
                     "preserved_destination_changes": True, "already_present": True}
-        current_section = destination_text[start_index + len(GATEWAY_ROUTING_START):end_index].strip("\\n")
+        current_section = destination_text[start_index + len(GATEWAY_ROUTING_START):end_index].strip("\n")
         section_merge = three_way_merge(
             old_section.encode("utf-8"), new_section.encode("utf-8"), current_section.encode("utf-8")
         )
         if section_merge["status"] != "READY" or "content" not in section_merge:
             return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_SECTION_OVERLAP"}
-        merged_section = section_merge["content"].decode("utf-8").strip("\\n")
-        merged_block = GATEWAY_ROUTING_START + "\\n" + merged_section + "\\n" + GATEWAY_ROUTING_END
+        merged_section = section_merge["content"].decode("utf-8").strip("\n")
+        merged_block = GATEWAY_ROUTING_START + "\n" + merged_section + "\n" + GATEWAY_ROUTING_END
         merged = destination_text[:start_index] + merged_block + destination_text[end_index + len(GATEWAY_ROUTING_END):]
     elif new_section in destination_text:
         if destination_text.count(new_section) != 1:
@@ -375,12 +375,12 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
         )
         if section_merge["status"] != "READY" or "content" not in section_merge:
             return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_SECTION_OVERLAP"}
-        merged_section = section_merge["content"].decode("utf-8").strip("\\n")
-        merged_block = GATEWAY_ROUTING_START + "\\n" + merged_section + "\\n" + GATEWAY_ROUTING_END
+        merged_section = section_merge["content"].decode("utf-8").strip("\n")
+        merged_block = GATEWAY_ROUTING_START + "\n" + merged_section + "\n" + GATEWAY_ROUTING_END
         prefix = destination_text[:destination_index].rstrip()
-        merged = (prefix + "\\n\\n" if prefix else "") + merged_block + "\\n"
+        merged = (prefix + "\n\n" if prefix else "") + merged_block + "\n"
     else:
-        merged = destination_text.rstrip() + "\\n\\n" + managed_block + "\\n"
+        merged = destination_text.rstrip() + "\n\n" + managed_block + "\n"
     encoded = merged.encode("utf-8")
     if len(merged) > 20000:
         return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_CAPABILITIES_SIZE_LIMIT"}
