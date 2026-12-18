@@ -284,7 +284,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         capability_base = (root / "migration-bases/gateway-capabilities-v1.md").read_bytes()
-        capability_candidate = (root / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
+        capability_candidate = (root / "migration-bases/gateway-routing-v0.1.0-86ae.md").read_bytes()
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
             "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
@@ -310,7 +310,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         raw = {
             ".github/agent-gateway.json": ("templates/target-agent-gateway.json", locator),
             ".github/agent-gateway-skill.json": ("templates/target-agent-skill.json", lock),
-            ".github/agent-capabilities.md": ("templates/agent-capabilities.md", capability_candidate),
+            ".github/agent-capabilities.md": (".github/agent-capabilities.md", capability_candidate),
         }
         files = [{
             "path": path, "source_path": source_path, "owner": "externally-managed",
