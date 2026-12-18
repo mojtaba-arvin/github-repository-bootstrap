@@ -20,6 +20,7 @@ from adoption_reconciliation import (
     GATEWAY_CAPABILITIES_BASE_SHA256,
     GATEWAY_CAPABILITIES_SOURCE_SHA256,
     GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+    GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID,
     GATEWAY_ROUTING_START,
     GATEWAY_ROUTING_END,
     reconcile_file,
@@ -766,7 +767,12 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             entry = GATEWAY_CAPABILITY_BASES[ref]
             base = (ROOT / source_path).read_bytes()
             with self.subTest(ref=ref):
-                self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
+                expected_migration = (
+                    GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID
+                    if ref == "174bcf2389a904b535635aa131632affc4e17d7e"
+                    else GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID
+                )
+                self.assertEqual(entry["migration_id"], expected_migration)
                 self.assertEqual(entry["version"], version)
                 self.assertEqual(entry["source_path"], source_path)
                 self.assertEqual(entry["sha256"], expected_sha)
