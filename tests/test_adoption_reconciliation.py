@@ -779,7 +779,8 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 self.assertEqual(entry["source_path"], source_path)
                 self.assertEqual(entry["sha256"], expected_sha)
                 self.assertEqual(digest(base), expected_sha)
-                destination = base + bytes([10, 10]) + b"Keep destination-only capability notes." + bytes([10])
+                base_lines = base.splitlines(keepends=True)
+                destination = b"".join(base_lines[:2]) + b"Keep destination-only capability notes.\n\n" + b"".join(base_lines[2:])
                 result = reconcile_file(
                     path=".github/agent-capabilities.md",
                     source=source,
