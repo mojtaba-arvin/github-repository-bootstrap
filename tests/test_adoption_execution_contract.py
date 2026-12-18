@@ -749,10 +749,10 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         capability_base = (root / "migration-bases/gateway-capabilities-v2.md").read_bytes()
-        capability_source = (root / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
+        capability_source = (root / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
         gateway_source = {"repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba", "repository_id": 1485549376,
-            "app_id": 6081322, "visibility": "public", "version": "0.1.0"}
+            "commit": "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc", "repository_id": 1485549376,
+            "app_id": 6081322, "visibility": "public", "version": "0.1.1-rc.5"}
         contents = {
             ".github/agent-gateway.json": json.dumps({"schema_version": 1, "gateway_repository": gateway_source["repository"], "gateway_ref": gateway_source["commit"], "gateway_repository_id": gateway_source["repository_id"], "gateway_app_id": gateway_source["app_id"], "gateway_visibility": gateway_source["visibility"], "gateway_skill_version": gateway_source["version"]}).encode(),
             ".github/agent-gateway-skill.json": json.dumps({"schema_version": 1, "document_type": "gateway_agent_skill_lock", "skill": "github-agent-gateway", "source": {"repository_config": ".github/agent-gateway.json", "repository_field": "gateway_repository", "ref_field": "gateway_ref", "path": "skills/github-agent-gateway/SKILL.md", "version_file": "VERSION", "ref": gateway_source["commit"]}, "version": gateway_source["version"]}).encode(),
