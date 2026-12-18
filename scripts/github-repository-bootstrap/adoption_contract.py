@@ -444,6 +444,7 @@ def select_gateway_capability_base(
         attested_sha = attested_routing.get("sha256") if isinstance(attested_routing, dict) else None
         route_metadata = GATEWAY_CAPABILITY_BASES.get(attested_ref) if isinstance(attested_ref, str) else None
         route_base = routing_document_bases.get(attested_ref) if isinstance(attested_ref, str) else None
+        target_gateway = target_manifest.get("gateway")
         target_identity = target_manifest.get("identity")
         target_repository_id = target_identity.get("repository_id") if isinstance(target_identity, dict) else None
         if (
@@ -454,6 +455,8 @@ def select_gateway_capability_base(
             and verified_sha256(route_base) == attested_sha
             and verified_sha256(existing_capability) == attested_sha
             and isinstance(attested_gateway, dict)
+            and isinstance(target_gateway, dict)
+            and target_gateway.get("commit") == attested_ref
             and attested_gateway.get("repository") == gateway_source.get("repository")
             and attested_gateway.get("repository_id") == gateway_source.get("repository_id")
             and attested_gateway.get("visibility") == gateway_source.get("visibility")
@@ -474,6 +477,7 @@ def select_gateway_capability_base(
         child_bundle = target_gateway.get("child_bundle") if isinstance(target_gateway, dict) else None
         manifest_gateway_ref = target_gateway.get("commit") if isinstance(target_gateway, dict) else None
         manifest_gateway_version = target_gateway.get("skill_version") if isinstance(target_gateway, dict) else None
+        manifest_metadata = GATEWAY_CAPABILITY_BASES.get(manifest_gateway_ref) if isinstance(manifest_gateway_ref, str) else None
         verification = target_manifest.get("verification")
         evidence = verification.get("evidence") if isinstance(verification, dict) else None
         qualification = evidence.get("gateway_instance_qualification") if isinstance(evidence, dict) else None
@@ -486,6 +490,8 @@ def select_gateway_capability_base(
         if (
             isinstance(child_bundle, dict)
             and child_bundle.get("status") == "INSTALLED_QUALIFIED"
+            and isinstance(manifest_metadata, dict)
+            and manifest_metadata.get("version") == manifest_gateway_version
             and child_bundle.get("source_commit") == manifest_gateway_ref
             and child_bundle.get("skill_version") == manifest_gateway_version
             and isinstance(qualification, dict)
