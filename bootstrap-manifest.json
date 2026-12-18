@@ -488,7 +488,7 @@
           "base_source_path": "migration-bases/gateway-capabilities-v2.md",
           "base_sha256": "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
         },
-        "sha256": "c8919cde179c72956381d3fd174ed891494125863c8110f0a18fd33e38003ea0"
+        "sha256": "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"
       },
       ".agents/skills/issue-naming/SKILL.md": {
         "owner": "bootstrap-managed",
