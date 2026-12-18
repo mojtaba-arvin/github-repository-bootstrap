@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Backfill the repository-administration desired-state contract into legacy schema-v2 adopters during Template Update without copying source observations or reconciliation evidence; preserve any existing destination administration state.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added
