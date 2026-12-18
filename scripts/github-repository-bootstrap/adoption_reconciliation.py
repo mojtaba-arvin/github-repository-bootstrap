@@ -11,6 +11,7 @@ from typing import Any
 RECONCILIATION_VERSION = 1
 MAX_TEXT_BYTES = 1_000_000
 GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID = "gateway-child-capabilities-v1"
+GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID = "gateway-capabilities-rc4-self-document-v1"
 GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID = "gateway-generated-skill-pin-update-v1"
 KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-policy-v1",
@@ -19,6 +20,7 @@ KNOWN_MIGRATIONS = frozenset({
     "gateway-capabilities-v2",
     "gateway-capabilities-legacy-f0a74-v1",
     GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+    GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID,
     GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID,
 })
 
@@ -211,7 +213,7 @@ GATEWAY_CAPABILITY_BASES = {
         "version": "0.1.0-rc.2",
     },
     "174bcf2389a904b535635aa131632affc4e17d7e": {
-        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID,
         "sha256": "c8919cde179c72956381d3fd174ed891494125863c8110f0a18fd33e38003ea0",
         "source_path": "migration-bases/gateway-capabilities-rc4-self-document.md",
         "version": "0.1.1-rc.4",
@@ -479,6 +481,10 @@ def reconcile_file(
             else:
                 expected_base_sha = GATEWAY_CAPABILITIES_BASE_SHA256 if migration_id == GATEWAY_CAPABILITIES_MIGRATION_ID else GATEWAY_CAPABILITIES_V1_BASE_SHA256
             merged = _reconcile_gateway_capabilities(base, source, destination, expected_base_sha)
+        elif migration_id == GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID:
+            # Replace the known RC4 repository self-document with the consumer template.
+            # Whole-file merge preserves only non-conflicting destination-specific edits.
+            merged = three_way_merge(base, source, destination)
         elif migration_id == GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID:
             merged = _reconcile_gateway_capabilities(
                 base, source, destination, validated["base_sha256"], GATEWAY_CAPABILITIES_SOURCE_SHA256
