@@ -479,15 +479,21 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         legacy_ref = "55ec64eb37f031fd6a5fc92a323f0931fbf69e80"
         metadata = GATEWAY_CAPABILITY_BASES[legacy_ref]
         capability_base = (root / metadata["source_path"]).read_bytes()
-        capability_source = (root / "migration-bases/gateway-capabilities-rc1-8aaf71.md").read_bytes()
+        capability_source = (root / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
+            "commit": "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc",
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "version": "0.1.0",
+            "version": "0.1.1-rc.5",
         }
+        final_metadata = GATEWAY_CAPABILITY_BASES[gateway_source["commit"]]
+        self.assertEqual(final_metadata["source_path"], "migration-bases/gateway-capabilities-rc5-55ec64.md")
+        self.assertEqual(final_metadata["capability_catalog_path"], "templates/agent-capabilities.md")
+        self.assertEqual(final_metadata["capability_catalog_blob_sha"], "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec")
+        self.assertEqual(final_metadata["sha256"], "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58")
+        self.assertEqual(hashlib.sha256(capability_source).hexdigest(), final_metadata["sha256"])
         locator = {
             "schema_version": 1,
             "gateway_repository": gateway_source["repository"],
