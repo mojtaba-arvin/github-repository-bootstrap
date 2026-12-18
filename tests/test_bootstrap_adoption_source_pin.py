@@ -19,7 +19,7 @@ class BootstrapAdoptionTemplateUpdateSourcePinTests(unittest.TestCase):
     def test_stale_gateway_child_must_be_upgraded_before_bootstrap_preview(self):
         content = SKILL.read_text(encoding="utf-8")
         self.assertIn("canonical Gateway Skill's `UPGRADE` procedure first", content)
-        self.assertIn("re-read both locator and lock after merge", content)
+        self.assertIn("Re-read both locator and lock after merge", content)
         self.assertIn("Do not expect GH-021 to update Gateway-owned files", content)
         self.assertIn("Never choose an older Bootstrap source to work around", content)
 
