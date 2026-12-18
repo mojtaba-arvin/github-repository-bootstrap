@@ -24,7 +24,7 @@ Adoption and existing-adopter Template Update remain all-or-nothing. The default
 }
 ```
 
-The schema restricts migration IDs to `legacy-agent-policy-v1`, `legacy-agent-workflow-v1`, `gateway-capabilities-v1`, `gateway-capabilities-v2`, and `gateway-child-capabilities-v1`. The first four remain the Bootstrap manifest's own template-reconciliation contracts. `gateway-child-capabilities-v1` is separate: it reconciles the exact Gateway child result against a historical Gateway template selected from the destination's immutable locator/Skill-lock pair. Every base is loaded from the exact pinned Bootstrap source commit; it is never fetched from a floating branch or inferred from destination text.
+The schema restricts migration IDs to `legacy-agent-policy-v1`, `legacy-agent-workflow-v1`, `gateway-capabilities-v1`, `gateway-capabilities-v2`, `gateway-child-capabilities-v1`, and `gateway-capabilities-rc4-self-document-v1`. The first four remain the Bootstrap manifest's own template-reconciliation contracts. `gateway-child-capabilities-v1` reconciles the exact Gateway child result against a historical Gateway template selected from the destination's immutable locator/Skill-lock pair. The one-time `gateway-capabilities-rc4-self-document-v1` migration replaces the known RC4 repository-root self-document with the standard consumer template using a whole-file three-way merge; only non-conflicting destination edits survive. Every base is loaded from the exact pinned Bootstrap source commit; it is never fetched from a floating branch or inferred from destination text.
 
 ## Plan and Apply binding
 
