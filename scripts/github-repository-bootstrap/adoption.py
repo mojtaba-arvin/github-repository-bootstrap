@@ -280,7 +280,7 @@ def attach_package_integrity(plan: dict[str, Any], report: dict[str, Any]) -> di
 
 
 
-def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple[dict[str, Any], dict[str, bytes]]:
+def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple[dict[str, Any], dict[str, bytes], dict[str, bytes]]:
     """Load the pinned Gateway identity and every registered historical capability base."""
     helper_dir = str(source_root.resolve() / "scripts/github-repository-bootstrap")
     if helper_dir not in sys.path:
@@ -337,12 +337,19 @@ def load_gateway_source_contract(source_root: Path, source_commit: str) -> tuple
         raise ValueError("pinned Gateway source config and Skill lock do not agree")
 
     capability_bases: dict[str, bytes] = {}
+    routing_document_bases: dict[str, bytes] = {}
     for base_commit, metadata in GATEWAY_CAPABILITY_BASES.items():
         base = read(metadata["source_path"])
         if sha256(base, metadata["source_path"]) != metadata["sha256"]:
             raise ValueError(f"Gateway capability migration base digest mismatch: {metadata['source_path']}")
         capability_bases[base_commit] = base
-    return gateway_source, capability_bases
+        routing_path = metadata.get("routing_document_source_path")
+        if routing_path is not None:
+            routing_base = read(routing_path)
+            if sha256(routing_base, routing_path) != metadata.get("routing_document_sha256"):
+                raise ValueError(f"Gateway routing-document base digest mismatch: {routing_path}")
+            routing_document_bases[base_commit] = routing_base
+    return gateway_source, capability_bases, routing_document_bases
 
 
 def gateway_routing_block_from_child_result(child_result: dict[str, Any] | None) -> str | None:
@@ -644,6 +651,7 @@ def inspect_adoption(
     gateway_child_required = isinstance(components, dict) and isinstance(components.get("github-agent-gateway"), dict)
     gateway_source = None
     gateway_capability_bases: dict[str, bytes] = {}
+    gateway_routing_document_bases: dict[str, bytes] = {}
     source_schema = source_json("bootstrap-manifest.schema.json")
     matrix = source_json("component-compatibility.json")
     matrix_schema = source_json("component-compatibility.schema.json")
@@ -781,7 +789,7 @@ def inspect_adoption(
         }
 
     if gateway_child_required:
-        gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
+        gateway_source, gateway_capability_bases, gateway_routing_document_bases = load_gateway_source_contract(source_root, source_commit)
     elif gateway_child_result is not None:
         raise AdoptionInspectionError("GATEWAY_CHILD_NOT_CONFIGURED", "a Gateway child result was supplied but the pinned Bootstrap source has no Gateway component")
 
@@ -911,6 +919,7 @@ def inspect_adoption(
                 gateway_source=gateway_source,
                 destination_files=gateway_destination_files,
                 capability_bases=gateway_capability_bases,
+                routing_document_bases=gateway_routing_document_bases,
             )
             gateway_plan = build_gateway_child_plan(
                 child_result=gateway_child_result,
