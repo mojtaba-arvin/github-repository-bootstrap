@@ -214,6 +214,30 @@ Test the launcher with a mocked Docker executable. Verify success and failure pa
 
 A `curl | bash` command executes remote code. Pin the URL to a reviewed commit SHA; do not use a moving branch URL for reproducible instructions. For higher-assurance environments, download to a temporary file, verify a published checksum/signature, then execute it. Explain this trade-off plainly.
 
+### Standalone release-bundle preflight — supported alternative to OCI execution
+
+Use this path when the external host must validate or prepare a separately published executable bundle and a container is not the actual deliverable. Do not force an OCI image into a workflow whose accepted artifact is a standalone host launcher/package. This path does not weaken the OCI requirements when an OCI image is the deliverable.
+
+The host remains an execution-only machine, never a repository workspace. The complete handoff consists of:
+- one small launcher fetched from a reviewed, full-commit-SHA-pinned URL;
+- one versioned release archive containing every helper/runtime file required by the preflight;
+- a SHA-256 sidecar (and, when available, a signed provenance/attestation) bound to that release;
+- a fixed required-file list or archive manifest, checked before any payload command runs.
+
+The launcher MUST:
+1. Discover the newest **complete, published, non-draft, non-prerelease** release through the repository Releases API; do not assume that the newest tag or a tag-name pattern alone proves completeness.
+2. Select only a release whose tag identifies the full source commit and whose required archive and checksum assets are both present. Fail closed if no complete release exists; do not silently fall back to an older or mutable branch artifact unless that fallback is an explicit, tested policy.
+3. Download the archive and checksum sidecar into a private temporary directory; verify SHA-256 before extraction or execution.
+4. Extract safely (reject absolute paths and traversal entries), then verify every required payload file exists and is non-empty before invoking any helper.
+5. Invoke only the documented preparation/preflight entrypoint. A preflight installer MUST NOT start, schedule, enqueue, or dispatch a measured cohort, benchmark, destructive test, deployment, or other separately authorized workload.
+6. Keep preparation and measured execution as separate state transitions. The measured cohort command, its parameters, and its dispatch evidence must be separately documented and explicitly invoked by the operator after reviewing preflight output.
+7. Avoid git, gh, source checkout, worktree creation, compilation, package installation, or branch/tag downloads on the host. Runtime inputs come only from the verified release bundle; do not reconstruct missing files from the repository.
+8. Remove downloaded archive, checksum, extraction tree, and other temporary staging on both success and failure. Preserve only explicitly documented protected runtime state required by a later stage, outside the temporary workspace.
+9. Return nonzero for discovery, download, checksum, archive-safety, payload-completeness, preflight, or cleanup failures. Never print success or report readiness if a prior stage failed.
+
+A one-command interface may be a single curl of the commit-pinned launcher piped to Bash only when the launcher itself is intentionally tiny, the URL is immutable, and the launcher performs all subsequent downloads and checks above. Otherwise download the launcher to a private temporary file, verify it, and execute it. The exact user-facing command is part of the acceptance surface and MUST be integration-tested as written.
+
+CI must test the actual installer with a local/mock Releases API and mocked downloads. Cover: newest complete release selection (skipping drafts/prereleases/incomplete releases), missing archive/sidecar, checksum mismatch, truncated/corrupt archive, path traversal, each missing required file, successful preflight, preflight failure, no-Git/no-checkout behavior, no measured-cohort dispatch under any installer outcome, and cleanup on success and failure. Assert the exact preflight entrypoint and arguments. Test the one-command wrapper itself, not only helper functions. A mock test does not replace the separately recorded host run.
 ## Phase 7 — Design external-host evidence publication
 
 The external runner should create a uniquely named evidence bundle tied to the source SHA, image digest, build run, and external run ID. Include, as applicable:
@@ -245,6 +269,14 @@ For GitHub Release publication:
 
 Do not upload only a green badge or summary if raw logs/traces are needed to reproduce or investigate the result. Preserve failure evidence too. Do not label an external run successful until upload and verification succeed. If tests pass but publication fails, report that distinction and return nonzero or a clearly separate publication-failure state.
 
+For the standalone release-bundle path, track these additional states independently:
+- `RELEASE_BUNDLE_PUBLICATION_PASS`: the versioned archive and checksum sidecar are published, retrievable, and bound to the intended full source SHA.
+- `HOST_PREFLIGHT_PASS`: the external host verified the archive checksum and required payload, then completed the preparation-only preflight.
+- `MEASURED_COHORT_DISPATCHED`: the separately documented measured workload was explicitly dispatched after preflight; record the exact command, parameters, operator action, and run ID. This is not implied by preflight.
+- `MEASURED_COHORT_PASS`: the separately dispatched measured workload completed and satisfied its acceptance criteria.
+
+A successful `HOST_PREFLIGHT_PASS` proves preparation/readiness only. It MUST NOT be reported as a measured experiment, benchmark, or external acceptance pass. Do not dispatch a measured cohort from the installer or infer dispatch from a successful preflight.
+
 ## Phase 8 — Separate CI validation from external-host acceptance
 
 Track these as separate states:
@@ -259,6 +291,9 @@ Track these as separate states:
 Overall physical/external acceptance requires all states that the target contract marks mandatory. A successful CI run is never proof of external-host acceptance. A successful experiment with failed evidence upload is not a complete evidence-published acceptance.
 
 ## Phase 9 — Operational verification and failure analysis
+
+For the standalone release-bundle path, additionally verify release selection excluded drafts/prereleases/incomplete assets, the full source SHA is bound to the release, archive checksum passed before extraction, archive paths are safe, every required file is present, only the preflight entrypoint ran, no measured workload was dispatched, and all temporary staging was removed.
+
 
 Before declaring completion, verify:
 
