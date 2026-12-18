@@ -711,6 +711,54 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             "0.1.0-dev.7",
         )
 
+    def test_component_merge_backfills_admin_contract_without_source_observations(self):
+        destination = copy.deepcopy(MANIFEST)
+        destination.pop("repository_administration")
+        source = copy.deepcopy(MANIFEST)
+        source_admin = source["repository_administration"]
+        source_admin["observed"]["status"] = "OBSERVED"
+        source_admin["observed"]["observed_at"] = "2026-12-17T00:00:00Z"
+        source_admin["observed"]["settings"]["allow_auto_merge"] = True
+        source_admin["reconciliation"]["status"] = "APPLIED_VERIFIED"
+        source_admin["reconciliation"]["request_id"] = "source-repository-request"
+
+        updated = merge_source_components(destination, source)
+        admin = updated["repository_administration"]
+        self.assertEqual(admin["desired"], source_admin["desired"])
+        self.assertEqual(admin["observed"]["status"], "NOT_OBSERVED")
+        self.assertIsNone(admin["observed"]["observed_at"])
+        self.assertEqual(
+            admin["observed"]["settings"],
+            {
+                "allow_auto_merge": None,
+                "delete_branch_on_merge": None,
+                "allow_merge_commit": None,
+                "allow_rebase_merge": None,
+                "allow_squash_merge": None,
+            },
+        )
+        self.assertEqual(admin["observed"]["rulesets"], "UNVERIFIED")
+        self.assertEqual(admin["reconciliation"]["status"], "NOT_REQUESTED")
+        self.assertEqual(admin["reconciliation"]["gateway_operation"], "NOT_APPLICABLE")
+        self.assertIsNone(admin["reconciliation"]["request_id"])
+        self.assertEqual(admin["reconciliation"]["readback"], "NOT_ATTEMPTED")
+
+    def test_component_merge_preserves_destination_admin_observation_and_evidence(self):
+        destination = copy.deepcopy(MANIFEST)
+        destination_admin = destination["repository_administration"]
+        destination_admin["observed"]["status"] = "OBSERVED"
+        destination_admin["observed"]["observed_at"] = "2026-12-17T01:02:03Z"
+        destination_admin["observed"]["settings"]["allow_auto_merge"] = True
+        destination_admin["reconciliation"]["status"] = "APPLIED_VERIFIED"
+        destination_admin["reconciliation"]["request_id"] = "target-request"
+        expected = copy.deepcopy(destination_admin)
+        source = copy.deepcopy(MANIFEST)
+        source["repository_administration"]["observed"]["settings"]["allow_auto_merge"] = False
+        source["repository_administration"]["reconciliation"]["request_id"] = "source-request"
+
+        updated = merge_source_components(destination, source)
+        self.assertEqual(updated["repository_administration"], expected)
+
     def make_gateway_child_validation(self, manifest):
         source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
