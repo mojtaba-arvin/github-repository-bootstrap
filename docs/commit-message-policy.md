@@ -11,7 +11,7 @@ Use this Conventional Commit header:
 The deterministic header grammar is:
 
 ```regex
-^(feat|fix|docs|test|refactor|perf|build|ci|chore|revert)(\([a-z0-9]+(-[a-z0-9]+)*\))?(!)?: [a-z0-9][a-z0-9 ,:'"/()+=_-]*$
+^(feat|fix|docs|test|refactor|perf|build|ci|chore|revert)(\([a-z0-9]+(-[a-z0-9]+)*\))?(!)?: [a-z0-9][a-z0-9 ,:'"/().+=_-]*$
 ```
 
 Allowed types are exactly `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, and `revert`. Scope is optional and, when present, must be lowercase kebab-case. The subject must be at most 100 characters and must not end in a period. The validator permits canonical capitalization only for the approved product name `GitHub` and acronym `API`.
