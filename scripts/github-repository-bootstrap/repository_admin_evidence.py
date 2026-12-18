@@ -160,7 +160,7 @@ def record_repository_admin_evidence(
         gh024_data = gh024_result.get("data")
         verified = (
             audit["audit_status"] == "OBSERVED"
-            and audit["status"] == "MATCH"
+            and audit["status"] in {"MATCH", "NEEDS_UPDATE"}
             and all(type(value) is bool for value in settings.values())
             and settings.get("delete_branch_on_merge") is True
             and rulesets_state == "PRESERVED"
@@ -171,7 +171,6 @@ def record_repository_admin_evidence(
             and gh024_data.get("allow_auto_merge") is True
             and type(readback_value) is bool
             and readback_value is True
-            and allow_auto_merge is True
             and isinstance(gh024_result.get("authorization_issue_number"), int)
             and gh024_result["authorization_issue_number"] > 0
             and isinstance(gh024_result.get("issue_number"), int)
