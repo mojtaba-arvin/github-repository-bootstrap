@@ -448,31 +448,6 @@ def select_gateway_capability_base(
         target_gateway = target_manifest.get("gateway")
         target_identity = target_manifest.get("identity")
         target_repository_id = target_identity.get("repository_id") if isinstance(target_identity, dict) else None
-        if (
-            isinstance(existing_capability, bytes)
-            and isinstance(route_base, bytes)
-            and isinstance(route_metadata, dict)
-            and attested_ref == base_commit
-            and isinstance(current_metadata, dict)
-            and lock.get("version") == current_metadata.get("version")
-            and locator.get("gateway_skill_version") == current_metadata.get("version")
-            and route_metadata.get("routing_document_sha256") == attested_sha
-            and verified_sha256(route_base) == attested_sha
-            and verified_sha256(existing_capability) == attested_sha
-            and isinstance(attested_gateway, dict)
-            and isinstance(target_gateway, dict)
-            and target_gateway.get("commit") == attested_ref
-            and attested_gateway.get("repository") == gateway_source.get("repository")
-            and attested_gateway.get("repository_id") == gateway_source.get("repository_id")
-            and attested_gateway.get("visibility") == gateway_source.get("visibility")
-            and isinstance(attested_target, dict)
-            and attested_target.get("repository") == target_manifest.get("repository")
-            and (target_repository_id is None or attested_target.get("repository_id") == target_repository_id)
-            and isinstance(readback_checks, dict)
-            and readback_checks.get("capabilities_sha256_matches_manifest") == attested_sha
-        ):
-            return route_base, attested_ref
-
     # The child bundle can retain a previous capability document while the
     # destination locator and lock have advanced independently. Select the
     # previous document base only when the child-bundle source, qualification,
@@ -515,6 +490,31 @@ def select_gateway_capability_base(
             and locator.get("gateway_skill_version") == current_metadata.get("version")
         ):
             return previous_base, previous_ref
+
+        if (
+            isinstance(existing_capability, bytes)
+            and isinstance(route_base, bytes)
+            and isinstance(route_metadata, dict)
+            and attested_ref == base_commit
+            and isinstance(current_metadata, dict)
+            and lock.get("version") == current_metadata.get("version")
+            and locator.get("gateway_skill_version") == current_metadata.get("version")
+            and route_metadata.get("routing_document_sha256") == attested_sha
+            and verified_sha256(route_base) == attested_sha
+            and verified_sha256(existing_capability) == attested_sha
+            and isinstance(attested_gateway, dict)
+            and isinstance(target_gateway, dict)
+            and target_gateway.get("commit") == attested_ref
+            and attested_gateway.get("repository") == gateway_source.get("repository")
+            and attested_gateway.get("repository_id") == gateway_source.get("repository_id")
+            and attested_gateway.get("visibility") == gateway_source.get("visibility")
+            and isinstance(attested_target, dict)
+            and attested_target.get("repository") == target_manifest.get("repository")
+            and (target_repository_id is None or attested_target.get("repository_id") == target_repository_id)
+            and isinstance(readback_checks, dict)
+            and readback_checks.get("capabilities_sha256_matches_manifest") == attested_sha
+        ):
+            return route_base, attested_ref
 
     metadata = GATEWAY_CAPABILITY_BASES.get(base_commit)
     if metadata is None and base_commit == gateway_source.get("commit") and lock.get("version") == gateway_source.get("version") and locator.get("gateway_skill_version") == gateway_source.get("version"):
