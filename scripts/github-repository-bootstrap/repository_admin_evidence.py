@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 AUDIT_STATUSES = {"MATCH", "NEEDS_UPDATE", "NOT_CONFIGURED", "FORBIDDEN", "UNKNOWN"}
-OBSERVED_STATUSES = {"OBSERVED", "PARTIAL", "FORBIDDEN", "UNKNOWN"}
+OBSERVED_STATUSES = {"OBSERVED", "PARTIAL", "FORBIDDEN", "UNKNOWN", "NOT_CONFIGURED"}
 RULESET_STATES = {"UNVERIFIED", "PRESERVED", "DRIFT", "FORBIDDEN", "UNKNOWN"}
 BRANCH_PROTECTION_STATES = {"CONFIGURED", "NOT_CONFIGURED", "FORBIDDEN", "UNKNOWN"}
 
@@ -245,7 +245,36 @@ def build_fleet_report(
         if manifest is None:
             targets.append({"repository": repository, "status": "NOT_RECORDED"})
             continue
-        administration = manifest.get("repository_administration") or {}
+        administration = manifest.get("repository_administration")
+        if not isinstance(administration, dict):
+            targets.append({
+                "repository": repository,
+                "status": "NOT_CONFIGURED",
+                "desired": None,
+                "settings": None,
+                "rulesets": "UNVERIFIED",
+                "observed_at": None,
+                "source_merged_pr_number": None,
+                "source_merge_sha": None,
+                "audit_request_id": None,
+                "audit_idempotency_key": None,
+                "target_repository_id": None,
+                "manifest_blob_sha": None,
+                "gateway_sha": None,
+                "rulesets_sha256": None,
+                "branch_protection_state": "UNKNOWN",
+                "reconciliation_status": "NOT_REQUESTED",
+                "gh024_request_id": None,
+                "gh024_issue_number": None,
+                "gh024_terminal_status": "NOT_REQUESTED",
+                "gh024_run_url": None,
+                "gh024_result_url": None,
+                "gh024_result_sha256": None,
+                "gh024_readback_value": None,
+                "gh024_readback_at": None,
+                "authorization_issue_number": None,
+            })
+            continue
         observed = administration.get("observed") or {}
         reconciliation = administration.get("reconciliation") or {}
         evidence = observed.get("evidence") or {}
