@@ -161,6 +161,29 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertIn(b"Keep this consumer-specific preface.", result["content"])
         self.assertIn(b"<!-- github-agent-gateway:required-operation-routing:start -->", result["content"])
 
+    def test_05d_gateway_child_routing_three_way_merge_preserves_local_section_edits(self):
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-routing-v0.1.0-86ae.md").read_bytes()
+        base_text = base.decode("utf-8")
+        local_line = "- **Purpose:** qualify the operator-selected Gateway repository, immutable commit and Skill version, exact target repository, and the target's App installation before a Bootstrap parent consumes Gateway-owned files or performs a later operation."
+        self.assertIn(local_line, base_text)
+        destination = base_text.replace(
+            local_line, local_line + " Preserve this adopter-owned service boundary.", 1
+        ).encode("utf-8")
+
+        result = reconcile_file(
+            path=".github/agent-capabilities.md", source=source, source_mode="100644",
+            destination=destination, destination_mode="100644", base=base,
+            rule=self.rule(GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID, base),
+        )
+
+        self.assertEqual(result["status"], "READY")
+        self.assertTrue(result["preserved_destination_changes"])
+        self.assertIn(b"Preserve this adopter-owned service boundary.", result["content"])
+        self.assertIn(b"## Public personal-owner installation inventory (GH-023)", result["content"])
+        self.assertEqual(result["content"].count(GATEWAY_ROUTING_START.encode("utf-8")), 1)
+        self.assertEqual(result["content"].count(GATEWAY_ROUTING_END.encode("utf-8")), 1)
+
     def test_06_agents_pointer_is_idempotent_at_6473_characters_and_never_truncates(self):
         prefix = "# Project instructions\\nCanonical skills live in root .agents/skills/.\\nGitHub operations: .github/agent-capabilities.md\\n"
         existing = (prefix + ("x" * (6473 - len(prefix)))).encode()
