@@ -101,6 +101,26 @@ class RepositoryAdminEvidenceTests(unittest.TestCase):
         self.assertEqual(result["repository_administration"]["reconciliation"]["status"], "APPLIED_VERIFIED")
         self.assertEqual(result["repository_administration"]["reconciliation"]["terminal_evidence"]["terminal_status"], "ok")
 
+    def test_authorized_gh024_can_verify_false_to_true_transition(self):
+        settings = audit()["settings"] | {"allow_auto_merge": False}
+        gh024 = {
+            "request_id": "gh024-resilient-delivery-transition",
+            "issue_number": 8082,
+            "terminal_status": "ok",
+            "run_url": "https://github.com/example/run/2",
+            "result_url": "https://github.com/example/issue/2#issuecomment-2",
+            "result_sha256": "f" * 64,
+            "readback_value": True,
+            "readback_at": "2026-12-18T06:01:00Z",
+            "authorization_issue_number": 747,
+            "data": {"verified": True, "allow_auto_merge": True},
+        }
+        result = record_repository_admin_evidence(
+            manifest(), audit(status="NEEDS_UPDATE", settings=settings), gh024
+        )
+        self.assertEqual(result["repository_administration"]["reconciliation"]["status"], "APPLIED_VERIFIED")
+        self.assertEqual(result["repository_administration"]["reconciliation"]["readback"], "MATCH")
+
     def test_failed_gh024_never_becomes_applied_verified_even_when_readback_is_true(self):
         gh024 = {
             "request_id": "gh024-failed-01",
