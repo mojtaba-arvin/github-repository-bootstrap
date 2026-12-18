@@ -163,7 +163,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_05d_gateway_child_routing_three_way_merge_preserves_local_section_edits(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
-        source = (ROOT / "migration-bases/gateway-routing-v0.1.0-86ae.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         base_text = base.decode("utf-8")
         local_line = "- **Purpose:** qualify the operator-selected Gateway repository, immutable commit and Skill version, exact target repository, and the target's App installation before a Bootstrap parent consumes Gateway-owned files or performs a later operation."
         self.assertIn(local_line, base_text)
@@ -484,7 +484,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "version": entry["version"],
         }
         base_text = base.decode("utf-8")
-        source_text = (ROOT / "migration-bases/gateway-routing-v0.1.0-86ae.md").read_text(encoding="utf-8")
+        source_text = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_text(encoding="utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         self.assertEqual(base_text.count(heading), 1)
         source_index = source_text.find(heading)
@@ -510,7 +510,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(selected_base, base)
         self.assertEqual(selected_ref, ref)
 
-        source = (ROOT / "migration-bases/gateway-routing-v0.1.0-86ae.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         result = reconcile_file(
             path=".github/agent-capabilities.md",
             source=source,
@@ -744,7 +744,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
 
     def test_17_verified_historical_gateway_bases_match_exact_template_bytes_and_preserve_destination(self):
-        source = (ROOT / "migration-bases/gateway-routing-v0.1.0-86ae.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         self.assertEqual(digest(source), GATEWAY_CAPABILITIES_SOURCE_SHA256)
         expected = {
             "f0449ac02c74de7bf2c195b63e70a8198f842d97": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-rc2-f0449.md", "94fdcb957799b917911da096ce4377773db07f426b31077232d00f6a444ca422"),
@@ -780,7 +780,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
     def test_18_customized_historical_routing_section_fails_closed(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
-        source = (ROOT / "migration-bases/gateway-routing-v0.1.0-86ae.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         text = base.decode("utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         index = text.index(heading)
