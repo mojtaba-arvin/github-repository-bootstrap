@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,13 @@ def _require_text(value: Any, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{field} must be a non-empty string")
     return value
+
+
+def _require_sha(value: Any, field: str, length: int) -> str:
+    text = _require_text(value, field)
+    if re.fullmatch(rf"[0-9a-f]{{{length}}}", text) is None:
+        raise ValueError(f"{field} must be a {length}-character lowercase hexadecimal SHA")
+    return text
 
 
 def record_repository_admin_evidence(
@@ -42,10 +50,16 @@ def record_repository_admin_evidence(
         raise ValueError("audit.audit_status is not a recognized observation status")
 
     merged_pr_number = audit.get("merged_pr_number")
-    merge_sha = _require_text(audit.get("merge_sha"), "audit.merge_sha")
+    merge_sha = _require_sha(audit.get("merge_sha"), "audit.merge_sha", 40)
     request_id = _require_text(audit.get("request_id"), "audit.request_id")
-    idempotency_key = _require_text(audit.get("idempotency_key"), "audit.idempotency_key")
+    idempotency_key = _require_sha(audit.get("idempotency_key"), "audit.idempotency_key", 64)
     observed_at = _require_text(audit.get("observed_at"), "audit.observed_at")
+    manifest_blob_sha = _require_sha(audit.get("manifest_blob_sha"), "audit.manifest_blob_sha", 40)
+    gateway_sha = _require_sha(audit.get("gateway_sha"), "audit.gateway_sha", 40)
+    rulesets_sha256 = _require_sha(audit.get("rulesets_sha256"), "audit.rulesets_sha256", 64)
+    target_repository_id = audit.get("target_repository_id")
+    if not isinstance(target_repository_id, int) or isinstance(target_repository_id, bool) or target_repository_id <= 0:
+        raise ValueError("audit.target_repository_id must be a positive integer")
     settings = audit.get("settings")
     if not isinstance(merged_pr_number, int) or merged_pr_number <= 0:
         raise ValueError("audit.merged_pr_number must be positive")
@@ -97,10 +111,10 @@ def record_repository_admin_evidence(
             "source_merge_sha": merge_sha,
             "audit_request_id": request_id,
             "audit_idempotency_key": idempotency_key,
-            "manifest_blob_sha": audit.get("manifest_blob_sha"),
-            "target_repository_id": audit.get("target_repository_id"),
-            "gateway_sha": audit.get("gateway_sha"),
-            "rulesets_sha256": audit.get("rulesets_sha256"),
+            "manifest_blob_sha": manifest_blob_sha,
+            "target_repository_id": target_repository_id,
+            "gateway_sha": gateway_sha,
+            "rulesets_sha256": rulesets_sha256,
             "branch_protection_state": branch_protection_state,
         },
     }
@@ -111,7 +125,13 @@ def record_repository_admin_evidence(
             status, operation, gh_request, readback = (
                 "UNKNOWN", "NOT_APPLICABLE", None, "UNAVAILABLE"
             )
-        elif allow_auto_merge is True and settings.get("delete_branch_on_merge") is True and audit["status"] == "MATCH":
+        elif (
+            allow_auto_merge is True
+            and settings.get("delete_branch_on_merge") is True
+            and audit["status"] == "MATCH"
+            and rulesets_state == "PRESERVED"
+            and branch_protection_state in {"CONFIGURED", "NOT_CONFIGURED"}
+        ):
             status, operation, gh_request, readback = (
                 "NOT_REQUESTED", "NOT_APPLICABLE", None, "MATCH"
             )
@@ -159,7 +179,7 @@ def record_repository_admin_evidence(
             and bool(gh024_result.get("run_url"))
             and bool(gh024_result.get("result_url"))
             and isinstance(gh024_result.get("result_sha256"), str)
-            and len(gh024_result["result_sha256"]) == 64
+            and re.fullmatch(r"[0-9a-f]{64}", gh024_result["result_sha256"]) is not None
             and bool(gh024_result.get("readback_at"))
         )
         status = "APPLIED_VERIFIED" if verified else "UNKNOWN"
