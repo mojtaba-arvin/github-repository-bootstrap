@@ -632,7 +632,7 @@ def gateway_child_plan_enabled(source_manifest: dict, destination_manifest: dict
     )
 
 def merge_source_components(destination_manifest: dict, source_manifest: dict) -> dict:
-    """Advance component pins to the validated source baseline without dropping destination-only declarations."""
+    """Advance source component pins and safely backfill the admin contract for legacy adopters."""
     destination_state = destination_manifest.get("desired_state")
     source_state = source_manifest.get("desired_state")
     destination_components = destination_state.get("components") if isinstance(destination_state, dict) else None
@@ -646,6 +646,33 @@ def merge_source_components(destination_manifest: dict, source_manifest: dict) -
             raise ValueError("source component declarations must be named objects")
         merged[name] = copy.deepcopy(component)
     updated["desired_state"]["components"] = merged
+
+    # Existing adopters created before the administration contract was added
+    # must receive its desired policy through the ordinary manifest PR. Never
+    # copy the source repository's observations or operation evidence into a
+    # destination: a newly installed contract starts explicitly unobserved.
+    source_admin = source_manifest.get("repository_administration")
+    if "repository_administration" not in destination_manifest and isinstance(source_admin, dict):
+        admin = copy.deepcopy(source_admin)
+        observed = admin.get("observed")
+        if isinstance(observed, dict):
+            observed["status"] = "NOT_OBSERVED"
+            observed["observed_at"] = None
+            settings = observed.get("settings")
+            if isinstance(settings, dict):
+                for key in (
+                    "allow_auto_merge", "delete_branch_on_merge",
+                    "allow_merge_commit", "allow_rebase_merge", "allow_squash_merge",
+                ):
+                    settings[key] = None
+            observed["rulesets"] = "UNVERIFIED"
+        reconciliation = admin.get("reconciliation")
+        if isinstance(reconciliation, dict):
+            reconciliation["status"] = "NOT_REQUESTED"
+            reconciliation["gateway_operation"] = "NOT_APPLICABLE"
+            reconciliation["request_id"] = None
+            reconciliation["readback"] = "NOT_ATTEMPTED"
+        updated["repository_administration"] = admin
     return updated
 
 
