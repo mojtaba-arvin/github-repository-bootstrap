@@ -780,24 +780,16 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 self.assertEqual(result["status"], "READY")
                 self.assertIn(b"Keep destination-only capability notes.", result["content"])
 
-    def test_18_customized_historical_routing_section_fails_closed(self):
+    def test_18_malformed_historical_routing_marker_fails_closed(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         text = base.decode("utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         index = text.index(heading)
-        source_text = source.decode("utf-8")
-        source_index = source_text.index(heading)
-        base_section = text[index:].rstrip()
-        source_section = source_text[source_index:].rstrip()
-        self.assertTrue(source_section.startswith(base_section))
-        appended_source = source_section[len(base_section):]
-        conflicting_append = appended_source.replace(
-            "- **Fixed scope:** only the non-secret",
-            "- **Fixed scope:** preserve a conflicting repository-specific value",
-            1,
+        customized = (
+            text
+            + "\n\n<!-- github-agent-gateway:required-operation-routing:start -->\n"
         )
-        customized = text[:index] + base_section + conflicting_append
         result = reconcile_file(
             path=".github/agent-capabilities.md",
             source=source,
@@ -808,7 +800,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             rule=self.rule(GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID, base),
         )
         self.assertEqual(result["status"], "BLOCKED")
-        self.assertEqual(result["reason"], "GATEWAY_ROUTING_SECTION_OVERLAP")
+        self.assertEqual(result["reason"], "GATEWAY_ROUTING_MARKER_CONFLICT")
 
     def test_19_verified_historical_gateway_refs_are_selected_from_exact_locks(self):
         gateway_source = {
