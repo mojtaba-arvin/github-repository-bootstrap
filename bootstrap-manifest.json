@@ -433,10 +433,12 @@
         "sha256": "ef4f1b2b04822ebe19b161451854427cdb6ce7db20a129565ca6429a742dec61"
       },
       ".github/agent-gateway.json": {
-        "owner": "externally-managed"
+        "owner": "externally-managed",
+        "sha256": "995c7c7ad8beec28c324cf250d4ffd40eabd69ec79636101a5b212ddd984dc0a"
       },
       ".github/agent-gateway-skill.json": {
-        "owner": "externally-managed"
+        "owner": "externally-managed",
+        "sha256": "c1caff80e73834ad35ba60eec7aef5cd9b0701f5f20bcb1268d9802fa956dbea"
       },
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -485,7 +487,8 @@
           "migration_id": "gateway-capabilities-v2",
           "base_source_path": "migration-bases/gateway-capabilities-v2.md",
           "base_sha256": "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
-        }
+        },
+        "sha256": "c8919cde179c72956381d3fd174ed891494125863c8110f0a18fd33e38003ea0"
       },
       ".agents/skills/issue-naming/SKILL.md": {
         "owner": "bootstrap-managed",
