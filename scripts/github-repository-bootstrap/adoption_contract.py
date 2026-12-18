@@ -443,6 +443,7 @@ def select_gateway_capability_base(
         attested_ref = attested_gateway.get("ref") if isinstance(attested_gateway, dict) else None
         attested_sha = attested_routing.get("sha256") if isinstance(attested_routing, dict) else None
         route_metadata = GATEWAY_CAPABILITY_BASES.get(attested_ref) if isinstance(attested_ref, str) else None
+        current_metadata = GATEWAY_CAPABILITY_BASES.get(base_commit)
         route_base = routing_document_bases.get(attested_ref) if isinstance(attested_ref, str) else None
         target_gateway = target_manifest.get("gateway")
         target_identity = target_manifest.get("identity")
@@ -451,6 +452,10 @@ def select_gateway_capability_base(
             isinstance(existing_capability, bytes)
             and isinstance(route_base, bytes)
             and isinstance(route_metadata, dict)
+            and attested_ref == base_commit
+            and isinstance(current_metadata, dict)
+            and lock.get("version") == current_metadata.get("version")
+            and locator.get("gateway_skill_version") == current_metadata.get("version")
             and route_metadata.get("routing_document_sha256") == attested_sha
             and verified_sha256(route_base) == attested_sha
             and verified_sha256(existing_capability) == attested_sha
