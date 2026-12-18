@@ -207,7 +207,7 @@ class RepositoryAdminEvidenceTests(unittest.TestCase):
         self.assertEqual(admin["reconciliation"]["status"], "NOT_REQUESTED")
 
     def test_fleet_report_reports_legacy_manifest_without_admin_contract(self):
-        legacy = {"repository": "mojtaba-arvin/legacy-adopter", "schema_version": 2}
+        legacy = {"repository": "mojtaba-arvin/resilient-delivery", "schema_version": 2}
         report = build_fleet_report(
             ["mojtaba-arvin/resilient-delivery"],
             [legacy],
