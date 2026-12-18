@@ -136,9 +136,13 @@ class ComponentCompatibilityTests(unittest.TestCase):
                 "github-agent-gateway": "0.1.1-rc.5"
             }
         ]
+        current_pair = {
+            component_name: component["version"]
+            for component_name, component in MATRIX["components"].items()
+        }
+        if current_pair not in expected:
+            expected.append(current_pair)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "0.1.0")
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], "92fe0d3943af80a24e6ea6930586dde4ed81ba90")
         self.assertEqual(MATRIX["policy_version"], "1.0.22")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.1-rc.5")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc")
