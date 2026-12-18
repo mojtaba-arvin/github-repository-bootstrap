@@ -480,6 +480,7 @@ def select_gateway_capability_base(
             and qualification.get("gateway_skill_version") == manifest_gateway_version
             and qualification.get("attestation_sha256") == child_bundle.get("qualification_attestation_sha256")
             and isinstance(previous_metadata, dict)
+            and previous_ref != manifest_gateway_ref
             and previous_metadata.get("version") == previous_version
             and isinstance(previous_base, bytes)
             and isinstance(child_files, dict)
