@@ -112,7 +112,7 @@ def verify_destination_base(expected_sha: str, actual_sha: str) -> dict[str, Any
 
 GATEWAY_CAPABILITIES_BASE_COMMIT = "bf0f9a8904b66ce827e7790f3b22be2c32b8b141"
 GATEWAY_CAPABILITIES_BASE_SHA256 = "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"
-GATEWAY_CAPABILITIES_SOURCE_SHA256 = "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"
+GATEWAY_CAPABILITIES_SOURCE_SHA256 = "f9fa1a7006594ac148c0d73b714f970d351bf8b97cc5e5211dca50e894582156"
 GATEWAY_CAPABILITIES_MIGRATION_ID = "gateway-capabilities-v2"
 GATEWAY_CAPABILITIES_V1_BASE_COMMIT = "1e7789d9948655adafc62615d00926d4049377cb"
 GATEWAY_CAPABILITIES_V1_BASE_SHA256 = "6b10f18a9c8fca638dad8a699b23197546b16c43e39de764197d63165dbe16c8"
@@ -254,6 +254,9 @@ GATEWAY_CAPABILITY_BASES = {
         "skill_blob_sha": "4d22631db96e7bffef8ec7e5cb10c30560e030a4",
         "capability_catalog_path": "templates/agent-capabilities.md",
         "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
+        "routing_document_source_path": "migration-bases/gateway-routing-v0.1.0-86ae.md",
+        "routing_document_sha256": "f9fa1a7006594ac148c0d73b714f970d351bf8b97cc5e5211dca50e894582156",
+        "routing_document_blob_sha": "6e92c8592ef61228246d98d2040e377e5dd2db1c",
     },
 }
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
