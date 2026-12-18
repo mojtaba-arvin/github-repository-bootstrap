@@ -7,7 +7,6 @@ from adoption_reconciliation import (
     GATEWAY_CAPABILITY_BASES,
     GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID,
     GATEWAY_CAPABILITIES_BASE_COMMIT,
-    GATEWAY_CAPABILITIES_SOURCE_SHA256,
     GATEWAY_ROUTING_START,
     GATEWAY_ROUTING_END,
     KNOWN_LEGACY_GATEWAY_REFS,
@@ -862,7 +861,10 @@ def build_gateway_child_plan(
             )
     pin_base_ref = pin_base_commit if existing_lock_bytes is not None else capability_base_commit
     capability_bytes = decoded[".github/agent-capabilities.md"][0]
-    _require(capability_bytes, verified_sha256(capability_bytes) == GATEWAY_CAPABILITIES_SOURCE_SHA256,
+    source_metadata = GATEWAY_CAPABILITY_BASES.get(gateway_source["commit"])
+    _require(source_metadata, isinstance(source_metadata, dict) and isinstance(source_metadata.get("sha256"), str),
+        "Gateway child capability source commit has no registered immutable snapshot")
+    _require(capability_bytes, verified_sha256(capability_bytes) == source_metadata["sha256"],
         "Gateway child capability document does not match the pinned immutable source snapshot")
     capability_text = capability_bytes.decode("utf-8")
     heading = "## Required operation routing — do not stop at Connector capability gaps"
@@ -937,7 +939,8 @@ def build_gateway_child_plan(
                 base_sha = verified_sha256(capability_base)
                 merged = reconcile_file(path=path, source=content, source_mode=mode,
                     destination=existing, destination_mode=existing_mode, base=capability_base,
-                    rule={"version": 1, "migration_id": migration_id, "base_sha256": base_sha})
+                    rule={"version": 1, "migration_id": migration_id, "base_sha256": base_sha},
+                    source_sha256=source_metadata["sha256"])
                 if merged.get("status") != "READY" or "content" not in merged:
                     conflicts.append({"path": path, "reason": merged.get("reason", merged.get("kind", "THREE_WAY_CONFLICT")),
                         "source_sha256": source_sha, "destination_sha256": verified_sha256(existing)})
