@@ -251,7 +251,7 @@ class PublicAgentSkillTests(unittest.TestCase):
         self.assertIn("Package membership and dependency inventory", contract_map)
         self.assertIn("Package integrity semantics", contract_map)
 
-    def test_external_acceptance_requires_a_passing_experiment(self):
+    def test_external_acceptance_is_one_complete_external_run(self):
         template = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "ACCEPTANCE-PLAN-TEMPLATE.md").read_text(encoding="utf-8")
         skill = (SKILLS_DIR / "prebuilt-image-external-acceptance" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("explicit `PASS` result", template)
@@ -260,13 +260,19 @@ class PublicAgentSkillTests(unittest.TestCase):
         self.assertIn("preservation of a pre-existing host Docker login", skill)
         self.assertIn("newest **complete, published, non-draft, non-prerelease** release", skill)
         self.assertIn("verify SHA-256 before extraction or execution", skill)
-        self.assertIn("A preflight installer MUST NOT", skill)
-        self.assertIn("MEASURED_COHORT_DISPATCHED", skill)
-        self.assertIn("HOST_PREFLIGHT_PASS", skill)
-        self.assertIn("no measured-cohort dispatch", skill)
-        self.assertIn("Standalone release-bundle preflight", template)
-        self.assertIn("Measured cohort dispatch from installer: **forbidden**", template)
-        self.assertIn("measured-cohort dispatch and measured acceptance are separately", template)
+        self.assertIn("one complete run", skill)
+        self.assertIn("actual measured experiment/cohort", skill)
+        self.assertIn("EXTERNAL_HOST_RUN_PASS", skill)
+        self.assertIn("EVIDENCE_PUBLICATION_PASS", skill)
+        self.assertIn("EXTERNAL_ACCEPTANCE_PASS", skill)
+        self.assertNotIn("HOST_PREFLIGHT_PASS", skill)
+        self.assertNotIn("MEASURED_COHORT_DISPATCHED", skill)
+        self.assertNotIn("preflight installer MUST NOT", skill)
+        self.assertIn("Standalone release-bundle execution", template)
+        self.assertIn("one tested launcher invocation", template)
+        self.assertNotIn("Standalone release-bundle preflight", template)
+        self.assertNotIn("Measured cohort dispatch from installer: **forbidden**", template)
+        self.assertNotIn("preflight success alone", template)
 
     def test_governance_guidance_resolves_gateway_from_the_installed_lock(self):
         content = (SKILLS_DIR / "repository-engineering-governance" / "references" / "governance-repair.md").read_text(encoding="utf-8")
