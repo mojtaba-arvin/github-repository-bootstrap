@@ -6,7 +6,11 @@ normalizes the evidence that Gateway returns.
 """
 from __future__ import annotations
 
+import argparse
 import copy
+import json
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 AUDIT_STATUSES = {"MATCH", "NEEDS_UPDATE", "NOT_CONFIGURED", "FORBIDDEN", "UNKNOWN"}
@@ -242,3 +246,38 @@ def build_fleet_report(
         "source_commit": source_commit,
         "targets": targets,
     }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Build a validated repository-administration fleet report.")
+    parser.add_argument("--config", type=Path, required=True, help="Configured adopter registry JSON.")
+    parser.add_argument("--manifests", type=Path, required=True, help="JSON array of current target manifests.")
+    parser.add_argument("--source-commit", required=True, help="Immutable Bootstrap source commit SHA.")
+    parser.add_argument("--generated-at", default=None, help="UTC timestamp; defaults to the current UTC time.")
+    parser.add_argument("--output", type=Path, required=True, help="Output JSON report path.")
+    args = parser.parse_args()
+
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    manifests = json.loads(args.manifests.read_text(encoding="utf-8"))
+    if not isinstance(config, dict) or config.get("schema_version") != 1:
+        raise ValueError("adopter registry schema_version must be 1")
+    repositories = config.get("repositories")
+    if not isinstance(repositories, list):
+        raise ValueError("adopter registry repositories must be an array")
+    if not isinstance(manifests, list):
+        raise ValueError("manifests input must be a JSON array")
+    generated_at = args.generated_at or datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    report = build_fleet_report(
+        repositories,
+        manifests,
+        generated_at=generated_at,
+        source_commit=args.source_commit,
+    )
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    print(f"wrote {len(report['targets'])} adopter records to {args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
