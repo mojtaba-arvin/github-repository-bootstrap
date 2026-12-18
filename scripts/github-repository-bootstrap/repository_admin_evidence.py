@@ -61,17 +61,18 @@ def record_repository_admin_evidence(
     if not isinstance(administration, dict):
         raise ValueError("manifest.repository_administration is not configured")
     desired = administration.get("desired")
-    if not isinstance(desired, dict):
-        raise ValueError("manifest.repository_administration.desired is unavailable")
+    if not isinstance(desired, dict) or desired.get("allow_auto_merge") is not True or desired.get("delete_branch_on_merge") is not True:
+        raise ValueError("repository administration desired state is not the supported baseline")
     observed = administration.setdefault("observed", {})
     reconciliation = administration.setdefault("reconciliation", {})
     existing_evidence = observed.get("evidence") if isinstance(observed, dict) else None
+    same_audit = False
     if isinstance(existing_evidence, dict):
         if existing_evidence.get("audit_idempotency_key") == idempotency_key:
             if existing_evidence.get("source_merge_sha") != merge_sha:
                 raise ValueError("idempotency key was reused for a different merge SHA")
-            return copy.deepcopy(manifest)
-        if existing_evidence.get("source_merge_sha") == merge_sha:
+            same_audit = True
+        elif existing_evidence.get("source_merge_sha") == merge_sha:
             raise ValueError("a different audit request already records this merged PR")
 
     rulesets_state = audit.get("rulesets")
@@ -102,7 +103,11 @@ def record_repository_admin_evidence(
 
     allow_auto_merge = settings.get("allow_auto_merge")
     if gh024_result is None:
-        if allow_auto_merge is True and settings.get("delete_branch_on_merge") is True:
+        if audit["audit_status"] != "OBSERVED" or audit["status"] in {"FORBIDDEN", "UNKNOWN", "NOT_CONFIGURED"}:
+            status, operation, gh_request, readback = (
+                "UNKNOWN", "NOT_APPLICABLE", None, "UNAVAILABLE"
+            )
+        elif allow_auto_merge is True and settings.get("delete_branch_on_merge") is True and audit["status"] == "MATCH":
             status, operation, gh_request, readback = (
                 "NOT_REQUESTED", "NOT_APPLICABLE", None, "MATCH"
             )
@@ -128,14 +133,19 @@ def record_repository_admin_evidence(
         terminal_status = gh024_result.get("terminal_status")
         gh_request = _require_text(gh024_result.get("request_id"), "gh024_result.request_id")
         readback_value = gh024_result.get("readback_value")
+        gh024_data = gh024_result.get("data")
         verified = (
             audit["audit_status"] == "OBSERVED"
             and audit["status"] == "MATCH"
             and terminal_status == "ok"
-            and gh024_result.get("data", {}).get("verified") is True
-            and gh024_result.get("data", {}).get("allow_auto_merge") is True
+            and isinstance(gh024_data, dict)
+            and gh024_data.get("verified") is True
+            and gh024_data.get("allow_auto_merge") is True
+            and type(readback_value) is bool
             and readback_value is True
             and allow_auto_merge is True
+            and isinstance(gh024_result.get("authorization_issue_number"), int)
+            and gh024_result["authorization_issue_number"] > 0
         )
         status = "APPLIED_VERIFIED" if verified else "UNKNOWN"
         operation = "GH-024"
@@ -151,6 +161,9 @@ def record_repository_admin_evidence(
             "readback_at": gh024_result.get("readback_at"),
             "authorization_issue_number": gh024_result.get("authorization_issue_number"),
         }
+
+    if same_audit and gh024_result is None:
+        return copy.deepcopy(manifest)
 
     admin["reconciliation"] = {
         "status": status,
