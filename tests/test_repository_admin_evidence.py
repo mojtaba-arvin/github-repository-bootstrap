@@ -135,6 +135,26 @@ class RepositoryAdminEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not match"):
             record_repository_admin_evidence(manifest(), audit(repository="mojtaba-arvin/other"))
 
+    def test_audit_requires_complete_immutable_identifiers(self):
+        with self.assertRaisesRegex(ValueError, "manifest_blob_sha"):
+            record_repository_admin_evidence(manifest(), audit(manifest_blob_sha=None))
+
+    def test_applied_verified_rejects_malformed_terminal_digest(self):
+        gh024 = {
+            "request_id": "gh024-invalid-digest",
+            "issue_number": 8081,
+            "terminal_status": "ok",
+            "run_url": "https://github.com/example/run/1",
+            "result_url": "https://github.com/example/issue/1#issuecomment-1",
+            "result_sha256": "z" * 64,
+            "readback_value": True,
+            "readback_at": "2026-12-18T06:01:00Z",
+            "authorization_issue_number": 747,
+            "data": {"verified": True, "allow_auto_merge": True},
+        }
+        result = record_repository_admin_evidence(manifest(), audit(), gh024)
+        self.assertEqual(result["repository_administration"]["reconciliation"]["status"], "UNKNOWN")
+
     def test_fleet_report_enumerates_missing_targets_and_rejects_duplicate_manifests(self):
         current = record_repository_admin_evidence(manifest(), audit())
         report = build_fleet_report(
