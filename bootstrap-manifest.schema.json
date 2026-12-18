@@ -435,7 +435,8 @@
                 "OBSERVED",
                 "PARTIAL",
                 "FORBIDDEN",
-                "UNKNOWN"
+                "UNKNOWN",
+                "NOT_CONFIGURED"
               ]
             },
             "observed_at": {
