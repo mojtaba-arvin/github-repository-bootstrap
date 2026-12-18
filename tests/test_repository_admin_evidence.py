@@ -174,6 +174,17 @@ class RepositoryAdminEvidenceTests(unittest.TestCase):
                 source_commit="a" * 40,
             )
 
+    def test_fleet_report_reports_legacy_manifest_without_admin_contract(self):
+        legacy = {"repository": "mojtaba-arvin/legacy-adopter", "schema_version": 2}
+        report = build_fleet_report(
+            ["mojtaba-arvin/legacy-adopter"],
+            [legacy],
+            generated_at="2026-12-18T06:02:00Z",
+            source_commit="a" * 40,
+        )
+        self.assertEqual(report["targets"][0]["status"], "NOT_CONFIGURED")
+        self.assertIsNone(report["targets"][0]["desired"])
+
     def test_fleet_report_rejects_unconfigured_manifest(self):
         other = copy.deepcopy(manifest())
         other["repository"] = "mojtaba-arvin/unconfigured"
