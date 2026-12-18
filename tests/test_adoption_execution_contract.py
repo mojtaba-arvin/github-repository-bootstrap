@@ -354,6 +354,37 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             capability_base=capability_base, capability_base_commit=GATEWAY_CAPABILITIES_V1_BASE_COMMIT,
         )
         self.assertEqual(plan["status"], "READY")
+
+        # Current Gateway installations may source this destination from .github itself.
+        current_manifest_child = copy.deepcopy(child)
+        current_manifest_capability = next(
+            item for item in current_manifest_child["files"]
+            if item["path"] == ".github/agent-capabilities.md"
+        )
+        current_manifest_capability["source_path"] = ".github/agent-capabilities.md"
+        current_manifest_plan = build_gateway_child_plan(
+            child_result=current_manifest_child, target_repository="example/legacy", default_branch="main",
+            destination_base_sha="1" * 40, gateway_source=gateway_source,
+            destination_files=destination_files, destination_modes=destination_modes,
+            capability_base=capability_base, capability_base_commit=GATEWAY_CAPABILITIES_V1_BASE_COMMIT,
+        )
+        self.assertEqual(current_manifest_plan["status"], "READY")
+        self.assertEqual(len(current_manifest_plan["operations"]), 3)
+
+        invalid_manifest_child = copy.deepcopy(child)
+        invalid_manifest_capability = next(
+            item for item in invalid_manifest_child["files"]
+            if item["path"] == ".github/agent-capabilities.md"
+        )
+        invalid_manifest_capability["source_path"] = "templates/unrelated-capabilities.md"
+        with self.assertRaisesRegex(ValueError, "source path differs"):
+            build_gateway_child_plan(
+                child_result=invalid_manifest_child, target_repository="example/legacy", default_branch="main",
+                destination_base_sha="1" * 40, gateway_source=gateway_source,
+                destination_files=destination_files, destination_modes=destination_modes,
+                capability_base=capability_base, capability_base_commit=GATEWAY_CAPABILITIES_V1_BASE_COMMIT,
+            )
+
         self.assertEqual(len(plan["operations"]), 3)
         cap_operation = next(item for item in plan["operations"] if item["path"] == ".github/agent-capabilities.md")
         merged = base64.b64decode(cap_operation["content_base64"])
