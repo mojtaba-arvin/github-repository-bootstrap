@@ -1363,6 +1363,10 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(metadata["sha256"], hashlib.sha256(base).hexdigest())
         self.assertEqual(metadata["skill_blob_sha"], "4d22631db96e7bffef8ec7e5cb10c30560e030a4")
         self.assertEqual(metadata["capability_catalog_blob_sha"], "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec")
+        self.assertEqual(metadata["routing_document_source_path"], "migration-bases/gateway-routing-v0.1.0-86ae.md")
+        routing_base = (root / metadata["routing_document_source_path"]).read_bytes()
+        self.assertEqual(hashlib.sha256(routing_base).hexdigest(), metadata["routing_document_sha256"])
+        self.assertEqual(metadata["routing_document_blob_sha"], "6e92c8592ef61228246d98d2040e377e5dd2db1c")
 
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
