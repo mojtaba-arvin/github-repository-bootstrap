@@ -141,6 +141,10 @@ def record_repository_admin_evidence(
         verified = (
             audit["audit_status"] == "OBSERVED"
             and audit["status"] == "MATCH"
+            and all(type(value) is bool for value in settings.values())
+            and settings.get("delete_branch_on_merge") is True
+            and rulesets_state == "PRESERVED"
+            and branch_protection_state in {"CONFIGURED", "NOT_CONFIGURED"}
             and terminal_status == "ok"
             and isinstance(gh024_data, dict)
             and gh024_data.get("verified") is True
@@ -150,6 +154,13 @@ def record_repository_admin_evidence(
             and allow_auto_merge is True
             and isinstance(gh024_result.get("authorization_issue_number"), int)
             and gh024_result["authorization_issue_number"] > 0
+            and isinstance(gh024_result.get("issue_number"), int)
+            and gh024_result["issue_number"] > 0
+            and bool(gh024_result.get("run_url"))
+            and bool(gh024_result.get("result_url"))
+            and isinstance(gh024_result.get("result_sha256"), str)
+            and len(gh024_result["result_sha256"]) == 64
+            and bool(gh024_result.get("readback_at"))
         )
         status = "APPLIED_VERIFIED" if verified else "UNKNOWN"
         operation = "GH-024"
