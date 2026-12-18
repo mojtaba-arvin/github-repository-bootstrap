@@ -284,7 +284,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         capability_base = (root / "migration-bases/gateway-capabilities-v1.md").read_bytes()
-        capability_candidate = (root / "migration-bases/gateway-routing-v0.1.0-86ae.md").read_bytes()
+        capability_candidate = (root / "migration-bases/gateway-capabilities-rc1-8aaf71.md").read_bytes()
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
             "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
@@ -310,7 +310,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         raw = {
             ".github/agent-gateway.json": ("templates/target-agent-gateway.json", locator),
             ".github/agent-gateway-skill.json": ("templates/target-agent-skill.json", lock),
-            ".github/agent-capabilities.md": (".github/agent-capabilities.md", capability_candidate),
+            ".github/agent-capabilities.md": ("templates/agent-capabilities.md", capability_candidate),
         }
         files = [{
             "path": path, "source_path": source_path, "owner": "externally-managed",
@@ -449,7 +449,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         legacy_ref = "55ec64eb37f031fd6a5fc92a323f0931fbf69e80"
         metadata = GATEWAY_CAPABILITY_BASES[legacy_ref]
         capability_base = (root / metadata["source_path"]).read_bytes()
-        capability_source = (root / "migration-bases/gateway-routing-v0.1.0-86ae.md").read_bytes()
+        capability_source = (root / "migration-bases/gateway-capabilities-rc1-8aaf71.md").read_bytes()
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
             "commit": "86ae19a2c69c68d4b313d5480046d1590668b8ba",
@@ -484,7 +484,7 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         raw = {
             ".github/agent-gateway.json": ("templates/target-agent-gateway.json", json.dumps(locator).encode()),
             ".github/agent-gateway-skill.json": ("templates/target-agent-skill.json", json.dumps(lock).encode()),
-            ".github/agent-capabilities.md": (".github/agent-capabilities.md", capability_source),
+            ".github/agent-capabilities.md": ("templates/agent-capabilities.md", capability_source),
         }
         files = [{
             "path": path, "source_path": source_path, "owner": "externally-managed",
