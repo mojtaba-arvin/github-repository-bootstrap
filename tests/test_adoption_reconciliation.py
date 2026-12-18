@@ -786,11 +786,17 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         text = base.decode("utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         index = text.index(heading)
-        customized = (
-            text.rstrip()
-            + "\n\n### GH-025 — fixed process-pause flag\n\n"
-            + "- **Fixed scope:** preserve a conflicting repository-specific value.\n"
+        source_text = source.decode("utf-8")
+        source_index = source_text.index(heading)
+        base_section = text[index:]
+        source_section = source_text[source_index:]
+        appended_source = source_section[len(base_section):]
+        conflicting_append = appended_source.replace(
+            "- **Fixed scope:** only the non-secret",
+            "- **Fixed scope:** preserve a conflicting repository-specific value",
+            1,
         )
+        customized = text + conflicting_append
         result = reconcile_file(
             path=".github/agent-capabilities.md",
             source=source,
