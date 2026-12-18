@@ -919,7 +919,12 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         for ref, entry in GATEWAY_CAPABILITY_BASES.items():
             base = (ROOT / entry["source_path"]).read_bytes()
             with self.subTest(ref=ref):
-                self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
+                expected_migration = (
+                    GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID
+                    if ref == "174bcf2389a904b535635aa131632affc4e17d7e"
+                    else GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID
+                )
+                self.assertEqual(entry["migration_id"], expected_migration)
                 self.assertEqual(digest(base), entry["sha256"])
 
     def test_22_bootstrap_manifest_keeps_its_separate_template_reconciliation_digest(self):
