@@ -200,6 +200,9 @@ GATEWAY_CAPABILITY_BASES = {
         "sha256": GATEWAY_CAPABILITIES_BASE_SHA256,
         "source_path": "migration-bases/gateway-capabilities-v2.md",
         "version": "0.1.0-dev.16",
+        "routing_document_source_path": "migration-bases/gateway-routing-dev16-6ec2cf.md",
+        "routing_document_sha256": "34252415bed39eb76328f8d775dfe03b29ce5ac8203e3598dbf854ed360cb435",
+        "routing_document_blob_sha": "194a9fb652f6d8ac9225f8553e1bd485c9ff0869",
     },
     "c12ccf84905e40ab645cc883d153374b1e21260f": {
         "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
@@ -240,6 +243,15 @@ GATEWAY_CAPABILITY_BASES = {
         "source_path": "migration-bases/gateway-capabilities-rc5-55ec64.md",
         "version": "0.1.0-rc.7",
         "skill_blob_sha": "1d0506784d03ebde7342a88cfc840a78ace843fa",
+        "capability_catalog_path": "templates/agent-capabilities.md",
+        "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
+    },
+    "8aaf71fd9bdbef1464c23f9057afc19cbfd6e281": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
+        "source_path": "migration-bases/gateway-capabilities-rc1-8aaf71.md",
+        "version": "0.1.1-rc.1",
+        "skill_blob_sha": "4d22631db96e7bffef8ec7e5cb10c30560e030a4",
         "capability_catalog_path": "templates/agent-capabilities.md",
         "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
     },
@@ -321,8 +333,13 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
     source_index = source_text.find(heading)
     if base_index < 0 or source_index < 0:
         return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "reason": "GATEWAY_ROUTING_SECTION_MISSING"}
-    old_section = base_text[base_index:].rstrip()
-    new_section = source_text[source_index:].rstrip()
+    def routing_section(document: str, heading_index: int) -> str:
+        end_index = document.find(GATEWAY_ROUTING_END, heading_index)
+        section_end = end_index if end_index >= 0 else len(document)
+        return document[heading_index:section_end].rstrip()
+
+    old_section = routing_section(base_text, base_index)
+    new_section = routing_section(source_text, source_index)
     managed_block = GATEWAY_ROUTING_START + "\n" + new_section + "\n" + GATEWAY_ROUTING_END
     has_start = GATEWAY_ROUTING_START in destination_text
     has_end = GATEWAY_ROUTING_END in destination_text
@@ -331,23 +348,42 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
         end_count = destination_text.count(GATEWAY_ROUTING_END)
         start_index = destination_text.find(GATEWAY_ROUTING_START)
         end_index = destination_text.find(GATEWAY_ROUTING_END)
-        if start_count == 1 and end_count == 1 and start_index < end_index and managed_block in destination_text:
+        if start_count != 1 or end_count != 1 or start_index >= end_index:
+            return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_MARKER_CONFLICT"}
+        if managed_block in destination_text:
             return {"status": "READY", "kind": "THREE_WAY_MERGE", "content": destination,
                     "before_sha256": content_sha256(destination), "source_sha256": content_sha256(source),
                     "after_sha256": content_sha256(destination), "base_sha256": content_sha256(base),
                     "preserved_destination_changes": True, "already_present": True}
-        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_MARKER_CONFLICT"}
-    if new_section in destination_text:
-        return {"status": "READY", "kind": "THREE_WAY_MERGE", "content": destination,
-                "before_sha256": content_sha256(destination), "source_sha256": content_sha256(source),
-                "after_sha256": content_sha256(destination), "base_sha256": content_sha256(base),
-                "preserved_destination_changes": True, "already_present": True}
-    if old_section in destination_text:
+        current_section = destination_text[start_index + len(GATEWAY_ROUTING_START):end_index].strip("\n")
+        section_merge = three_way_merge(
+            old_section.encode("utf-8"), new_section.encode("utf-8"), current_section.encode("utf-8")
+        )
+        if section_merge["status"] != "READY" or "content" not in section_merge:
+            return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_SECTION_OVERLAP"}
+        merged_section = section_merge["content"].decode("utf-8").strip("\n")
+        merged_block = GATEWAY_ROUTING_START + "\n" + merged_section + "\n" + GATEWAY_ROUTING_END
+        merged = destination_text[:start_index] + merged_block + destination_text[end_index + len(GATEWAY_ROUTING_END):]
+    elif new_section in destination_text:
+        if destination_text.count(new_section) != 1:
+            return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_SECTION_AMBIGUOUS"}
+        merged = destination_text.replace(new_section, managed_block, 1)
+    elif old_section in destination_text:
         if destination_text.count(old_section) != 1:
             return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_SECTION_AMBIGUOUS"}
         merged = destination_text.replace(old_section, managed_block, 1)
     elif heading in destination_text:
-        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_SECTION_CUSTOMIZED"}
+        destination_index = destination_text.find(heading)
+        destination_section = destination_text[destination_index:].rstrip()
+        section_merge = three_way_merge(
+            old_section.encode("utf-8"), new_section.encode("utf-8"), destination_section.encode("utf-8")
+        )
+        if section_merge["status"] != "READY" or "content" not in section_merge:
+            return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_ROUTING_SECTION_OVERLAP"}
+        merged_section = section_merge["content"].decode("utf-8").strip("\n")
+        merged_block = GATEWAY_ROUTING_START + "\n" + merged_section + "\n" + GATEWAY_ROUTING_END
+        prefix = destination_text[:destination_index].rstrip()
+        merged = (prefix + "\n\n" if prefix else "") + merged_block + "\n"
     else:
         merged = destination_text.rstrip() + "\n\n" + managed_block + "\n"
     encoded = merged.encode("utf-8")
