@@ -258,7 +258,6 @@ GATEWAY_CAPABILITY_BASES = {
         "routing_document_sha256": "f9fa1a7006594ac148c0d73b714f970d351bf8b97cc5e5211dca50e894582156",
         "routing_document_blob_sha": "6e92c8592ef61228246d98d2040e377e5dd2db1c",
     },
-}
     "875be29368d8d49ce4d811ed21e9b6db635b5299": {
         "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
         "sha256": "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
