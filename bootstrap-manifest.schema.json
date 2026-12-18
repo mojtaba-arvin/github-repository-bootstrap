@@ -396,7 +396,10 @@
           "const": 1
         },
         "desired": {
-          "type": "object",
+          "type": [
+            "object",
+            "null"
+          ],
           "additionalProperties": false,
           "required": [
             "allow_auto_merge",
