@@ -453,6 +453,7 @@ def reconcile_file(
     destination_mode: str,
     base: bytes | None = None,
     rule: dict[str, Any] | None = None,
+    source_sha256: str = GATEWAY_CAPABILITIES_SOURCE_SHA256,
 ) -> dict[str, Any]:
     """Classify exact equality, mode-only drift, safe three-way merge, or conflict."""
     if source_mode not in ("100644", "100755") or destination_mode not in ("100644", "100755"):
@@ -487,7 +488,7 @@ def reconcile_file(
             merged = three_way_merge(base, source, destination)
         elif migration_id == GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID:
             merged = _reconcile_gateway_capabilities(
-                base, source, destination, validated["base_sha256"], GATEWAY_CAPABILITIES_SOURCE_SHA256
+                base, source, destination, validated["base_sha256"], source_sha256
             )
         else:
             merged = three_way_merge(base, source, destination)
