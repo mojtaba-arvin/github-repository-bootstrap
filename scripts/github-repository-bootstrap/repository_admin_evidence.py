@@ -56,7 +56,8 @@ def record_repository_admin_evidence(
     ):
         raise ValueError("audit.settings must contain the five exact nullable boolean settings")
 
-    administration = manifest.get("repository_administration")
+    result = copy.deepcopy(manifest)
+    administration = result.get("repository_administration")
     if not isinstance(administration, dict):
         raise ValueError("manifest.repository_administration is not configured")
     desired = administration.get("desired")
@@ -80,7 +81,6 @@ def record_repository_admin_evidence(
     if branch_protection_state not in BRANCH_PROTECTION_STATES:
         raise ValueError("audit.branch_protection_state is not a recognized state")
 
-    result = copy.deepcopy(manifest)
     admin = result["repository_administration"]
     admin["observed"] = {
         "status": audit["audit_status"],
@@ -102,13 +102,17 @@ def record_repository_admin_evidence(
 
     allow_auto_merge = settings.get("allow_auto_merge")
     if gh024_result is None:
-        if allow_auto_merge is True:
+        if allow_auto_merge is True and settings.get("delete_branch_on_merge") is True:
             status, operation, gh_request, readback = (
                 "NOT_REQUESTED", "NOT_APPLICABLE", None, "MATCH"
             )
         elif allow_auto_merge is False:
             status, operation, gh_request, readback = (
                 "AWAITING_ADMIN_AUTHORIZATION", "GH-024", None, "MISMATCH"
+            )
+        elif allow_auto_merge is True:
+            status, operation, gh_request, readback = (
+                "NEEDS_UPDATE", "NOT_APPLICABLE", None, "MISMATCH"
             )
         else:
             status, operation, gh_request, readback = (
@@ -125,7 +129,9 @@ def record_repository_admin_evidence(
         gh_request = _require_text(gh024_result.get("request_id"), "gh024_result.request_id")
         readback_value = gh024_result.get("readback_value")
         verified = (
-            terminal_status == "ok"
+            audit["audit_status"] == "OBSERVED"
+            and audit["status"] == "MATCH"
+            and terminal_status == "ok"
             and gh024_result.get("data", {}).get("verified") is True
             and gh024_result.get("data", {}).get("allow_auto_merge") is True
             and readback_value is True
