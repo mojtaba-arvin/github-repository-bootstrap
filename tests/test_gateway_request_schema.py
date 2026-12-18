@@ -10,11 +10,11 @@ from jsonschema import Draft202012Validator, ValidationError
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "tests/fixtures/gateway-request-v1.schema.json"
 GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
-GATEWAY_SKILL_VERSION = "0.1.1-rc.2"
+GATEWAY_SKILL_VERSION = "0.1.1-rc.3"
 BOOTSTRAP_TEMPLATE_SOURCE = "653aa7f005ee95a56cbf709ace7608cde36ac82a"
-GATEWAY_REF = "875be29368d8d49ce4d811ed21e9b6db635b5299"
-SCHEMA_BLOB_SHA = "eb16b26a818384146467413858b5593b28be545f"
-SCHEMA_SHA256 = "a8a01dc8935b2c4e215ff85748dd57b85650aa1efa9cbb70b782244e74f39edb"
+GATEWAY_REF = "ffb4ad06a19341c4f072181ba2191e0209228769"
+SCHEMA_BLOB_SHA = "3b93243f09b08dc25094e4dcd8f94aa46b29fb6d"
+SCHEMA_SHA256 = "4d14cc1c33538cd5c7a14eb84f3fa325a1408ff423e914a9a167a2169e921737"
 
 
 class GatewayPinnedRequestSchemaTests(unittest.TestCase):
