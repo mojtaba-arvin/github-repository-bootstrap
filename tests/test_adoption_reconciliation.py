@@ -747,8 +747,10 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
 
 
     def test_17_verified_historical_gateway_bases_match_exact_template_bytes_and_preserve_destination(self):
-        source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
-        self.assertEqual(digest(source), GATEWAY_CAPABILITIES_SOURCE_SHA256)
+        source = (ROOT / "migration-bases/gateway-capabilities-current-source.md").read_bytes()
+        self.assertEqual(digest(source), "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea")
+        pre_release_source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
+        self.assertEqual(digest(pre_release_source), GATEWAY_CAPABILITIES_SOURCE_SHA256)
         expected = {
             "f0449ac02c74de7bf2c195b63e70a8198f842d97": ("0.1.0-rc.2", "migration-bases/gateway-capabilities-rc2-f0449.md", "94fdcb957799b917911da096ce4377773db07f426b31077232d00f6a444ca422"),
             "02f80f6c40089e7689b4e470c49b1b3289a13084": ("0.1.0-dev.24", "migration-bases/gateway-capabilities-v2.md", "fb2a3c7a1d4df5c9f1e94af6e1fc252a99ab4f0087cdae529ed2ac1ae291821e"),
@@ -757,7 +759,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "174bcf2389a904b535635aa131632affc4e17d7e": ("0.1.1-rc.4", "migration-bases/gateway-capabilities-rc4-self-document.md", "c8919cde179c72956381d3fd174ed891494125863c8110f0a18fd33e38003ea0"),
             "72b81a9ec8310aa73dbd326dd56f411b64bac384": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-current-source.md", "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea"),
             "55ec64eb37f031fd6a5fc92a323f0931fbf69e80": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
-            "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc": ("0.1.1-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
+            "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc": ("0.1.1-rc.5", "migration-bases/gateway-capabilities-current-source.md", "28c7813dc0c2f3534ad09011655a5b11edd83696ab24dee0e84bf5f7ee8513ea"),
             "86ae19a2c69c68d4b313d5480046d1590668b8ba": ("0.1.0", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
             "aa4152fa0b4193078e78c1803b32bb343f19f3f8": ("0.1.0-rc.7", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
             "875be29368d8d49ce4d811ed21e9b6db635b5299": ("0.1.1-rc.2", "migration-bases/gateway-capabilities-rc2-875be.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
@@ -829,7 +831,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "174bcf2389a904b535635aa131632affc4e17d7e": ("0.1.1-rc.4", "migration-bases/gateway-capabilities-rc4-self-document.md"),
             "72b81a9ec8310aa73dbd326dd56f411b64bac384": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-current-source.md"),
             "55ec64eb37f031fd6a5fc92a323f0931fbf69e80": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md"),
-            "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc": ("0.1.1-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md"),
+            "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc": ("0.1.1-rc.5", "migration-bases/gateway-capabilities-current-source.md"),
             "86ae19a2c69c68d4b313d5480046d1590668b8ba": ("0.1.0", "migration-bases/gateway-capabilities-rc5-55ec64.md"),
         }
         for ref, (version, source_path) in expected.items():
