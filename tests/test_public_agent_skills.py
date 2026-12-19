@@ -34,6 +34,7 @@ SPECIALISTS = {
     "fast-code-review",
     "ci-optimization",
     "versioning-and-release-engineering",
+    "project-execution-specification",
 }
 
 def skill_dirs() -> dict[str, Path]:

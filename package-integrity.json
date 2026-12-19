@@ -118,6 +118,12 @@
           "path": ".agents/skills/prebuilt-image-external-acceptance/SKILL.md"
         },
         {
+          "path": ".agents/skills/project-execution-specification/references/EXECUTION-SPECIFICATION-TEMPLATE.md"
+        },
+        {
+          "path": ".agents/skills/project-execution-specification/SKILL.md"
+        },
+        {
           "path": ".agents/skills/README.md"
         },
         {
