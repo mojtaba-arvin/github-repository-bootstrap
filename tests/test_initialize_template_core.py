@@ -38,6 +38,44 @@ class InitializerCoreTests(unittest.TestCase):
             output_manifest = json.loads(first[str(root / "bootstrap-manifest.json")])
             initializer.validate_v2(output_manifest)
 
+
+    def test_creates_missing_execution_specification_and_preserves_existing_owner_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            spec_path = root / initializer.EXECUTION_SPEC_PATH
+            changes = initializer.transform(root, "example/project", "main")
+            self.assertIn(str(spec_path), changes)
+            self.assertEqual(changes[str(spec_path)], (root / initializer.EXECUTION_SPEC_TEMPLATE).read_text(encoding="utf-8"))
+            initializer._write_atomically(changes)
+            self.assertTrue(spec_path.is_file())
+            owner_content = "# Owner-authored execution specification\\n"
+            spec_path.write_text(owner_content, encoding="utf-8")
+            second = initializer.transform(root, "example/project", "main")
+            self.assertNotIn(str(spec_path), second)
+            self.assertEqual(spec_path.read_text(encoding="utf-8"), owner_content)
+
+    def test_rejects_execution_specification_symlink(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            docs = root / "docs"
+            docs.mkdir()
+            spec_path = docs / "EXECUTION-SPECIFICATION.md"
+            target = root / "owner.md"
+            target.write_text("owner content", encoding="utf-8")
+            spec_path.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "must not be a symlink"):
+                initializer.transform(root, "example/project", "main")
+
+    def test_rejects_missing_execution_specification_template(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            (root / initializer.EXECUTION_SPEC_TEMPLATE).unlink()
+            with self.assertRaisesRegex(ValueError, "template is missing"):
+                initializer.transform(root, "example/project", "main")
+
     def test_preserves_schema_and_existing_trusted_actors_and_unrelated_manifest_data(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
