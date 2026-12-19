@@ -7,7 +7,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ## [0.2.1] - 2026-12-19
 
 ### Changed
-- Promote the reviewed Bootstrap 0.2.1 source snapshot `5567e0df7fd25bbde01494a4c712a86ac40d2437` to stable with the Gateway 0.1.2 child Skill pinned at immutable release commit `3ea399043c2cddc7610c15ce75771ba18af09a49`.
+- Promote the reviewed Bootstrap 0.2.1 source snapshot `8d648c91cca290e0b238747093491fce6d87f764` to stable with the Gateway 0.1.2 child Skill pinned at immutable release commit `3ea399043c2cddc7610c15ce75771ba18af09a49`.
 - Publish the exact stable compatibility pair Bootstrap 0.2.1 + Gateway Skill 0.1.2 while preserving Bootstrap 0.2.0 + Gateway Skill 0.1.1 as a historical supported pair.
 
 
