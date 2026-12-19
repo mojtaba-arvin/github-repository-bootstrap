@@ -136,6 +136,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
                 "github-agent-gateway": "0.1.1-rc.5"
             }
         ]
+        historical_stable_pair = {
+            "github-repository-bootstrap": "0.2.0",
+            "github-agent-gateway": "0.1.1",
+        }
+        if historical_stable_pair not in expected:
+            expected.append(historical_stable_pair)
         historical_rc3_pair = {
             "github-repository-bootstrap": "0.2.0-rc.3",
             "github-agent-gateway": "0.1.1-rc.5",
@@ -148,6 +154,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_rc4_pair not in expected:
             expected.append(historical_rc4_pair)
+        historical_rc1_pair = {
+            "github-repository-bootstrap": "0.2.1-rc.1",
+            "github-agent-gateway": "0.1.2",
+        }
+        if historical_rc1_pair not in expected:
+            expected.append(historical_rc1_pair)
         current_pair = {
             component_name: component["version"]
             for component_name, component in MATRIX["components"].items()
@@ -155,9 +167,9 @@ class ComponentCompatibilityTests(unittest.TestCase):
         if current_pair not in expected:
             expected.append(current_pair)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
-        self.assertEqual(MATRIX["policy_version"], "1.0.23")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.1")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "5b34eb3008920a73ecaa1c714e2593ffe5b271e4")
+        self.assertEqual(MATRIX["policy_version"], "1.0.24")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.2")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "3ea399043c2cddc7610c15ce75771ba18af09a49")
         self.assertEqual(actual, expected)
         for combination in MATRIX["supported_combinations"]:
             with self.subTest(combination=combination["id"]):
