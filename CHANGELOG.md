@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.0-rc.4] - 2026-12-19
+
+### Changed
+- Standardize Bootstrap publication on one Gateway GH-008 request that creates/verifies the immutable tag, builds and verifies the exact tag-bound distribution, and publishes the GitHub Release with checksummed assets.
+
 ## [0.2.0-rc.3] - 2026-12-19
 
 ### Added
