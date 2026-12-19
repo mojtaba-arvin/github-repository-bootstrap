@@ -482,11 +482,11 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         capability_source = (root / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         gateway_source = {
             "repository": "mojtaba-arvin/github-agent-gateway",
-            "commit": "5b34eb3008920a73ecaa1c714e2593ffe5b271e4",
+            "commit": "3ea399043c2cddc7610c15ce75771ba18af09a49",
             "repository_id": 1485549376,
             "app_id": 6081322,
             "visibility": "public",
-            "version": "0.1.1",
+            "version": "0.1.2",
         }
         final_metadata = GATEWAY_CAPABILITY_BASES[gateway_source["commit"]]
         self.assertEqual(final_metadata["source_path"], "migration-bases/gateway-capabilities-rc5-55ec64.md")
