@@ -439,6 +439,14 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(entry["version"], "0.1.0-dev.16")
         self.assertEqual(digest(base), entry["sha256"])
 
+    def test_15a_gateway_dev29_pin_reuses_the_verified_v2_capability_base(self):
+        ref = "e46c51332114434575010fe75d7a3a585e76f52e"
+        entry = GATEWAY_CAPABILITY_BASES[ref]
+        base = (ROOT / entry["source_path"]).read_bytes()
+        self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
+        self.assertEqual(entry["version"], "0.1.0-dev.29")
+        self.assertEqual(digest(base), entry["sha256"])
+
     def test_15_gateway_dev31_pin_reuses_the_verified_v2_capability_base(self):
         entry = GATEWAY_CAPABILITY_BASES["9fa3901e16c99b66569ca147c78c8c567ef2677c"]
         base = (ROOT / entry["source_path"]).read_bytes()
@@ -762,6 +770,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "55ec64eb37f031fd6a5fc92a323f0931fbf69e80": ("0.1.0-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
             "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc": ("0.1.1-rc.5", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
             "5b34eb3008920a73ecaa1c714e2593ffe5b271e4": ("0.1.1", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
+            "3ea399043c2cddc7610c15ce75771ba18af09a49": ("0.1.2", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
             "86ae19a2c69c68d4b313d5480046d1590668b8ba": ("0.1.0", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
             "aa4152fa0b4193078e78c1803b32bb343f19f3f8": ("0.1.0-rc.7", "migration-bases/gateway-capabilities-rc5-55ec64.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
             "875be29368d8d49ce4d811ed21e9b6db635b5299": ("0.1.1-rc.2", "migration-bases/gateway-capabilities-rc2-875be.md", "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58"),
@@ -781,11 +790,13 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 self.assertEqual(entry["source_path"], source_path)
                 self.assertEqual(entry["sha256"], expected_sha)
                 self.assertEqual(digest(base), expected_sha)
-                if ref in {"fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc", "5b34eb3008920a73ecaa1c714e2593ffe5b271e4"}:
+                if ref in {"fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc", "5b34eb3008920a73ecaa1c714e2593ffe5b271e4", "3ea399043c2cddc7610c15ce75771ba18af09a49"}:
                     self.assertEqual(entry["capability_catalog_path"], "templates/agent-capabilities.md")
                     self.assertEqual(entry["capability_catalog_blob_sha"], "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec")
                 if ref == "5b34eb3008920a73ecaa1c714e2593ffe5b271e4":
                     self.assertEqual(entry["skill_blob_sha"], "2172469f904a5635cb7f83f0dfbd14381d17eb11")
+                if ref == "3ea399043c2cddc7610c15ce75771ba18af09a49":
+                    self.assertEqual(entry["skill_blob_sha"], "8995b2532605d6f7a022f00c4c8af2360c27295b")
                 destination = base + bytes([10, 10]) + b"Keep destination-only capability notes." + bytes([10])
                 result = reconcile_file(
                     path=".github/agent-capabilities.md",
