@@ -11,7 +11,6 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [0.2.0-rc.2] - 2026-12-19
 
-### Added
 ### Fixed
 - Bind Gateway 0.1.1-rc.5 capability reconciliation to the exact final templates/agent-capabilities.md snapshot (blob 66a3344…, SHA-256 b14c433…); keep the older RC2 and pre-release RC5 snapshot (blob eaeb92a…, SHA-256 28c7813…) registered only for their historical immutable commits.
 
