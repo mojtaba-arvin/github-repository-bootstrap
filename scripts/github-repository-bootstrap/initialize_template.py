@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 SOURCE = "mojtaba-arvin/github-repository-bootstrap"
+EXECUTION_SPEC_PATH = "docs/EXECUTION-SPECIFICATION.md"
+EXECUTION_SPEC_TEMPLATE = ".agents/skills/project-execution-specification/references/EXECUTION-SPECIFICATION-TEMPLATE.md"
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from manifest_state import validate_v2  # noqa: E402
@@ -116,10 +118,21 @@ def transform(root: Path, repository: str, default_branch: str, actor_id: int | 
     verification["evidence"] = {}
 
     validate_v2(manifest)
-    return {
+    changes = {
         str(policy_path): policy_text,
         str(manifest_path): json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
     }
+    spec_path = root / EXECUTION_SPEC_PATH
+    if spec_path.is_symlink():
+        raise ValueError("execution specification must not be a symlink")
+    if not spec_path.exists():
+        template_path = root / EXECUTION_SPEC_TEMPLATE
+        if template_path.is_symlink() or not template_path.is_file():
+            raise ValueError("execution specification template is missing or is not a regular file")
+        changes[str(spec_path)] = template_path.read_text(encoding="utf-8")
+    elif not spec_path.is_file():
+        raise ValueError("execution specification path exists but is not a regular file")
+    return changes
 
 
 def _write_atomically(changes: dict[str, str]) -> None:
@@ -127,6 +140,7 @@ def _write_atomically(changes: dict[str, str]) -> None:
     try:
         for name, content in changes.items():
             target = Path(name)
+            target.parent.mkdir(parents=True, exist_ok=True)
             temporary = target.with_name(target.name + ".bootstrap-tmp")
             with temporary.open("x", encoding="utf-8", newline="\n") as handle:
                 handle.write(content)
@@ -157,7 +171,7 @@ def main() -> int:
             print("\nPreview only; pass --apply to write changes.")
             return 0
         _write_atomically(changes)
-        print(f"Initialized {args.repository}; review and commit the two changed files.")
+        print(f"Initialized {args.repository}; review the changed policy, manifest, and execution specification files.")
         return 0
     except (ValueError, OSError) as exc:
         print(str(exc), file=sys.stderr)
