@@ -7,7 +7,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-GATEWAY_SHA = "5b34eb3008920a73ecaa1c714e2593ffe5b271e4"
+GATEWAY_SHA = "3ea399043c2cddc7610c15ce75771ba18af09a49"
 TASK_SHA256 = {
     "inspect": "3d3e3f7afa4c3a408792b18ba3279151a2719137de746f15214ec18ac30b64a1",
     "test": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",
@@ -49,12 +49,12 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(config["gateway_repository_id"], 1485549376)
         self.assertEqual(config["gateway_app_id"], 6081322)
         self.assertEqual(config["gateway_visibility"], "public")
-        self.assertEqual(config["gateway_skill_version"], "0.1.1")
+        self.assertEqual(config["gateway_skill_version"], "0.1.2")
         self.assertEqual(config["gateway_ref"], GATEWAY_SHA)
         self.assertEqual(lock["source"]["repository_config"], ".github/agent-gateway.json")
         self.assertEqual(lock["source"]["ref_field"], "gateway_ref")
         self.assertEqual(lock["source"]["ref"], config["gateway_ref"])
-        self.assertEqual(lock["version"], "0.1.1")
+        self.assertEqual(lock["version"], "0.1.2")
         self.assertNotIn("gateway_ref", policy)
 
     def test_gateway_capability_document_matches_pinned_baseline_digest(self):
