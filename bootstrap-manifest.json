@@ -611,7 +611,7 @@
       ".agents/skills/project-execution-specification/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/project-execution-specification/SKILL.md",
-        "sha256": "50fe52412e545d8b9287c501b38eaee0d49770b3d45be8a3be9b23c11ccff5bf"
+        "sha256": "fcc138e2c76d69525d2cec1bcaefd3c130b529ae9811ed5d32448aca0debebca"
       },
       ".agents/skills/project-execution-specification/references/EXECUTION-SPECIFICATION-TEMPLATE.md": {
         "owner": "bootstrap-managed",
