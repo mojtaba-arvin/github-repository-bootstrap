@@ -231,7 +231,7 @@
       },
       "scripts/github-repository-bootstrap/initialize_template.py": {
         "owner": "bootstrap-managed",
-        "sha256": "43b9b9556ddb9aadf62a508914d9d323a46b8395d532ca55d57777870e95b9bd",
+        "sha256": "1d188e74b8aeea357cabe773bacee5e609511e2341b7c0ceaa168e81d32447d2",
         "source_path": "scripts/github-repository-bootstrap/initialize_template.py"
       },
       "scripts/github-repository-bootstrap/gateway_attestation.py": {
@@ -290,7 +290,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "c161b5d0c419b3ecc573e88cffda44ed7435a324d09db1768a27a56df6490e01"
+        "sha256": "529bdb40b1a31cd54514b6722aa0e1fde1405db5569e5913e07eefba6610ef60"
       },
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -607,6 +607,16 @@
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/repository-administration-reconciliation.md",
         "sha256": "d941420f39c4066f272e2273240fe360a040ee8103c2d7e08dbf37b600f32fca"
+      },
+      ".agents/skills/project-execution-specification/SKILL.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/project-execution-specification/SKILL.md",
+        "sha256": "50fe52412e545d8b9287c501b38eaee0d49770b3d45be8a3be9b23c11ccff5bf"
+      },
+      ".agents/skills/project-execution-specification/references/EXECUTION-SPECIFICATION-TEMPLATE.md": {
+        "owner": "bootstrap-managed",
+        "source_path": ".agents/skills/project-execution-specification/references/EXECUTION-SPECIFICATION-TEMPLATE.md",
+        "sha256": "5a93e9d189069d4f82b14d9eadd6478e24fed43c5fb38bafad6c9eb8474ce6e5"
       }
     }
   },
