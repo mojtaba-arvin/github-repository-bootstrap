@@ -19,6 +19,10 @@ class InitializerCoreTests(unittest.TestCase):
         (root / ".github").mkdir()
         shutil.copy2(ROOT / ".github/agent-policy.json", root / ".github/agent-policy.json")
         shutil.copy2(ROOT / "bootstrap-manifest.json", root / "bootstrap-manifest.json")
+        template = ROOT / initializer.EXECUTION_SPEC_TEMPLATE
+        destination = root / initializer.EXECUTION_SPEC_TEMPLATE
+        destination.parent.mkdir(parents=True)
+        shutil.copy2(template, destination)
 
     def test_preview_is_deterministic_and_does_not_write_valid_v2_documents(self):
         with tempfile.TemporaryDirectory() as directory:
