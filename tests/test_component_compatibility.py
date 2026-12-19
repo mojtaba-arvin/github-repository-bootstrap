@@ -142,6 +142,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_rc3_pair not in expected:
             expected.append(historical_rc3_pair)
+        historical_rc4_pair = {
+            "github-repository-bootstrap": "0.2.0-rc.4",
+            "github-agent-gateway": "0.1.1-rc.5",
+        }
+        if historical_rc4_pair not in expected:
+            expected.append(historical_rc4_pair)
         current_pair = {
             component_name: component["version"]
             for component_name, component in MATRIX["components"].items()
@@ -149,9 +155,9 @@ class ComponentCompatibilityTests(unittest.TestCase):
         if current_pair not in expected:
             expected.append(current_pair)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
-        self.assertEqual(MATRIX["policy_version"], "1.0.22")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.1-rc.5")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc")
+        self.assertEqual(MATRIX["policy_version"], "1.0.23")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.1")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "5b34eb3008920a73ecaa1c714e2593ffe5b271e4")
         self.assertEqual(actual, expected)
         for combination in MATRIX["supported_combinations"]:
             with self.subTest(combination=combination["id"]):

@@ -4,6 +4,13 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.0-rc.5] - 2026-12-19
+
+### Changed
+- Pin the Gateway child to stable Gateway v0.1.1 at immutable release commit `5b34eb3008920a73ecaa1c714e2593ffe5b271e4`; retain RC5 and all older child refs as historical compatibility bases.
+- Bind the Bootstrap component identity to frozen RC4 source snapshot `72f917ac2071e26f844f4fe1925f4413095052fc` and add the Bootstrap 0.2.0-rc.5 + Gateway 0.1.1 compatibility pair.
+
+
 ## [0.2.0-rc.4] - 2026-12-19
 
 ### Changed

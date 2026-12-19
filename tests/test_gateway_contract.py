@@ -7,7 +7,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-GATEWAY_SHA = "fcf85840c6dfd8f3f68dd72d8a6bd1ef597f74fc"
+GATEWAY_SHA = "5b34eb3008920a73ecaa1c714e2593ffe5b271e4"
 TASK_SHA256 = {
     "inspect": "3d3e3f7afa4c3a408792b18ba3279151a2719137de746f15214ec18ac30b64a1",
     "test": "91a57d21cb72ae6cdc34e659debe9fe46df78470765adfef04fa20957e9dfda9",
@@ -49,12 +49,12 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(config["gateway_repository_id"], 1485549376)
         self.assertEqual(config["gateway_app_id"], 6081322)
         self.assertEqual(config["gateway_visibility"], "public")
-        self.assertEqual(config["gateway_skill_version"], "0.1.1-rc.5")
+        self.assertEqual(config["gateway_skill_version"], "0.1.1")
         self.assertEqual(config["gateway_ref"], GATEWAY_SHA)
         self.assertEqual(lock["source"]["repository_config"], ".github/agent-gateway.json")
         self.assertEqual(lock["source"]["ref_field"], "gateway_ref")
         self.assertEqual(lock["source"]["ref"], config["gateway_ref"])
-        self.assertEqual(lock["version"], "0.1.1-rc.5")
+        self.assertEqual(lock["version"], "0.1.1")
         self.assertNotIn("gateway_ref", policy)
 
     def test_gateway_capability_document_matches_pinned_baseline_digest(self):
@@ -108,7 +108,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["gateway"]["repository_id"], 1485549376)
         self.assertEqual(manifest["gateway"]["app_id"], 6081322)
         self.assertEqual(manifest["gateway"]["visibility"], "public")
-        self.assertEqual(manifest["gateway"]["skill_version"], "0.1.1-rc.5")
+        self.assertEqual(manifest["gateway"]["skill_version"], "0.1.1")
         gateway_component = manifest["desired_state"]["components"]["github-agent-gateway"]
         self.assertEqual(gateway_component["repository"], manifest["gateway"]["repository"])
         self.assertEqual(gateway_component["version"], manifest["gateway"]["skill_version"])
