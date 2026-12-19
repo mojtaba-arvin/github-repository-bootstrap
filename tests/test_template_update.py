@@ -699,8 +699,10 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             "repository": "example/extension", "version": "1.2.3",
             "channel": "stable", "commit": "8" * 40,
         }
-        updated = merge_source_components(destination, source)
+        applied_source = "9" * 40
+        updated = merge_source_components(destination, source, source_commit=applied_source)
         gateway = updated["desired_state"]["components"]["github-agent-gateway"]
+        self.assertEqual(updated["desired_state"]["components"]["github-repository-bootstrap"]["commit"], applied_source)
         self.assertEqual(gateway, source["desired_state"]["components"]["github-agent-gateway"])
         self.assertEqual(
             updated["desired_state"]["components"]["consumer-extension"],
@@ -722,7 +724,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         source_admin["reconciliation"]["status"] = "APPLIED_VERIFIED"
         source_admin["reconciliation"]["request_id"] = "source-repository-request"
 
-        updated = merge_source_components(destination, source)
+        updated = merge_source_components(destination, source, source_commit=source["desired_state"]["components"]["github-repository-bootstrap"]["commit"])
         admin = updated["repository_administration"]
         self.assertEqual(admin["desired"], source_admin["desired"])
         self.assertEqual(admin["observed"]["status"], "NOT_OBSERVED")
@@ -756,7 +758,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         source["repository_administration"]["observed"]["settings"]["allow_auto_merge"] = False
         source["repository_administration"]["reconciliation"]["request_id"] = "source-request"
 
-        updated = merge_source_components(destination, source)
+        updated = merge_source_components(destination, source, source_commit=source["desired_state"]["components"]["github-repository-bootstrap"]["commit"])
         self.assertEqual(updated["repository_administration"], expected)
 
     def make_gateway_child_validation(self, manifest):
@@ -945,7 +947,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertTrue(gateway_child_plan_enabled(source_manifest, destination, validation))
 
         updated = update_gateway_child_manifest(destination, validation)
-        merged = merge_source_components(updated, source_manifest)
+        merged = merge_source_components(updated, source_manifest, source_commit=source_manifest["desired_state"]["components"]["github-repository-bootstrap"]["commit"])
         expected_files = {
             path: digest((ROOT / path).read_bytes())
             for path in (
