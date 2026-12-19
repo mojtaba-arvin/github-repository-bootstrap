@@ -288,16 +288,6 @@
       "task_contract": "task-v1"
     },
     {
-      "id": "bootstrap-v0-2-0-rc-1-gateway-v0-1-1-rc-5",
-      "components": {
-        "github-repository-bootstrap": "0.2.0-rc.1",
-        "github-agent-gateway": "0.1.1-rc.5"
-      },
-      "manifest_schema": 2,
-      "gateway_protocol": "gateway-request:v1",
-      "task_contract": "task-v1"
-    },
-    {
       "id": "bootstrap-v0-2-0-rc-2-gateway-v0-1-1-rc-5",
       "components": {
         "github-repository-bootstrap": "0.2.0-rc.2",
