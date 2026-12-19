@@ -44,3 +44,7 @@ Ensure every project has a useful, evidence-grounded `docs/EXECUTION-SPECIFICATI
 - Confirm unknowns and assumptions are explicit; no unsupported status or compliance claims are present.
 - Confirm each planned milestone maps to deliverables and acceptance evidence.
 - Report creation/update separately from implementation status.
+
+## Consumer customization
+
+Before target-specific work, load `agent-customizations/skills/project-execution-specification.md` if present, following the [Consumer Skill Customization Contract](../../../docs/architecture/skill-customization.md). Customization may add domain-specific workflows, jurisdictions, acceptance gates, user roles, deployment constraints, and evidence requirements; it must not weaken evidence standards, owner-content preservation, safety, or verification requirements.
