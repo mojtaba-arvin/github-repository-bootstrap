@@ -7,7 +7,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ## [0.2.1] - 2026-12-19
 
 ### Changed
-- Promote the reviewed Bootstrap 0.2.1 source snapshot `8d648c91cca290e0b238747093491fce6d87f764` to stable with the Gateway 0.1.2 child Skill pinned at immutable release commit `3ea399043c2cddc7610c15ce75771ba18af09a49`.
+- Promote the reviewed Bootstrap 0.2.1 source snapshot `d353cfce18f9e16836dd86541a3119de4c73392a` to stable with the Gateway 0.1.2 child Skill pinned at immutable release commit `3ea399043c2cddc7610c15ce75771ba18af09a49`.
 - Publish the exact stable compatibility pair Bootstrap 0.2.1 + Gateway Skill 0.1.2 while preserving Bootstrap 0.2.0 + Gateway Skill 0.1.1 as a historical supported pair.
 
 
@@ -45,6 +45,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ## [0.2.0-rc.2] - 2026-12-19
 
 ### Fixed
+- Bind each adopter's Bootstrap self-component commit to the exact immutable source SHA applied by Template Update Preview/Apply.
 - Bind Gateway 0.1.1-rc.5 capability reconciliation to the exact final templates/agent-capabilities.md snapshot (blob 66a3344…, SHA-256 b14c433…); keep the older RC2 and pre-release RC5 snapshot (blob eaeb92a…, SHA-256 28c7813…) registered only for their historical immutable commits.
 
 ## [0.2.0-rc.1] - 2026-12-18
