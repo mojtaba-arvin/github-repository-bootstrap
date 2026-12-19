@@ -631,20 +631,26 @@ def gateway_child_plan_enabled(source_manifest: dict, destination_manifest: dict
         gateway_child_result is not None or gateway_child_update_required(source_manifest, destination_manifest)
     )
 
-def merge_source_components(destination_manifest: dict, source_manifest: dict) -> dict:
-    """Advance source component pins and safely backfill the admin contract for legacy adopters."""
+def merge_source_components(destination_manifest: dict, source_manifest: dict, *, source_commit: str) -> dict:
+    """Advance source pins, bind the Bootstrap self-pin to this exact source, and backfill admin policy."""
     destination_state = destination_manifest.get("desired_state")
     source_state = source_manifest.get("desired_state")
     destination_components = destination_state.get("components") if isinstance(destination_state, dict) else None
     source_components = source_state.get("components") if isinstance(source_state, dict) else None
     if not isinstance(destination_components, dict) or not isinstance(source_components, dict):
         raise ValueError("destination and source manifests must declare component maps")
+    if not isinstance(source_commit, str) or not SHA_RE.fullmatch(source_commit):
+        raise ValueError("Template Update source commit must be a full immutable SHA")
     updated = copy.deepcopy(destination_manifest)
     merged = copy.deepcopy(destination_components)
     for name, component in source_components.items():
         if not isinstance(name, str) or not isinstance(component, dict):
             raise ValueError("source component declarations must be named objects")
         merged[name] = copy.deepcopy(component)
+    bootstrap_component = merged.get("github-repository-bootstrap")
+    if not isinstance(bootstrap_component, dict):
+        raise ValueError("source manifest must declare the Bootstrap component")
+    bootstrap_component["commit"] = source_commit
     updated["desired_state"]["components"] = merged
 
     # Existing adopters created before the administration contract was added
@@ -1778,7 +1784,7 @@ def create_update_pr(
 
     existing_update_manifest = None
     if not self_adoption and plan.get("status") in ("READY", "NOOP"):
-        existing_update_manifest = merge_source_components(plan["updated_manifest"], source_manifest)
+        existing_update_manifest = merge_source_components(plan["updated_manifest"], source_manifest, source_commit=source_commit)
         if existing_update_manifest != target_manifest and plan.get("status") == "NOOP":
             plan["status"] = "READY"
         try:
