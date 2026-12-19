@@ -4,6 +4,13 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+### Changed
+- Promote the verified Bootstrap RC5 source snapshot `55535d6d903129dbbea218d9b4f1e005da16bf8f` to stable v0.2.0 with the stable Gateway v0.1.1 child pin.
+- Record the stable Bootstrap 0.2.0 + Gateway 0.1.1 compatibility pair while retaining all historical RC and development migration bases.
+
+
 ## [0.2.0-rc.5] - 2026-12-19
 
 ### Changed
