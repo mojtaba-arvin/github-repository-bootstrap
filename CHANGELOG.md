@@ -4,10 +4,20 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-20
+
+### Added
+- Manage the canonical v2 manifest schema in immutable Bootstrap updates so adopters receive the `repository_administration` contract.
+- Preserve repository-owned domain Skills in the shared catalog while keeping their package content and ownership local to each destination.
+
+### Fixed
+- Format the Pending Work helper to the documented 100-column limit and prevent pre-merge refresh attempts from invoking a helper that has not yet reached the default branch.
+- Correct the historical 0.2.1 source-snapshot reference below to the exact SHA recorded in the immutable v0.2.1 GitHub Release; the published v0.2.1 tag and Release remain unchanged.
+
 ## [0.2.1] - 2026-12-19
 
 ### Changed
-- Promote the reviewed Bootstrap 0.2.1 source snapshot `d353cfce18f9e16836dd86541a3119de4c73392a` to stable with the Gateway 0.1.2 child Skill pinned at immutable release commit `3ea399043c2cddc7610c15ce75771ba18af09a49`.
+- Promote the reviewed Bootstrap 0.2.1 source snapshot `8d648c91cca290e0b238747093491fce6d87f764` to stable with the Gateway 0.1.2 child Skill pinned at immutable release commit `3ea399043c2cddc7610c15ce75771ba18af09a49`.
 - Publish the exact stable compatibility pair Bootstrap 0.2.1 + Gateway Skill 0.1.2 while preserving Bootstrap 0.2.0 + Gateway Skill 0.1.1 as a historical supported pair.
 
 
