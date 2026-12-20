@@ -78,7 +78,17 @@ class PendingActionsWorkflowTests(unittest.TestCase):
         self.assertIn("\n  push:", text)
         self.assertIn("contains(github.event.ref, 'issue-')", text)
         self.assertIn('cron: "17,47 * * * *"', text)
+        self.assertIn("Pending-work helper is not present", text)
+        self.assertIn("paths:", text)
 
+    def test_pending_actions_helper_respects_the_adopter_line_limit(self):
+        source = (ROOT / "scripts/github-repository-bootstrap/pending_actions.py").read_text(encoding="utf-8")
+        violations = [
+            (number, len(line))
+            for number, line in enumerate(source.splitlines(), start=1)
+            if len(line) > 100
+        ]
+        self.assertEqual(violations, [])
     def test_manual_workflow_declares_gateway_request_id_and_exact_run_name(self):
         text = MANUAL_WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", text)
