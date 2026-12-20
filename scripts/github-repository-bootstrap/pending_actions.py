@@ -350,7 +350,7 @@ def build_snapshot(
 
 def collect_current_state(
     repository: str, token: str
-) -> tuple[dict[str, Any], list[dict[str, Any]]]
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     owner, name = repository.split("/", 1)
     repo_data = graphql(token, REPO_QUERY, {"owner": owner, "name": name})
     prs, prs_complete = collect_connection(token, PR_QUERY, owner, name, "pullRequests")
