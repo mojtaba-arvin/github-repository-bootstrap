@@ -159,7 +159,7 @@ jobs:
           set -euo pipefail
           python policy/scripts/github-repository-bootstrap/task_owner_authorization.py \
             --policy policy/.github/agent-policy.json \
-            --output "policy/.github/agent-policy.json" \
+            --output "$RUNNER_TEMP/agent-policy.runtime.json" \
             --event-name "$EVENT_NAME" \
             --github-actor-id "$GITHUB_ACTOR_ID" \
             --gateway-requester-id "$GATEWAY_REQUESTER_ID" \
@@ -172,7 +172,7 @@ jobs:
         env:
           GATEWAY_TASK_BODY_JSON: ${{ github.event_name == 'workflow_dispatch' && toJSON(inputs.task_body) || toJSON(github.event.comment.body || github.event.issue.body) }}
           GATEWAY_ACTOR_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.gateway_requester_id || github.actor_id }}
-          GATEWAY_POLICY_PATH: policy/.github/agent-policy.json
+          GATEWAY_POLICY_PATH: ${{ runner.temp }}/agent-policy.runtime.json
           GITHUB_TOKEN: ${{ github.token }}
         shell: bash
         run: |
