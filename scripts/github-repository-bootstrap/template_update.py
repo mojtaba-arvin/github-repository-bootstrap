@@ -809,11 +809,10 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
         if owner == "externally-managed":
             file_hashes[path] = child_file_hashes[path]
         elif owner in ("owner-managed", "repository-owned"):
-            preserved = {"owner": owner}
-            current_digest = entry.get("sha256")
-            if isinstance(current_digest, str) and re.fullmatch(r"[0-9a-f]{64}", current_digest):
-                preserved["sha256"] = current_digest
-            preserved_files[path] = preserved
+            preserved_files[path] = {
+                "owner": owner,
+                "sha256": child_file_hashes[path],
+            }
         else:
             raise ValueError(f"Gateway child path is not Gateway-owned at the destination: {path}")
 
