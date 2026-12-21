@@ -777,7 +777,7 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     files = validation.get("files")
     if not isinstance(files, list) or len(files) != len(expected_paths):
         raise ValueError("Gateway child validation must contain exactly three managed files")
-    file_hashes: dict[str, str] = {}
+    child_file_hashes: dict[str, str] = {}
     for item in files:
         if not isinstance(item, dict):
             raise ValueError("Gateway child file validation entry is invalid")
@@ -786,23 +786,36 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
         if (
             not isinstance(path, str)
             or path not in expected_paths
-            or path in file_hashes
+            or path in child_file_hashes
             or item.get("owner") != "externally-managed"
             or not isinstance(file_digest, str)
             or not re.fullmatch(r"[0-9a-f]{64}", file_digest)
         ):
             raise ValueError("Gateway child file hashes or ownership are invalid")
-        file_hashes[path] = file_digest
-    if set(file_hashes) != expected_paths:
-        raise ValueError("Gateway child file validation is incomplete")
+        child_file_hashes[path] = file_digest
+    if set(child_file_hashes) != expected_paths:
+        raise ValueError("Gateway child file hashes or ownership are incomplete")
 
     managed_paths = manifest.get("desired_state", {}).get("managed_paths")
     if not isinstance(managed_paths, dict):
         raise ValueError("destination manifest has no managed-path ownership map")
+    file_hashes: dict[str, str] = {}
+    preserved_files: dict[str, dict[str, str]] = {}
     for path in expected_paths:
         entry = managed_paths.get(path)
-        if not isinstance(entry, dict) or entry.get("owner") != "externally-managed":
-            raise ValueError(f"Gateway child path is not declared externally-managed: {path}")
+        if not isinstance(entry, dict):
+            raise ValueError(f"Gateway child path has no destination ownership declaration: {path}")
+        owner = entry.get("owner")
+        if owner == "externally-managed":
+            file_hashes[path] = child_file_hashes[path]
+        elif owner in ("owner-managed", "repository-owned"):
+            preserved = {"owner": owner}
+            current_digest = entry.get("sha256")
+            if isinstance(current_digest, str) and re.fullmatch(r"[0-9a-f]{64}", current_digest):
+                preserved["sha256"] = current_digest
+            preserved_files[path] = preserved
+        else:
+            raise ValueError(f"Gateway child path is not Gateway-owned at the destination: {path}")
 
     updated = copy.deepcopy(manifest)
     updated_managed_paths = updated["desired_state"]["managed_paths"]
@@ -828,6 +841,7 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
             "source_commit": source["commit"],
             "skill_version": source["version"],
             "files": file_hashes,
+            **({"preserved_files": preserved_files} if preserved_files else {}),
         },
     })
 
@@ -1952,8 +1966,16 @@ def create_update_pr(
             capability_base=capability_base,
             capability_base_commit=capability_base_commit,
         )
+        destination_owners = {
+            path: entry.get("owner")
+            for path, entry in target_manifest["desired_state"]["managed_paths"].items()
+            if isinstance(entry, dict)
+        }
         plan = combine_composite_plan(
-            bootstrap_plan, gateway_plan, destination_base_sha=target_base_sha
+            bootstrap_plan,
+            gateway_plan,
+            destination_base_sha=target_base_sha,
+            destination_owners=destination_owners,
         )
         if plan.get("status") != "READY":
             return {
