@@ -123,9 +123,9 @@
     "components": {
       "github-repository-bootstrap": {
         "repository": "mojtaba-arvin/github-repository-bootstrap",
-        "version": "0.2.5",
+        "version": "0.2.6",
         "channel": "stable",
-        "commit": "450e0f3d824e2921d795e0b3f40d5214826a0828",
+        "commit": "0b34cdddce0acd5e30e94e41517c09edf1873c18",
         "contracts": {
           "manifest_schemas": [
             2
