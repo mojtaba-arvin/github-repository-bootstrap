@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Reject Template Update plans when the immutable source commit's `VERSION` file and Bootstrap manifest component version disagree or are missing.
+
 ## [0.2.2] - 2026-12-20
 
 ### Added
