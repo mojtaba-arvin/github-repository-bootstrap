@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.9] - 2026-12-21
+
+### Fixed
+- Preserve destination-owned Gateway capability documents byte-for-byte and retain their `owner-managed` or `repository-owned` manifest ownership during composite Template Update. Continue updating only Gateway artifacts explicitly owned by the Gateway child contract, and fail closed on missing protected files or conflicting ownership.
+
 ## [0.2.8] - 2026-12-21
 
 ### Fixed
