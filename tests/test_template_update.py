@@ -33,6 +33,7 @@ from template_update import (  # noqa: E402
     gateway_child_update_required,
     gateway_child_plan_enabled,
     merge_source_components,
+    validate_source_version_consistency,
     update_gateway_child_manifest,
     merge_existing_pr_trees,
     merge_agents_guidance_after_full_file_move,
@@ -60,6 +61,31 @@ MATRIX_SCHEMA = __import__("json").loads((ROOT / "component-compatibility.schema
 
 
 class TemplateUpdatePlanTests(unittest.TestCase):
+    def test_immutable_source_version_matches_manifest_component_version(self):
+        manifest = {
+            "desired_state": {
+                "components": {
+                    "github-repository-bootstrap": {"version": "0.2.2"}
+                }
+            }
+        }
+        self.assertEqual(validate_source_version_consistency("0.2.2\n", manifest), "0.2.2")
+
+    def test_immutable_source_version_mismatch_fails_closed(self):
+        manifest = {
+            "desired_state": {
+                "components": {
+                    "github-repository-bootstrap": {"version": "0.2.2"}
+                }
+            }
+        }
+        with self.assertRaisesRegex(ValueError, "VERSION does not match"):
+            validate_source_version_consistency("0.2.1\n", manifest)
+
+    def test_immutable_source_version_missing_metadata_fails_closed(self):
+        with self.assertRaisesRegex(ValueError, "version.*missing"):
+            validate_source_version_consistency("0.2.2\n", {})
+
     def setUp(self):
         self.old = b"previous baseline\n"
         self.new = b"updated baseline\n"
