@@ -172,6 +172,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_022_pair not in expected:
             expected.append(historical_022_pair)
+        historical_026_pair = {
+            "github-repository-bootstrap": "0.2.6",
+            "github-agent-gateway": "0.2.0",
+        }
+        if historical_026_pair not in expected:
+            expected.append(historical_026_pair)
         historical_025_pair = {
             "github-repository-bootstrap": "0.2.5",
             "github-agent-gateway": "0.2.0",
@@ -197,7 +203,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         if current_pair not in expected:
             expected.append(current_pair)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
-        self.assertEqual(MATRIX["policy_version"], "1.0.28")
+        self.assertEqual(MATRIX["policy_version"], "1.0.29")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.2.0")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "3a4c433942f0f35d253efb3114a7ec351d3f075b")
         self.assertCountEqual(actual, expected)
@@ -225,7 +231,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         digest = hashlib.sha1(normalized.replace("\r\n", "\n").encode("utf-8")).hexdigest()
         self.assertIn("workflow_dispatch:", normalized)
         self.assertIn("gateway_request_id", normalized)
-        expected = MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"]
+        expected = MATRIX["components"]["github-agent-gateway"]["contracts"].get("installed_task_workflow_normalized_sha1", MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"])
         self.assertEqual(digest, expected)
 
     def test_manifest_v2_is_supported_and_legacy_v1_is_not_a_current_combination(self):
