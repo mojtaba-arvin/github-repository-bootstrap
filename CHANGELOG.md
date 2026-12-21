@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-21
+
+### Fixed
+- Preserve the functional Bootstrap component SHA from the immutable source manifest and compatibility matrix during Template Update. Keep the release metadata commit in apply provenance so GH-021 Preview and Apply validate against the exact component compatibility contract.
+
 ## [0.2.4] - 2026-12-21
 
 ### Fixed
