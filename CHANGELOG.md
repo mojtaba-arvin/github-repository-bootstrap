@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-21
+
+### Fixed
+- Bind existing Template Update pull-request ancestry and the destination merge-policy snapshot into the canonical plan and digest. Validate merge methods, linear-history requirements and applicable ruleset IDs fail-closed so GH-021 Preview and Apply cannot diverge.
+- Include the previously tagged but unpublished v0.2.3 runtime policy overlay and Gateway v0.2.0 child-skill pin updates. Keep the immutable v0.2.3 tag unchanged and unpublished.
+
 ## [0.2.3] - 2026-12-21
 
 ### Fixed
