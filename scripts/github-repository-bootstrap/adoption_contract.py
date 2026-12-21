@@ -751,10 +751,23 @@ def build_gateway_child_plan(
     destination_modes: dict[str, str],
     capability_base: bytes | None,
     capability_base_commit: str | None,
+    destination_owners: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Validate Gateway's read-only BOOTSTRAP_CHILD response and normalize it for composition."""
+    """Validate Gateway's read-only child response and honor protected destination owners."""
+
     _require(target_repository, isinstance(target_repository, str) and REPOSITORY_RE.fullmatch(target_repository), "target repository must be owner/name")
     _require(destination_base_sha, isinstance(destination_base_sha, str) and SHA_RE.fullmatch(destination_base_sha), "destination base SHA must be immutable")
+    destination_owners = destination_owners or {}
+    _require(
+        destination_owners,
+        isinstance(destination_owners, dict)
+        and all(
+            isinstance(path, str) and bool(path)
+            and owner in ("bootstrap-managed", "externally-managed", "repository-owned", "owner-managed")
+            for path, owner in destination_owners.items()
+        ),
+        "destination ownership map contains an invalid path or owner",
+    )
     _require(gateway_source, isinstance(gateway_source, dict)
         and gateway_source.get("repository") == "mojtaba-arvin/github-agent-gateway"
         and isinstance(gateway_source.get("commit"), str) and SHA_RE.fullmatch(gateway_source["commit"])
@@ -948,7 +961,22 @@ def build_gateway_child_plan(
         migration_id = base_metadata["migration_id"] if path == ".github/agent-capabilities.md" and base_metadata else None
         after_content = content
         action = "create"
-        if existing is None:
+        destination_owner = destination_owners.get(path)
+        if destination_owner in ("owner-managed", "repository-owned"):
+            if not isinstance(existing, bytes) or existing_mode not in ("100644", "100755"):
+                conflicts.append({"path": path, "reason": "PROTECTED_DESTINATION_PATH_NOT_REGULAR_FILE",
+                    "source_sha256": source_sha, "destination_sha256": None})
+                destination_verification.append({"path": path, "status": "BLOCKED",
+                    "code": "PROTECTED_DESTINATION_PATH_NOT_REGULAR_FILE", "owner": destination_owner,
+                    "expected_sha256": source_sha, "actual_sha256": None, "mode": existing_mode})
+            else:
+                after_content = existing
+                preserved.append(path)
+                destination_verification.append({"path": path, "status": "PRESERVED_DESTINATION_OWNER",
+                    "code": "DESTINATION_OWNER_PRECEDENCE", "owner": destination_owner,
+                    "expected_sha256": source_sha, "actual_sha256": verified_sha256(existing),
+                    "planned_sha256": verified_sha256(existing), "mode": existing_mode, "planned_mode": existing_mode})
+        elif existing is None:
             destination_verification.append({"path": path, "status": "ABSENT", "code": None,
                 "expected_sha256": source_sha, "actual_sha256": None, "mode": None, "planned_mode": mode})
         elif not isinstance(existing, bytes) or existing_mode not in ("100644", "100755"):
@@ -1174,14 +1202,14 @@ def build_gateway_child_plan(
         "adopt_identical": adopt_identical,
         "reconciliation_evidence": reconciliation_evidence,
         "gateway_child_validation": validation,
-        "preserved_destination_paths": sorted(
+        "preserved_destination_paths": sorted(set(preserved) | {
             item["path"] for item in destination_verification
-            if item.get("status") == "CURRENT_PIN_PRESERVED"
-        ),
+            if item.get("status") in ("CURRENT_PIN_PRESERVED", "PRESERVED_DESTINATION_OWNER")
+        }),
         "conflicts": conflicts,
         "summary": {"create": len(operations) if not blocked else 0,
             "adopt_identical": len(adopt_identical) if not blocked else 0,
-            "preserved": 0, "conflicts": len(conflicts)},
+            "preserved": len(preserved), "conflicts": len(conflicts)},
     }
 
 
