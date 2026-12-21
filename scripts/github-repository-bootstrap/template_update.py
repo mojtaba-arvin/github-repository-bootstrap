@@ -42,7 +42,8 @@ from adoption_reconciliation import reconcile_file
 def validate_source_version_consistency(source_version: str, source_manifest: dict) -> str:
     """Require the immutable source VERSION and manifest component version to agree."""
     normalized_version = source_version.strip() if isinstance(source_version, str) else ""
-    components = (source_manifest.get("desired_state") or {}).get("components") if isinstance(source_manifest, dict) else None
+    desired_state = source_manifest.get("desired_state") if isinstance(source_manifest, dict) else None
+    components = desired_state.get("components") if isinstance(desired_state, dict) else None
     component = components.get("github-repository-bootstrap") if isinstance(components, dict) else None
     manifest_version = component.get("version") if isinstance(component, dict) else None
     if not normalized_version or not isinstance(manifest_version, str) or not manifest_version:
