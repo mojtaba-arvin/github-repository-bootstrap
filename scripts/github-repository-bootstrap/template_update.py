@@ -688,7 +688,7 @@ def merge_source_components(
         gateway_contracts = gateway_component.get("contracts") if isinstance(gateway_component, dict) else None
         if not isinstance(gateway_contracts, dict):
             raise ValueError("source Gateway component has no workflow contract metadata")
-        normalized_workflow = workflow_bytes.replace(b"\\r\\n", b"\\n")
+        normalized_workflow = workflow_bytes.replace(b"\r\n", b"\n")
         gateway_contracts["task_workflow_normalized_sha1"] = hashlib.sha1(normalized_workflow).hexdigest()
 
     # Existing adopters created before the administration contract was added
