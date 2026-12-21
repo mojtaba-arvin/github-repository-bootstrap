@@ -186,8 +186,7 @@
         "owner": "repository-owned"
       },
       "README.md": {
-        "owner": "repository-owned",
-        "sha256": "3d2fdce3273cf3bde412df2a2e3f68757b881319e27ae70abc717b27a12c6b55"
+        "owner": "repository-owned"
       },
       "docs/": {
         "owner": "repository-owned"
