@@ -1281,6 +1281,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
                     "custom_policy": "keep-exactly",
                 }
                 manifest["desired_state"]["managed_paths"][path] = copy.deepcopy(preserved_entry)
+                manifest["gateway"]["child_bundle"] = {"files": {path: "d" * 64}}
                 prior_bundle_digest = manifest["gateway"]["child_bundle"]["files"][path]
                 validation = self.make_gateway_child_validation(manifest)
                 capability = next(item for item in validation["files"] if item["path"] == path)
