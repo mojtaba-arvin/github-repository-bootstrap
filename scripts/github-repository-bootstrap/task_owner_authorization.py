@@ -49,12 +49,11 @@ def runtime_policy(
         raise ValueError("trusted_actor_ids must be an array")
     normalized: list[int] = []
     for value in trusted_ids:
-        parsed = positive_id(value)
-        if parsed is None:
+        if type(value) is not int or value <= 0:
             raise ValueError("trusted_actor_ids must contain positive numeric user IDs")
-        if parsed in normalized:
+        if value in normalized:
             raise ValueError("trusted_actor_ids must contain unique user IDs")
-        normalized.append(parsed)
+        normalized.append(value)
 
     result = copy.deepcopy(policy)
     if owner_type == "User":
