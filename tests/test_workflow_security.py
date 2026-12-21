@@ -39,8 +39,8 @@ class WorkflowSecurityTests(unittest.TestCase):
         self.assertEqual(content.count("END BOOTSTRAP-MANAGED TASK OWNER OVERLAY"), 1)
         self.assertIn("REPOSITORY_OWNER_ID: ${{ github.event.repository.owner.id }}", content)
         self.assertIn("REPOSITORY_OWNER_TYPE: ${{ github.event.repository.owner.type }}", content)
-        self.assertIn("--output \"$RUNNER_TEMP/agent-policy.runtime.json\"", content)
-        self.assertIn("GATEWAY_POLICY_PATH: ${{ runner.temp }}/agent-policy.runtime.json", content)
+        self.assertIn("--output \"policy/.github/agent-policy.json\"", content)
+        self.assertIn("GATEWAY_POLICY_PATH: policy/.github/agent-policy.json", content)
         self.assertLess(
             content.index("Verify central Gateway dispatch provenance"),
             content.index("Build ephemeral Task-v1 policy for the authenticated Personal repository owner"),
