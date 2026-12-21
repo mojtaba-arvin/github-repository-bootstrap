@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.11] - 2026-12-21
+
+### Fixed
+- Read destination-owned `.github/workflows/agent-task.yml` bytes only for normalized manifest contract reconciliation, preserving owner-managed and repository-owned workflow content and excluding it from the Bootstrap write set.
+
 ## [0.2.10] - 2026-12-21
 
 ### Fixed
