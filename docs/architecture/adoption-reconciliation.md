@@ -32,7 +32,7 @@ The composite plan carries per-path owner, migration ID, before/after content SH
 
 ## Limitations
 
-This merge engine is intentionally conservative and line-oriented. It does not merge binary or non-UTF-8 files, JSON semantic structures, YAML semantics, or overlapping edits. The allowlisted migration IDs are capabilities, not blanket permission: a migration is enabled only when the exact manifest entry supplies a verified base and migration metadata. Do not register a legacy policy/workflow migration until its historical base blob and transformation have been verified at a pinned source revision.
+Gateway capability reconciliation is bounded to 65,536 UTF-8 bytes per resulting document. This supports the observed 24,795-character customized adopter document with headroom while remaining bounded; larger results fail closed with `GATEWAY_CAPABILITIES_SIZE_LIMIT`. This limit applies to the merged result and never permits truncation.\n\nThis merge engine is intentionally conservative and line-oriented. It does not merge binary or non-UTF-8 files, JSON semantic structures, YAML semantics, or overlapping edits. The allowlisted migration IDs are capabilities, not blanket permission: a migration is enabled only when the exact manifest entry supplies a verified base and migration metadata. Do not register a legacy policy/workflow migration until its historical base blob and transformation have been verified at a pinned source revision.
 
 ## Immutable migration registrations
 

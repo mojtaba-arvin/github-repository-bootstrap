@@ -186,6 +186,48 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["content"].count(GATEWAY_ROUTING_START.encode("utf-8")), 1)
         self.assertEqual(result["content"].count(GATEWAY_ROUTING_END.encode("utf-8")), 1)
 
+    def test_05e_large_customized_gateway_capabilities_are_reconciled_without_truncation(self):
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
+        target_size = 24_795
+        destination = base + b"\n\n" + (b"x" * (target_size - len(base) - 2))
+        self.assertEqual(len(destination), target_size)
+
+        result = reconcile_file(
+            path=".github/agent-capabilities.md", source=source, source_mode="100644",
+            destination=destination, destination_mode="100644", base=base,
+            rule=self.rule(GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID, base),
+            source_sha256="b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
+        )
+
+        self.assertEqual(result["status"], "READY")
+        self.assertIn(b"x" * 512, result["content"])
+        self.assertGreater(len(result["content"]), 20_000)
+        self.assertLessEqual(len(result["content"]), 65_536)
+
+        again = reconcile_file(
+            path=".github/agent-capabilities.md", source=source, source_mode="100644",
+            destination=result["content"], destination_mode="100644", base=base,
+            rule=self.rule(GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID, base),
+            source_sha256="b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
+        )
+        self.assertEqual(again["status"], "READY")
+        self.assertEqual(again["content"], result["content"])
+
+    def test_05f_gateway_capabilities_above_documented_byte_bound_fail_closed(self):
+        base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
+        source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
+        destination = base + b"\n\n" + (b"x" * (65_537 - len(base) - 2))
+
+        result = reconcile_file(
+            path=".github/agent-capabilities.md", source=source, source_mode="100644",
+            destination=destination, destination_mode="100644", base=base,
+            rule=self.rule(GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID, base),
+            source_sha256="b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58",
+        )
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], "GATEWAY_CAPABILITIES_SIZE_LIMIT")
+
     def test_06_agents_pointer_is_idempotent_at_6473_characters_and_never_truncates(self):
         prefix = "# Project instructions\\nCanonical skills live in root .agents/skills/.\\nGitHub operations: .github/agent-capabilities.md\\n"
         existing = (prefix + ("x" * (6473 - len(prefix)))).encode()
