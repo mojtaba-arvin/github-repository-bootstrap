@@ -652,7 +652,7 @@ def gateway_child_plan_enabled(source_manifest: dict, destination_manifest: dict
     )
 
 def merge_source_components(destination_manifest: dict, source_manifest: dict, *, source_commit: str) -> dict:
-    """Advance source pins, bind the Bootstrap self-pin to this exact source, and backfill admin policy."""
+    """Advance functional component pins and backfill admin policy without conflating release and component SHAs."""
     destination_state = destination_manifest.get("desired_state")
     source_state = source_manifest.get("desired_state")
     destination_components = destination_state.get("components") if isinstance(destination_state, dict) else None
@@ -670,7 +670,6 @@ def merge_source_components(destination_manifest: dict, source_manifest: dict, *
     bootstrap_component = merged.get("github-repository-bootstrap")
     if not isinstance(bootstrap_component, dict):
         raise ValueError("source manifest must declare the Bootstrap component")
-    bootstrap_component["commit"] = source_commit
     updated["desired_state"]["components"] = merged
 
     # Existing adopters created before the administration contract was added
