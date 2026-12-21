@@ -158,7 +158,7 @@
       },
       ".github/workflows/agent-task.yml": {
         "owner": "bootstrap-managed",
-        "sha256": "72eaca186f2707b8c211f0e24cb8dac0a8c3f23a207fe510ae536e47b48797b4",
+        "sha256": "a36680f021974722974cf1648c76ccd0b3d822d67269065208dd123fa42e46b4",
         "source_path": ".github/workflows/agent-task.yml",
         "reconciliation": {
           "version": 1,
