@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Keep the Task-v1 Personal-owner runtime policy overlay in the runner temporary directory without modifying the canonical checked-out policy.
+
 ## [0.2.2] - 2026-12-21
 
 ### Added
