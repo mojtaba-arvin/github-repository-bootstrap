@@ -39,6 +39,25 @@ from adoption_reconciliation import reconcile_file
 
 
 
+def validate_source_version_consistency(source_version: str, source_manifest: dict) -> str:
+    """Require the immutable source VERSION and manifest component version to agree."""
+    normalized_version = source_version.strip() if isinstance(source_version, str) else ""
+    components = (source_manifest.get("desired_state") or {}).get("components") if isinstance(source_manifest, dict) else None
+    component = components.get("github-repository-bootstrap") if isinstance(components, dict) else None
+    manifest_version = component.get("version") if isinstance(component, dict) else None
+    if not normalized_version or not isinstance(manifest_version, str) or not manifest_version:
+        raise SourceCheckoutError(
+            "SOURCE_VERSION_METADATA_INVALID",
+            "immutable Bootstrap source VERSION or manifest component version is missing",
+        )
+    if normalized_version != manifest_version:
+        raise SourceCheckoutError(
+            "SOURCE_VERSION_MISMATCH",
+            "immutable Bootstrap source VERSION does not match its manifest component version",
+        )
+    return normalized_version
+
+
 def prepare_self_adoption_target_manifest(
     target_manifest: dict,
     planned_manifest: dict,
@@ -1626,6 +1645,14 @@ def create_update_pr(
     else:
         _target_tree_sha, target_tree = tree_map(repository, target_base_sha, {"bootstrap-manifest.json"})
     source_manifest = source_json("bootstrap-manifest.json")
+    try:
+        source_version = (Path(source_root) / "VERSION").read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise SourceCheckoutError(
+            "SOURCE_VERSION_METADATA_INVALID",
+            "immutable Bootstrap source VERSION file is missing or unreadable",
+        ) from exc
+    validate_source_version_consistency(source_version, source_manifest)
     source_schema = source_json("bootstrap-manifest.schema.json")
     source_matrix = source_json("component-compatibility.json")
     matrix_schema = source_json("component-compatibility.schema.json")
