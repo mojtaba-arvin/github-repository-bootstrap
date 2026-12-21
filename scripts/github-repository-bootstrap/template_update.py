@@ -1943,12 +1943,16 @@ def create_update_pr(
                 "conflicts": len(plan.get("conflicts", [])),
             },
         }
-        capability_base, capability_base_commit = select_gateway_capability_base(
-            gateway_source=gateway_source,
-            destination_files=gateway_destination_files,
-            capability_bases=gateway_capability_bases,
-            target_manifest=target_manifest,
-        )
+        capability_entry = target_manifest["desired_state"]["managed_paths"].get(".github/agent-capabilities.md")
+        if isinstance(capability_entry, dict) and capability_entry.get("owner") in ("owner-managed", "repository-owned"):
+            capability_base, capability_base_commit = None, gateway_source["commit"]
+        else:
+            capability_base, capability_base_commit = select_gateway_capability_base(
+                gateway_source=gateway_source,
+                destination_files=gateway_destination_files,
+                capability_bases=gateway_capability_bases,
+                target_manifest=target_manifest,
+            )
         gateway_plan = build_gateway_child_plan(
             child_result=gateway_child_result,
             target_repository=repository,
