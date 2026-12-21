@@ -190,7 +190,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
         target_size = 24_795
-        destination = base + b"\\n\\n" + (b"x" * (target_size - len(base) - 2))
+        destination = base + b"\n\n" + (b"x" * (target_size - len(base) - 2))
         self.assertEqual(len(destination), target_size)
 
         result = reconcile_file(
@@ -217,7 +217,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
     def test_05f_gateway_capabilities_above_documented_byte_bound_fail_closed(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
         source = (ROOT / "migration-bases/gateway-capabilities-rc5-55ec64.md").read_bytes()
-        destination = base + b"\\n\\n" + (b"x" * (65_537 - len(base) - 2))
+        destination = base + b"\n\n" + (b"x" * (65_537 - len(base) - 2))
 
         result = reconcile_file(
             path=".github/agent-capabilities.md", source=source, source_mode="100644",
