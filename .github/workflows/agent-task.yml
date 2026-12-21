@@ -167,7 +167,6 @@ jobs:
             --owner-type "$REPOSITORY_OWNER_TYPE"
 
       # END BOOTSTRAP-MANAGED TASK OWNER OVERLAY
-
       - name: Authenticate actor, validate task, and require a merged source commit
         id: validate
         env:
