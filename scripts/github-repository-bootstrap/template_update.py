@@ -651,8 +651,14 @@ def gateway_child_plan_enabled(source_manifest: dict, destination_manifest: dict
         gateway_child_result is not None or gateway_child_update_required(source_manifest, destination_manifest)
     )
 
-def merge_source_components(destination_manifest: dict, source_manifest: dict, *, source_commit: str) -> dict:
-    """Advance functional component pins without conflating release and component SHAs."""
+def merge_source_components(
+    destination_manifest: dict,
+    source_manifest: dict,
+    *,
+    source_commit: str,
+    destination_files: dict[str, bytes] | None = None,
+) -> dict:
+    """Advance functional component pins while preserving destination-owned workflow contracts."""
     destination_state = destination_manifest.get("desired_state")
     source_state = source_manifest.get("desired_state")
     destination_components = destination_state.get("components") if isinstance(destination_state, dict) else None
@@ -671,6 +677,19 @@ def merge_source_components(destination_manifest: dict, source_manifest: dict, *
     if not isinstance(bootstrap_component, dict):
         raise ValueError("source manifest must declare the Bootstrap component")
     updated["desired_state"]["components"] = merged
+
+    destination_paths = destination_state.get("managed_paths") if isinstance(destination_state, dict) else None
+    task_workflow_entry = destination_paths.get(".github/workflows/agent-task.yml") if isinstance(destination_paths, dict) else None
+    if isinstance(task_workflow_entry, dict) and task_workflow_entry.get("owner") in ("owner-managed", "repository-owned"):
+        workflow_bytes = (destination_files or {}).get(".github/workflows/agent-task.yml")
+        if not isinstance(workflow_bytes, bytes):
+            raise ValueError("destination-owned Task workflow is missing or unreadable")
+        gateway_component = merged.get("github-agent-gateway")
+        gateway_contracts = gateway_component.get("contracts") if isinstance(gateway_component, dict) else None
+        if not isinstance(gateway_contracts, dict):
+            raise ValueError("source Gateway component has no workflow contract metadata")
+        normalized_workflow = workflow_bytes.replace(b"\r\n", b"\n")
+        gateway_contracts["task_workflow_normalized_sha1"] = hashlib.sha1(normalized_workflow).hexdigest()
 
     # Existing adopters created before the administration contract was added
     # must receive its desired policy through the ordinary manifest PR. Never
@@ -815,6 +834,15 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     previous_gateway_ref = gateway.get("commit")
     previous_gateway_version = gateway.get("skill_version")
     previous_child_bundle = gateway.get("child_bundle")
+    previous_child_files = previous_child_bundle.get("files") if isinstance(previous_child_bundle, dict) else {}
+    if not isinstance(previous_child_files, dict):
+        previous_child_files = {}
+    child_bundle_files = copy.deepcopy(previous_child_files)
+    for path, file_digest in file_hashes.items():
+        if validation_owners[path] == "externally-managed":
+            child_bundle_files[path] = file_digest
+        elif not isinstance(child_bundle_files.get(path), str) or not re.fullmatch(r"[0-9a-f]{64}", child_bundle_files[path]):
+            raise ValueError(f"preserved Gateway child bundle digest is missing or invalid: {path}")
     previous_child_attestation = (
         previous_child_bundle.get("qualification_attestation_sha256")
         if isinstance(previous_child_bundle, dict) else None
@@ -830,7 +858,7 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
             "status": "INSTALLED_QUALIFIED",
             "source_commit": source["commit"],
             "skill_version": source["version"],
-            "files": file_hashes,
+            "files": child_bundle_files,
         },
     })
 
@@ -1814,7 +1842,10 @@ def create_update_pr(
 
     existing_update_manifest = None
     if not self_adoption and plan.get("status") in ("READY", "NOOP"):
-        existing_update_manifest = merge_source_components(plan["updated_manifest"], source_manifest, source_commit=source_commit)
+        existing_update_manifest = merge_source_components(
+            plan["updated_manifest"], source_manifest, source_commit=source_commit,
+            destination_files=destination_files,
+        )
         if existing_update_manifest != target_manifest and plan.get("status") == "NOOP":
             plan["status"] = "READY"
         try:

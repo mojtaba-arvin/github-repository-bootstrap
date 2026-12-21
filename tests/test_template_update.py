@@ -1221,29 +1221,84 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
 
 
-    def test_gateway_child_manifest_preserves_owner_managed_capability_document(self):
-        manifest = copy.deepcopy(MANIFEST)
-        manifest["repository"] = "mojtaba-arvin/agent-native"
-        path = ".github/agent-capabilities.md"
-        preserved_entry = {
-            "owner": "owner-managed",
-            "sha256": "a" * 64,
-            "custom_policy": "keep-exactly",
-        }
-        manifest["desired_state"]["managed_paths"][path] = copy.deepcopy(preserved_entry)
-        validation = self.make_gateway_child_validation(manifest)
-        capability = next(item for item in validation["files"] if item["path"] == path)
-        capability["owner"] = "owner-managed"
-        capability["after_sha256"] = "b" * 64
+    def test_merge_source_components_preserves_destination_owned_task_workflow_digest(self):
+        path = ".github/workflows/agent-task.yml"
+        workflow = b"on:\r\n  workflow_dispatch:\r\n"
+        expected = hashlib.sha1(workflow.replace(b"\r\n", b"\n")).hexdigest()
+        for owner in ("owner-managed", "repository-owned"):
+            with self.subTest(owner=owner):
+                destination = copy.deepcopy(MANIFEST)
+                source = copy.deepcopy(MANIFEST)
+                destination["desired_state"]["managed_paths"][path] = {"owner": owner}
+                destination["desired_state"]["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"] = "1" * 40
+                source["desired_state"]["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"] = "2" * 40
 
-        updated = update_gateway_child_manifest(manifest, validation)
+                updated = merge_source_components(
+                    destination,
+                    source,
+                    source_commit="c" * 40,
+                    destination_files={path: workflow},
+                )
 
-        self.assertEqual(updated["desired_state"]["managed_paths"][path], preserved_entry)
-        self.assertEqual(updated["gateway"]["child_bundle"]["files"][path], "b" * 64)
+                self.assertEqual(
+                    updated["desired_state"]["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"],
+                    expected,
+                )
+
+    def test_merge_source_components_uses_source_task_workflow_digest_when_bootstrap_managed(self):
+        path = ".github/workflows/agent-task.yml"
+        destination = copy.deepcopy(MANIFEST)
+        source = copy.deepcopy(MANIFEST)
+        destination["desired_state"]["managed_paths"][path] = {"owner": "bootstrap-managed"}
+        source_digest = "2" * 40
+        source["desired_state"]["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"] = source_digest
+
+        updated = merge_source_components(destination, source, source_commit="c" * 40)
+
         self.assertEqual(
-            updated["desired_state"]["managed_paths"][".github/agent-gateway.json"]["owner"],
-            "externally-managed",
+            updated["desired_state"]["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"],
+            source_digest,
         )
+
+    def test_merge_source_components_fails_closed_when_destination_owned_task_workflow_is_unreadable(self):
+        path = ".github/workflows/agent-task.yml"
+        destination = copy.deepcopy(MANIFEST)
+        source = copy.deepcopy(MANIFEST)
+        destination["desired_state"]["managed_paths"][path] = {"owner": "owner-managed"}
+
+        with self.assertRaisesRegex(ValueError, "destination-owned Task workflow is missing"):
+            merge_source_components(destination, source, source_commit="c" * 40, destination_files={})
+
+    def test_gateway_child_manifest_preserves_destination_owned_capability_bundle_digest(self):
+        path = ".github/agent-capabilities.md"
+        for owner in ("owner-managed", "repository-owned"):
+            with self.subTest(owner=owner):
+                manifest = copy.deepcopy(MANIFEST)
+                manifest["repository"] = "mojtaba-arvin/agent-native"
+                preserved_entry = {
+                    "owner": owner,
+                    "sha256": "a" * 64,
+                    "custom_policy": "keep-exactly",
+                }
+                manifest["desired_state"]["managed_paths"][path] = copy.deepcopy(preserved_entry)
+                manifest["gateway"]["child_bundle"] = {"files": {path: "d" * 64}}
+                prior_bundle_digest = manifest["gateway"]["child_bundle"]["files"][path]
+                validation = self.make_gateway_child_validation(manifest)
+                capability = next(item for item in validation["files"] if item["path"] == path)
+                capability["owner"] = owner
+                capability["after_sha256"] = "b" * 64
+                external = next(item for item in validation["files"] if item["path"] == ".github/agent-gateway.json")
+                external["after_sha256"] = "c" * 64
+
+                updated = update_gateway_child_manifest(manifest, validation)
+
+                self.assertEqual(updated["desired_state"]["managed_paths"][path], preserved_entry)
+                self.assertEqual(updated["gateway"]["child_bundle"]["files"][path], prior_bundle_digest)
+                self.assertEqual(updated["gateway"]["child_bundle"]["files"][".github/agent-gateway.json"], "c" * 64)
+                self.assertEqual(
+                    updated["desired_state"]["managed_paths"][".github/agent-gateway.json"]["owner"],
+                    "externally-managed",
+                )
 
     def test_gateway_child_manifest_rejects_owner_mismatch(self):
         manifest = copy.deepcopy(MANIFEST)
