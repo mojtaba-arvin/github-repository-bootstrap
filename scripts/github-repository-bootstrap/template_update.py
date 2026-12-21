@@ -1955,6 +1955,11 @@ def create_update_pr(
             capability_bases=gateway_capability_bases,
             target_manifest=target_manifest,
         )
+        destination_owners = {
+            path: entry.get("owner")
+            for path, entry in target_manifest["desired_state"]["managed_paths"].items()
+            if isinstance(entry, dict)
+        }
         gateway_plan = build_gateway_child_plan(
             child_result=gateway_child_result,
             target_repository=repository,
@@ -1965,12 +1970,8 @@ def create_update_pr(
             destination_modes=gateway_destination_modes,
             capability_base=capability_base,
             capability_base_commit=capability_base_commit,
+            destination_owners=destination_owners,
         )
-        destination_owners = {
-            path: entry.get("owner")
-            for path, entry in target_manifest["desired_state"]["managed_paths"].items()
-            if isinstance(entry, dict)
-        }
         plan = combine_composite_plan(
             bootstrap_plan,
             gateway_plan,
