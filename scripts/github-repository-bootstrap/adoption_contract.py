@@ -148,10 +148,10 @@ def canonical_plan_document(
         required_merge_policy = {"allowed_merge_methods", "required_linear_history", "applicable_ruleset_ids"}
         _require(merge_policy, isinstance(merge_policy, dict) and set(merge_policy) == required_merge_policy, "existing PR merge policy is invalid")
         allowed_methods = merge_policy.get("allowed_merge_methods")
-        _require(allowed_methods, isinstance(allowed_methods, list) and len(allowed_methods) == len(set(allowed_methods)) and all(method in {"merge", "squash", "rebase"} for method in allowed_methods), "existing PR allowed merge methods are invalid")
+        _require(allowed_methods, isinstance(allowed_methods, list) and all(isinstance(method, str) and method in {"merge", "squash", "rebase"} for method in allowed_methods) and len(allowed_methods) == len(set(allowed_methods)), "existing PR allowed merge methods are invalid")
         _require(merge_policy.get("required_linear_history"), type(merge_policy.get("required_linear_history")) is bool, "existing PR linear-history policy is invalid")
         ruleset_ids = merge_policy.get("applicable_ruleset_ids")
-        _require(ruleset_ids, isinstance(ruleset_ids, list) and len(ruleset_ids) == len(set(ruleset_ids)) and all(type(value) is int and value > 0 for value in ruleset_ids), "existing PR applicable ruleset IDs are invalid")
+        _require(ruleset_ids, isinstance(ruleset_ids, list) and all(type(value) is int and value > 0 for value in ruleset_ids) and len(ruleset_ids) == len(set(ruleset_ids)), "existing PR applicable ruleset IDs are invalid")
         _require(existing_pr.get("pr_delta"), isinstance(existing_pr.get("pr_delta"), list), "existing PR merge evidence is invalid")
         document["existing_pr"] = copy.deepcopy(existing_pr)
     canonical_json_bytes(document)
