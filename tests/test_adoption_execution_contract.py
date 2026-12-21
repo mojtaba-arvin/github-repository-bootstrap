@@ -276,6 +276,59 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertIn("BOOTSTRAP_GATEWAY_OWNERSHIP_OVERLAP", [item["reason"] for item in result["conflicts"]])
 
 
+    def test_composite_plan_preserves_owner_managed_gateway_path(self):
+        bootstrap = copy.deepcopy(self.plan)
+        bootstrap["preserved_destination_paths"] = [".github/agent-capabilities.md"]
+        gateway = copy.deepcopy(self.plan)
+        gateway["operations"] = [
+            {"path": ".github/agent-gateway.json", "action": "replace", "sha256": "c" * 64},
+            {"path": ".github/agent-capabilities.md", "action": "replace", "sha256": "e" * 64},
+        ]
+        gateway["preserved_destination_paths"] = []
+        gateway["adopt_identical"] = []
+        gateway["conflicts"] = []
+        gateway["gateway_child_validation"] = {
+            "status": "READY",
+            "mode": "BOOTSTRAP_CHILD",
+            "files": [
+                {"path": ".github/agent-gateway.json", "owner": "externally-managed"},
+                {"path": ".github/agent-gateway-skill.json", "owner": "externally-managed"},
+                {"path": ".github/agent-capabilities.md", "owner": "externally-managed"},
+            ],
+        }
+        gateway["source_verification"] = []
+        gateway["destination_verification"] = [{
+            "path": ".github/agent-capabilities.md",
+            "status": "THREE_WAY_MERGED",
+            "expected_sha256": "e" * 64,
+            "actual_sha256": "f" * 64,
+            "mode": "100644",
+        }]
+        result = combine_composite_plan(
+            bootstrap,
+            gateway,
+            destination_base_sha="d" * 40,
+            destination_owners={
+                ".github/agent-gateway.json": "externally-managed",
+                ".github/agent-gateway-skill.json": "externally-managed",
+                ".github/agent-capabilities.md": "owner-managed",
+            },
+        )
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(
+            [item["path"] for item in result["operations"]],
+            [".agents/skills/a/SKILL.md", ".agents/skills/b/SKILL.md", ".github/agent-gateway.json"],
+        )
+        self.assertIn(".github/agent-capabilities.md", result["preserved_destination_paths"])
+        self.assertEqual(result["ownership"]["gateway_owners"][".github/agent-capabilities.md"], "owner-managed")
+        self.assertEqual(result["ownership"]["overlaps"], [])
+        preserved = next(
+            item for item in result["destination_verification"]
+            if item["path"] == ".github/agent-capabilities.md"
+        )
+        self.assertEqual(preserved["status"], "PRESERVED_DESTINATION_OWNER")
+        self.assertEqual(preserved["owner"], "owner-managed")
+
     def test_gateway_child_result_migrates_pinned_files_and_preserves_capability_customization(self):
         import base64
         import hashlib
