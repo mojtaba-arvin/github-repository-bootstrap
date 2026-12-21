@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Register the immutable Gateway v0.2.0 child capability snapshot so Template Update Preview can validate the exact Gateway source pinned by the Bootstrap manifest.
+
 ## [0.2.5] - 2026-12-21
 
 ### Fixed
