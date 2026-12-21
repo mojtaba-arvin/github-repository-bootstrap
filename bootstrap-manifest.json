@@ -186,7 +186,8 @@
         "owner": "repository-owned"
       },
       "README.md": {
-        "owner": "repository-owned"
+        "owner": "repository-owned",
+        "sha256": "3d2fdce3273cf3bde412df2a2e3f68757b881319e27ae70abc717b27a12c6b55"
       },
       "docs/": {
         "owner": "repository-owned"
@@ -453,12 +454,12 @@
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/bootstrap-adoption-architecture.md",
-        "sha256": "6e1aed1cd5f29c63482d2103bad780cbf8e2414516f235619367d5d346193437"
+        "sha256": "eca1049b081305434c8c3418a5cec183b0bbc97619f8bbb5b36ca942f57465d9"
       },
       "docs/architecture/adoption-execution-contract.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/adoption-execution-contract.md",
-        "sha256": "2f627bd5cceecf8942f8657ad2eea11a1239949bc38ca15972d02253f9ed8975"
+        "sha256": "c45faad54fbff9a29dce8bcb57ce1b5ef4a24996d44fdd646a7f7d5c4a411bf9"
       },
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
