@@ -231,7 +231,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         digest = hashlib.sha1(normalized.replace("\r\n", "\n").encode("utf-8")).hexdigest()
         self.assertIn("workflow_dispatch:", normalized)
         self.assertIn("gateway_request_id", normalized)
-        expected = MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"]
+        expected = MATRIX["components"]["github-agent-gateway"]["contracts"].get("installed_task_workflow_normalized_sha1", MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"])
         self.assertEqual(digest, expected)
 
     def test_manifest_v2_is_supported_and_legacy_v1_is_not_a_current_combination(self):
