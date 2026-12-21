@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-21
+
+### Fixed
+- Correct the Gateway v0.2.0 normalized Task-v1 workflow digest to match the exact immutable template at commit `3a4c433942f0f35d253efb3114a7ec351d3f075b`. Preserve the historical Bootstrap/Gateway compatibility pairs and publish the corrected Bootstrap manifest as v0.2.7.
+
 ## [0.2.6] - 2026-12-21
 
 ### Fixed
