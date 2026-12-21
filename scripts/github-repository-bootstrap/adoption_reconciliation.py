@@ -10,6 +10,10 @@ from typing import Any
 
 RECONCILIATION_VERSION = 1
 MAX_TEXT_BYTES = 1_000_000
+# Support customized Gateway capability documents up to 64 KiB while keeping
+# reconciliation bounded. This covers the observed 24,795-character adopter
+# document with headroom and remains well below the general text safety ceiling.
+MAX_GATEWAY_CAPABILITIES_BYTES = 65_536
 GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID = "gateway-child-capabilities-v1"
 GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID = "gateway-capabilities-rc4-self-document-v1"
 GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID = "gateway-generated-skill-pin-update-v1"
@@ -467,7 +471,7 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
     else:
         merged = destination_text.rstrip() + "\n\n" + managed_block + "\n"
     encoded = merged.encode("utf-8")
-    if len(merged) > 20000:
+    if len(encoded) > MAX_GATEWAY_CAPABILITIES_BYTES:
         return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "GATEWAY_CAPABILITIES_SIZE_LIMIT"}
     return {
         "status": "READY", "kind": "THREE_WAY_MERGE", "content": encoded,
