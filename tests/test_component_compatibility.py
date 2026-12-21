@@ -188,11 +188,19 @@ class ComponentCompatibilityTests(unittest.TestCase):
         self.assertTrue(any("supported_combinations[0].components.github-agent-gateway is not valid SemVer" in error for error in errors))
 
     def test_installed_task_workflow_matches_pinned_gateway_template_normalized_sha1(self):
-        workflow = (ROOT / ".github/workflows/agent-task.yml").read_bytes().replace(b"\\r\\n", b"\\n")
-        digest = hashlib.sha1(workflow).hexdigest()
-        workflow_text = workflow.decode("utf-8")
-        self.assertIn("workflow_dispatch:", workflow_text)
-        self.assertIn("gateway_request_id", workflow_text)
+        workflow_text = (ROOT / ".github/workflows/agent-task.yml").read_text(encoding="utf-8")
+        begin = "      # BEGIN BOOTSTRAP-MANAGED TASK OWNER OVERLAY"
+        end = "      # END BOOTSTRAP-MANAGED TASK OWNER OVERLAY"
+        self.assertEqual(workflow_text.count(begin), 1)
+        self.assertEqual(workflow_text.count(end), 1)
+        start = workflow_text.index(begin)
+        finish = workflow_text.index(end)
+        self.assertLess(start, finish)
+        end_of_marker_line = workflow_text.index("\\n", finish) + 1
+        normalized = workflow_text[:start] + workflow_text[end_of_marker_line:]
+        digest = hashlib.sha1(normalized.replace("\\r\\n", "\\n").encode("utf-8")).hexdigest()
+        self.assertIn("workflow_dispatch:", normalized)
+        self.assertIn("gateway_request_id", normalized)
         expected = MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"]
         self.assertEqual(digest, expected)
 
