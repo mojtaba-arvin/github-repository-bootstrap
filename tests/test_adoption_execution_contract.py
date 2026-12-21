@@ -446,6 +446,39 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(plan["gateway_child_validation"]["capability_base_commit"], GATEWAY_CAPABILITIES_V1_BASE_COMMIT)
         self.assertIn("gateway-generated-pin-update-v1", [item["migration_id"] for item in plan["reconciliation_evidence"]])
 
+        protected_plan = build_gateway_child_plan(
+            child_result=child, target_repository="example/legacy", default_branch="main",
+            destination_base_sha="1" * 40, gateway_source=gateway_source,
+            destination_files=destination_files, destination_modes=destination_modes,
+            capability_base=capability_base, capability_base_commit=GATEWAY_CAPABILITIES_V1_BASE_COMMIT,
+            destination_owners={".github/agent-capabilities.md": "owner-managed"},
+        )
+        self.assertEqual(protected_plan["status"], "READY")
+        self.assertNotIn(".github/agent-capabilities.md", [item["path"] for item in protected_plan["operations"]])
+        self.assertIn(".github/agent-capabilities.md", protected_plan["preserved_destination_paths"])
+        protected_evidence = next(
+            item for item in protected_plan["destination_verification"]
+            if item["path"] == ".github/agent-capabilities.md"
+        )
+        self.assertEqual(protected_evidence["status"], "PRESERVED_DESTINATION_OWNER")
+        self.assertEqual(protected_evidence["actual_sha256"], digest(existing_capabilities))
+
+        missing_protected_files = dict(destination_files)
+        missing_protected_files.pop(".github/agent-capabilities.md")
+        missing_protected = build_gateway_child_plan(
+            child_result=child, target_repository="example/legacy", default_branch="main",
+            destination_base_sha="1" * 40, gateway_source=gateway_source,
+            destination_files=missing_protected_files,
+            destination_modes={key: value for key, value in destination_modes.items() if key != ".github/agent-capabilities.md"},
+            capability_base=capability_base, capability_base_commit=GATEWAY_CAPABILITIES_V1_BASE_COMMIT,
+            destination_owners={".github/agent-capabilities.md": "owner-managed"},
+        )
+        self.assertEqual(missing_protected["status"], "BLOCKED")
+        self.assertIn(
+            "PROTECTED_DESTINATION_PATH_NOT_REGULAR_FILE",
+            [item["reason"] for item in missing_protected["conflicts"]],
+        )
+
         # An adopter already at the exact current immutable pin is a read-only
         # no-op even when no historical migration base exists for that ref.
         current_locator = json.loads(locator)
