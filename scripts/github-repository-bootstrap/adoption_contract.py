@@ -1175,7 +1175,8 @@ def build_gateway_child_plan(
             "source_sha256": source_sha, "source_mode": mode,
             "before_sha256": verified_sha256(existing) if isinstance(existing, bytes) else None,
             "before_mode": existing_mode, "after_sha256": verified_sha256(after_content),
-            "after_mode": mode, "migration_id": migration_id,
+            "after_mode": existing_mode if destination_owner in ("owner-managed", "repository-owned") else mode,
+            "migration_id": migration_id,
             "rationale": "Gateway child ownership is isolated from Bootstrap-managed policy and workflow paths"})
     operations.sort(key=lambda item: item["path"])
     blocked = bool(conflicts)
