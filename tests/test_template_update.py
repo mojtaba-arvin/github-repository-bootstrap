@@ -46,6 +46,7 @@ from template_update import (  # noqa: E402
     tree_map,
     main as template_update_main,
 )
+from adoption_contract import combine_composite_plan  # noqa: E402
 from github_api_client import CliGitHubApiClient, GitHubTokenApiClient, current_github_api_client, use_github_api_client
 from check_commit_message import validate as validate_commit_message
 
@@ -1218,6 +1219,94 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
 
 
+
+
+    def test_gateway_child_manifest_preserves_owner_managed_capability_document(self):
+        manifest = copy.deepcopy(MANIFEST)
+        manifest["repository"] = "mojtaba-arvin/agent-native"
+        path = ".github/agent-capabilities.md"
+        preserved_entry = {
+            "owner": "owner-managed",
+            "sha256": "a" * 64,
+            "custom_policy": "keep-exactly",
+        }
+        manifest["desired_state"]["managed_paths"][path] = copy.deepcopy(preserved_entry)
+        validation = self.make_gateway_child_validation(manifest)
+        capability = next(item for item in validation["files"] if item["path"] == path)
+        capability["owner"] = "owner-managed"
+        capability["after_sha256"] = "b" * 64
+
+        updated = update_gateway_child_manifest(manifest, validation)
+
+        self.assertEqual(updated["desired_state"]["managed_paths"][path], preserved_entry)
+        self.assertEqual(updated["gateway"]["child_bundle"]["files"][path], "b" * 64)
+        self.assertEqual(
+            updated["desired_state"]["managed_paths"][".github/agent-gateway.json"]["owner"],
+            "externally-managed",
+        )
+
+    def test_gateway_child_manifest_rejects_owner_mismatch(self):
+        manifest = copy.deepcopy(MANIFEST)
+        manifest["repository"] = "mojtaba-arvin/agent-native"
+        path = ".github/agent-capabilities.md"
+        manifest["desired_state"]["managed_paths"][path]["owner"] = "owner-managed"
+        validation = self.make_gateway_child_validation(manifest)
+
+        with self.assertRaisesRegex(ValueError, "ownership changed"):
+            update_gateway_child_manifest(manifest, validation)
+
+    def test_composite_plan_preserves_matching_owner_managed_overlap(self):
+        path = ".github/agent-capabilities.md"
+        bootstrap = {
+            "status": "READY", "operations": [], "source_verification": [],
+            "destination_verification": [], "adopt_identical": [],
+            "preserved_destination_paths": [path],
+            "preserved_destination_owners": {path: "owner-managed"},
+            "conflicts": [], "summary": {"create": 0, "adopt_identical": 0, "preserved": 1, "conflicts": 0},
+        }
+        gateway = {
+            "status": "READY", "operations": [], "source_verification": [],
+            "destination_verification": [], "adopt_identical": [],
+            "preserved_destination_paths": [path],
+            "conflicts": [], "summary": {"create": 0, "adopt_identical": 0, "preserved": 1, "conflicts": 0},
+            "gateway_child_validation": {
+                "status": "READY", "mode": "BOOTSTRAP_CHILD",
+                "files": [{"path": path, "owner": "owner-managed", "after_sha256": "b" * 64}],
+            },
+        }
+
+        result = combine_composite_plan(bootstrap, gateway, destination_base_sha="c" * 40)
+
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["conflicts"], [])
+        self.assertEqual(result["operations"], [])
+        self.assertIn(path, result["preserved_destination_paths"])
+        self.assertEqual(result["ownership"]["preserved_overlaps"], [path])
+
+    def test_composite_plan_blocks_mismatched_active_ownership_overlap(self):
+        path = ".github/agent-capabilities.md"
+        bootstrap = {
+            "status": "READY", "operations": [], "source_verification": [],
+            "destination_verification": [], "adopt_identical": [],
+            "preserved_destination_paths": [path],
+            "preserved_destination_owners": {path: "owner-managed"},
+            "conflicts": [], "summary": {"create": 0, "adopt_identical": 0, "preserved": 1, "conflicts": 0},
+        }
+        gateway = {
+            "status": "READY", "operations": [], "source_verification": [],
+            "destination_verification": [], "adopt_identical": [],
+            "preserved_destination_paths": [],
+            "conflicts": [], "summary": {"create": 0, "adopt_identical": 0, "preserved": 0, "conflicts": 0},
+            "gateway_child_validation": {
+                "status": "READY", "mode": "BOOTSTRAP_CHILD",
+                "files": [{"path": path, "owner": "externally-managed", "after_sha256": "b" * 64}],
+            },
+        }
+
+        result = combine_composite_plan(bootstrap, gateway, destination_base_sha="c" * 40)
+
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["conflicts"][0]["reason"], "BOOTSTRAP_GATEWAY_OWNERSHIP_OVERLAP")
 
 
 class SelfAdoptionTargetManifestTests(unittest.TestCase):

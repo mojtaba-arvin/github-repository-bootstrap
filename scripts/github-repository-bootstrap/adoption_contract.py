@@ -236,6 +236,19 @@ def combine_composite_plan(
         if isinstance(child_file, dict) and isinstance(child_file.get("path"), str):
             gateway_paths.add(child_file["path"])
     overlaps = sorted(bootstrap_paths & gateway_paths)
+    bootstrap_preserved_owners = bootstrap_plan.get("preserved_destination_owners", {})
+    gateway_file_owners = {
+        item["path"]: item.get("owner", "externally-managed")
+        for item in gateway_child_validation.get("files", [])
+        if isinstance(item, dict) and isinstance(item.get("path"), str)
+    }
+    preserved_overlaps = sorted(
+        path for path in overlaps
+        if isinstance(bootstrap_preserved_owners, dict)
+        and bootstrap_preserved_owners.get(path) in ("owner-managed", "repository-owned")
+        and gateway_file_owners.get(path) == bootstrap_preserved_owners.get(path)
+    )
+    conflicting_overlaps = sorted(set(overlaps) - set(preserved_overlaps))
     reconciliation_evidence = sorted(
         bootstrap_plan.get("reconciliation_evidence", []) + gateway_plan.get("reconciliation_evidence", []),
         key=lambda item: (item.get("path", ""), item.get("kind", "")),
@@ -252,7 +265,7 @@ def combine_composite_plan(
         "reason": "BOOTSTRAP_GATEWAY_OWNERSHIP_OVERLAP",
         "source_sha256": None,
         "destination_sha256": None,
-    } for path in overlaps)
+    } for path in conflicting_overlaps)
 
     operations = [
         item for item in bootstrap_plan["operations"] + gateway_plan["operations"]
@@ -264,7 +277,8 @@ def combine_composite_plan(
     ]
     preserved = sorted(
         (set(bootstrap_plan["preserved_destination_paths"]) | set(gateway_plan["preserved_destination_paths"]))
-        - set(overlaps)
+        - set(conflicting_overlaps)
+        | set(preserved_overlaps)
     )
     source_checks = sorted(
         bootstrap_plan["source_verification"] + gateway_plan["source_verification"],
@@ -295,7 +309,7 @@ def combine_composite_plan(
         "ownership": {
             "bootstrap_paths": sorted(bootstrap_paths),
             "gateway_paths": sorted(gateway_paths),
-            "bootstrap_owners": {
+            "bootstrap_owners": dict(bootstrap_preserved_owners) | {
                 item["path"]: item.get("owner", "bootstrap-managed")
                 for item in bootstrap_plan.get("operations", []) + bootstrap_plan.get("adopt_identical", [])
                 if isinstance(item, dict) and isinstance(item.get("path"), str)
@@ -310,6 +324,8 @@ def combine_composite_plan(
                 if isinstance(item, dict) and isinstance(item.get("path"), str)
             },
             "overlaps": overlaps,
+            "preserved_overlaps": preserved_overlaps,
+            "conflicting_overlaps": conflicting_overlaps,
         },
         "preserved_destination_paths": preserved,
         "conflicts": conflicts,
@@ -701,10 +717,12 @@ def build_gateway_child_plan(
     gateway_source: dict[str, str],
     destination_files: dict[str, bytes],
     destination_modes: dict[str, str],
-    capability_base: bytes | None,
-    capability_base_commit: str | None,
+    destination_owners: dict[str, str] | None = None,
+    capability_base: bytes | None = None,
+    capability_base_commit: str | None = None,
 ) -> dict[str, Any]:
     """Validate Gateway's read-only BOOTSTRAP_CHILD response and normalize it for composition."""
+    destination_owners = destination_owners or {}
     _require(target_repository, isinstance(target_repository, str) and REPOSITORY_RE.fullmatch(target_repository), "target repository must be owner/name")
     _require(destination_base_sha, isinstance(destination_base_sha, str) and SHA_RE.fullmatch(destination_base_sha), "destination base SHA must be immutable")
     _require(gateway_source, isinstance(gateway_source, dict)
@@ -897,9 +915,33 @@ def build_gateway_child_plan(
             "expected_sha256": source_sha, "actual_sha256": source_sha})
         existing = destination_files.get(path)
         existing_mode = destination_modes.get(path)
+        destination_owner = destination_owners.get(path, "externally-managed")
         migration_id = base_metadata["migration_id"] if path == ".github/agent-capabilities.md" and base_metadata else None
         after_content = content
         action = "create"
+        if destination_owner in ("owner-managed", "repository-owned"):
+            if not isinstance(existing, bytes) or existing_mode not in ("100644", "100755"):
+                conflicts.append({"path": path, "reason": "PRESERVED_DESTINATION_NOT_REGULAR_FILE",
+                    "source_sha256": source_sha, "destination_sha256": verified_sha256(existing) if isinstance(existing, bytes) else None})
+                destination_verification.append({"path": path, "status": "BLOCKED",
+                    "code": "PRESERVED_DESTINATION_NOT_REGULAR_FILE", "expected_sha256": source_sha,
+                    "actual_sha256": verified_sha256(existing) if isinstance(existing, bytes) else None, "mode": existing_mode,
+                    "owner": destination_owner})
+                continue
+            after_content = existing
+            actual_sha = verified_sha256(existing)
+            destination_verification.append({"path": path, "status": "PRESERVED_OWNER_MANAGED" if destination_owner == "owner-managed" else "PRESERVED_REPOSITORY_OWNED",
+                "code": "DESTINATION_OWNER_PRESERVED", "expected_sha256": source_sha, "actual_sha256": actual_sha,
+                "planned_sha256": actual_sha, "mode": existing_mode, "planned_mode": existing_mode, "owner": destination_owner})
+            validation_files.append({"path": path, "source_path": source_path, "owner": destination_owner,
+                "source_sha256": source_sha, "source_mode": mode, "before_sha256": actual_sha,
+                "before_mode": existing_mode, "after_sha256": actual_sha, "after_mode": existing_mode,
+                "migration_id": None, "rationale": "destination ownership is authoritative; preserve exact bytes and mode"})
+            continue
+        if destination_owner != "externally-managed":
+            conflicts.append({"path": path, "reason": "UNSUPPORTED_DESTINATION_OWNER",
+                "source_sha256": source_sha, "destination_sha256": verified_sha256(existing) if isinstance(existing, bytes) else None})
+            continue
         if existing is None:
             destination_verification.append({"path": path, "status": "ABSENT", "code": None,
                 "expected_sha256": source_sha, "actual_sha256": None, "mode": None, "planned_mode": mode})
@@ -1128,7 +1170,7 @@ def build_gateway_child_plan(
         "gateway_child_validation": validation,
         "preserved_destination_paths": sorted(
             item["path"] for item in destination_verification
-            if item.get("status") == "CURRENT_PIN_PRESERVED"
+            if item.get("status") in ("CURRENT_PIN_PRESERVED", "PRESERVED_OWNER_MANAGED", "PRESERVED_REPOSITORY_OWNED")
         ),
         "conflicts": conflicts,
         "summary": {"create": len(operations) if not blocked else 0,

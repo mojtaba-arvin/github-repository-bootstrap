@@ -783,11 +783,12 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
             raise ValueError("Gateway child file validation entry is invalid")
         path = item.get("path")
         file_digest = item.get("after_sha256")
+        owner = item.get("owner")
         if (
             not isinstance(path, str)
             or path not in expected_paths
             or path in file_hashes
-            or item.get("owner") != "externally-managed"
+            or owner not in ("externally-managed", "owner-managed", "repository-owned")
             or not isinstance(file_digest, str)
             or not re.fullmatch(r"[0-9a-f]{64}", file_digest)
         ):
@@ -799,15 +800,17 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     managed_paths = manifest.get("desired_state", {}).get("managed_paths")
     if not isinstance(managed_paths, dict):
         raise ValueError("destination manifest has no managed-path ownership map")
+    validation_owners = {item["path"]: item["owner"] for item in files}
     for path in expected_paths:
         entry = managed_paths.get(path)
-        if not isinstance(entry, dict) or entry.get("owner") != "externally-managed":
-            raise ValueError(f"Gateway child path is not declared externally-managed: {path}")
+        if not isinstance(entry, dict) or entry.get("owner") != validation_owners.get(path):
+            raise ValueError(f"Gateway child path ownership changed during validation: {path}")
 
     updated = copy.deepcopy(manifest)
     updated_managed_paths = updated["desired_state"]["managed_paths"]
     for path, file_digest in file_hashes.items():
-        updated_managed_paths[path]["sha256"] = file_digest
+        if validation_owners[path] == "externally-managed":
+            updated_managed_paths[path]["sha256"] = file_digest
     gateway = updated["gateway"]
     previous_gateway_ref = gateway.get("commit")
     previous_gateway_version = gateway.get("skill_version")
@@ -1927,6 +1930,11 @@ def create_update_pr(
             "agents_integration": agents_integration,
             "ownership": {},
             "preserved_destination_paths": preserved_paths,
+            "preserved_destination_owners": {
+                path: entry.get("owner")
+                for path, entry in target_manifest["desired_state"]["managed_paths"].items()
+                if isinstance(entry, dict) and entry.get("owner") in ("repository-owned", "owner-managed")
+            },
             "conflicts": list(plan.get("conflicts", [])),
             "summary": {
                 "create": sum(item["action"] == "create" for item in bootstrap_operations),
@@ -1935,12 +1943,16 @@ def create_update_pr(
                 "conflicts": len(plan.get("conflicts", [])),
             },
         }
-        capability_base, capability_base_commit = select_gateway_capability_base(
-            gateway_source=gateway_source,
-            destination_files=gateway_destination_files,
-            capability_bases=gateway_capability_bases,
-            target_manifest=target_manifest,
-        )
+        capability_entry = target_manifest["desired_state"]["managed_paths"].get(".github/agent-capabilities.md")
+        if isinstance(capability_entry, dict) and capability_entry.get("owner") in ("owner-managed", "repository-owned"):
+            capability_base, capability_base_commit = None, gateway_source["commit"]
+        else:
+            capability_base, capability_base_commit = select_gateway_capability_base(
+                gateway_source=gateway_source,
+                destination_files=gateway_destination_files,
+                capability_bases=gateway_capability_bases,
+                target_manifest=target_manifest,
+            )
         gateway_plan = build_gateway_child_plan(
             child_result=gateway_child_result,
             target_repository=repository,
@@ -1949,6 +1961,11 @@ def create_update_pr(
             gateway_source=gateway_source,
             destination_files=gateway_destination_files,
             destination_modes=gateway_destination_modes,
+            destination_owners={
+                path: entry.get("owner", "bootstrap-managed")
+                for path, entry in target_manifest["desired_state"]["managed_paths"].items()
+                if isinstance(entry, dict)
+            },
             capability_base=capability_base,
             capability_base_commit=capability_base_commit,
         )
