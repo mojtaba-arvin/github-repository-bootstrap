@@ -728,7 +728,15 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         applied_source = "9" * 40
         updated = merge_source_components(destination, source, source_commit=applied_source)
         gateway = updated["desired_state"]["components"]["github-agent-gateway"]
-        self.assertEqual(updated["desired_state"]["components"]["github-repository-bootstrap"]["commit"], applied_source)
+        self.assertEqual(
+            updated["desired_state"]["components"]["github-repository-bootstrap"]["commit"],
+            source["desired_state"]["components"]["github-repository-bootstrap"]["commit"],
+        )
+        self.assertNotEqual(
+            updated["desired_state"]["components"]["github-repository-bootstrap"]["commit"],
+            applied_source,
+        )
+        self.assertEqual(updated["applied_state"], destination["applied_state"])
         self.assertEqual(gateway, source["desired_state"]["components"]["github-agent-gateway"])
         self.assertEqual(
             updated["desired_state"]["components"]["consumer-extension"],
