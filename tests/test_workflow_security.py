@@ -35,6 +35,7 @@ class WorkflowSecurityTests(unittest.TestCase):
     def test_task_workflow_uses_ephemeral_personal_owner_policy_overlay(self):
         content = (ROOT / ".github/workflows/agent-task.yml").read_text(encoding="utf-8")
         self.assertIn("Build ephemeral Task-v1 policy for the authenticated Personal repository owner", content)
+        self.assertIn("--policy policy/.github/agent-policy.json", content)
         self.assertEqual(content.count("BEGIN BOOTSTRAP-MANAGED TASK OWNER OVERLAY"), 1)
         self.assertEqual(content.count("END BOOTSTRAP-MANAGED TASK OWNER OVERLAY"), 1)
         self.assertIn("REPOSITORY_OWNER_ID: ${{ github.event.repository.owner.id }}", content)
