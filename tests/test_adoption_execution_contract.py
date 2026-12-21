@@ -1361,6 +1361,12 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "base_branch": "develop",
             "destination_base_sha": "5" * 40,
             "merge_base_sha": "6" * 40,
+            "base_is_ancestor": False,
+            "merge_policy": {
+                "allowed_merge_methods": ["squash", "rebase"],
+                "required_linear_history": True,
+                "applicable_ruleset_ids": [123, 456],
+            },
             "pr_delta": [
                 {"path": "AGENTS.md", "action": "merge_policy_move", "mode": "100644", "sha256": "7" * 64}
             ],
@@ -1380,6 +1386,24 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         )
         changed = copy.deepcopy(existing_pr)
         changed["pr_delta"][0]["sha256"] = "a" * 64
+        self.assertNotEqual(
+            plan_digest(first),
+            plan_digest(canonical_plan_document(**self.identity, existing_pr=changed)),
+        )
+        changed = copy.deepcopy(existing_pr)
+        changed["base_is_ancestor"] = True
+        self.assertNotEqual(
+            plan_digest(first),
+            plan_digest(canonical_plan_document(**self.identity, existing_pr=changed)),
+        )
+        changed = copy.deepcopy(existing_pr)
+        changed["merge_policy"]["required_linear_history"] = False
+        self.assertNotEqual(
+            plan_digest(first),
+            plan_digest(canonical_plan_document(**self.identity, existing_pr=changed)),
+        )
+        changed = copy.deepcopy(existing_pr)
+        changed["merge_policy"]["allowed_merge_methods"] = ["merge"]
         self.assertNotEqual(
             plan_digest(first),
             plan_digest(canonical_plan_document(**self.identity, existing_pr=changed)),
