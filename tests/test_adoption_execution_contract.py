@@ -1361,6 +1361,12 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             "base_branch": "develop",
             "destination_base_sha": "5" * 40,
             "merge_base_sha": "6" * 40,
+            "base_is_ancestor": False,
+            "merge_policy": {
+                "allowed_merge_methods": ["squash", "rebase"],
+                "required_linear_history": True,
+                "applicable_ruleset_ids": [123, 456],
+            },
             "pr_delta": [
                 {"path": "AGENTS.md", "action": "merge_policy_move", "mode": "100644", "sha256": "7" * 64}
             ],
@@ -1384,6 +1390,59 @@ class AdoptionExecutionContractTests(unittest.TestCase):
             plan_digest(first),
             plan_digest(canonical_plan_document(**self.identity, existing_pr=changed)),
         )
+        changed = copy.deepcopy(existing_pr)
+        changed["base_is_ancestor"] = True
+        self.assertNotEqual(
+            plan_digest(first),
+            plan_digest(canonical_plan_document(**self.identity, existing_pr=changed)),
+        )
+        changed = copy.deepcopy(existing_pr)
+        changed["merge_policy"]["required_linear_history"] = False
+        self.assertNotEqual(
+            plan_digest(first),
+            plan_digest(canonical_plan_document(**self.identity, existing_pr=changed)),
+        )
+        changed = copy.deepcopy(existing_pr)
+        changed["merge_policy"]["allowed_merge_methods"] = ["merge"]
+        self.assertNotEqual(
+            plan_digest(first),
+            plan_digest(canonical_plan_document(**self.identity, existing_pr=changed)),
+        )
+
+    def test_existing_pr_binding_rejects_invalid_merge_policy_and_ancestry(self):
+        existing_pr = {
+            "pull_request_number": 398,
+            "tracking_issue_number": 397,
+            "head_branch": "chore/issue-397-bootstrap-adoption",
+            "head_sha": "4" * 40,
+            "base_branch": "develop",
+            "destination_base_sha": "5" * 40,
+            "merge_base_sha": "6" * 40,
+            "base_is_ancestor": False,
+            "merge_policy": {
+                "allowed_merge_methods": ["squash", "rebase"],
+                "required_linear_history": True,
+                "applicable_ruleset_ids": [123, 456],
+            },
+            "pr_delta": [],
+        }
+        invalid_cases = []
+        invalid_ancestry = copy.deepcopy(existing_pr)
+        invalid_ancestry["base_is_ancestor"] = "false"
+        invalid_cases.append(invalid_ancestry)
+        invalid_methods = copy.deepcopy(existing_pr)
+        invalid_methods["merge_policy"]["allowed_merge_methods"] = ["squash", {}]
+        invalid_cases.append(invalid_methods)
+        duplicate_methods = copy.deepcopy(existing_pr)
+        duplicate_methods["merge_policy"]["allowed_merge_methods"] = ["squash", "squash"]
+        invalid_cases.append(duplicate_methods)
+        invalid_rulesets = copy.deepcopy(existing_pr)
+        invalid_rulesets["merge_policy"]["applicable_ruleset_ids"] = [123, {}]
+        invalid_cases.append(invalid_rulesets)
+        for candidate in invalid_cases:
+            with self.subTest(candidate=candidate), self.assertRaises(ValueError):
+                canonical_plan_document(**self.identity, existing_pr=candidate)
+
 
 
 
