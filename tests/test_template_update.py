@@ -842,6 +842,40 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             ],
         }
 
+    def test_gateway_child_manifest_preserves_owner_managed_capability_document(self):
+        manifest = copy.deepcopy(MANIFEST)
+        manifest["repository"] = "mojtaba-arvin/agent-native"
+        capability_path = ".github/agent-capabilities.md"
+        custom_digest = digest(b"owner-managed capability content")
+        manifest["desired_state"]["managed_paths"][capability_path] = {
+            "owner": "owner-managed",
+            "sha256": custom_digest,
+        }
+        validation = self.make_gateway_child_validation(manifest)
+        validation["qualification"]["installation"]["permissions"] = {
+            "contents": "read", "metadata": "read"
+        }
+
+        updated = update_gateway_child_manifest(manifest, validation)
+
+        bundle = updated["gateway"]["child_bundle"]
+        self.assertEqual(bundle["status"], "INSTALLED_QUALIFIED")
+        self.assertNotIn(capability_path, bundle["files"])
+        self.assertEqual(
+            bundle["preserved_files"][capability_path],
+            {"owner": "owner-managed", "sha256": custom_digest},
+        )
+        self.assertEqual(
+            updated["desired_state"]["managed_paths"][capability_path],
+            manifest["desired_state"]["managed_paths"][capability_path],
+        )
+        for path in (".github/agent-gateway.json", ".github/agent-gateway-skill.json"):
+            self.assertEqual(updated["desired_state"]["managed_paths"][path]["owner"], "externally-managed")
+            self.assertEqual(
+                updated["desired_state"]["managed_paths"][path]["sha256"],
+                next(item["after_sha256"] for item in validation["files"] if item["path"] == path),
+            )
+
     def test_gateway_child_manifest_preserves_stronger_task_v1_qualification_and_attestation(self):
         manifest = copy.deepcopy(MANIFEST)
         manifest["repository"] = "mojtaba-arvin/agent-native"
