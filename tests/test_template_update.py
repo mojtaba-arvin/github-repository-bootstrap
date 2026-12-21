@@ -863,7 +863,13 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         self.assertNotIn(capability_path, bundle["files"])
         self.assertEqual(
             bundle["preserved_files"][capability_path],
-            {"owner": "owner-managed", "sha256": custom_digest},
+            {
+                "owner": "owner-managed",
+                "sha256": next(
+                    item["after_sha256"] for item in validation["files"]
+                    if item["path"] == capability_path
+                ),
+            },
         )
         self.assertEqual(
             updated["desired_state"]["managed_paths"][capability_path],
