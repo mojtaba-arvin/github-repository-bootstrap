@@ -221,7 +221,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         if current_pair not in expected:
             expected.append(current_pair)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
-        self.assertEqual(MATRIX["policy_version"], "1.0.31")
+        self.assertEqual(MATRIX["policy_version"], "1.0.32")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.2.0")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "3a4c433942f0f35d253efb3114a7ec351d3f075b")
         self.assertCountEqual(actual, expected)
