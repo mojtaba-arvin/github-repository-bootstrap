@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-21
+
+### Fixed
+- Keep the Task-v1 Personal-owner runtime policy overlay in the runner temporary directory without modifying the canonical checked-out policy. Resolve the runtime file through Gateway v0.2.0's bounded policy-path contract and verify that the canonical policy digest remains unchanged.
+- Pin the Gateway child Skill to the immutable Gateway v0.2.0 release source and normalize the adopter workflow against the exact v0.2.0 Task-v1 template.
+
 ## [0.2.2] - 2026-12-21
 
 ### Added

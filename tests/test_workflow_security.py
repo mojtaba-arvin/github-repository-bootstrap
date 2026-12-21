@@ -39,16 +39,24 @@ class WorkflowSecurityTests(unittest.TestCase):
         self.assertEqual(content.count("END BOOTSTRAP-MANAGED TASK OWNER OVERLAY"), 1)
         self.assertIn("REPOSITORY_OWNER_ID: ${{ github.event.repository.owner.id }}", content)
         self.assertIn("REPOSITORY_OWNER_TYPE: ${{ github.event.repository.owner.type }}", content)
-        self.assertIn("--output \"policy/.github/agent-policy.json\"", content)
-        self.assertIn("GATEWAY_POLICY_PATH: policy/.github/agent-policy.json", content)
+        self.assertIn("--policy policy/.github/agent-policy.json", content)
+        self.assertIn("--output \"$RUNNER_TEMP/agent-policy.runtime.json\"", content)
+        self.assertIn("GATEWAY_POLICY_PATH: ${{ steps.policy-path.outputs.path }}", content)
+        self.assertNotIn("GATEWAY_POLICY_PATH: policy/.github/agent-policy.json", content)
         self.assertLess(
             content.index("Verify central Gateway dispatch provenance"),
             content.index("Build ephemeral Task-v1 policy for the authenticated Personal repository owner"),
         )
         self.assertLess(
             content.index("Build ephemeral Task-v1 policy for the authenticated Personal repository owner"),
+            content.index("Resolve Task-v1 policy path after optional Bootstrap overlay"),
+        )
+        self.assertLess(
+            content.index("Resolve Task-v1 policy path after optional Bootstrap overlay"),
             content.index("Authenticate actor, validate task, and require a merged source commit"),
         )
+        self.assertIn("Capture canonical Task-v1 policy digest before any runtime overlay", content)
+        self.assertIn("python gateway-src/scripts/resolve_task_policy_path.py resolve", content)
         import json
         policy = json.loads((ROOT / ".github/agent-policy.json").read_text(encoding="utf-8"))
         manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))

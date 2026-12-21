@@ -166,6 +166,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_021_pair not in expected:
             expected.append(historical_021_pair)
+        historical_022_pair = {
+            "github-repository-bootstrap": "0.2.2",
+            "github-agent-gateway": "0.1.2",
+        }
+        if historical_022_pair not in expected:
+            expected.append(historical_022_pair)
         current_pair = {
             component_name: component["version"]
             for component_name, component in MATRIX["components"].items()
@@ -173,9 +179,9 @@ class ComponentCompatibilityTests(unittest.TestCase):
         if current_pair not in expected:
             expected.append(current_pair)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
-        self.assertEqual(MATRIX["policy_version"], "1.0.24")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.1.2")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "3ea399043c2cddc7610c15ce75771ba18af09a49")
+        self.assertEqual(MATRIX["policy_version"], "1.0.25")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.2.0")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "3a4c433942f0f35d253efb3114a7ec351d3f075b")
         self.assertCountEqual(actual, expected)
         for combination in MATRIX["supported_combinations"]:
             with self.subTest(combination=combination["id"]):
@@ -223,10 +229,10 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_manifest_accepts_newer_gateway_version_with_immutable_commit(self):
         manifest = json.loads(json.dumps(MANIFEST))
         gateway = manifest["desired_state"]["components"]["github-agent-gateway"]
-        gateway["version"] = "0.1.2"
+        gateway["version"] = "0.2.0"
         gateway["channel"] = "stable"
         gateway["commit"] = "a" * 40
-        manifest["gateway"]["skill_version"] = "0.1.2"
+        manifest["gateway"]["skill_version"] = "0.2.0"
         manifest["gateway"]["commit"] = "a" * 40
         self.assertEqual(validate_manifest_compatibility(manifest, MATRIX), [])
 
