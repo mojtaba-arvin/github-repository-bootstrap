@@ -625,7 +625,7 @@
       },
       "scripts/github-repository-bootstrap/task_owner_authorization.py": {
         "owner": "bootstrap-managed",
-        "sha256": "74b7ec5e49866441bd3dbae80e23522e6b3b4fa757ac89e99290f4f1f0a8ddd0",
+        "sha256": "0ab1f296d4556d77609117f499efcddb9cbe8f6869a75c343fb76722420bc6b0",
         "source_path": "scripts/github-repository-bootstrap/task_owner_authorization.py"
       }
     }
