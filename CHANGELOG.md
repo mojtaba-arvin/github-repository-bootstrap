@@ -4,21 +4,17 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
-### Added
-- Authorize the authenticated owner of Personal repositories for existing Task-v1 tasks through an ephemeral runtime policy overlay; keep canonical template and manifest allowlists empty.
-
-### Fixed
-- Reject Template Update plans when the immutable source commit's `VERSION` file and Bootstrap manifest component version disagree or are missing.
-
-## [0.2.2] - 2026-12-20
+## [0.2.2] - 2026-12-21
 
 ### Added
 - Manage the canonical v2 manifest schema in immutable Bootstrap updates so adopters receive the `repository_administration` contract.
 - Preserve repository-owned domain Skills in the shared catalog while keeping their package content and ownership local to each destination.
+- Authorize the authenticated owner of Personal repositories for existing Task-v1 tasks through an ephemeral runtime policy overlay; keep canonical template and manifest allowlists empty.
 
 ### Fixed
 - Format the Pending Work helper to the documented 100-column limit and prevent pre-merge refresh attempts from invoking a helper that has not yet reached the default branch.
 - Correct the historical 0.2.1 source-snapshot reference below to the exact SHA recorded in the immutable v0.2.1 GitHub Release; the published v0.2.1 tag and Release remain unchanged.
+- Reject Template Update plans when the immutable source commit's `VERSION` file and Bootstrap manifest component version disagree or are missing.
 
 ## [0.2.1] - 2026-12-19
 
