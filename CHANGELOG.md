@@ -4,6 +4,13 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.10] - 2026-12-21
+
+### Fixed
+- Preserve the prior Gateway child-bundle source digest for destination-owned capability documents while updating only externally-managed child files.
+- Preserve the Task workflow fingerprint from exact destination bytes when the workflow is owner-managed or repository-owned, without modifying that workflow.
+- Fail closed when destination-owned workflow bytes or preserved child-bundle digest evidence is missing or invalid.
+
 ## [0.2.9] - 2026-12-21
 
 ### Fixed
