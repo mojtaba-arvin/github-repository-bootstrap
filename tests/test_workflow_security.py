@@ -32,6 +32,37 @@ class WorkflowSecurityTests(unittest.TestCase):
         self.assertNotIn("actions/checkout@v4", content)
         self.assertNotIn("actions/setup-python@v5", content)
 
+    def test_task_workflow_uses_ephemeral_personal_owner_policy_overlay(self):
+        content = (ROOT / ".github/workflows/agent-task.yml").read_text(encoding="utf-8")
+        self.assertIn("Build ephemeral Task-v1 policy for the authenticated Personal repository owner", content)
+        self.assertEqual(content.count("BEGIN BOOTSTRAP-MANAGED TASK OWNER OVERLAY"), 1)
+        self.assertEqual(content.count("END BOOTSTRAP-MANAGED TASK OWNER OVERLAY"), 1)
+        self.assertIn("REPOSITORY_OWNER_ID: ${{ github.event.repository.owner.id }}", content)
+        self.assertIn("REPOSITORY_OWNER_TYPE: ${{ github.event.repository.owner.type }}", content)
+        self.assertIn("--output \"policy/.github/agent-policy.json\"", content)
+        self.assertIn("GATEWAY_POLICY_PATH: policy/.github/agent-policy.json", content)
+        self.assertLess(
+            content.index("Verify central Gateway dispatch provenance"),
+            content.index("Build ephemeral Task-v1 policy for the authenticated Personal repository owner"),
+        )
+        self.assertLess(
+            content.index("Build ephemeral Task-v1 policy for the authenticated Personal repository owner"),
+            content.index("Authenticate actor, validate task, and require a merged source commit"),
+        )
+        import json
+        policy = json.loads((ROOT / ".github/agent-policy.json").read_text(encoding="utf-8"))
+        manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(policy["trusted_actor_ids"], [])
+        self.assertEqual(manifest["identity"]["trusted_actor_ids"], [])
+
+    def test_task_workflow_keeps_gateway_requester_separate_from_gateway_app_actor(self):
+        content = (ROOT / ".github/workflows/agent-task.yml").read_text(encoding="utf-8")
+        self.assertIn("GATEWAY_ACTOR_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.gateway_requester_id || github.actor_id }}", content)
+        helper = (ROOT / "scripts/github-repository-bootstrap/task_owner_authorization.py").read_text(encoding="utf-8")
+        self.assertIn('if event_name == "workflow_dispatch":', helper)
+        self.assertIn("actor_id = positive_id(gateway_requester_id)", helper)
+        self.assertNotIn("TASK_BODY", helper)
+
     def test_task_workflow_never_receives_write_permissions(self):
         content = (ROOT / ".github/workflows/agent-task.yml").read_text(encoding="utf-8")
         self.assertNotIn("contents: write", content)
