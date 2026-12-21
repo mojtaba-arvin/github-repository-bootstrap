@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-21
+
+### Fixed
+- Preserve customized Gateway capability documents up to 65,536 bytes during Template Update reconciliation, while failing closed when the document exceeds the explicit bound. This keeps large adopter-owned content intact without weakening ownership or conflict checks.
+
 ## [0.2.7] - 2026-12-21
 
 ### Fixed
@@ -131,7 +136,6 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ### Fixed
 - Make the portable Branch Lifecycle Skill follow each target repository's branch-naming policy and executable validator; scope the Bootstrap execution-branch example to repositories that explicitly adopt it.
 
-
 ## [0.1.0-dev.37] - 2026-12-16
 
 ### Fixed
@@ -149,9 +153,8 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 - Add an explicit Gateway evidence model that separates the consumer's immutable pin, current Gateway source, and exact deployed runtime SHA.
 - Document safe diagnosis of Actions check-suite startup failures when no jobs or job-level logs exist, with exact evidence and escalation boundaries.
 
-### Changed
+### Fixed
 - Require runtime route/schema/handler verification and protocol compatibility before Gateway requests; mutations beyond a pinned consumer Skill require reviewed compatibility.
-
 
 ## [0.1.0-dev.34] - 2026-12-16
 
@@ -166,7 +169,8 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ### Fixed
 - Register the exact historical Gateway RC5 capability template used by existing adopters without aliasing distinct immutable refs.
-- Remove ShellCheck SC2016 and whitespace failures from the managed pending-actions templates without weakening workflow validation.
+- Remove ShellCheck SC2016 and whitespace failures from the managed pending-work templates without weakening workflow validation.
+
 - Apply explicitly declared, SHA-256-verified three-way migration rules during Template Update, preserve disjoint adopter changes, and keep overlapping or unverifiable drift blocked.
 
 - Persist verified Gateway child source, qualification, and all three externally-managed file digests in adopter manifests before the composite plan digest; fail closed when task-dispatch permissions are insufficient.
@@ -188,7 +192,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 - Report generated Gateway child fields as planned updates and preserve owner-managed destination paths consistently in Template Update Preview.
 - Keep blocked destination states as hard conflicts and add regression coverage for generated, preserved, and blocked path decisions.
 
-## [0.1.0-dev.29] - 2026-12-15
+## [0.1.0-dev.29] - 2026-12-14
 
 ### Fixed
 - Require GH-005 child deletion evidence to identify the exact ref, full expected SHA, protected default branch, and full default SHA inside `lifecycle_evidence`.
@@ -200,80 +204,17 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 - Preserve an already-qualified immutable Gateway locator and companion Skill lock as a read-only no-op, including harmless JSON serialization differences.
 - Keep mismatched locator/lock pairs and unexpected identity fields fail-closed; retain the adopter's original bytes and file modes.
 - Add exact-head regression coverage for current pins, mismatches, and destination customization.
-
-## [0.1.0-dev.27] - 2026-12-14
-
-### Fixed
 - Register the immutable Gateway dev39 capability base so existing-adopter Template Update Preview resolves the exact locator and Skill lock before content-hash fallback.
-- Preserve fail-closed behavior for unknown refs, mismatched versions, and ambiguous stale content.
-- Explicitly reject the superseded Bootstrap dev25/Gateway rc5 compatibility pair; the immutable dev25 tag resolves to dev24 metadata.
-
-## [0.1.0-dev.26] - 2026-12-14
-
-### Fixed
-- Publish the pending-actions workflow correction from a release commit whose VERSION, manifest, and compatibility metadata agree.
-- Supersede the immutable dev25 publication, whose tag was created before the dev25 release-metadata commit and therefore resolves to the dev24 source snapshot.
-- Keep future GitHub Release titles byte-for-byte equal to their version tags.
-
-## [0.1.0-dev.25] - 2026-12-14
-
-### Fixed
-- Remove the restricted `pull_request_target` trigger from the pending-work workflow to comply with GitHub's public-repository Actions policy.
-- Use literal-safe `printf` output for the pending-work summary so backticks in labels are not interpreted as shell command substitution.
-- Preserve issue, create, push, delete, schedule, and trusted default-branch refresh behavior.
-
-## [0.1.0-dev.24] - 2026-12-14
-
-### Changed
-- Pin the Gateway child to the verified immutable `0.1.0-rc.5` source commit and align the locator, Skill lock, manifest, and compatibility matrix.
-
-### Fixed
-- Accept exact three-field legacy Gateway locators only when the immutable ref and complete Skill lock match registered historical source metadata; reject mismatched versions without changing the pin.
-
-## [0.1.0-dev.23] - 2026-12-14
-
-### Added
-- Register verified immutable historical Gateway capability bases and pin the Gateway child capability source by exact content digest.
-
-### Changed
-- Make branch cleanup a direct disposition decision: no default archive/provenance step; archive only on explicit preservation request and discard only with explicit authorization.
-
-### Fixed
-- Normalize manifest-state timestamps with `datetime.UTC` without changing the emitted UTC timestamp format.
-
-## [0.1.0-dev.22] - 2026-12-13
-
-### Added
-- Add versioned repository-local pending-work recovery with a machine-maintained state index, manual repair, and deterministic Issue-linked execution claims.
-
-### Changed
-- Route repository-level Auto-merge configuration through the central Gateway with an administrator fallback, keeping the repository setting distinct from per-PR Auto-merge.
-- Require review summaries to describe the actual pull request and outcome; keep Skill names as invocation metadata rather than user-facing review titles.
-
-### Fixed
-- Require new GitHub Release display titles to match their version tags exactly, with repository-owned payload validation and publication read-back.
-- Correct pending-work refresh correlation and prevent recovery from reusing ambiguous Issue/branch relationships.
-- Register the immutable Gateway dev19 capability base so schema-v2 template updates resolve the exact destination locator/Skill lock before content-hash fallback.
-
-## [0.1.0-dev.21] - 2026-12-13
-
-### Added
-- Add the versioning and release engineering Skill, defining version decisions, compatibility checks, release records, and publication/verification destinations for each actual deliverable type.
-
-## [0.1.0-dev.20] - 2026-12-12
-
-### Changed
-- Make branch cleanup preserve useful information in durable records rather than retaining branch refs; archive only irreplaceable unique evidence.
-
-## [0.1.0-dev.19] - 2026-12-12
 
 ### Fixed
 - Register the immutable Gateway dev32 capability base so composite updates can safely recognize consumers on that exact Gateway ref.
-- Preserve the required-operation-routing marker block during capability reconciliation and fail closed on malformed marker pairs.
 
 ### Changed
-- Advance the embedded Gateway child pin to the verified dev39 source commit.
-- Treat supported component combinations as explicit version pairs, retaining historical pairs only when their public contract tuple remains compatible.
+- Make the portable Branch Lifecycle Skill follow each target repository's branch-naming policy and executable validator; scope the Bootstrap execution-branch example to repositories that explicitly adopt its execution branch.
 
-### Documentation
-- Define the source-snapshot versus release-commit distinction, the complete tag/Release procedure, and the stable-channel gate.
+### Fixed
+- Remove a legacy stale manifest field from Gateway compatibility pins while preserving exact immutable refs and source blobs.
+
+### Fixed
+- Support Gateway child capability documents up to 65,536 bytes during Template Update reconciliation; preserve custom content and fail closed above the bound.
+
