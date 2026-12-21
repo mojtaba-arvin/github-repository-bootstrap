@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Added
+- Authorize the authenticated owner of Personal repositories for existing Task-v1 tasks through an ephemeral runtime policy overlay; keep canonical template and manifest allowlists empty.
+
 ## [0.2.2] - 2026-12-20
 
 ### Added
