@@ -55,7 +55,7 @@ class TaskOwnerAuthorizationTests(unittest.TestCase):
         self.assertEqual(result["trusted_actor_ids"], [303])
 
     def test_duplicate_or_invalid_persisted_ids_are_rejected(self):
-        for ids in ([101, 101], [True], ["not-a-number"], [0]):
+        for ids in ([101, 101], [True], ["101"], ["not-a-number"], [0]):
             with self.subTest(ids=ids):
                 with self.assertRaises(ValueError):
                     authorization.runtime_policy({**self.policy, "trusted_actor_ids": ids}, actor_id=101, owner_id="101", owner_type="User")
