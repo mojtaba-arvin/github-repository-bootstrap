@@ -1513,6 +1513,36 @@ def existing_pr_update_commit_message(
     return f"{subject}\n\n{marker}"
 
 
+def destination_paths_to_read(
+    target_manifest: dict,
+    source_manifest: dict,
+    gateway_paths: set[str] | None = None,
+    gateway_context_paths: set[str] | None = None,
+) -> set[str]:
+    """Return the bounded read set, including destination-owned Task workflow bytes needed for manifest reconciliation."""
+    target_managed = target_manifest["desired_state"]["managed_paths"]
+    source_managed = source_manifest["desired_state"]["managed_paths"]
+    paths = {
+        path for path, item in target_managed.items()
+        if item.get("owner") == "bootstrap-managed"
+    }
+    paths.update(
+        path for path, item in source_managed.items()
+        if item.get("owner") == "bootstrap-managed"
+        and (
+            path not in target_managed
+            or target_managed[path].get("owner") == "bootstrap-managed"
+        )
+    )
+    paths.update(set(gateway_paths or ()) | set(gateway_context_paths or ()) | {"AGENTS.md"})
+    task_workflow = target_managed.get(".github/workflows/agent-task.yml")
+    if isinstance(task_workflow, dict) and task_workflow.get("owner") in ("owner-managed", "repository-owned"):
+        # Read only to calculate the manifest's normalized workflow contract digest.
+        # The ownership decision still excludes this path from the Bootstrap write set.
+        paths.add(".github/workflows/agent-task.yml")
+    return paths
+
+
 def create_update_pr(
     repository: str,
     source_repository: str,
@@ -1756,19 +1786,9 @@ def create_update_pr(
 
     destination_files: dict[str, bytes] = {}
     destination_modes: dict[str, str] = {}
-    paths_to_read = {
-        path for path, item in target_manifest["desired_state"]["managed_paths"].items()
-        if item.get("owner") == "bootstrap-managed"
-    }
-    paths_to_read.update(
-        path for path, item in source_manifest["desired_state"]["managed_paths"].items()
-        if item.get("owner") == "bootstrap-managed"
-        and (
-            path not in target_manifest["desired_state"]["managed_paths"]
-            or target_manifest["desired_state"]["managed_paths"][path].get("owner") == "bootstrap-managed"
-        )
+    paths_to_read = destination_paths_to_read(
+        target_manifest, source_manifest, gateway_paths, gateway_context_paths
     )
-    paths_to_read.update(gateway_paths | gateway_context_paths | {"AGENTS.md"})
     if existing_pr_state is not None:
         target_tree, existing_pr_tree_updates, existing_pr_merge_evidence, merge_conflicts = build_existing_pr_tree(
             repository, existing_pr_state, target_base_sha,
