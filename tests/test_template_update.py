@@ -33,6 +33,7 @@ from template_update import (  # noqa: E402
     gateway_child_update_required,
     gateway_child_plan_enabled,
     merge_source_components,
+    destination_paths_to_read,
     validate_source_version_consistency,
     update_gateway_child_manifest,
     merge_existing_pr_trees,
@@ -1244,6 +1245,17 @@ class TemplateUpdatePlanTests(unittest.TestCase):
                     updated["desired_state"]["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"],
                     expected,
                 )
+
+    def test_destination_paths_to_read_includes_destination_owned_task_workflow_only_for_reconciliation(self):
+        for owner in ("owner-managed", "repository-owned"):
+            with self.subTest(owner=owner):
+                target = copy.deepcopy(MANIFEST)
+                source = copy.deepcopy(MANIFEST)
+                target["desired_state"]["managed_paths"][".github/workflows/agent-task.yml"] = {"owner": owner}
+                target["desired_state"]["managed_paths"]["README.md"] = {"owner": owner}
+                paths = destination_paths_to_read(target, source)
+                self.assertIn(".github/workflows/agent-task.yml", paths)
+                self.assertNotIn("README.md", paths)
 
     def test_merge_source_components_uses_source_task_workflow_digest_when_bootstrap_managed(self):
         path = ".github/workflows/agent-task.yml"
