@@ -146,6 +146,7 @@ jobs:
           print("Verified Gateway Issue, request ID, target, task payload, and authenticated requester.")
           PY
 
+      # BEGIN BOOTSTRAP-MANAGED TASK OWNER OVERLAY
       - name: Build ephemeral Task-v1 policy for the authenticated Personal repository owner
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -164,6 +165,8 @@ jobs:
             --gateway-requester-id "$GATEWAY_REQUESTER_ID" \
             --owner-id "$REPOSITORY_OWNER_ID" \
             --owner-type "$REPOSITORY_OWNER_TYPE"
+
+      # END BOOTSTRAP-MANAGED TASK OWNER OVERLAY
 
       - name: Authenticate actor, validate task, and require a merged source commit
         id: validate
