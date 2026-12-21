@@ -174,7 +174,6 @@ jobs:
             --owner-type "$REPOSITORY_OWNER_TYPE"
 
       # END BOOTSTRAP-MANAGED TASK OWNER OVERLAY
-
       - name: Resolve Task-v1 policy path after optional Bootstrap overlay
         id: policy-path
         env:
