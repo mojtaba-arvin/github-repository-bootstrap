@@ -210,32 +210,66 @@ def combine_composite_plan(
     gateway_plan: dict[str, Any],
     *,
     destination_base_sha: str,
+    destination_owners: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Combine normalized Bootstrap and Gateway child plans with strict path ownership."""
+    """Combine child plans while giving declared destination ownership precedence."""
     _require(destination_base_sha, isinstance(destination_base_sha, str) and SHA_RE.fullmatch(destination_base_sha), "destination base SHA must be a full lowercase 40-character SHA")
     required = set(PLAN_FIELDS) - {"reconciliation_evidence", "gateway_child_validation", "agents_integration", "ownership"}
     for label, candidate in (("Bootstrap", bootstrap_plan), ("Gateway", gateway_plan)):
         _require(candidate, isinstance(candidate, dict) and required.issubset(candidate), f"{label} child plan is missing canonical fields")
 
-    def path_set(candidate: dict[str, Any]) -> set[str]:
-        values: set[str] = set()
-        for field in ("operations", "adopt_identical"):
-            for item in candidate[field]:
-                _require(item, isinstance(item, dict) and isinstance(item.get("path"), str), f"{field} entries must include paths")
-                values.add(item["path"])
-        for path in candidate["preserved_destination_paths"]:
-            _require(path, isinstance(path, str) and bool(path), "preserved paths must be non-empty strings")
-            values.add(path)
-        return values
+    destination_owners = destination_owners or {}
+    _require(
+        destination_owners,
+        isinstance(destination_owners, dict)
+        and all(
+            isinstance(path, str) and bool(path)
+            and owner in ("bootstrap-managed", "externally-managed", "repository-owned", "owner-managed")
+            for path, owner in destination_owners.items()
+        ),
+        "destination ownership map contains an invalid path or owner",
+    )
+    protected_owners = {"owner-managed", "repository-owned"}
 
-    bootstrap_paths = path_set(bootstrap_plan)
-    gateway_paths = path_set(gateway_plan)
     gateway_child_validation = gateway_plan.get("gateway_child_validation")
     _require(gateway_child_validation, isinstance(gateway_child_validation, dict) and gateway_child_validation.get("mode") == "BOOTSTRAP_CHILD", "Gateway child plan must carry a BOOTSTRAP_CHILD result")
+
+    # The destination manifest is authoritative. Bootstrap never writes an
+    # externally-managed or consumer-owned path; Gateway never writes a
+    # Bootstrap-managed or consumer-owned path.
+    bootstrap_operations = [
+        item for item in bootstrap_plan["operations"]
+        if destination_owners.get(item.get("path")) not in ({"externally-managed"} | protected_owners)
+    ]
+    bootstrap_adopt = [
+        item for item in bootstrap_plan["adopt_identical"]
+        if destination_owners.get(item.get("path")) not in ({"externally-managed"} | protected_owners)
+    ]
+    gateway_operations = [
+        item for item in gateway_plan["operations"]
+        if destination_owners.get(item.get("path")) not in ({"bootstrap-managed"} | protected_owners)
+    ]
+    gateway_adopt = [
+        item for item in gateway_plan["adopt_identical"]
+        if destination_owners.get(item.get("path")) not in ({"bootstrap-managed"} | protected_owners)
+    ]
+
+    def write_paths(operations: list[dict[str, Any]], adopted: list[dict[str, Any]]) -> set[str]:
+        values: set[str] = set()
+        for item in operations + adopted:
+            _require(item, isinstance(item, dict) and isinstance(item.get("path"), str), "write and adoption entries must include paths")
+            values.add(item["path"])
+        return values
+
+    bootstrap_paths = write_paths(bootstrap_operations, bootstrap_adopt)
+    gateway_paths = write_paths(gateway_operations, gateway_adopt)
     for child_file in gateway_child_validation.get("files", []):
         if isinstance(child_file, dict) and isinstance(child_file.get("path"), str):
-            gateway_paths.add(child_file["path"])
+            path = child_file["path"]
+            if destination_owners.get(path) not in protected_owners:
+                gateway_paths.add(path)
     overlaps = sorted(bootstrap_paths & gateway_paths)
+
     reconciliation_evidence = sorted(
         bootstrap_plan.get("reconciliation_evidence", []) + gateway_plan.get("reconciliation_evidence", []),
         key=lambda item: (item.get("path", ""), item.get("kind", "")),
@@ -254,29 +288,39 @@ def combine_composite_plan(
         "destination_sha256": None,
     } for path in overlaps)
 
-    operations = [
-        item for item in bootstrap_plan["operations"] + gateway_plan["operations"]
-        if item.get("path") not in overlaps
-    ]
-    adopt_identical = [
-        item for item in bootstrap_plan["adopt_identical"] + gateway_plan["adopt_identical"]
-        if item.get("path") not in overlaps
-    ]
-    preserved = sorted(
-        (set(bootstrap_plan["preserved_destination_paths"]) | set(gateway_plan["preserved_destination_paths"]))
-        - set(overlaps)
-    )
+    operations = bootstrap_operations + gateway_operations
+    adopt_identical = bootstrap_adopt + gateway_adopt
+    preserved = set(bootstrap_plan["preserved_destination_paths"]) | set(gateway_plan["preserved_destination_paths"])
+    preserved.update(path for path, owner in destination_owners.items() if owner in protected_owners)
+
+    destination_checks_by_path = {
+        item.get("path"): item for item in bootstrap_plan["destination_verification"] + gateway_plan["destination_verification"]
+        if isinstance(item, dict) and isinstance(item.get("path"), str)
+    }
+    for path, owner in destination_owners.items():
+        if owner not in protected_owners:
+            continue
+        previous = destination_checks_by_path.get(path, {})
+        destination_checks_by_path[path] = {
+            "path": path,
+            "status": "PRESERVED_DESTINATION_OWNER",
+            "code": "DESTINATION_OWNER_PRECEDENCE",
+            "owner": owner,
+            "expected_sha256": previous.get("expected_sha256"),
+            "actual_sha256": previous.get("actual_sha256"),
+            "mode": previous.get("mode"),
+            "planned_sha256": previous.get("actual_sha256"),
+            "planned_mode": previous.get("mode"),
+        }
     source_checks = sorted(
         bootstrap_plan["source_verification"] + gateway_plan["source_verification"],
         key=lambda item: (item.get("path", ""), item.get("source_path", "")),
     )
-    destination_checks = sorted(
-        bootstrap_plan["destination_verification"] + gateway_plan["destination_verification"],
-        key=lambda item: item.get("path", ""),
-    )
+    destination_checks = sorted(destination_checks_by_path.values(), key=lambda item: item.get("path", ""))
     conflicts = sorted(conflicts, key=lambda item: (item.get("path", ""), item.get("reason", "")))
     operations.sort(key=lambda item: item["path"])
     adopt_identical.sort(key=lambda item: item["path"])
+    preserved_list = sorted(preserved)
     blocked = (
         bootstrap_plan.get("status") != "READY"
         or gateway_plan.get("status") != "READY"
@@ -288,7 +332,7 @@ def combine_composite_plan(
         "operations": operations if not blocked else [],
         "source_verification": source_checks,
         "destination_verification": destination_checks,
-        "adopt_identical": adopt_identical,
+        "adopt_identical": adopt_identical if not blocked else [],
         "reconciliation_evidence": reconciliation_evidence,
         "gateway_child_validation": gateway_child_validation,
         "agents_integration": bootstrap_plan.get("agents_integration", {"status": "MISSING"}),
@@ -297,7 +341,7 @@ def combine_composite_plan(
             "gateway_paths": sorted(gateway_paths),
             "bootstrap_owners": {
                 item["path"]: item.get("owner", "bootstrap-managed")
-                for item in bootstrap_plan.get("operations", []) + bootstrap_plan.get("adopt_identical", [])
+                for item in bootstrap_operations + bootstrap_adopt
                 if isinstance(item, dict) and isinstance(item.get("path"), str)
             } | {
                 item["path"]: item.get("owner", "bootstrap-managed")
@@ -305,18 +349,22 @@ def combine_composite_plan(
                 if isinstance(item, dict) and isinstance(item.get("path"), str)
             },
             "gateway_owners": {
-                item["path"]: item.get("owner", "externally-managed")
+                item["path"]: destination_owners.get(item["path"], item.get("owner", "externally-managed"))
                 for item in gateway_child_validation.get("files", [])
                 if isinstance(item, dict) and isinstance(item.get("path"), str)
             },
+            "destination_owners": {
+                path: owner for path, owner in destination_owners.items()
+                if path in bootstrap_paths or path in gateway_paths or owner in protected_owners
+            },
             "overlaps": overlaps,
         },
-        "preserved_destination_paths": preserved,
+        "preserved_destination_paths": preserved_list,
         "conflicts": conflicts,
         "summary": {
-            "create": len(operations) if not blocked else 0,
+            "create": sum(item.get("action") == "create" for item in operations) if not blocked else 0,
             "adopt_identical": len(adopt_identical) if not blocked else 0,
-            "preserved": len(preserved),
+            "preserved": len(preserved_list),
             "conflicts": len(conflicts),
         },
     }
