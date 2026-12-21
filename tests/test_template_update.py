@@ -1223,8 +1223,8 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
     def test_merge_source_components_preserves_destination_owned_task_workflow_digest(self):
         path = ".github/workflows/agent-task.yml"
-        workflow = b"on:\\r\\n  workflow_dispatch:\\r\\n"
-        expected = hashlib.sha1(workflow.replace(b"\\r\\n", b"\\n")).hexdigest()
+        workflow = b"on:\r\n  workflow_dispatch:\r\n"
+        expected = hashlib.sha1(workflow.replace(b"\r\n", b"\n")).hexdigest()
         for owner in ("owner-managed", "repository-owned"):
             with self.subTest(owner=owner):
                 destination = copy.deepcopy(MANIFEST)
