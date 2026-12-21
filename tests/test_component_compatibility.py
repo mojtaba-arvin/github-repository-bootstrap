@@ -196,9 +196,9 @@ class ComponentCompatibilityTests(unittest.TestCase):
         start = workflow_text.index(begin)
         finish = workflow_text.index(end)
         self.assertLess(start, finish)
-        end_of_marker_line = workflow_text.index("\\n", finish) + 1
+        end_of_marker_line = workflow_text.index("\n", finish) + 1
         normalized = workflow_text[:start] + workflow_text[end_of_marker_line:]
-        digest = hashlib.sha1(normalized.replace("\\r\\n", "\\n").encode("utf-8")).hexdigest()
+        digest = hashlib.sha1(normalized.replace("\r\n", "\n").encode("utf-8")).hexdigest()
         self.assertIn("workflow_dispatch:", normalized)
         self.assertIn("gateway_request_id", normalized)
         expected = MATRIX["components"]["github-agent-gateway"]["contracts"]["task_workflow_normalized_sha1"]
