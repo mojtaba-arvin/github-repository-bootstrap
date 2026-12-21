@@ -834,9 +834,9 @@ def update_gateway_child_manifest(manifest: dict, validation: dict) -> dict:
     previous_gateway_ref = gateway.get("commit")
     previous_gateway_version = gateway.get("skill_version")
     previous_child_bundle = gateway.get("child_bundle")
-    previous_child_files = previous_child_bundle.get("files") if isinstance(previous_child_bundle, dict) else None
+    previous_child_files = previous_child_bundle.get("files") if isinstance(previous_child_bundle, dict) else {}
     if not isinstance(previous_child_files, dict):
-        raise ValueError("destination Gateway child bundle has no prior file digest map")
+        previous_child_files = {}
     child_bundle_files = copy.deepcopy(previous_child_files)
     for path, file_digest in file_hashes.items():
         if validation_owners[path] == "externally-managed":
