@@ -43,3 +43,8 @@ Do not edit these snapshots. If a historical source changes, add a new immutable
 ## Legacy inspect task
 
 `legacy-inspect-v1` is the exact Bootstrap task script from commit `aadcdd8e16278e6b8d461e927edde6ccbf5610d7` (blob `de1927073a77276a51f6a035392008f89ad7475a`, SHA-256 `debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619`). It is registered only for `.github/agent-tasks/inspect.sh`, whose current source changes the equivalent bounded listing pipeline from `head -200` to `sed -n '1,200p'` and restores mode `100755`. Exact-base destinations reconcile to the current source; any unrecognized local modification remains a fail-closed conflict.
+
+
+### Legacy inspect preservation
+
+`legacy-inspect-preserve-v1` reuses the exact historical blob from Bootstrap commit `aadcdd8e16278e6b8d461e927edde6ccbf5610d7` (blob `de1927073a77276a51f6a035392008f89ad7475a`, SHA-256 `debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619`) as a new immutable migration snapshot. Unlike the older `legacy-inspect-v1` normalization rule, this migration preserves an exact match byte-for-byte and mode-for-mode as repository-owned state. Any destination difference from the pinned base is blocked. New destinations without this legacy file still receive the canonical managed inspect task.

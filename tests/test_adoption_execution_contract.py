@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from adoption_apply import (  # noqa: E402
     _adopted_managed_path_entry,
+    build_adopted_manifest,
     load_gateway_contract_for_apply,
     _destination_expected_author_login,
     _destination_expected_committer_login,
@@ -110,6 +111,40 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(adopted["owner"], "repository-owned")
         self.assertNotIn("sha256", adopted)
         self.assertEqual(adopted["reconciliation"], entry["reconciliation"])
+
+    def test_adopted_manifest_records_preserved_inspect_path_as_repository_owned(self):
+        path = ".github/agent-tasks/inspect.sh"
+        source_entry = {
+            "owner": "bootstrap-managed",
+            "sha256": "a" * 64,
+            "source_path": path,
+            "reconciliation": {
+                "version": 1,
+                "migration_id": "legacy-inspect-preserve-v1",
+                "base_source_path": "migration-bases/legacy-inspect-preserve-v1.sh",
+                "base_sha256": "b" * 64,
+            },
+        }
+        source_manifest = {
+            "desired_state": {
+                "components": {},
+                "managed_paths": {path: source_entry},
+            },
+        }
+        with patch("adoption_apply.validate_contract"):
+            manifest = build_adopted_manifest(
+                source_manifest=source_manifest,
+                selected_manifest=source_manifest,
+                schema={}, matrix={}, matrix_schema={},
+                repository="owner/project", default_branch="main",
+                source_repository="owner/bootstrap", source_commit="c" * 40,
+                destination_base_sha="d" * 40, applied_files=[],
+                repository_owned_paths=[path],
+            )
+        self.assertEqual(
+            manifest["desired_state"]["managed_paths"][path],
+            {"owner": "repository-owned"},
+        )
 
     def test_manifest_action_normalizes_reconciliation_to_replace(self):
         self.assertEqual(_manifest_action_for_plan_action("create"), "create")

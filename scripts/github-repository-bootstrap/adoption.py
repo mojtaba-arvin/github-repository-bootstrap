@@ -411,6 +411,7 @@ def plan_adoption(
     source_verification: list[dict[str, str | None]] = []
     destination_verification: list[dict[str, str | None]] = []
     preserved: list[str] = []
+    repository_owned_paths: list[str] = []
 
     for path, entry in sorted(managed.items()):
         if not isinstance(entry, dict) or entry.get("owner") != "bootstrap-managed":
@@ -509,7 +510,19 @@ def plan_adoption(
                 destination_mode=existing_mode, base=reconciliation_bases[path],
                 rule=reconciliation_rules[path],
             )
-            if reconciled.get("status") == "READY" and reconciled.get("kind") == "THREE_WAY_MERGE":
+            if reconciled.get("status") == "READY" and reconciled.get("kind") == "PRESERVED_REPOSITORY_OWNED":
+                repository_owned_paths.append(path)
+                preserved.append(path)
+                reconciliation_evidence.append({
+                    key: value for key, value in reconciled.items() if key != "content"
+                } | {"owner": "repository-owned"})
+                destination_verification.append({
+                    "path": path, "status": "PRESERVED_REPOSITORY_OWNED", "code": None,
+                    "expected_sha256": source_digest, "actual_sha256": sha256(existing, path),
+                    "mode": existing_mode, "planned_sha256": sha256(existing, path),
+                    "planned_mode": existing_mode, "owner": "repository-owned",
+                })
+            elif reconciled.get("status") == "READY" and reconciled.get("kind") == "THREE_WAY_MERGE":
                 merged = reconciled["content"]
                 reconciliation_evidence.append({
                     key: value for key, value in reconciled.items() if key != "content"
@@ -595,6 +608,7 @@ def plan_adoption(
         "gateway_child_validation": {"status": "MISSING", "mode": "BOOTSTRAP_CHILD", "required": True},
         "agents_integration": {"status": "MISSING", "mode": "BOOTSTRAP_CHILD", "required": True},
         "preserved_destination_paths": preserved,
+        "repository_owned_paths": sorted(repository_owned_paths),
         "conflicts": conflicts,
         "summary": {
             "create": len(create) if not conflicts else 0,

@@ -158,6 +158,7 @@ def build_adopted_manifest(
     destination_base_sha: str,
     applied_files: list[dict[str, Any]],
     profile: str = "standard-agent",
+    repository_owned_paths: list[str] | None = None,
 ) -> dict[str, Any]:
     """Create a destination-specific manifest without copying source-owner evidence."""
     manifest = copy.deepcopy(source_manifest)
@@ -220,6 +221,8 @@ def build_adopted_manifest(
         managed_entry = _adopted_managed_path_entry(path, entry)
         if managed_entry is not None:
             managed_paths[path] = managed_entry
+    for path in sorted(set(repository_owned_paths or [])):
+        managed_paths[path] = {"owner": "repository-owned"}
     capability_entry = selected_manifest["desired_state"]["managed_paths"].get(".github/agent-capabilities.md", {})
     managed_paths[".github/agent-capabilities.md"] = {"owner": "externally-managed"}
     if isinstance(capability_entry.get("reconciliation"), dict):
@@ -1071,6 +1074,7 @@ def create_adoption_pr(
         destination_base_sha=target_base_sha,
         applied_files=applied_files,
         profile=profile,
+        repository_owned_paths=plan.get("repository_owned_paths", []),
     )
     manifest_bytes = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     files_to_write = list(applied_files) + [{
