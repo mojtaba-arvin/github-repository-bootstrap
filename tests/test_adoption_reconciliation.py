@@ -143,6 +143,58 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(result["after_mode"], "100755")
         self.assertEqual(result["migration_id"], "legacy-inspect-v1")
 
+    def test_04e_legacy_inspect_exact_snapshot_is_preserved_and_marked_repository_owned(self):
+        path = ".github/agent-tasks/inspect.sh"
+        base = (ROOT / "migration-bases/legacy-inspect-preserve-v1.sh").read_bytes()
+        source = (ROOT / path).read_bytes()
+        rule = self.rule("legacy-inspect-preserve-v1", base)
+        result = reconcile_file(
+            path=path, source=source, source_mode="100755",
+            destination=base, destination_mode="100644", base=base, rule=rule,
+        )
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["kind"], "PRESERVED_REPOSITORY_OWNED")
+        self.assertEqual(result["content"], base)
+        self.assertEqual(result["mode"], "100644")
+        self.assertEqual(result["before_mode"], result["after_mode"])
+        self.assertEqual(result["migration_id"], "legacy-inspect-preserve-v1")
+
+        manifest = {"schema_version": 2, "desired_state": {"managed_paths": {
+            path: {
+                "owner": "bootstrap-managed", "sha256": digest(source), "source_path": path,
+                "reconciliation": {
+                    "version": 1, "migration_id": "legacy-inspect-preserve-v1",
+                    "base_source_path": "migration-bases/legacy-inspect-preserve-v1.sh",
+                    "base_sha256": digest(base),
+                },
+            },
+        }}}
+        plan = plan_adoption(
+            repository="owner/project", source_commit="a"*40, destination_base_sha="b"*40,
+            source_manifest=manifest, source_files={path: source}, source_modes={path: "100755"},
+            destination_files={path: base}, destination_modes={path: "100644"},
+            reconciliation_bases={path: base}, reconciliation_rules={path: rule},
+        )
+        self.assertEqual(plan["status"], "READY")
+        self.assertEqual(plan["operations"], [])
+        self.assertEqual(plan["repository_owned_paths"], [path])
+        self.assertIn(path, plan["preserved_destination_paths"])
+        evidence = next(item for item in plan["reconciliation_evidence"] if item["path"] == path)
+        self.assertEqual(evidence["owner"], "repository-owned")
+
+    def test_04f_legacy_inspect_unknown_local_edit_fails_closed(self):
+        path = ".github/agent-tasks/inspect.sh"
+        base = (ROOT / "migration-bases/legacy-inspect-preserve-v1.sh").read_bytes()
+        source = (ROOT / path).read_bytes()
+        destination = base + b"\n# local edit\n"
+        rule = self.rule("legacy-inspect-preserve-v1", base)
+        result = reconcile_file(
+            path=path, source=source, source_mode="100755",
+            destination=destination, destination_mode="100644", base=base, rule=rule,
+        )
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["kind"], "UNRECOGNIZED_LEGACY_INSPECT_CUSTOMIZATION")
+
     def test_05_customized_gateway_capabilities_receive_only_pinned_routing_section(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
         source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
