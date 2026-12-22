@@ -170,7 +170,13 @@
       ".github/agent-tasks/inspect.sh": {
         "owner": "bootstrap-managed",
         "sha256": "3d3e3f7afa4c3a408792b18ba3279151a2719137de746f15214ec18ac30b64a1",
-        "source_path": ".github/agent-tasks/inspect.sh"
+        "source_path": ".github/agent-tasks/inspect.sh",
+        "reconciliation": {
+          "version": 1,
+          "migration_id": "legacy-inspect-v1",
+          "base_source_path": "migration-bases/legacy-inspect-v1.sh",
+          "base_sha256": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619"
+        }
       },
       ".github/agent-tasks/test.sh": {
         "owner": "bootstrap-managed",
@@ -620,7 +626,7 @@
       },
       "bootstrap-manifest.schema.json": {
         "owner": "bootstrap-managed",
-        "sha256": "3d46b205e350d23931a3574f40aaa521e0617c70a28bdb718598557400b0dda4",
+        "sha256": "48b40e44ed24df85bb915c3f5efe923ac5d889d5843f4fe4e558e2a1c2c49d32",
         "source_path": "bootstrap-manifest.schema.json"
       },
       "scripts/github-repository-bootstrap/task_owner_authorization.py": {

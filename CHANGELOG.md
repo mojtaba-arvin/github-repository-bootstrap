@@ -4,6 +4,10 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Validate Bootstrap package dependency closure against candidate installs even when an unrelated destination collision blocks the all-or-nothing adoption plan, so package diagnostics do not cascade into false missing-file/link errors (tracked by #935).
+- Reconcile the legacy read-only inspect task from its exact historical Bootstrap baseline, safely normalizing its equivalent bounded-listing command and executable mode without treating the old template copy as an unknown customization.
+
 ## [0.2.16] - 2026-12-22
 
 ### Fixed
