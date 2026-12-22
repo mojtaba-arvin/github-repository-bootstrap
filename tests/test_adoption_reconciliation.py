@@ -122,6 +122,27 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual([item["path"] for item in result["operations"]], [path])
         self.assertEqual(result["reconciliation_evidence"][0]["kind"], "THREE_WAY_MERGE")
 
+
+    def test_04d_legacy_inspect_task_equal_to_verified_base_is_normalized_to_source(self):
+        path = ".github/agent-tasks/inspect.sh"
+        base = (ROOT / "migration-bases/legacy-inspect-v1.sh").read_bytes()
+        source = (ROOT / path).read_bytes()
+        rule = self.rule("legacy-inspect-v1", base)
+        result = reconcile_file(
+            path=path,
+            source=source,
+            source_mode="100755",
+            destination=base,
+            destination_mode="100644",
+            base=base,
+            rule=rule,
+        )
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["content"], source)
+        self.assertEqual(result["before_mode"], "100644")
+        self.assertEqual(result["after_mode"], "100755")
+        self.assertEqual(result["migration_id"], "legacy-inspect-v1")
+
     def test_05_customized_gateway_capabilities_receive_only_pinned_routing_section(self):
         base = (ROOT / "migration-bases/gateway-capabilities-v1.md").read_bytes()
         source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_bytes()
