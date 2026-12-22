@@ -66,7 +66,7 @@ class TemplateUpdateContractTests(unittest.TestCase):
 
     def test_readback_requires_exact_git_modes_as_well_as_blob_content(self):
         path = ".github/scripts/check.sh"
-        content = b"#!/bin/sh\\necho ok\\n"
+        content = b"#!/bin/sh\necho ok\n"
         entries = {path: {"type": "blob", "mode": "100755"}}
         self.assertTrue(branch_tree_matches_plan(
             "b" * 40, "b" * 40, {path: content}, {path: "100755"}, entries, {path: content}
@@ -146,7 +146,7 @@ class TemplateUpdateContractTests(unittest.TestCase):
                     patch("template_update.validate_contract"),
                     patch("template_update.gateway_component_pinned", return_value=True),
                     patch("template_update.gateway_child_plan_enabled", return_value=False),
-                    patch("template_update.decode_blob", return_value=b"# Consumer guidance\\n"),
+                    patch("template_update.decode_blob", return_value=b"# Consumer guidance\n"),
                     patch("template_update.plan_update", return_value=plan),
                     patch("template_update.merge_source_components", return_value=manifest),
                     patch("template_update_contract.create_update_pr",
@@ -472,6 +472,27 @@ class TemplateUpdateContractTests(unittest.TestCase):
         self.assertFalse(result["writes_performed"])
         self.assertEqual(engine.call_args.kwargs["idempotency_key"], idempotency_key_for_preview(preview))
 
+
+    def test_pending_work_template_uses_job_level_writer_queue(self):
+        for name in ("pending-actions.yml", "pending-actions-manual.yml"):
+            workflow = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            workflow_header = workflow.split("\njobs:", 1)[0]
+            self.assertNotIn("\nconcurrency:", workflow_header, name)
+            self.assertIn(
+                "    concurrency:\n"
+                "      group: pending-actions-${{ github.repository }}\n"
+                "      queue: single\n"
+                "      cancel-in-progress: false\n",
+                workflow,
+                name,
+            )
+
+        actionlint_doc = (ROOT / ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md").read_text(encoding="utf-8")
+        recovery_doc = (ROOT / "docs/architecture/pending-work-recovery.md").read_text(encoding="utf-8")
+        for document in (actionlint_doc, recovery_doc):
+            self.assertIn("job-level", document)
+            self.assertIn("workflow-level", document)
+            self.assertIn("cancel-in-progress: true", document)
 
 
 if __name__ == "__main__":
