@@ -134,3 +134,8 @@ This operation does not create, move, or delete refs and does not change protect
 ## GH-020 — explicit automation commit authorization
 
 When Gateway updates an existing PR branch through GH-020, the target's live base branch must expose the owner-controlled `COMMIT_IDENTITY.md` and static `scripts/check_commit_identity.py` contract. The exact Gateway bot login must be in the validator's literal `AUTO_LOGINS` set, and the exact PR must carry the maintainer-applied `allow-automation-commits` label. Both gates are required. Bootstrap does not auto-add either authorization. See the [Gateway automation commit-identity contract](reference/commit-identity-automation-contract-v1.md) for the v1 policy, failure taxonomy, and ownership boundaries. This GH-020 policy is separate from Template Update Preview/Apply and Task-v1 trusted actors.
+
+
+## Gateway permission and lifecycle preflight
+
+Before a privileged operation, distinguish Gateway control-plane permissions, Gateway atomic-claim storage, the exact target App installation token, and any target workflow `GITHUB_TOKEN`. Do not report a Gateway claim-write failure as a target `workflows:write` failure, and do not widen target permissions as a generic workaround. Require exact deployed-SHA evidence, operation-specific minimum permissions, enabled workflow/input compatibility where applicable, and terminal lifecycle metadata before Apply. See the [Gateway compatibility preflight contract](reference/gateway-compatibility-preflight-v1.md) for the failure taxonomy and ownership boundaries.
