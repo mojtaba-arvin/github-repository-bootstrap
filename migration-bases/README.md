@@ -38,3 +38,8 @@ The historical source bytes were inspected at each exact commit, together with t
 The Bootstrap manifest's own `gateway-capabilities-v1` and `gateway-capabilities-v2` reconciliation IDs remain separate and unchanged. These child migration IDs are used only for the verified three-file Gateway child plan.
 
 Do not edit these snapshots. If a historical source changes, add a new immutable snapshot and registry entry. Reuse a migration ID only when the reconciliation algorithm is unchanged; never point an existing commit to different bytes.
+
+
+## Legacy inspect task
+
+`legacy-inspect-v1` is the exact Bootstrap task script from commit `aadcdd8e16278e6b8d461e927edde6ccbf5610d7` (blob `de1927073a77276a51f6a035392008f89ad7475a`, SHA-256 `debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619`). It is registered only for `.github/agent-tasks/inspect.sh`, whose current source changes the equivalent bounded listing pipeline from `head -200` to `sed -n '1,200p'` and restores mode `100755`. Exact-base destinations reconcile to the current source; any unrecognized local modification remains a fail-closed conflict.
