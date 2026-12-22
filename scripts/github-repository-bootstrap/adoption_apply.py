@@ -740,6 +740,14 @@ def preflight_destination_compatibility(
     }
 
 
+
+def load_gateway_contract_for_apply(source_root: Path, source_commit: str):
+    """Load all three pinned Gateway contract results without dropping migration evidence."""
+    gateway_source, capability_bases, routing_document_bases = load_gateway_source_contract(
+        source_root, source_commit
+    )
+    return gateway_source, capability_bases, routing_document_bases
+
 def create_adoption_pr(
     repository: str,
     source_repository: str,
@@ -789,7 +797,7 @@ def create_adoption_pr(
     gateway_source = None
     gateway_capability_bases: dict[str, bytes] = {}
     if gateway_child_required:
-        gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
+        gateway_source, gateway_capability_bases, _gateway_routing_document_bases = load_gateway_contract_for_apply(source_root, source_commit)
     elif gateway_child_result is not None:
         raise ValueError("GATEWAY_CHILD_NOT_CONFIGURED: child result supplied without a pinned Gateway component")
     if gateway_child_required and gateway_child_result is None:
