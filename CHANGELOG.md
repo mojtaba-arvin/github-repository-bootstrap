@@ -4,6 +4,13 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.13] - 2026-12-22
+
+### Fixed
+- Include the bounded, fail-closed read-back retry for existing Template Update pull requests after updating their branch, tolerating transient stale GitHub metadata while requiring the exact open PR, head branch, base branch, and new head SHA to converge.
+- Complete the release metadata transaction with the exact dated changelog section required by Gateway GH-008; preserve the previously created immutable v0.2.12 tag without moving or reusing it.
+
+
 ## [0.2.11] - 2026-12-21
 
 ### Fixed
