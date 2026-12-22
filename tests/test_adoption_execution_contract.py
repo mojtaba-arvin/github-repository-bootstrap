@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from adoption_apply import (  # noqa: E402
     _adopted_managed_path_entry,
+    load_gateway_contract_for_apply,
     _destination_expected_author_login,
     _destination_expected_committer_login,
     _destination_issue_title,
@@ -1565,6 +1566,24 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         )
         self.assertEqual(selected, base)
         self.assertEqual(selected_commit, commit)
+
+
+class AdoptionGatewayApplyContractTests(unittest.TestCase):
+    def test_apply_preserves_all_three_gateway_contract_return_values(self):
+        gateway_source = {"repository": "mojtaba-arvin/github-agent-gateway"}
+        capability_bases = {"a" * 40: b"capability migration base"}
+        routing_document_bases = {"a" * 40: b"routing document migration base"}
+
+        with patch(
+            "adoption_apply.load_gateway_source_contract",
+            return_value=(gateway_source, capability_bases, routing_document_bases),
+        ):
+            actual = load_gateway_contract_for_apply(Path("."), "b" * 40)
+
+        self.assertEqual(
+            actual,
+            (gateway_source, capability_bases, routing_document_bases),
+        )
 
 if __name__ == "__main__":
     unittest.main()
