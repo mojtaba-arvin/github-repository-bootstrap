@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.16] - 2026-12-22
+
+### Fixed
+- Align managed pending-work documentation with the job-level serialized refresh writer contract; explicitly prohibit workflow-level cancellation that can interrupt the shared writer queue.
+
 ## [0.2.15] - 2026-12-22
 
 ### Fixed
