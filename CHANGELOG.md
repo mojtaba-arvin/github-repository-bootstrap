@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.18] - 2026-12-22
+
+### Fixed
+- Preserve the complete three-value Gateway source-contract return tuple in initial-adoption Apply, preventing a post-Preview unpacking exception and keeping the pinned migration contract intact (tracked by #939).
+
 ## [0.2.17] - 2026-12-22
 
 ### Fixed
