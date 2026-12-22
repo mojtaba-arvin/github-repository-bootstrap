@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Preserve the exact historical .github/agent-tasks/inspect.sh snapshot as repository-owned during initial adoption, retaining destination bytes and mode and failing closed on any unrecognized edit (tracked by #945).
+
 ## [0.2.18] - 2026-12-22
 
 ### Fixed
