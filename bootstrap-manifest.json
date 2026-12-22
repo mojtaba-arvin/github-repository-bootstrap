@@ -173,8 +173,8 @@
         "source_path": ".github/agent-tasks/inspect.sh",
         "reconciliation": {
           "version": 1,
-          "migration_id": "legacy-inspect-v1",
-          "base_source_path": "migration-bases/legacy-inspect-v1.sh",
+          "migration_id": "legacy-inspect-preserve-v1",
+          "base_source_path": "migration-bases/legacy-inspect-preserve-v1.sh",
           "base_sha256": "debeff93bd8a53211255dcf85294cdca5b45febffffba1f7d4365566d2771619"
         }
       },
