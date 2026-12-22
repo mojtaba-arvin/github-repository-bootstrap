@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.15] - 2026-12-22
+
+### Fixed
+- Validate the externally-managed Gateway capability document's file-level reconciliation migration ID against the registered migration set, independently of the child-bundle migration ID, while retaining exact current-file and immutable-base digest checks.
+
 ## [0.2.14] - 2026-12-22
 
 ### Fixed
