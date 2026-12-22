@@ -473,6 +473,27 @@ class TemplateUpdateContractTests(unittest.TestCase):
         self.assertEqual(engine.call_args.kwargs["idempotency_key"], idempotency_key_for_preview(preview))
 
 
+    def test_pending_work_template_uses_job_level_writer_queue(self):
+        for name in ("pending-actions.yml", "pending-actions-manual.yml"):
+            workflow = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            workflow_header = workflow.split("\\njobs:", 1)[0]
+            self.assertNotIn("\\nconcurrency:", workflow_header, name)
+            self.assertIn(
+                "    concurrency:\\n"
+                "      group: pending-actions-${{ github.repository }}\\n"
+                "      queue: single\\n"
+                "      cancel-in-progress: false\\n",
+                workflow,
+                name,
+            )
+
+        actionlint_doc = (ROOT / ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md").read_text(encoding="utf-8")
+        recovery_doc = (ROOT / "docs/architecture/pending-work-recovery.md").read_text(encoding="utf-8")
+        for document in (actionlint_doc, recovery_doc):
+            self.assertIn("job-level", document)
+            self.assertIn("workflow-level", document)
+            self.assertIn("cancel-in-progress: true", document)
+
 
 if __name__ == "__main__":
     unittest.main()
