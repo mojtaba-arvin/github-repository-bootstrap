@@ -873,11 +873,20 @@ def inspect_adoption(
         reconciliation_bases=reconciliation_bases,
         reconciliation_rules=reconciliation_rules,
     )
+    # Build the package's virtual final filesystem from the candidate plan, even
+    # when an unrelated path conflict has already cleared the all-or-nothing
+    # operations list. Otherwise required managed dependencies that are planned
+    # for installation are misreported as missing, obscuring the real conflict.
+    planned_install_paths = {
+        item["path"]
+        for item in plan.get("destination_verification", [])
+        if item.get("status") in {"ABSENT", "MODE_ONLY_DRIFT", "THREE_WAY_MERGED"}
+    }
     package_report = validate_adoption_package(
         package_contract,
         source_root,
         package_destination_files,
-        {item["path"] for item in plan.get("operations", [])},
+        planned_install_paths,
         invalid_package_destination_paths,
     )
     attach_package_integrity(plan, package_report)
