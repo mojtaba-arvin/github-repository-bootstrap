@@ -7,6 +7,8 @@ from adoption_reconciliation import (
     GATEWAY_CAPABILITY_BASES,
     GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID,
     GATEWAY_CAPABILITIES_BASE_COMMIT,
+    GATEWAY_CAPABILITIES_BASE_SHA256,
+    KNOWN_MIGRATIONS,
     GATEWAY_ROUTING_START,
     GATEWAY_ROUTING_END,
     KNOWN_LEGACY_GATEWAY_REFS,
@@ -354,12 +356,22 @@ def _manifest_proves_gateway_capability_reconciliation_base(
     if not isinstance(record, dict) or not isinstance(reconciliation, dict):
         return False
     current_digest = verified_sha256(existing_capability)
+    migration_id = reconciliation.get("migration_id")
+    exact_v2_alias = (
+        migration_id == "gateway-capabilities-v2"
+        and previous_metadata.get("source_path") == "migration-bases/gateway-capabilities-v2.md"
+        and previous_metadata.get("sha256") == GATEWAY_CAPABILITIES_BASE_SHA256
+    )
+    migration_matches = (
+        migration_id == previous_metadata.get("migration_id")
+        or (migration_id in KNOWN_MIGRATIONS and exact_v2_alias)
+    )
     return (
         record.get("owner") == "externally-managed"
         and record.get("sha256") == current_digest
         and child_bundle_files.get(path) == current_digest
         and reconciliation.get("version") == 1
-        and reconciliation.get("migration_id") == previous_metadata.get("migration_id")
+        and migration_matches
         and reconciliation.get("base_source_path") == previous_metadata.get("source_path")
         and reconciliation.get("base_sha256") == previous_metadata.get("sha256")
     )
