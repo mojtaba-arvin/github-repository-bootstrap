@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from github_api_client import CliGitHubApiClient, GitHubTokenApiClient, current_github_api_client, use_github_api_client
 import repository_access as _repository_access
 from source_checkout import SourceCheckoutError, run_source_git, verify_source_checkout, verify_self_adoption_checkout, local_source_tree_map, decode_local_source_blob, load_local_source_json
@@ -1462,14 +1463,24 @@ def resolve_update_pull_request(
         pull_number = existing_pr_state.get("pull_request_number")
         if type(pull_number) is not int or pull_number <= 0:
             raise ValueError("existing PR update has no verified pull request number")
-        verified = graphql_pull(repository, pull_number)
-        if (
-            verified.get("state") != "OPEN"
-            or verified.get("headRefName") != branch_name
-            or verified.get("baseRefName") != target_default
-            or verified.get("headRefOid") != new_commit_sha
-        ):
-            raise ValueError("existing PR read-back did not match the updated branch, head, and base")
+        # GitHub can briefly return the pre-update PR snapshot after the ref
+        # mutation has succeeded. Poll only this exact PR for a bounded window;
+        # persistent or structural mismatches remain fail-closed.
+        verified = None
+        for attempt in range(5):
+            candidate = graphql_pull(repository, pull_number)
+            if (
+                candidate.get("state") == "OPEN"
+                and candidate.get("headRefName") == branch_name
+                and candidate.get("baseRefName") == target_default
+                and candidate.get("headRefOid") == new_commit_sha
+            ):
+                verified = candidate
+                break
+            if attempt < 4:
+                time.sleep(0.25)
+        if verified is None:
+            raise ValueError("existing PR read-back did not match the updated branch, head, and base after bounded polling")
         return verified
 
     created = create_pull_request_rest(

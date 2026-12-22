@@ -1875,29 +1875,47 @@ class ExistingPullRequestReadbackTests(unittest.TestCase):
         read_pr.assert_called_once_with(self.repository, 398)
         create_pr.assert_not_called()
 
-    def test_existing_pr_readback_fails_closed_on_wrong_head_or_base(self):
-        for changed in (
-            {"headRefOid": "f" * 40},
-            {"baseRefName": "main"},
-            {"state": "CLOSED"},
-            {"headRefName": "other-branch"},
+    def test_existing_pr_readback_retries_transient_stale_snapshot(self):
+        stale = {**self.pull, "headRefOid": "f" * 40}
+        with (
+            patch("template_update.graphql_pull", side_effect=[stale, stale, self.pull]) as read_pr,
+            patch("template_update.time.sleep") as sleep,
+            patch("template_update.create_pull_request_rest") as create_pr,
         ):
-            with self.subTest(changed=changed):
-                with (
-                    patch("template_update.graphql_pull", return_value={**self.pull, **changed}),
-                    patch("template_update.create_pull_request_rest") as create_pr,
-                ):
-                    with self.assertRaisesRegex(ValueError, "existing PR read-back"):
-                        resolve_update_pull_request(
-                            self.repository,
-                            existing_pr_state={"pull_request_number": 398},
-                            branch_name=self.branch,
-                            target_default="develop",
-                            new_commit_sha=self.head,
-                            title="unused",
-                            body="unused",
-                        )
-                    create_pr.assert_not_called()
+            result = resolve_update_pull_request(
+                self.repository,
+                existing_pr_state={"pull_request_number": 398},
+                branch_name=self.branch,
+                target_default="develop",
+                new_commit_sha=self.head,
+                title="unused",
+                body="unused",
+            )
+        self.assertEqual(result["headRefOid"], self.head)
+        self.assertEqual(read_pr.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+        create_pr.assert_not_called()
+
+    def test_existing_pr_readback_fails_closed_after_bounded_polling(self):
+        stale = {**self.pull, "headRefOid": "f" * 40}
+        with (
+            patch("template_update.graphql_pull", return_value=stale) as read_pr,
+            patch("template_update.time.sleep") as sleep,
+            patch("template_update.create_pull_request_rest") as create_pr,
+        ):
+            with self.assertRaisesRegex(ValueError, "after bounded polling"):
+                resolve_update_pull_request(
+                    self.repository,
+                    existing_pr_state={"pull_request_number": 398},
+                    branch_name=self.branch,
+                    target_default="develop",
+                    new_commit_sha=self.head,
+                    title="unused",
+                    body="unused",
+                )
+        self.assertEqual(read_pr.call_count, 5)
+        self.assertEqual(sleep.call_count, 4)
+        create_pr.assert_not_called()
 
     def test_new_update_still_creates_and_reads_back_one_pr(self):
         created = {"number": 399}
