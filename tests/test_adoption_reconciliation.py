@@ -787,6 +787,47 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(selected_base, previous_base)
         self.assertEqual(selected_ref, previous_ref)
 
+        # A customized installed file is not byte-identical to its historical base.
+        # The manifest separately records the current-file digest and exact immutable
+        # reconciliation base; both must be verified before selecting that base.
+        customized_capability = previous_base + b"\\n\\n# destination-owned extension\\n"
+        customized_files = dict(destination_files)
+        customized_files[".github/agent-capabilities.md"] = customized_capability
+        customized_manifest = copy.deepcopy(target_manifest)
+        customized_manifest["gateway"]["child_bundle"]["files"][".github/agent-capabilities.md"] = digest(customized_capability)
+        customized_manifest["desired_state"] = {
+            "managed_paths": {
+                ".github/agent-capabilities.md": {
+                    "owner": "externally-managed",
+                    "sha256": digest(customized_capability),
+                    "reconciliation": {
+                        "version": 1,
+                        "migration_id": previous_entry["migration_id"],
+                        "base_source_path": previous_entry["source_path"],
+                        "base_sha256": previous_entry["sha256"],
+                    },
+                }
+            }
+        }
+        selected_base, selected_ref = select_gateway_capability_base(
+            gateway_source=gateway_source,
+            destination_files=customized_files,
+            capability_bases=capability_bases,
+            target_manifest=customized_manifest,
+        )
+        self.assertEqual(selected_base, previous_base)
+        self.assertEqual(selected_ref, previous_ref)
+
+        invalid_reconciliation = copy.deepcopy(customized_manifest)
+        invalid_reconciliation["desired_state"]["managed_paths"][".github/agent-capabilities.md"]["reconciliation"]["base_sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "GATEWAY_CAPABILITY_BASE_AMBIGUOUS"):
+            select_gateway_capability_base(
+                gateway_source=gateway_source,
+                destination_files=customized_files,
+                capability_bases=capability_bases,
+                target_manifest=invalid_reconciliation,
+            )
+
         invalid_manifest = copy.deepcopy(target_manifest)
         invalid_manifest["verification"]["evidence"]["gateway_instance_qualification"]["previous_gateway_ref"] = current_ref
         invalid_manifest["verification"]["evidence"]["gateway_instance_qualification"]["previous_gateway_skill_version"] = current_entry["version"]
