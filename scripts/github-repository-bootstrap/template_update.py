@@ -17,6 +17,7 @@ import time
 from github_api_client import CliGitHubApiClient, GitHubTokenApiClient, current_github_api_client, use_github_api_client
 import repository_access as _repository_access
 from source_checkout import SourceCheckoutError, run_source_git, verify_source_checkout, verify_self_adoption_checkout, local_source_tree_map, decode_local_source_blob, load_local_source_json
+from gateway_compatibility import validate_gateway_workflow_contract
 from self_adoption import (
     prepare_self_adoption_manifest,
     resolve_prior_release_source,
@@ -1782,6 +1783,21 @@ def create_update_pr(
         source_files[source_path] = source_bytes(tree_entry, source_path)
         source_modes[source_path] = tree_entry.get("mode", "")
 
+    gateway_compatibility = {"contract_version": 1, "status": "NOT_REQUIRED", "checks": [], "errors": []}
+    if gateway_child_required:
+        gateway_compatibility = validate_gateway_workflow_contract(source_files)
+        if gateway_compatibility.get("status") != "READY":
+            return {
+                "status": "BLOCKED",
+                "error_codes": ["GATEWAY_WORKFLOW_COMPATIBILITY_FAILED"],
+                "repository": repository,
+                "source_commit": source_commit,
+                "destination_base_sha": target_base_sha,
+                "gateway_compatibility": gateway_compatibility,
+                "no_writes": True,
+                "writes_performed": False,
+            }
+
     reconciliation_bases: dict[str, bytes] = {}
     for managed_path, entry in target_manifest["desired_state"]["managed_paths"].items():
         rule = entry.get("reconciliation")
@@ -2106,6 +2122,7 @@ def create_update_pr(
             plan["next_action"] = (
                 "Review the read-only composite Template Update Preview. Apply requires its exact digest and destination base SHA and creates one PR only."
             )
+        plan["gateway_compatibility"] = gateway_compatibility
         canonical = canonical_plan_document(
             target_repository=repository,
             default_branch=target_default,
