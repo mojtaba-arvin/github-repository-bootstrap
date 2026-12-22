@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Validate the current VERSION has exactly one dated, correctly ordered CHANGELOG heading before release metadata can merge or a distribution artifact can be built.
+
 ## [0.2.13] - 2026-12-22
 
 ### Fixed
