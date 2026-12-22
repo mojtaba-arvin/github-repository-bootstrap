@@ -21,6 +21,7 @@ KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-policy-v1",
     "legacy-agent-workflow-v1",
     "legacy-inspect-v1",
+    "legacy-inspect-preserve-v1",
     "gateway-capabilities-v1",
     "gateway-capabilities-v2",
     "gateway-capabilities-legacy-f0a74-v1",
@@ -512,6 +513,30 @@ def reconcile_file(
         except ValueError as exc:
             return {"status": "BLOCKED", "kind": "INVALID_RECONCILIATION_RULE", "path": path, "reason": str(exc)}
         migration_id = validated["migration_id"]
+        if migration_id == "legacy-inspect-preserve-v1":
+            if destination != base:
+                return {
+                    "status": "BLOCKED",
+                    "kind": "UNRECOGNIZED_LEGACY_INSPECT_CUSTOMIZATION",
+                    "path": path,
+                    "reason": "destination does not exactly match the pinned legacy inspect snapshot",
+                }
+            return {
+                "status": "READY",
+                "kind": "PRESERVED_REPOSITORY_OWNED",
+                "path": path,
+                "content": destination,
+                "mode": destination_mode,
+                "before_sha256": content_sha256(destination),
+                "after_sha256": content_sha256(destination),
+                "before_mode": destination_mode,
+                "after_mode": destination_mode,
+                "migration_id": migration_id,
+                "reconciliation_version": RECONCILIATION_VERSION,
+                "base_sha256": validated["base_sha256"],
+                "preserved_destination_changes": False,
+                "reason": "exact historical inspect task is retained byte-for-byte and mode-for-mode as repository-owned state",
+            }
         if migration_id == "legacy-agent-policy-v1":
             merged = _reconcile_legacy_policy(base, source, destination)
         elif migration_id in ("gateway-capabilities-v1", GATEWAY_CAPABILITIES_MIGRATION_ID, "gateway-capabilities-legacy-f0a74-v1"):
