@@ -10,6 +10,7 @@ from adoption_reconciliation import (
     GATEWAY_ROUTING_START,
     GATEWAY_ROUTING_END,
     KNOWN_LEGACY_GATEWAY_REFS,
+    KNOWN_MIGRATIONS,
     reconcile_file,
 )
 import base64
@@ -359,7 +360,7 @@ def _manifest_proves_gateway_capability_reconciliation_base(
         and record.get("sha256") == current_digest
         and child_bundle_files.get(path) == current_digest
         and reconciliation.get("version") == 1
-        and reconciliation.get("migration_id") == previous_metadata.get("migration_id")
+        and reconciliation.get("migration_id") in KNOWN_MIGRATIONS
         and reconciliation.get("base_source_path") == previous_metadata.get("source_path")
         and reconciliation.get("base_sha256") == previous_metadata.get("sha256")
     )
