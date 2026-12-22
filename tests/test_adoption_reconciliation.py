@@ -802,7 +802,10 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                     "sha256": digest(customized_capability),
                     "reconciliation": {
                         "version": 1,
-                        "migration_id": previous_entry["migration_id"],
+                        # The adopter manifest records the recognized template migration ID;
+                        # the immutable child metadata uses its child-install migration ID.
+                        # Exact source path and digest bind this known historical alias.
+                        "migration_id": "gateway-capabilities-v2",
                         "base_source_path": previous_entry["source_path"],
                         "base_sha256": previous_entry["sha256"],
                     },
@@ -817,6 +820,16 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         )
         self.assertEqual(selected_base, previous_base)
         self.assertEqual(selected_ref, previous_ref)
+
+        invalid_migration = copy.deepcopy(customized_manifest)
+        invalid_migration["desired_state"]["managed_paths"][".github/agent-capabilities.md"]["reconciliation"]["migration_id"] = "unknown-migration"
+        with self.assertRaisesRegex(ValueError, "GATEWAY_CAPABILITY_BASE_AMBIGUOUS"):
+            select_gateway_capability_base(
+                gateway_source=gateway_source,
+                destination_files=customized_files,
+                capability_bases=capability_bases,
+                target_manifest=invalid_migration,
+            )
 
         invalid_reconciliation = copy.deepcopy(customized_manifest)
         invalid_reconciliation["desired_state"]["managed_paths"][".github/agent-capabilities.md"]["reconciliation"]["base_sha256"] = "0" * 64
