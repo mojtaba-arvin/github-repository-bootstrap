@@ -1,5 +1,9 @@
 import unittest
-from scripts.github_repository_bootstrap.gateway_compatibility import validate_gateway_workflow_contract
+import sys
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts/github-repository-bootstrap'))
+from gateway_compatibility import validate_gateway_workflow_contract
 
 class GatewayWorkflowCompatibilityTests(unittest.TestCase):
     def fixtures(self):
