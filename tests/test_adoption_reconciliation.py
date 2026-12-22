@@ -790,7 +790,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         # A customized installed file is not byte-identical to its historical base.
         # The manifest separately records the current-file digest and exact immutable
         # reconciliation base; both must be verified before selecting that base.
-        customized_capability = previous_base + b"\\n\\n# destination-owned extension\\n"
+        customized_capability = previous_base + b"\n\n# destination-owned extension\n"
         customized_files = dict(destination_files)
         customized_files[".github/agent-capabilities.md"] = customized_capability
         customized_manifest = copy.deepcopy(target_manifest)
@@ -802,7 +802,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                     "sha256": digest(customized_capability),
                     "reconciliation": {
                         "version": 1,
-                        "migration_id": previous_entry["migration_id"],
+                        "migration_id": "gateway-capabilities-v2",
                         "base_source_path": previous_entry["source_path"],
                         "base_sha256": previous_entry["sha256"],
                     },
@@ -826,6 +826,16 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 destination_files=customized_files,
                 capability_bases=capability_bases,
                 target_manifest=invalid_reconciliation,
+            )
+
+        invalid_migration = copy.deepcopy(customized_manifest)
+        invalid_migration["desired_state"]["managed_paths"][".github/agent-capabilities.md"]["reconciliation"]["migration_id"] = "unknown-migration"
+        with self.assertRaisesRegex(ValueError, "GATEWAY_CAPABILITY_BASE_AMBIGUOUS"):
+            select_gateway_capability_base(
+                gateway_source=gateway_source,
+                destination_files=customized_files,
+                capability_bases=capability_bases,
+                target_manifest=invalid_migration,
             )
 
         invalid_manifest = copy.deepcopy(target_manifest)
