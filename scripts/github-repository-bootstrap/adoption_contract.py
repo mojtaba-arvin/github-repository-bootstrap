@@ -338,6 +338,33 @@ def combine_composite_plan(
     }
 
 
+def _manifest_proves_gateway_capability_reconciliation_base(
+    *,
+    target_manifest: dict[str, Any],
+    existing_capability: bytes,
+    child_bundle_files: dict[str, Any],
+    previous_metadata: dict[str, Any],
+) -> bool:
+    """Verify a customized installed file against its exact manifest-recorded immutable base."""
+    path = ".github/agent-capabilities.md"
+    desired_state = target_manifest.get("desired_state")
+    managed_paths = desired_state.get("managed_paths") if isinstance(desired_state, dict) else None
+    record = managed_paths.get(path) if isinstance(managed_paths, dict) else None
+    reconciliation = record.get("reconciliation") if isinstance(record, dict) else None
+    if not isinstance(record, dict) or not isinstance(reconciliation, dict):
+        return False
+    current_digest = verified_sha256(existing_capability)
+    return (
+        record.get("owner") == "externally-managed"
+        and record.get("sha256") == current_digest
+        and child_bundle_files.get(path) == current_digest
+        and reconciliation.get("version") == 1
+        and reconciliation.get("migration_id") == previous_metadata.get("migration_id")
+        and reconciliation.get("base_source_path") == previous_metadata.get("source_path")
+        and reconciliation.get("base_sha256") == previous_metadata.get("sha256")
+    )
+
+
 def select_gateway_capability_base(
     *,
     gateway_source: dict[str, Any],
@@ -509,8 +536,16 @@ def select_gateway_capability_base(
             and previous_metadata.get("version") == previous_version
             and isinstance(previous_base, bytes)
             and isinstance(child_files, dict)
-            and child_files.get(".github/agent-capabilities.md") == previous_metadata.get("sha256")
             and verified_sha256(previous_base) == previous_metadata.get("sha256")
+            and (
+                child_files.get(".github/agent-capabilities.md") == previous_metadata.get("sha256")
+                or _manifest_proves_gateway_capability_reconciliation_base(
+                    target_manifest=target_manifest,
+                    existing_capability=existing_capability,
+                    child_bundle_files=child_files,
+                    previous_metadata=previous_metadata,
+                )
+            )
             and isinstance(current_metadata, dict)
             and lock.get("version") == current_metadata.get("version")
             and locator.get("gateway_skill_version") == current_metadata.get("version")
