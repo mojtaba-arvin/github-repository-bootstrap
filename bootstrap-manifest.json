@@ -626,7 +626,7 @@
       },
       "bootstrap-manifest.schema.json": {
         "owner": "bootstrap-managed",
-        "sha256": "3d46b205e350d23931a3574f40aaa521e0617c70a28bdb718598557400b0dda4",
+        "sha256": "48b40e44ed24df85bb915c3f5efe923ac5d889d5843f4fe4e558e2a1c2c49d32",
         "source_path": "bootstrap-manifest.schema.json"
       },
       "scripts/github-repository-bootstrap/task_owner_authorization.py": {
