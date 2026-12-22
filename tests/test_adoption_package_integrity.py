@@ -139,5 +139,54 @@ class AdoptionPackagePreviewApplyIntegrationTests(unittest.TestCase):
         graphql_mock.assert_not_called()
 
 
+    def test_unrelated_destination_conflict_does_not_hide_candidate_package_dependencies(self):
+        dependency = self.dependency_path
+        collision_path = ".github/agent-tasks/inspect.sh"
+        collision_source = b"#!/usr/bin/env bash\\nprintf 'canonical\\n'\\n"
+        collision_destination = b"#!/usr/bin/env bash\\nprintf 'destination\\n'\\n"
+
+        self.manifest["desired_state"]["managed_paths"][dependency] = {
+            "owner": "bootstrap-managed",
+            "source_path": dependency,
+            "sha256": digest(self.reference),
+        }
+        self.manifest["desired_state"]["managed_paths"][collision_path] = {
+            "owner": "bootstrap-managed",
+            "source_path": collision_path,
+            "sha256": digest(collision_source),
+        }
+        self.payloads["bootstrap-manifest.json"] = json.dumps(self.manifest).encode()
+        self.payloads[collision_path] = collision_source
+        self.source_tree[collision_path] = {"path": collision_path, "mode": "100755"}
+
+        self.good_destination = {
+            collision_path: {"path": collision_path, "type": "blob", "mode": "100644"}
+        }
+        patches = self.source_patches()
+        patches[7] = patch(
+            "repository_access.decode_blob",
+            side_effect=lambda repo, entry, cache: collision_destination,
+        )
+        with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7]:
+            preview = adoption.inspect_adoption(
+                "example/legacy-project",
+                "mojtaba-arvin/github-repository-bootstrap",
+                "a" * 40,
+                self.source_root,
+            )
+
+        self.assertEqual(preview["status"], "BLOCKED")
+        self.assertEqual(preview["operations"], [])
+        self.assertEqual(preview["package_integrity_validation"]["status"], "READY")
+        self.assertFalse(any(
+            item["reason"] == "PACKAGE_FILE_MISSING"
+            for item in preview["conflicts"]
+        ))
+        self.assertTrue(any(
+            item["path"] == collision_path and item["reason"] == "DESTINATION_PATH_COLLISION"
+            for item in preview["conflicts"]
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
