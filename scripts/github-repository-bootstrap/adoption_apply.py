@@ -222,8 +222,7 @@ def build_adopted_manifest(
         if managed_entry is not None:
             managed_paths[path] = managed_entry
     for path in sorted(set(repository_owned_paths or [])):
-        if path not in managed_paths:
-            managed_paths[path] = {"owner": "repository-owned"}
+        managed_paths[path] = {"owner": "repository-owned"}
     capability_entry = selected_manifest["desired_state"]["managed_paths"].get(".github/agent-capabilities.md", {})
     managed_paths[".github/agent-capabilities.md"] = {"owner": "externally-managed"}
     if isinstance(capability_entry.get("reconciliation"), dict):
