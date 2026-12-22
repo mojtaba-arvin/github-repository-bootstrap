@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.12] - 2026-12-22
+
+### Fixed
+- Retry read-back of an existing Template Update pull request for a bounded interval after updating its branch, tolerating transient stale GitHub metadata while failing closed if the exact open PR, head branch, base branch, and new head SHA do not converge. Add regression coverage for transient recovery and persistent mismatch.
+
 ## [0.2.11] - 2026-12-21
 
 ### Fixed
