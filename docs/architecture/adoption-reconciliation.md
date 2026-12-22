@@ -8,6 +8,7 @@ Adoption and existing-adopter Template Update remain all-or-nothing. The default
 
 - `IDENTICAL`: bytes and mode match; adopt without rewriting.
 - `MODE_ONLY_DRIFT`: bytes match but the executable bit differs; write the same bytes with the source mode and record before/after mode evidence.
+- `PRESERVED_REPOSITORY_OWNED`: an exact pinned legacy snapshot is retained byte-for-byte and mode-for-mode, omitted from write operations, and recorded as repository-owned in the adopted manifest. Any deviation from that exact snapshot is blocked.
 - `THREE_WAY_MERGE`: merge disjoint UTF-8 line edits against a pinned base. Preserve destination-only edits. The merged bytes are embedded in the immutable plan and independently digest-checked before the PR tree is created.
 - `DESTINATION_PATH_COLLISION` / `THREE_WAY_CONFLICT`: no write for the conflicted path; any conflict blocks the complete transaction.
 
@@ -24,7 +25,7 @@ Adoption and existing-adopter Template Update remain all-or-nothing. The default
 }
 ```
 
-The schema restricts migration IDs to `legacy-agent-policy-v1`, `legacy-agent-workflow-v1`, `gateway-capabilities-v1`, `gateway-capabilities-v2`, `gateway-child-capabilities-v1`, and `gateway-capabilities-rc4-self-document-v1`. The first four remain the Bootstrap manifest's own template-reconciliation contracts. `gateway-child-capabilities-v1` reconciles the exact Gateway child result against a historical Gateway template selected from the destination's immutable locator/Skill-lock pair. The one-time `gateway-capabilities-rc4-self-document-v1` migration replaces the known RC4 repository-root self-document with the standard consumer template using a whole-file three-way merge; only non-conflicting destination edits survive. Every base is loaded from the exact pinned Bootstrap source commit; it is never fetched from a floating branch or inferred from destination text.
+The schema restricts migration IDs to `legacy-agent-policy-v1`, `legacy-agent-workflow-v1`, `legacy-inspect-preserve-v1`, `gateway-capabilities-v1`, `gateway-capabilities-v2`, `gateway-child-capabilities-v1`, and `gateway-capabilities-rc4-self-document-v1`. The first four remain the Bootstrap manifest's own template-reconciliation contracts. `gateway-child-capabilities-v1` reconciles the exact Gateway child result against a historical Gateway template selected from the destination's immutable locator/Skill-lock pair. The one-time `gateway-capabilities-rc4-self-document-v1` migration replaces the known RC4 repository-root self-document with the standard consumer template using a whole-file three-way merge; only non-conflicting destination edits survive. Every base is loaded from the exact pinned Bootstrap source commit; it is never fetched from a floating branch or inferred from destination text. The `legacy-inspect-preserve-v1` rule accepts only an exact historical inspect-task blob; it preserves that blob and its original mode as repository-owned state, while new repositories still receive the canonical managed task.
 
 ## Plan and Apply binding
 
