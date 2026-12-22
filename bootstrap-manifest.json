@@ -545,7 +545,7 @@
       },
       "docs/architecture/pending-work-recovery.md": {
         "owner": "bootstrap-managed",
-        "sha256": "d0f20d04383872bc05437ae4f35d84e62cd3242bc440355b3b31ba566975eb1f",
+        "sha256": "46192fc084c3229b7f8671490aad87934c3983d3afda3183ce8b8166e41242d5",
         "source_path": "docs/architecture/pending-work-recovery.md"
       },
       "schemas/pending-actions-v2.schema.json": {
@@ -566,7 +566,7 @@
       ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/ci-optimization/references/actionlint-concurrency-queue.md",
-        "sha256": "748fa562372c50a895554ef8ee1d249539423319a915d45dfddf6b2b22911d43"
+        "sha256": "3fb0519ccd28efa25e82822fbfce94f2d2cfa9cf60f95648f77ccd104736e9b6"
       },
       ".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md": {
         "owner": "bootstrap-managed",
