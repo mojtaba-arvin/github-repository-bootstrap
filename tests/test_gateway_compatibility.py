@@ -63,6 +63,20 @@ Target-local Bootstrap template updates are retired
 ''',
         }
 
+    def test_checked_in_bootstrap_workflows_satisfy_contract(self):
+        root = Path(__file__).resolve().parents[1]
+        files = {path: (root / path).read_bytes() for path in (
+            '.github/workflows/agent-task.yml',
+            '.github/workflows/initialize-template.yml',
+            '.github/workflows/template-update.yml',
+        )}
+        result = validate_gateway_workflow_contract(files)
+        self.assertEqual(result['status'], 'READY', result['errors'])
+
+    def test_compatibility_evidence_is_added_before_canonical_preview_digest(self):
+        source = (ROOT / 'scripts/github-repository-bootstrap/template_update.py').read_text()
+        self.assertIn('plan[\"gateway_compatibility\"] = gateway_compatibility', source)
+        self.assertLess(source.index('plan[\"gateway_compatibility\"] = gateway_compatibility'), source.index('canonical = canonical_plan_document('))
     def test_valid_gateway_workflows_are_ready_and_bound_to_blob_digests(self):
         result = validate_gateway_workflow_contract(self.fixtures())
         self.assertEqual(result['status'], 'READY')
