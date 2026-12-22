@@ -20,6 +20,7 @@ GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID = "gateway-generated-skill-pin-update-v1"
 KNOWN_MIGRATIONS = frozenset({
     "legacy-agent-policy-v1",
     "legacy-agent-workflow-v1",
+    "legacy-inspect-v1",
     "gateway-capabilities-v1",
     "gateway-capabilities-v2",
     "gateway-capabilities-legacy-f0a74-v1",
