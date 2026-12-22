@@ -129,3 +129,8 @@ The canonical Gateway child Skill at the pinned RC7 source documents the typed `
 A request must bind the exact current default branch, the requested existing branch, and that target branch's full expected commit SHA. Gateway rechecks both branch preconditions immediately before changing only the repository `default_branch` field, then reads back repository metadata and the target ref. Stale or mismatched preconditions fail without mutation.
 
 This operation does not create, move, or delete refs and does not change protections, rulesets, visibility, or other repository settings. Do not use a direct API/CLI fallback. The RC7 capability catalog currently records GH-026 as implemented but pending live App-backed acceptance; a source pin or contract test alone is not operational acceptance.
+
+
+## GH-020 — explicit automation commit authorization
+
+When Gateway updates an existing PR branch through GH-020, the target's live base branch must expose the owner-controlled `COMMIT_IDENTITY.md` and static `scripts/check_commit_identity.py` contract. The exact Gateway bot login must be in the validator's literal `AUTO_LOGINS` set, and the exact PR must carry the maintainer-applied `allow-automation-commits` label. Both gates are required. Bootstrap does not auto-add either authorization. See the [Gateway automation commit-identity contract](reference/commit-identity-automation-contract-v1.md) for the v1 policy, failure taxonomy, and ownership boundaries. This GH-020 policy is separate from Template Update Preview/Apply and Task-v1 trusted actors.
