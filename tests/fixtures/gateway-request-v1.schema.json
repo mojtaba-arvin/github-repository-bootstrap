@@ -141,9 +141,9 @@
                     "const": "preview"
                   },
                   "source_commit": {
-                    "const": "5a970416f0ad503f5f91aca231ab87ec5e30e6cb",
-                    "description": "Exact approved immutable Bootstrap source SHA. Current primary source is Bootstrap 0.2.0 with stable Gateway 0.1.1 child; Bootstrap RC5 and RC4 remain compatibility-only.",
-                    "default": "ef7512189ca516b2279925cfe361324f11c33aa6"
+                    "const": "f15d9003f51495a3998a972b7306a77f71852492",
+                    "description": "Exact approved immutable Bootstrap v0.2.19 release commit for all new standard-agent initial-adoption Preview requests; the release manifest binds component version 0.2.19 to functional source commit 44d4d61b74093c154b88230bde60840739bf0626.",
+                    "default": "f15d9003f51495a3998a972b7306a77f71852492"
                   },
                   "profile": {
                     "const": "standard-agent"
@@ -170,9 +170,16 @@
                     "const": "apply"
                   },
                   "source_commit": {
-                    "const": "5a970416f0ad503f5f91aca231ab87ec5e30e6cb",
-                    "description": "Exact approved immutable Bootstrap source SHA. Current primary source is Bootstrap 0.2.0 with stable Gateway 0.1.1 child; Bootstrap RC5 and RC4 remain compatibility-only.",
-                    "default": "ef7512189ca516b2279925cfe361324f11c33aa6"
+                    "type": "string",
+                    "enum": [
+                      "f15d9003f51495a3998a972b7306a77f71852492",
+                      "1b409e11345615b2a363d42bc8df2fd6697b01ea",
+                      "55603992cf3fcc220fe5971596797dc6523fb47f",
+                      "9c9ee1d4e5d7c2e9502c37b5c2a2d93808f3cc4e",
+                      "5a970416f0ad503f5f91aca231ab87ec5e30e6cb"
+                    ],
+                    "description": "Use immutable Bootstrap v0.2.19 for new Apply. Previous v0.2.18, v0.2.17 and v0.2.16 release commits and legacy v0.1.0-dev.19 are accepted only for already-bound Apply requests carrying exact READY Preview destination_base_sha, plan_digest, and idempotency_key.",
+                    "default": "f15d9003f51495a3998a972b7306a77f71852492"
                   },
                   "profile": {
                     "const": "standard-agent"
@@ -211,11 +218,24 @@
                   "source_commit": {
                     "type": "string",
                     "enum": [
-                      "8d41897a096cb8377b26150914ca40a962114134",
+                      "f15d9003f51495a3998a972b7306a77f71852492",
+                      "1b409e11345615b2a363d42bc8df2fd6697b01ea",
+                      "55603992cf3fcc220fe5971596797dc6523fb47f",
+                      "9c9ee1d4e5d7c2e9502c37b5c2a2d93808f3cc4e",
+                      "d6a3224b288fbc5ee1afef74d691b22894589c59",
+                      "a4ce7368e78392e6fb118a5a893864ba653e2762",
+                      "13371ad7e87c9536f518e5b344ea23f3d8a01a6a",
+                      "3e0f4d0ade3872075fd6fc37a27ff02b5dcc9d5e",
+                      "7004bd60698fdb575a26720dfd09a1871d97d3a5",
+                      "dd88da09f93df369efea093e99c3cc1a148c1951",
+                      "31d246ebba12330a221ae92edbd27c2a1fa2e53d",
+                      "76f2b3281fd198b71b26c7bc55b3d3bd3490c86a",
+                      "e395d8b0fc1d78371b4bf6d27788b05575667fe0",
                       "2398ec4005e3a87c88fa6e07af683da70174623d",
-                      "7611a5c81fa3740fc9f0304093738dcd28a6dde4",
                       "39b749e51aeef586c893a0ffdf7b48bf69c0f819",
                       "855b8b796a7ecb782570266475470bb7037714dc",
+                      "7611a5c81fa3740fc9f0304093738dcd28a6dde4",
+                      "8d41897a096cb8377b26150914ca40a962114134",
                       "7cff4fc14c81933641b7f87359b30574382e6f47",
                       "653aa7f005ee95a56cbf709ace7608cde36ac82a",
                       "84514874908d5c7c8ef37d07a4058dd477c853fe",
@@ -226,11 +246,18 @@
                       "bff8eb83638b51bce4c0461a912366bf074322fc",
                       "47134b8ad0ead59fcb87e240bb7b8686db746754",
                       "72f917ac2071e26f844f4fe1925f4413095052fc",
-                      "55535d6d903129dbbea218d9b4f1e005da16bf8f"
+                      "55535d6d903129dbbea218d9b4f1e005da16bf8f",
+                      "ef7512189ca516b2279925cfe361324f11c33aa6",
+                      "8d648c91cca290e0b238747093491fce6d87f764",
+                      "d353cfce18f9e16836dd86541a3119de4c73392a",
+                      "e6bae7a2be0bb20ce78536e1da6869564685a3db",
+                      "b1056ee6f0f9f7af55bd55ea49e5792b4967845e",
+                      "ce6a95f57bb04c658e725558e0dcfad3318d522d",
+                      "069145619687583c7f3bf0143cf6dc9c0007e9d5"
                     ],
                     "pattern": "^[0-9a-f]{40}$",
-                    "description": "Exact approved immutable Bootstrap source SHA. New requests use the frozen functional source snapshot identified by the Gateway capability catalog; release-metadata-only commits are not eligible.",
-                    "default": "55535d6d903129dbbea218d9b4f1e005da16bf8f"
+                    "description": "Exact approved immutable Bootstrap source SHA. New GH-021 requests use immutable Bootstrap v0.2.19 release commit f15d9003f51495a3998a972b7306a77f71852492; its release manifest binds component version 0.2.19 to functional source commit 44d4d61b74093c154b88230bde60840739bf0626. Previous Bootstrap v0.2.18 release commit 1b409e11345615b2a363d42bc8df2fd6697b01ea, v0.2.17 release commit 55603992cf3fcc220fe5971596797dc6523fb47f and v0.2.16 release commit 9c9ee1d4e5d7c2e9502c37b5c2a2d93808f3cc4e are compatibility-only for already-bound work; older approved Bootstrap sources remain compatibility-only for already-bound work. Compatibility-only revisions are accepted for Preview only with an exact existing_pr binding; Apply may retain them only with the exact prior Preview destination_base_sha, plan_digest, and idempotency_key. New Preview requests without existing_pr must use the primary source.",
+                    "default": "f15d9003f51495a3998a972b7306a77f71852492"
                   },
                   "existing_pr": {
                     "type": "object",
@@ -262,7 +289,28 @@
                       }
                     }
                   }
-                }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "source_commit": {
+                          "not": {
+                            "const": "f15d9003f51495a3998a972b7306a77f71852492"
+                          }
+                        }
+                      },
+                      "required": [
+                        "source_commit"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "existing_pr"
+                      ]
+                    }
+                  }
+                ]
               },
               {
                 "type": "object",
@@ -285,11 +333,24 @@
                   "source_commit": {
                     "type": "string",
                     "enum": [
-                      "8d41897a096cb8377b26150914ca40a962114134",
+                      "f15d9003f51495a3998a972b7306a77f71852492",
+                      "1b409e11345615b2a363d42bc8df2fd6697b01ea",
+                      "55603992cf3fcc220fe5971596797dc6523fb47f",
+                      "9c9ee1d4e5d7c2e9502c37b5c2a2d93808f3cc4e",
+                      "d6a3224b288fbc5ee1afef74d691b22894589c59",
+                      "a4ce7368e78392e6fb118a5a893864ba653e2762",
+                      "13371ad7e87c9536f518e5b344ea23f3d8a01a6a",
+                      "3e0f4d0ade3872075fd6fc37a27ff02b5dcc9d5e",
+                      "7004bd60698fdb575a26720dfd09a1871d97d3a5",
+                      "dd88da09f93df369efea093e99c3cc1a148c1951",
+                      "31d246ebba12330a221ae92edbd27c2a1fa2e53d",
+                      "76f2b3281fd198b71b26c7bc55b3d3bd3490c86a",
+                      "e395d8b0fc1d78371b4bf6d27788b05575667fe0",
                       "2398ec4005e3a87c88fa6e07af683da70174623d",
-                      "7611a5c81fa3740fc9f0304093738dcd28a6dde4",
                       "39b749e51aeef586c893a0ffdf7b48bf69c0f819",
                       "855b8b796a7ecb782570266475470bb7037714dc",
+                      "7611a5c81fa3740fc9f0304093738dcd28a6dde4",
+                      "8d41897a096cb8377b26150914ca40a962114134",
                       "7cff4fc14c81933641b7f87359b30574382e6f47",
                       "653aa7f005ee95a56cbf709ace7608cde36ac82a",
                       "84514874908d5c7c8ef37d07a4058dd477c853fe",
@@ -300,11 +361,18 @@
                       "bff8eb83638b51bce4c0461a912366bf074322fc",
                       "47134b8ad0ead59fcb87e240bb7b8686db746754",
                       "72f917ac2071e26f844f4fe1925f4413095052fc",
-                      "55535d6d903129dbbea218d9b4f1e005da16bf8f"
+                      "55535d6d903129dbbea218d9b4f1e005da16bf8f",
+                      "ef7512189ca516b2279925cfe361324f11c33aa6",
+                      "8d648c91cca290e0b238747093491fce6d87f764",
+                      "d353cfce18f9e16836dd86541a3119de4c73392a",
+                      "e6bae7a2be0bb20ce78536e1da6869564685a3db",
+                      "b1056ee6f0f9f7af55bd55ea49e5792b4967845e",
+                      "ce6a95f57bb04c658e725558e0dcfad3318d522d",
+                      "069145619687583c7f3bf0143cf6dc9c0007e9d5"
                     ],
                     "pattern": "^[0-9a-f]{40}$",
-                    "description": "Exact approved immutable Bootstrap source SHA. New requests use the frozen functional source snapshot identified by the Gateway capability catalog; release-metadata-only commits are not eligible.",
-                    "default": "55535d6d903129dbbea218d9b4f1e005da16bf8f"
+                    "description": "Exact approved immutable Bootstrap source SHA. New GH-021 requests use immutable Bootstrap v0.2.19 release commit f15d9003f51495a3998a972b7306a77f71852492; its release manifest binds component version 0.2.19 to functional source commit 44d4d61b74093c154b88230bde60840739bf0626. Previous Bootstrap v0.2.18 release commit 1b409e11345615b2a363d42bc8df2fd6697b01ea, v0.2.17 release commit 55603992cf3fcc220fe5971596797dc6523fb47f and v0.2.16 release commit 9c9ee1d4e5d7c2e9502c37b5c2a2d93808f3cc4e are compatibility-only for already-bound work; older approved Bootstrap sources remain compatibility-only for already-bound work. Compatibility-only revisions are accepted for Preview only with an exact existing_pr binding; Apply may retain them only with the exact prior Preview destination_base_sha, plan_digest, and idempotency_key. New Preview requests without existing_pr must use the primary source.",
+                    "default": "f15d9003f51495a3998a972b7306a77f71852492"
                   },
                   "destination_base_sha": {
                     "type": "string",
@@ -592,8 +660,8 @@
                   },
                   "source_commit": {
                     "const": "f86f6faaf069fbe7cd93a09f551dd294aa63e5cb",
-                    "description": "Exact approved immutable Bootstrap source SHA. Current primary source is Bootstrap 0.2.0 with stable Gateway 0.1.1 child; Bootstrap RC5 and RC4 remain compatibility-only.",
-                    "default": "ef7512189ca516b2279925cfe361324f11c33aa6"
+                    "description": "Exact immutable Bootstrap source SHA for the self-adoption workflow; this pin is independent from the GH-021 Template Update source catalog.",
+                    "default": "f86f6faaf069fbe7cd93a09f551dd294aa63e5cb"
                   },
                   "candidate_commit": {
                     "type": "string",
@@ -622,8 +690,8 @@
                   },
                   "source_commit": {
                     "const": "f86f6faaf069fbe7cd93a09f551dd294aa63e5cb",
-                    "description": "Exact approved immutable Bootstrap source SHA. Current primary source is Bootstrap 0.2.0 with stable Gateway 0.1.1 child; Bootstrap RC5 and RC4 remain compatibility-only.",
-                    "default": "ef7512189ca516b2279925cfe361324f11c33aa6"
+                    "description": "Exact immutable Bootstrap source SHA for the self-adoption workflow; this pin is independent from the GH-021 Template Update source catalog.",
+                    "default": "f86f6faaf069fbe7cd93a09f551dd294aa63e5cb"
                   },
                   "candidate_commit": {
                     "type": "string",
