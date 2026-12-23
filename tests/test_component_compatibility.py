@@ -290,8 +290,9 @@ class ComponentCompatibilityTests(unittest.TestCase):
         )
         if current_pair not in expected and not current_pair_is_explicitly_unsupported:
             expected.append(current_pair)
-        self.assertTrue(current_pair_is_explicitly_unsupported)
+        self.assertFalse(current_pair_is_explicitly_unsupported)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
+        self.assertIn(current_pair, actual)
         self.assertEqual(MATRIX["policy_version"], "1.0.34")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.3.2")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "a0c9a59c003816de20e03106278b654ad3d894e7")
@@ -345,20 +346,20 @@ class ComponentCompatibilityTests(unittest.TestCase):
         gateway["version"] = "0.3.3"
         gateway["channel"] = "stable"
         gateway["commit"] = "a" * 40
-        manifest["gateway"]["skill_version"] = "0.2.3"
+        manifest["gateway"]["skill_version"] = "0.3.2"
         manifest["gateway"]["commit"] = "a" * 40
         self.assertEqual(validate_manifest_compatibility(manifest, MATRIX), [])
 
     def test_manifest_rejects_gateway_version_below_compatibility_floor(self):
         manifest = json.loads(json.dumps(MANIFEST))
         manifest["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-rc.4"
-        manifest["gateway"]["skill_version"] = "0.2.3"
+        manifest["gateway"]["skill_version"] = "0.3.2"
         errors = validate_manifest_compatibility(manifest, MATRIX)
         self.assertTrue(any("below or outside" in error for error in errors))
 
         older_channel = json.loads(json.dumps(MANIFEST))
         older_channel["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-dev.40"
-        older_channel["gateway"]["skill_version"] = "0.2.3"
+        older_channel["gateway"]["skill_version"] = "0.3.2"
         errors = validate_manifest_compatibility(older_channel, MATRIX)
         self.assertTrue(any("below or outside" in error for error in errors))
 
