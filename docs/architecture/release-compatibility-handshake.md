@@ -87,4 +87,4 @@ A live acceptance run must demonstrate: publish a fixture release; Gateway disco
 
 ## Rollout boundary
 
-The current Bootstrap v0.2.20 / Gateway v0.3.2 mismatch remains an active incident until Gateway's compatibility PR is merged and a compatible Gateway release is verified. This architecture prevents recurrence; it does not retroactively make the current pair compatible.
+The Bootstrap v0.2.20 / Gateway v0.3.2 mismatch was the historical incident tracked by [Gateway Issue #13084](https://github.com/mojtaba-arvin/github-agent-gateway/issues/13084), which is now closed as completed. Treat that incident as resolved, not as the current compatibility state. For every later Bootstrap release, use the release-specific PENDING_GATEWAY, GATEWAY_PR_OPEN, READY, or FAILED evidence above; never infer consumer-previewability from the historical fix or from version numbers alone.
