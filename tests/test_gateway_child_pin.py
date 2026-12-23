@@ -9,12 +9,12 @@ from scripts.validate_gateway_child_pin import validate_gateway_child_pin
 
 
 class GatewayChildPinValidationTests(unittest.TestCase):
-    def make_root(self, *, locator_version="0.3.3", lock_version="0.3.3", lock_ref=None):
+    def make_root(self, *, locator_version="0.3.3", lock_version="0.3.3", gateway_ref="8b0b156156411db9cc4ba964e71cbe420a0dc75a", lock_ref=None):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
         (root / ".github").mkdir()
-        ref = "8b0b156156411db9cc4ba964e71cbe420a0dc75a"
+        ref = gateway_ref
         locator = {
             "schema_version": 1,
             "gateway_repository": "mojtaba-arvin/github-agent-gateway",
@@ -75,7 +75,7 @@ class GatewayChildPinValidationTests(unittest.TestCase):
             validate_gateway_child_pin(root, lambda repository, ref: "0.3.3")
 
     def test_rejects_consistent_but_outdated_gateway_child(self):
-        root, _ = self.make_root(locator_version="0.3.2", lock_version="0.3.2")
+        root, _ = self.make_root(locator_version="0.3.2", lock_version="0.3.2", gateway_ref="a0c9a59c003816de20e03106278b654ad3d894e7")
         with self.assertRaisesRegex(ValueError, "below minimum supported"):
             validate_gateway_child_pin(root, lambda repository, ref: "0.3.2")
 
