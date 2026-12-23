@@ -46,6 +46,12 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
         self.assertEqual(git_blob, SCHEMA_BLOB_SHA)
         self.assertEqual(hashlib.sha256(self.raw_schema).hexdigest(), SCHEMA_SHA256)
 
+    def test_gateway_v032_allows_current_source_for_template_updates_but_keeps_initial_adoption_allowlist(self):
+        params = self.schema["allOf"][0]["then"]["properties"]["params"]["oneOf"]
+        initial_preview = next(item for item in params if item["properties"]["operation"].get("const") == "preview")
+        template_update_preview = next(item for item in params if item["properties"]["operation"].get("const") == "template_update_preview")
+        self.assertEqual(initial_preview["properties"]["source_commit"]["const"], "f15d9003f51495a3998a972b7306a77f71852492")
+        self.assertNotIn("const", template_update_preview["properties"]["source_commit"])
     def test_generated_ref_delete_envelope_passes_the_pinned_gateway_schema(self):
         envelope = {
             "schema_version": 1,
