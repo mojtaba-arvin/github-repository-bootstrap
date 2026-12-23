@@ -1064,6 +1064,52 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 self.assertEqual(selected, base)
                 self.assertEqual(selected_ref, ref)
 
+    def test_19b_gateway_v032_current_pin_is_selected_from_exact_locator_and_lock(self):
+        ref = "a0c9a59c003816de20e03106278b654ad3d894e7"
+        entry = GATEWAY_CAPABILITY_BASES[ref]
+        base = (ROOT / entry["source_path"]).read_bytes()
+        gateway_source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "commit": ref,
+            "version": "0.3.2",
+        }
+        locator = {
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_repository_id": gateway_source["repository_id"],
+            "gateway_app_id": gateway_source["app_id"],
+            "gateway_ref": ref,
+            "gateway_visibility": gateway_source["visibility"],
+            "gateway_skill_version": "0.2.3",
+        }
+        lock = {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "ref": ref,
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+            },
+            "version": "0.2.3",
+        }
+        selected, selected_ref = select_gateway_capability_base(
+            gateway_source=gateway_source,
+            destination_files={
+                ".github/agent-capabilities.md": base,
+                ".github/agent-gateway.json": json.dumps(locator).encode("utf-8"),
+                ".github/agent-gateway-skill.json": json.dumps(lock).encode("utf-8"),
+            },
+            capability_bases={ref: base},
+        )
+        self.assertEqual(selected, base)
+        self.assertEqual(selected_ref, ref)
     def test_20_unknown_locked_gateway_ref_remains_blocked(self):
         ref = "1" * 40
         version = "0.1.0-rc.2"
