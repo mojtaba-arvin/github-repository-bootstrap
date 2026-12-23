@@ -44,7 +44,7 @@ When a PR is created, enable Auto-merge on that exact PR when the repository-lev
 
 ## GitHub operations and repository-local execution
 
-Choose the execution path by operation class; do not treat the direct connector, task-v1, and central Gateway as interchangeable.
+Choose the execution path by operation class **before inspecting the direct connector's available action list**; do not treat the direct connector, task-v1, and central Gateway as interchangeable. A missing direct action for a privileged operation is a routing signal to inspect the configured Gateway—not evidence that the operation is impossible. Never stop, report a tooling blocker, or select a direct API/CLI fallback until the configured Gateway's live registry, target eligibility, and exact operation have been checked.
 
 - **Routine GitHub collaboration:** use the connected GitHub integration for ordinary Issue/PR reads, comments, labels on Issues/PRs, and other routine operations it supports.
 - **Privileged repository administration:** check the live central Gateway capability catalog and exact operation registry first. When the user explicitly requests Gateway, or the exact privileged operation is registered and the target is eligible, use the central Gateway Issue Inbox—even if the connected integration exposes a similar mutation. Do not silently substitute a direct connector mutation, raw API call, or owner CLI command. Examples include guarded branch/ref deletion, repository metadata/template flags, rulesets, milestones, Environment lifecycle, and workflow dispatch.
