@@ -32,7 +32,27 @@ class SourceDistributionTests(unittest.TestCase):
         )
         (root / "VERSION").write_text(version + "\n", encoding="utf-8")
         (root / "README.md").write_text("# source fixture\n", encoding="utf-8")
-        subprocess.run(["git", "add", "VERSION", "README.md"], cwd=root, check=True)
+        manifest = {
+            "schema_version": 2,
+            "desired_state": {
+                "components": {
+                    "github-repository-bootstrap": {
+                        "repository": "mojtaba-arvin/github-repository-bootstrap",
+                        "version": version,
+                        "commit": "0000000000000000000000000000000000000000",
+                        "contracts": {"manifest_schemas": [2]},
+                    }
+                }
+            },
+        }
+        (root / "bootstrap-manifest.json").write_text(
+            json.dumps(manifest, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        subprocess.run(
+            ["git", "add", "VERSION", "README.md", "bootstrap-manifest.json"],
+            cwd=root,
+            check=True,
+        )
         subprocess.run(
             ["git", "commit", "-m", "test: create source fixture"],
             cwd=root,
@@ -40,6 +60,25 @@ class SourceDistributionTests(unittest.TestCase):
             capture_output=True,
         )
         subprocess.run(["git", "tag", "v" + version], cwd=root, check=True)
+        source_commit = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        manifest_path = root / "bootstrap-manifest.json"
+        fixture = json.loads(manifest_path.read_text(encoding="utf-8"))
+        fixture["desired_state"]["components"]["github-repository-bootstrap"]["commit"] = source_commit
+        manifest_path.write_text(json.dumps(fixture, sort_keys=True) + "\n", encoding="utf-8")
+        subprocess.run(["git", "add", "bootstrap-manifest.json"], cwd=root, check=True)
+        subprocess.run(
+            ["git", "commit", "-m", "test: bind functional source commit"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(["git", "tag", "-f", "v" + version], cwd=root, check=True)
         return subprocess.run(
             ["git", "rev-parse", "HEAD"],
             cwd=root,
@@ -66,6 +105,7 @@ class SourceDistributionTests(unittest.TestCase):
                 sorted(path.name for path in first.iterdir()),
                 [
                     "SHA256SUMS",
+                    "bootstrap-compatibility.json",
                     "github-repository-bootstrap-1.2.3.tar.gz",
                     "github-repository-bootstrap-1.2.3.zip",
                     "release-manifest.json",
@@ -80,10 +120,28 @@ class SourceDistributionTests(unittest.TestCase):
                 self.assertEqual((first / name).read_bytes(), (second / name).read_bytes())
 
             checksum_lines = (first / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
-            self.assertEqual(len(checksum_lines), 3)
+            self.assertEqual(len(checksum_lines), 4)
             for line in checksum_lines:
                 expected, name = line.split("  ", 1)
                 self.assertEqual(hashlib.sha256((first / name).read_bytes()).hexdigest(), expected)
+
+            compatibility = json.loads((first / "bootstrap-compatibility.json").read_text(encoding="utf-8"))
+            self.assertEqual(compatibility["descriptor_schema_version"], 1)
+            self.assertEqual(compatibility["tag"], "v1.2.3")
+            self.assertEqual(compatibility["tag_commit"], source_commit)
+            functional_source_commit = subprocess.run(
+                ["git", "rev-parse", "HEAD^"],
+                cwd=repository,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            self.assertEqual(compatibility["functional_source_commit"], functional_source_commit)
+            self.assertEqual(compatibility["gateway_compatibility"]["status"], "PENDING_GATEWAY")
+            self.assertEqual(
+                compatibility["gateway_compatibility"]["channel"],
+                "existing_consumer_template_update",
+            )
 
             release_manifest = json.loads((first / "release-manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(release_manifest["source_commit"], source_commit)

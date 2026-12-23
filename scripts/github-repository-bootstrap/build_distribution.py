@@ -115,7 +115,60 @@ def build_distribution(repo_root: Path, tag: str, output_dir: Path) -> dict[str,
     ).encode("utf-8")
     (output_dir / "release-manifest.json").write_bytes(manifest_payload)
 
-    checksum_names = sorted([*artifacts, "release-manifest.json"])
+    bootstrap_manifest_path = repo_root / "bootstrap-manifest.json"
+    if not bootstrap_manifest_path.is_file():
+        raise DistributionError("bootstrap-manifest.json is required for compatibility metadata")
+    try:
+        bootstrap_manifest = json.loads(bootstrap_manifest_path.read_text(encoding="utf-8"))
+        component = bootstrap_manifest["desired_state"]["components"]["github-repository-bootstrap"]
+        functional_source_commit = component["commit"]
+        manifest_schema_versions = component["contracts"]["manifest_schemas"]
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        raise DistributionError(
+            "bootstrap-manifest.json lacks the canonical Bootstrap component compatibility contract"
+        ) from error
+    if component.get("repository") != "mojtaba-arvin/github-repository-bootstrap":
+        raise DistributionError("Bootstrap component repository identity is inconsistent")
+    if component.get("version") != version:
+        raise DistributionError("Bootstrap component version does not match VERSION")
+    if not isinstance(functional_source_commit, str) or len(functional_source_commit) != 40:
+        raise DistributionError("Bootstrap functional source commit must be a full Git SHA")
+    try:
+        _git(repo_root, "cat-file", "-e", f"{functional_source_commit}^{{commit}}")
+    except DistributionError as error:
+        raise DistributionError("Bootstrap functional source commit is not present in the tag checkout") from error
+    if not isinstance(manifest_schema_versions, list) or not manifest_schema_versions:
+        raise DistributionError("Bootstrap manifest schema compatibility must be a non-empty list")
+
+    compatibility = {
+        "descriptor_schema_version": 1,
+        "component": "github-repository-bootstrap",
+        "version": version,
+        "channel": "stable",
+        "tag": tag,
+        "tag_commit": tag_commit,
+        "functional_source_commit": functional_source_commit,
+        "manifest_schema_versions": manifest_schema_versions,
+        "gateway_compatibility": {
+            "channel": "existing_consumer_template_update",
+            "operations": [
+                "bootstrap.adoption.template_update_preview",
+                "bootstrap.adoption.template_update_apply",
+            ],
+            "request_protocol": "gateway-request:v1",
+            "status": "PENDING_GATEWAY",
+        },
+        "release_url": (
+            "https://github.com/mojtaba-arvin/github-repository-bootstrap/releases/tag/"
+            + tag
+        ),
+    }
+    compatibility_payload = (
+        json.dumps(compatibility, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    ).encode("utf-8")
+    (output_dir / "bootstrap-compatibility.json").write_bytes(compatibility_payload)
+
+    checksum_names = sorted([*artifacts, "release-manifest.json", "bootstrap-compatibility.json"])
     checksum_lines = [
         f"{_sha256((output_dir / name).read_bytes())}  {name}"
         for name in checksum_names

@@ -73,6 +73,8 @@ jobs:
           (cd "$RUNNER_TEMP/bootstrap-source-distribution" && sha256sum --check SHA256SUMS)
           echo "Verified release manifest:"
           cat "$RUNNER_TEMP/bootstrap-source-distribution/release-manifest.json"
+          echo "Verified Bootstrap/Gateway compatibility descriptor:"
+          cat "$RUNNER_TEMP/bootstrap-source-distribution/bootstrap-compatibility.json"
           echo "Verified release asset checksums:"
           cat "$RUNNER_TEMP/bootstrap-source-distribution/SHA256SUMS"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
