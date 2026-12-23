@@ -577,7 +577,7 @@
       ".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/versioning-and-release-engineering/references/release-lifecycle.md",
-        "sha256": "b6be52c900cbc351c4aa7c88d0af9b7d29c4af26414d981fe7d3f044edae0f1d"
+        "sha256": "8ca2451da702e99bff67ddfd474e289f942a312985b63ec39d23debb184502f2"
       },
       ".agents/skills/versioning-and-release-engineering/references/versioning-policy.md": {
         "owner": "bootstrap-managed",
