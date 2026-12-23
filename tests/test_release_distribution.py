@@ -32,7 +32,27 @@ class SourceDistributionTests(unittest.TestCase):
         )
         (root / "VERSION").write_text(version + "\n", encoding="utf-8")
         (root / "README.md").write_text("# source fixture\n", encoding="utf-8")
-        subprocess.run(["git", "add", "VERSION", "README.md"], cwd=root, check=True)
+        manifest = {
+            "schema_version": 2,
+            "desired_state": {
+                "components": {
+                    "github-repository-bootstrap": {
+                        "repository": "mojtaba-arvin/github-repository-bootstrap",
+                        "version": version,
+                        "commit": "0000000000000000000000000000000000000000",
+                        "contracts": {"manifest_schemas": [2]},
+                    }
+                }
+            },
+        }
+        (root / "bootstrap-manifest.json").write_text(
+            json.dumps(manifest, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        subprocess.run(
+            ["git", "add", "VERSION", "README.md", "bootstrap-manifest.json"],
+            cwd=root,
+            check=True,
+        )
         subprocess.run(
             ["git", "commit", "-m", "test: create source fixture"],
             cwd=root,
@@ -40,6 +60,25 @@ class SourceDistributionTests(unittest.TestCase):
             capture_output=True,
         )
         subprocess.run(["git", "tag", "v" + version], cwd=root, check=True)
+        source_commit = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        manifest_path = root / "bootstrap-manifest.json"
+        fixture = json.loads(manifest_path.read_text(encoding="utf-8"))
+        fixture["desired_state"]["components"]["github-repository-bootstrap"]["commit"] = source_commit
+        manifest_path.write_text(json.dumps(fixture, sort_keys=True) + "\n", encoding="utf-8")
+        subprocess.run(["git", "add", "bootstrap-manifest.json"], cwd=root, check=True)
+        subprocess.run(
+            ["git", "commit", "-m", "test: bind functional source commit"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(["git", "tag", "-f", "v" + version], cwd=root, check=True)
         return subprocess.run(
             ["git", "rev-parse", "HEAD"],
             cwd=root,
