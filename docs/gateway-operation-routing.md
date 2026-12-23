@@ -5,7 +5,7 @@
 Bootstrap distributes two different capabilities. Do not treat them as one installation:
 
 1. **Target-local task-v1** is the read-only workflow and fixed scripts installed in the target repository. Its task allowlist is exactly `inspect`, `test`, and `build`; it runs on that repository's own Actions Runner with `contents: read` and no Gateway App credentials. It is not a repository-administration API.
-2. **Central Gateway control plane** is the operator's GitHub Agent Gateway repository, Issue Inbox workflows, GitHub App, and operation registry. Privileged GitHub API operations execute here using a short-lived installation token scoped to the exact target. The target receives no Gateway private key, JWT, installation token, PAT, or privileged workflow.
+2. **Central Gateway control plane** (the central Gateway) is the operator's GitHub Agent Gateway repository, Issue Inbox workflows, GitHub App, and operation registry. Privileged GitHub API operations execute here using a short-lived installation token scoped to the exact target. The target receives no Gateway private key, JWT, installation token, PAT, or privileged workflow.
 
 The template's initialization workflow is also Gateway-orchestrated: the Gateway verifies the human administrator and dispatches the target-owned initialization workflow. This requires the operator's Gateway App to be installed on the destination repository. GitHub template creation does not copy App installations or Gateway credentials.
 
