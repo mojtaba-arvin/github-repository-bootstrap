@@ -4,6 +4,18 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.20] - 2026-12-23
+
+### Added
+- Adopt Gateway v0.3.2 GH-005 single-run batch branch cleanup for eligible public same-owner targets (up to 100 refs), with shared inventory, independent per-ref outcomes, and the guarded single-ref fallback.
+
+### Fixed
+- Align the Gateway child locator, Skill lock, request-schema fixture, capability-base registry, and Bootstrap manifest with immutable Gateway v0.3.2 source and Skill v0.2.3.
+- Preserve exact historical Gateway migration bases and update branch-lifecycle guidance to use one Gateway workflow dispatch for eligible bulk cleanup.
+
+### Compatibility
+- The Gateway v0.3.2 compatibility pair supports existing-consumer template-update Preview/Apply. Gateway v0.3.2's separate initial-adoption Preview allowlist remains pinned to Bootstrap v0.2.19; Gateway Inbox initial adoption from v0.2.20 requires a later Gateway schema update (the direct Connector adoption path is unaffected).
+
 ## [0.2.19] - 2026-12-22
 
 ### Fixed

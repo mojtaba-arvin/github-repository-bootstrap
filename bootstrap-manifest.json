@@ -123,9 +123,9 @@
     "components": {
       "github-repository-bootstrap": {
         "repository": "mojtaba-arvin/github-repository-bootstrap",
-        "version": "0.2.19",
+        "version": "0.2.20",
         "channel": "stable",
-        "commit": "44d4d61b74093c154b88230bde60840739bf0626",
+        "commit": "a2476c86d9f131596d13bc1e800aebffdf07fa7b",
         "contracts": {
           "manifest_schemas": [
             2
@@ -464,7 +464,7 @@
       "docs/architecture/adoption-execution-contract.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/adoption-execution-contract.md",
-        "sha256": "c45faad54fbff9a29dce8bcb57ce1b5ef4a24996d44fdd646a7f7d5c4a411bf9"
+        "sha256": "05f0ee4fd47c9d8afa66c3f32fd88179afa8261048ef2248ea67cc4c9ecbbeeb"
       },
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
