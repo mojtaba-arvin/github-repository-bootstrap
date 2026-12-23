@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.25] - 2026-12-23
+
+### Fixed
+- Bind the published Bootstrap component source to a commit reachable from the immutable release tag, preserving the Gateway v0.3.3 capability snapshot qualification fix.
+
+
 ## [0.2.24] - 2026-12-23
 
 ### Fixed
