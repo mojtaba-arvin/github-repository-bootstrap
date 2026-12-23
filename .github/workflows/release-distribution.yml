@@ -48,6 +48,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Verify the immutable Gateway Child Skill lock
+        run: python3 scripts/validate_gateway_child_pin.py --repo-root "$GITHUB_WORKSPACE"
+
       - name: Validate tag identity and build source distribution
         id: distribution
         env:
