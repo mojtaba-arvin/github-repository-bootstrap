@@ -19,6 +19,14 @@ class BranchLifecycleGh005EvidenceContractTests(unittest.TestCase):
         self.assertIn("PR #N", content)
         self.assertIn("blob SHA", content)
 
+    def test_skill_prefers_gateway_v032_single_run_batch_for_eligible_bulk_cleanup(self):
+        content = SKILL.read_text(encoding="utf-8")
+        self.assertIn("Preferred GH-005 batch workflow (Gateway v0.3.2+)", content)
+        self.assertIn("one Gateway `workflow.dispatch` request", content)
+        self.assertIn("gateway-branch-cleanup-batch.yml", content)
+        self.assertIn("authorization_sha256", content)
+        self.assertIn("deleted_verified", content)
+        self.assertIn("Do not create one child Issue or one Apply dispatch per branch", content)
     def test_playbook_rejects_generic_evidence_and_requires_discard_path_review(self):
         content = PLAYBOOK.read_text(encoding="utf-8")
         self.assertIn("Required per-ref `lifecycle_evidence` payload", content)
