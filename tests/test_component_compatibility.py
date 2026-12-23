@@ -345,7 +345,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         gateway["version"] = "0.3.3"
         gateway["channel"] = "stable"
         gateway["commit"] = "a" * 40
-        manifest["gateway"]["skill_version"] = "0.2.3"
+        manifest["gateway"]["skill_version"] = "0.3.2"
         manifest["gateway"]["commit"] = "a" * 40
         self.assertEqual(validate_manifest_compatibility(manifest, MATRIX), [])
 
@@ -358,7 +358,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
 
         older_channel = json.loads(json.dumps(MANIFEST))
         older_channel["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-dev.40"
-        older_channel["gateway"]["skill_version"] = "0.2.3"
+        older_channel["gateway"]["skill_version"] = "0.3.2"
         errors = validate_manifest_compatibility(older_channel, MATRIX)
         self.assertTrue(any("below or outside" in error for error in errors))
 
