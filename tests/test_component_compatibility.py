@@ -272,6 +272,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
             "github-repository-bootstrap": "0.2.19",
             "github-agent-gateway": "0.2.0",
         }
+        historical_0223_pair = {
+            "github-repository-bootstrap": "0.2.23",
+            "github-agent-gateway": "0.3.3",
+        }
+        if historical_0223_pair not in expected:
+            expected.append(historical_0223_pair)
         if historical_0219_pair not in expected:
             expected.append(historical_0219_pair)
         unsupported_pairs = [
