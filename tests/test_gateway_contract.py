@@ -49,12 +49,12 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(config["gateway_repository_id"], 1485549376)
         self.assertEqual(config["gateway_app_id"], 6081322)
         self.assertEqual(config["gateway_visibility"], "public")
-        self.assertEqual(config["gateway_skill_version"], "0.2.3")
+        self.assertEqual(config["gateway_skill_version"], "0.3.2")
         self.assertEqual(config["gateway_ref"], GATEWAY_SHA)
         self.assertEqual(lock["source"]["repository_config"], ".github/agent-gateway.json")
         self.assertEqual(lock["source"]["ref_field"], "gateway_ref")
         self.assertEqual(lock["source"]["ref"], config["gateway_ref"])
-        self.assertEqual(lock["version"], "0.2.3")
+        self.assertEqual(lock["version"], "0.3.2")
         self.assertNotIn("gateway_ref", policy)
 
     def test_gateway_capability_document_matches_pinned_baseline_digest(self):
@@ -108,12 +108,12 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["gateway"]["repository_id"], 1485549376)
         self.assertEqual(manifest["gateway"]["app_id"], 6081322)
         self.assertEqual(manifest["gateway"]["visibility"], "public")
-        self.assertEqual(manifest["gateway"]["skill_version"], "0.2.3")
+        self.assertEqual(manifest["gateway"]["skill_version"], "0.3.2")
         gateway_component = manifest["desired_state"]["components"]["github-agent-gateway"]
         self.assertEqual(gateway_component["repository"], manifest["gateway"]["repository"])
         self.assertEqual(gateway_component["version"], "0.3.2")
         self.assertEqual(gateway_component["commit"], manifest["gateway"]["commit"])
-        self.assertEqual(manifest["gateway"]["skill_version"], "0.2.3")
+        self.assertEqual(manifest["gateway"]["skill_version"], "0.3.2")
         self.assertEqual(gateway_component["commit"], manifest["gateway"]["commit"])
         matrix = json.loads((ROOT / "component-compatibility.json").read_text(encoding="utf-8"))
         self.assertEqual(
