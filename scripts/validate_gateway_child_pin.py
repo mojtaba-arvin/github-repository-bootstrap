@@ -22,7 +22,7 @@ def read_gateway_version(repository: str, ref: str) -> str:
 
 
 def version_tuple(value: str) -> tuple[int, int, int]:
-    match = re.fullmatch(r"(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)", value)
+    match = re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", value)
     if not match:
         raise ValueError(f"Gateway VERSION is not stable semantic versioning: {value!r}")
     return tuple(int(part) for part in match.groups())
