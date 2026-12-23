@@ -4,6 +4,16 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.22] - 2026-12-23
+
+### Fixed
+- Align the Gateway child locator and Skill lock version with the immutable pinned Gateway v0.3.2 source. The prior v0.2.20 and v0.2.21 release snapshots carried a mismatched Skill lock and therefore failed closed during Gateway Child qualification.
+- Add regression coverage for the relationship between the Gateway source VERSION and the Bootstrap-owned child lock.
+
+### Compatibility
+- Preserve the immutable v0.2.20 and v0.2.21 releases unchanged. New Template Update requests should use v0.2.22 only after Gateway independently qualifies this release source.
+
+
 ## [0.2.21] - 2026-12-23
 
 ### Added
