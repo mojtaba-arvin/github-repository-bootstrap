@@ -46,7 +46,7 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
         self.assertEqual(git_blob, SCHEMA_BLOB_SHA)
         self.assertEqual(hashlib.sha256(self.raw_schema).hexdigest(), SCHEMA_SHA256)
 
-    def test_gateway_v032_allows_current_source_for_template_updates_but_keeps_initial_adoption_allowlist(self):
+    def test_gateway_v033_allows_current_source_for_template_updates_but_keeps_initial_adoption_allowlist(self):
         params = self.schema["allOf"][0]["then"]["properties"]["params"]["oneOf"]
         initial_preview = next(item for item in params if item["properties"]["operation"].get("const") == "preview")
         template_update_preview = next(item for item in params if item["properties"]["operation"].get("const") == "template_update_preview")
