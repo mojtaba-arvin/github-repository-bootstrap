@@ -5,7 +5,7 @@
   "components": {
     "github-repository-bootstrap": {
       "repository": "mojtaba-arvin/github-repository-bootstrap",
-      "version": "0.2.22",
+      "version": "0.2.23",
       "channel": "stable",
       "commit": "d07bf1caea4a01669dc4251935df5424bdc5f16b",
       "contracts": {
@@ -16,9 +16,9 @@
     },
     "github-agent-gateway": {
       "repository": "mojtaba-arvin/github-agent-gateway",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "channel": "stable",
-      "commit": "a0c9a59c003816de20e03106278b654ad3d894e7",
+      "commit": "8b0b156156411db9cc4ba964e71cbe420a0dc75a",
       "contracts": {
         "request_protocol": "gateway-request:v1",
         "task_contract": "task-v1",
@@ -519,20 +519,10 @@
       "task_contract": "task-v1"
     },
     {
-      "id": "bootstrap-v0-2-20-gateway-v0-3-2",
+      "id": "bootstrap-v0-2-23-gateway-v0-3-3",
       "components": {
-        "github-repository-bootstrap": "0.2.20",
-        "github-agent-gateway": "0.3.2"
-      },
-      "manifest_schema": 2,
-      "gateway_protocol": "gateway-request:v1",
-      "task_contract": "task-v1"
-    },
-    {
-      "id": "bootstrap-v0-2-22-gateway-v0-3-2",
-      "components": {
-        "github-repository-bootstrap": "0.2.22",
-        "github-agent-gateway": "0.3.2"
+        "github-repository-bootstrap": "0.2.23",
+        "github-agent-gateway": "0.3.3"
       },
       "manifest_schema": 2,
       "gateway_protocol": "gateway-request:v1",
@@ -572,6 +562,28 @@
       "gateway_protocol": "gateway-request:v1",
       "task_contract": "task-v1",
       "reason": "Bootstrap v0.2.21 publishes the compatibility descriptor, but Gateway v0.3.2 does not authorize its immutable Template Update source. Keep this pair unsupported until Gateway reconciles the descriptor and publishes the matching release."
+    },
+    {
+      "id": "bootstrap-v0-2-20-gateway-v0-3-2-child-lock-invalid",
+      "components": {
+        "github-repository-bootstrap": "0.2.20",
+        "github-agent-gateway": "0.3.2"
+      },
+      "manifest_schema": 2,
+      "gateway_protocol": "gateway-request:v1",
+      "task_contract": "task-v1",
+      "reason": "The immutable Bootstrap v0.2.20 archive has a Gateway Skill lock version that does not match the pinned Gateway VERSION; Gateway Child qualification fails closed."
+    },
+    {
+      "id": "bootstrap-v0-2-22-gateway-v0-3-2-superseded",
+      "components": {
+        "github-repository-bootstrap": "0.2.22",
+        "github-agent-gateway": "0.3.2"
+      },
+      "manifest_schema": 2,
+      "gateway_protocol": "gateway-request:v1",
+      "task_contract": "task-v1",
+      "reason": "The v0.2.22 tag is retained but no release is published. Its child docs are pinned to Gateway v0.3.2 and predate the current v0.3.3 Template Update contract; superseded by v0.2.23."
     }
   ]
 }
