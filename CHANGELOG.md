@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.26] - 2026-12-23
+
+### Fixed
+- Register the immutable Gateway v0.2.1 capability migration base so existing adopters with that exact child pin can be upgraded without guessing or overwriting destination-owned capability notes.
+
+
 ## [0.2.25] - 2026-12-23
 
 ### Fixed
