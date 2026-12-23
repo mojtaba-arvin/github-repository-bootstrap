@@ -45,7 +45,7 @@ A stable Bootstrap source release may be published when all of the following hol
 - A stable Bootstrap version and immutable release tag are explicit.
 - The source snapshot, reviewed PR head, final commit tree, version markers, release metadata, and exact-head regression/compatibility checks are verified.
 - The Gateway dependency pin is immutable and stable; its compatibility state is recorded truthfully and is not inferred from version numbers.
-- If Gateway has not yet accepted the exact functional source commit, the release is explicitly recorded as `PENDING_GATEWAY` (and the component matrix must not falsely mark that pair as supported).
+- If Gateway has not yet accepted the exact functional source commit, the release descriptor explicitly records `PENDING_GATEWAY`. This runtime-source compatibility state is separate from the component compatibility matrix: the matrix remains authoritative for exact Bootstrap/Gateway component and contract pairs, and must not be used as evidence that the live Gateway runtime accepts the new Template Update source.
 - An active tag ruleset prevents release-tag mutation and deletion.
 - Dated release notes and exact publication/artifact evidence are verified.
 
