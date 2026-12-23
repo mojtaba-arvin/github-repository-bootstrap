@@ -13,8 +13,8 @@ GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
 GATEWAY_SKILL_VERSION = "0.2.3"
 BOOTSTRAP_TEMPLATE_SOURCE = "653aa7f005ee95a56cbf709ace7608cde36ac82a"
 GATEWAY_REF = "a0c9a59c003816de20e03106278b654ad3d894e7"
-SCHEMA_BLOB_SHA = "f140bc86b96000ff64c74d62f1ed7e9a1f5cd42c"
-SCHEMA_SHA256 = "a79d1a625a2cebf548d17e6ef5c2f4aae443b8895e0cc37e31e6ec1d14674eaf"
+SCHEMA_BLOB_SHA = "e396be1c94eb92328ff0c55467808fc5bf01d391"
+SCHEMA_SHA256 = "920a57243954bce8eeee6b90ae750865c3bec53c5087c272ccea7df32b4918c5"
 
 
 class GatewayPinnedRequestSchemaTests(unittest.TestCase):
@@ -39,6 +39,8 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
         self.assertEqual(self.schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
         self.assertEqual(self.schema["properties"]["request_id"]["pattern"], "^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")
         self.assertIn("rest.refs.delete", self.schema["properties"]["operation"]["enum"])
+        self.assertIn("workflow.dispatch", self.schema["properties"]["operation"]["enum"])
+        self.assertIn("rest.releases.publish_from_workflow", self.schema["properties"]["operation"]["enum"])
         self.assertIn("gateway.instance.qualify", self.schema["properties"]["operation"]["enum"])
         git_blob = hashlib.sha1(b"blob " + str(len(self.raw_schema)).encode("ascii") + b"\0" + self.raw_schema).hexdigest()
         self.assertEqual(git_blob, SCHEMA_BLOB_SHA)
