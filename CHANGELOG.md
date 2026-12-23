@@ -4,6 +4,16 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.21] - 2026-12-23
+
+### Added
+- Publish a deterministic `bootstrap-compatibility.json` descriptor in the tag-bound source distribution, separating immutable release/tag commit from the functional Bootstrap source commit and declaring the existing-consumer Template Update protocol.
+- Include the descriptor in SHA256SUMS so Gateway can verify release provenance before generating its own compatibility PR.
+
+### Compatibility
+- The descriptor reports `PENDING_GATEWAY`; Bootstrap publication remains independent of Gateway availability. Existing-consumer Preview is eligible only after Gateway independently accepts this exact immutable source and publishes a compatible Gateway release.
+
+
 ### Added
 - Define and begin implementing a pull-based Bootstrap release compatibility descriptor so Gateway can reconcile existing-consumer Template Update support without cross-repository write credentials or blocking Bootstrap publication (tracked by #960).
 
