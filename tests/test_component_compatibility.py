@@ -352,7 +352,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_manifest_rejects_gateway_version_below_compatibility_floor(self):
         manifest = json.loads(json.dumps(MANIFEST))
         manifest["desired_state"]["components"]["github-agent-gateway"]["version"] = "0.1.0-rc.4"
-        manifest["gateway"]["skill_version"] = "0.2.3"
+        manifest["gateway"]["skill_version"] = "0.3.2"
         errors = validate_manifest_compatibility(manifest, MATRIX)
         self.assertTrue(any("below or outside" in error for error in errors))
 
