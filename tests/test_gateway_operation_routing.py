@@ -23,6 +23,18 @@ class GatewayOperationRoutingContractTests(unittest.TestCase):
         self.assertIn("test", self.routing)
         self.assertIn("build", self.routing)
 
+    def test_classifies_privileged_operations_before_connector_capability_discovery(self):
+        skill = (ROOT / ".agents/skills/github-operation-routing/SKILL.md").read_text()
+        docs = self.routing
+        agents = self.agents
+        for text in (skill, docs, agents):
+            with self.subTest(source="routing-contract"):
+                self.assertIn("before inspecting", text.lower())
+                self.assertIn("missing direct connector action", text.lower())
+                self.assertIn("not evidence", text.lower())
+                self.assertIn("configured Gateway", text)
+        self.assertIn("do not claim an operation is impossible", skill.lower())
+
     def test_requires_explicit_gateway_locator_and_pre_submission_visibility(self):
         self.assertIn("GATEWAY_REPOSITORY=OWNER/REPOSITORY", self.routing)
         self.assertIn("Never guess", self.routing)
