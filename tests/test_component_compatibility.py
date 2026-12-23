@@ -274,12 +274,17 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_0219_pair not in expected:
             expected.append(historical_0219_pair)
-        historical_0220_gateway_pair = {
-            "github-repository-bootstrap": "0.2.20",
-            "github-agent-gateway": "0.3.2",
-        }
-        if historical_0220_gateway_pair not in expected:
-            expected.append(historical_0220_gateway_pair)
+        unsupported_pairs = [
+            item["components"] for item in MATRIX["unsupported_combinations"]
+        ]
+        self.assertIn(
+            {"github-repository-bootstrap": "0.2.20", "github-agent-gateway": "0.3.2"},
+            unsupported_pairs,
+        )
+        self.assertIn(
+            {"github-repository-bootstrap": "0.2.22", "github-agent-gateway": "0.3.2"},
+            unsupported_pairs,
+        )
         current_pair = {
             component_name: component["version"]
             for component_name, component in MATRIX["components"].items()
@@ -294,8 +299,8 @@ class ComponentCompatibilityTests(unittest.TestCase):
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
         self.assertIn(current_pair, actual)
         self.assertEqual(MATRIX["policy_version"], "1.0.34")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.3.2")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "a0c9a59c003816de20e03106278b654ad3d894e7")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.3.3")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "8b0b156156411db9cc4ba964e71cbe420a0dc75a")
         self.assertCountEqual(actual, expected)
         for combination in MATRIX["supported_combinations"]:
             with self.subTest(combination=combination["id"]):
