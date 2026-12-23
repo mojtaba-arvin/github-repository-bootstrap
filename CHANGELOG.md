@@ -4,6 +4,14 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.23] - 2026-12-23
+
+### Fixed
+- Pin the Gateway Child locator and Skill lock to the post-publication, self-pinned Gateway v0.3.3 source commit. The v0.3.3 release tag itself predates its self-pin promotion and is not used as the child source.
+- Mark the unpublished v0.2.22 / Gateway v0.3.2 pair superseded; preserve its immutable tag without publishing a release.
+- Keep the release-time immutable Gateway VERSION validator and compatibility descriptor in the distribution.
+
+
 ## [0.2.22] - 2026-12-23
 
 ### Fixed
