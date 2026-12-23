@@ -290,8 +290,9 @@ class ComponentCompatibilityTests(unittest.TestCase):
         )
         if current_pair not in expected and not current_pair_is_explicitly_unsupported:
             expected.append(current_pair)
-        self.assertTrue(current_pair_is_explicitly_unsupported)
+        self.assertFalse(current_pair_is_explicitly_unsupported)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
+        self.assertIn(current_pair, actual)
         self.assertEqual(MATRIX["policy_version"], "1.0.34")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.3.2")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "a0c9a59c003816de20e03106278b654ad3d894e7")
