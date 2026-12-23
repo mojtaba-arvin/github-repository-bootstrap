@@ -12,7 +12,7 @@
   },
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "3a4c433942f0f35d253efb3114a7ec351d3f075b",
+    "commit": "a0c9a59c003816de20e03106278b654ad3d894e7",
     "enabled_task_types": [
       "inspect",
       "test",
@@ -36,7 +36,7 @@
     "repository_id": 1485549376,
     "app_id": 6081322,
     "visibility": "public",
-    "skill_version": "0.2.0"
+    "skill_version": "0.2.3"
   },
   "identity": {
     "trusted_actor_ids": []
@@ -134,9 +134,9 @@
       },
       "github-agent-gateway": {
         "repository": "mojtaba-arvin/github-agent-gateway",
-        "version": "0.2.0",
+        "version": "0.3.2",
         "channel": "stable",
-        "commit": "3a4c433942f0f35d253efb3114a7ec351d3f075b",
+        "commit": "a0c9a59c003816de20e03106278b654ad3d894e7",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
@@ -311,7 +311,7 @@
       ".agents/skills/branch-lifecycle/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/SKILL.md",
-        "sha256": "23f4def8c6ede371a209bb9ee36ded75cd15e54535750590efef3d34e57a5e8f"
+        "sha256": "cb3981d902f09068a72e5b8a6c57fa954d5e670f8d2a3b2769001156c35d60b4"
       },
       ".agents/skills/branch-policy-implementation/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -440,11 +440,11 @@
       },
       ".github/agent-gateway.json": {
         "owner": "externally-managed",
-        "sha256": "4457c87f1bb1f53a9920cd95971d31ddfcdee74396bec566d05eb0e181cb3b7d"
+        "sha256": "35bcbe1abd7a7bb3063cd4f685d6113cc3234fe9bd56aad6a93d1accc8577bce"
       },
       ".github/agent-gateway-skill.json": {
         "owner": "externally-managed",
-        "sha256": "6838021b6192711652edb32098ddc2a92ff7ab429306693d1114b4e90f419c27"
+        "sha256": "d04bc2f0601eeecb3b8f39761087c1a339c49812ddd7edbcaec96135828d9d19"
       },
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
