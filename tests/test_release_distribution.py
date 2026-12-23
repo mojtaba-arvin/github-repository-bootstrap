@@ -129,7 +129,14 @@ class SourceDistributionTests(unittest.TestCase):
             self.assertEqual(compatibility["descriptor_schema_version"], 1)
             self.assertEqual(compatibility["tag"], "v1.2.3")
             self.assertEqual(compatibility["tag_commit"], source_commit)
-            self.assertEqual(compatibility["functional_source_commit"], source_commit)
+            functional_source_commit = subprocess.run(
+                ["git", "rev-parse", "HEAD^"],
+                cwd=repository,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            self.assertEqual(compatibility["functional_source_commit"], functional_source_commit)
             self.assertEqual(compatibility["gateway_compatibility"]["status"], "PENDING_GATEWAY")
             self.assertEqual(
                 compatibility["gateway_compatibility"]["channel"],
