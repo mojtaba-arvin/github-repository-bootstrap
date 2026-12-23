@@ -1603,6 +1603,21 @@ class AdoptionExecutionContractTests(unittest.TestCase):
         self.assertEqual(selected_commit, commit)
 
 
+class AdoptionGatewayV033SnapshotTests(unittest.TestCase):
+    def test_gateway_v033_child_capability_snapshot_is_registered_exactly(self):
+        from adoption_reconciliation import GATEWAY_CAPABILITY_BASES
+
+        commit = "8b0b156156411db9cc4ba964e71cbe420a0dc75a"
+        metadata = GATEWAY_CAPABILITY_BASES[commit]
+        root = Path(__file__).resolve().parents[1]
+        snapshot = (root / metadata["source_path"]).read_bytes()
+        self.assertEqual(metadata["version"], "0.3.3")
+        self.assertEqual(metadata["sha256"], hashlib.sha256(snapshot).hexdigest())
+        self.assertEqual(metadata["sha256"], "b14c433a269befb1060b4d86a852c1c9c8d371063fbcae834e0c9c22e5fe0f58")
+        self.assertEqual(metadata["skill_blob_sha"], "b5a4b5e9df966f78fddfea06159ecacff6b61357")
+        self.assertEqual(metadata["capability_catalog_blob_sha"], "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec")
+
+
 class AdoptionGatewayApplyContractTests(unittest.TestCase):
     def test_apply_preserves_all_three_gateway_contract_return_values(self):
         gateway_source = {"repository": "mojtaba-arvin/github-agent-gateway"}
