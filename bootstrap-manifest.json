@@ -311,7 +311,7 @@
       ".agents/skills/branch-lifecycle/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/SKILL.md",
-        "sha256": "cb3981d902f09068a72e5b8a6c57fa954d5e670f8d2a3b2769001156c35d60b4"
+        "sha256": "9d61e3049fa06eb3e72f38cf97075f540da1eedd77c58b5b382d49d7b0c42c25"
       },
       ".agents/skills/branch-policy-implementation/SKILL.md": {
         "owner": "bootstrap-managed",
