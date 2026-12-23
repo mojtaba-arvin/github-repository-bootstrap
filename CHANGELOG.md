@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Added
+- Define and begin implementing a pull-based Bootstrap release compatibility descriptor so Gateway can reconcile existing-consumer Template Update support without cross-repository write credentials or blocking Bootstrap publication (tracked by #960).
+
 ## [0.2.20] - 2026-12-23
 
 ### Added
