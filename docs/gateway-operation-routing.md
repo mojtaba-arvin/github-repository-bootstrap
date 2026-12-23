@@ -63,11 +63,31 @@ Validate this object against the Gateway's `schemas/gateway-instance-config-v1.s
 
 ## GH-005 — guarded branch/ref deletion
 
-The registered operation is `rest.refs.delete` (capability GH-005). It requires these App permissions on the exact target installation:
+Gateway v0.3.2 adds a first-class batch path for bulk cleanup. For an eligible public target owned by the same account as the configured Gateway, prefer one closed owner authorization Issue plus one `workflow.dispatch` request to `.github/workflows/gateway-branch-cleanup-batch.yml` for up to 100 refs. This replaces N per-ref Issue/Preview/queue/Apply lifecycles. The batch shares repository inventories, independently validates each ref, uses bounded GraphQL mutation chunks, and returns a per-ref terminal outcome. It is non-atomic and may partially complete.
+
+### Preferred bulk path (Gateway v0.3.2+)
+
+The authorization Issue body starts with `gateway-authorization:v1` and contains one JSON object binding:
+- exact public `target_repository`, live `default_branch`, and full `expected_default_branch_sha`;
+- `non_atomic_sha_preflight_acknowledged: true`;
+- 1–100 unique `refs` entries, each with `ref` (`heads/...`), exact `expected_sha`, `disposition`, substantive `lifecycle_evidence` naming the exact ref/SHA, and `confirm_no_linked_issue_work: true`;
+- `confirm_unique_content_discard: true` only for an explicitly reviewed `DISCARD` entry.
+
+The Issue must be owner-authored and closed before dispatch. Compute SHA-256 over its exact UTF-8 body bytes including marker and newline; do not normalize whitespace or reserialize JSON. Then submit one owner-authored Gateway `workflow.dispatch` request targeting `.github/workflows/gateway-branch-cleanup-batch.yml` on `main`, with `authorization_issue_number` and `authorization_sha256`. Bind the protected dispatcher inputs `request_id_input`, `source_issue_number_input`, `actor_id_input`, and `actor_login_input` so the workflow verifies exact request/run/actor correlation.
+
+Require one terminal outcome for every authorized ref: `deleted_verified`, `still_present`, or `rejected_preflight`. Independently read back the exact refs and observed SHAs. Never blindly replay a partial batch; re-review remaining refs and create a new authorization against current SHAs.
+
+The public batch workflow is restricted to public same-owner targets with the Gateway App installed. Private/internal/unknown/cross-owner targets must never be disclosed to a public Inbox; use an authorized private Gateway or another explicitly authorized route. Shared-inventory failure or default-branch drift aborts the batch before mutation; per-ref stale SHA, protection/ruleset, dependency, or unique-content failures reject that ref without authorizing unsafe siblings.
+
+### Single-ref compatibility path
+
+The registered `rest.refs.delete` operation remains supported for one branch or targets not eligible for the public batch workflow. It requires these App permissions on the exact target installation:
 
 - `Contents: write`
 - `Administration: read`
 - `Pull requests: read`
+- `Issues: read`
+- `Actions: read`
 
 Before requesting deletion, independently establish that the branch is obsolete and not needed by an open PR, release, deployment, or active work. Record its full current 40-character commit SHA. Never request deletion of the default branch, a protected branch, a branch matched by an active repository ruleset, or a branch referenced as the head or base of an open PR.
 
@@ -89,11 +109,11 @@ gateway-request:v1
 }
 ```
 
-Replace every placeholder with live, verified values. The `ref` value is `heads/<branch-name>`, not `refs/heads/<branch-name>`. The Gateway re-reads the branch SHA and rejects a mismatch; checks the default branch, branch protection, active repository rulesets, and open PR head/base references; revalidates the SHA immediately before deletion; deletes the ref; and verifies that the ref is absent.
+Replace every placeholder with live, verified values. The `ref` value is `heads/<branch-name>`, not `refs/heads/<branch-name>`. Gateway re-reads the branch SHA and rejects a mismatch; checks the default branch, branch protection, active repository rulesets, open PR head/base references, linked Issues, and active workflows; revalidates the SHA immediately before deletion; deletes the ref; and verifies that the ref is absent.
 
-**Important API limitation:** GitHub's delete-ref endpoint does not support atomic compare-and-delete. The Gateway performs expected-SHA preflight and immediate revalidation, but an external push can still race between the final read and delete. The result records `atomic_sha_guard: false`. Never describe this as an atomic deletion guarantee or weaken protection to make a deletion pass.
+**Important API limitation:** GitHub's delete-ref endpoint does not support atomic compare-and-delete. Gateway expected-SHA preflight and immediate revalidation are mandatory preconditions, not a server-side atomic guard. Never describe deletion as atomic or weaken protection to make it pass.
 
-If the Gateway reports stale SHA, protected/default branch, active ruleset, open-PR reference, missing permission, uninstalled App, untrusted actor, or visibility rejection, stop and report that exact reason. Do not retry with broader permissions or bypass controls.
+If Gateway reports stale SHA, protected/default branch, active ruleset, open-PR/Issue/workflow dependency, missing permission, uninstalled App, untrusted actor, or visibility rejection, stop and report that exact reason. Do not retry with broader permissions or bypass controls.
 
 ## Ownership and credential boundaries
 
