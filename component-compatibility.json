@@ -1,13 +1,13 @@
 {
   "$schema": "./component-compatibility.schema.json",
   "schema_version": 1,
-  "policy_version": "1.0.33",
+  "policy_version": "1.0.34",
   "components": {
     "github-repository-bootstrap": {
       "repository": "mojtaba-arvin/github-repository-bootstrap",
-      "version": "0.2.19",
+      "version": "0.2.20",
       "channel": "stable",
-      "commit": "44d4d61b74093c154b88230bde60840739bf0626",
+      "commit": "a2476c86d9f131596d13bc1e800aebffdf07fa7b",
       "contracts": {
         "manifest_schemas": [
           2
@@ -16,9 +16,9 @@
     },
     "github-agent-gateway": {
       "repository": "mojtaba-arvin/github-agent-gateway",
-      "version": "0.2.0",
+      "version": "0.3.2",
       "channel": "stable",
-      "commit": "3a4c433942f0f35d253efb3114a7ec351d3f075b",
+      "commit": "a0c9a59c003816de20e03106278b654ad3d894e7",
       "contracts": {
         "request_protocol": "gateway-request:v1",
         "task_contract": "task-v1",
@@ -513,6 +513,16 @@
       "components": {
         "github-repository-bootstrap": "0.2.19",
         "github-agent-gateway": "0.2.0"
+      },
+      "manifest_schema": 2,
+      "gateway_protocol": "gateway-request:v1",
+      "task_contract": "task-v1"
+    },
+    {
+      "id": "bootstrap-v0-2-20-gateway-v0-3-2",
+      "components": {
+        "github-repository-bootstrap": "0.2.20",
+        "github-agent-gateway": "0.3.2"
       },
       "manifest_schema": 2,
       "gateway_protocol": "gateway-request:v1",
