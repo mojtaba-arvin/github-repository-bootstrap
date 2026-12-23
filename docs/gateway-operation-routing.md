@@ -144,7 +144,7 @@ Repository settings are not files and are not installed by template creation or 
 
 ## GH-026 — guarded repository default-branch update
 
-The canonical Gateway child Skill at the pinned RC7 source documents the typed `rest.repository.default_branch.update` operation. It is a high-risk, allowlisted repository-administration operation requiring `administration:write`.
+The canonical Gateway child Skill at the pinned Gateway v0.3.2 source documents the typed `rest.repository.default_branch.update` operation. It is a high-risk, allowlisted repository-administration operation requiring `administration:write`.
 
 A request must bind the exact current default branch, the requested existing branch, and that target branch's full expected commit SHA. Gateway rechecks both branch preconditions immediately before changing only the repository `default_branch` field, then reads back repository metadata and the target ref. Stale or mismatched preconditions fail without mutation.
 
