@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.2.24] - 2026-12-23
+
+### Fixed
+- Register the immutable Gateway v0.3.3 child capability source against its exact verified installation-template snapshot, restoring read-only Template Update Preview qualification for Bootstrap v0.2.23 consumers.
+
+
 ## [0.2.23] - 2026-12-23
 
 ### Fixed
