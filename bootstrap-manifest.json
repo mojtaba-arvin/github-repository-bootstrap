@@ -633,6 +633,16 @@
         "owner": "bootstrap-managed",
         "sha256": "0ab1f296d4556d77609117f499efcddb9cbe8f6869a75c343fb76722420bc6b0",
         "source_path": "scripts/github-repository-bootstrap/task_owner_authorization.py"
+      },
+      "scripts/enforce_branch_name.py": {
+        "owner": "bootstrap-managed",
+        "source_path": "scripts/enforce_branch_name.py",
+        "sha256": "8defe075c28a8496e83e3b6db64ccf42c0046bfd3e5473203a4fdeb552dca1f2"
+      },
+      ".github/workflows/branch-name-enforcement.yml": {
+        "owner": "bootstrap-managed",
+        "source_path": ".github/workflows/branch-name-enforcement.yml",
+        "sha256": "8f4942ce150771c3518d5586c7d0fd45b8a093c2fde4239d2ada30a25c5abf9c"
       }
     }
   },

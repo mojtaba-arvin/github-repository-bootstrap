@@ -12,7 +12,7 @@ import sys
 RULESET_NAME = "standard-main-governance"
 TAG_RULESET_NAME = "protected-semver-tags"
 BRANCH_RULESET_NAME = "canonical-branch-naming"
-BRANCH_NAME_PATTERN = r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[1-9][0-9]*(?:-recovery-[1-9][0-9]*)?)$"
+BRANCH_NAME_PATTERN = r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[1-9][0-9]*(?:-recovery-[1-9][0-9]*)?)\n?$"
 MANIFEST_PATH = "bootstrap-manifest.json"
 
 def gateway_app_id():
@@ -23,7 +23,45 @@ def gateway_app_id():
         raise RuntimeError("bootstrap manifest must declare a positive gateway.app_id")
     return value
 
+def branch_name_metadata_supported(repo):
+    owner = repo.split("/", 1)[0]
+    try:
+        account = api("GET", f"users/{owner}")
+    except RuntimeError:
+        account = {}
+    if account.get("type") == "User":
+        return False
+    try:
+        organization = api("GET", f"orgs/{owner}")
+    except RuntimeError:
+        return False
+    plan = organization.get("plan") if isinstance(organization, dict) else None
+    return isinstance(plan, dict) and plan.get("name") in {"enterprise", "enterprise_cloud"}
+
+
+def ensure_post_create_guard(repo, apply):
+    try:
+        workflow = api("GET", f"repos/{repo}/contents/.github/workflows/branch-name-enforcement.yml")
+        validator = api("GET", f"repos/{repo}/contents/scripts/enforce_branch_name.py")
+    except RuntimeError as exc:
+        if apply:
+            raise RuntimeError(
+                "personal/non-Enterprise repositories require the Bootstrap create-event branch cleanup workflow"
+            ) from exc
+        print("Branch naming enforcement: NOT_CONFIGURED (create-event cleanup workflow is missing)")
+        return None
+    if not workflow.get("sha") or not validator.get("sha"):
+        raise RuntimeError("branch cleanup workflow or validator could not be verified")
+    print(
+        "Branch naming enforcement: POST_CREATE_CLEANUP_VERIFIED "
+        "(invalid refs are removed after creation; this is not pre-create blocking)"
+    )
+    return None
+
+
 def ensure_branch_naming_ruleset(repo, apply):
+    if not branch_name_metadata_supported(repo):
+        return ensure_post_create_guard(repo, apply)
     rulesets = flatten(api("GET", f"repos/{repo}/rulesets?per_page=100", paginate=True))
     existing = [item for item in rulesets if item.get("name") == BRANCH_RULESET_NAME]
     required_rule = {
