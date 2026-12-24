@@ -23,6 +23,8 @@ The public policy package in `policies/engineering-baseline/v1/` defines a targe
 
 The package is a policy source, not a GitHub enforcement primitive. Target repositories consume it through policy-aware agent instructions and issue/PR templates, with optional validators added only where the target has a real enforcement mechanism. Preserve stronger local controls. A target must not claim enforcement merely because the policy file exists.
 
+GitHub template creation does not copy repository administration state. After the exact initialization PR-head `PR gate` succeeds, a repository administrator must run `scripts/github-repository-bootstrap/bootstrap.sh OWNER/REPOSITORY --apply --required-check-context "PR gate" --verified-check-sha FULL_40_CHARACTER_PR_HEAD_SHA` from an administrator-authenticated Bootstrap checkout. The reconciler installs the canonical all-branches naming Ruleset, protected semantic-version tag Ruleset, and main governance Ruleset, then verifies each by GET read-back. Missing Administration:write, conflicting existing rulesets, or failed read-back is a hard blocked/partial result. A file PR, validator, or template copy is not evidence that these GitHub controls are active.
+
 Dataset readiness remains opt-in and advisory; it must never be added to the ordinary product PR gate. Commercial export/training requires separate, explicit rights-holder authorization.
 
 ## Using this repository as a template
