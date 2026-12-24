@@ -4,6 +4,21 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+### Added
+- Define a deterministic Issue branch identity: `<type>/issue-N`, independent of title slugs, source revisions, agents, sessions, or dates.
+- Add same-type numbered Recovery refs for genuinely unrecoverable primary branches, while preserving exact legacy refs for in-flight historical work.
+
+### Changed
+- Make the Issue title's Conventional type the immutable branch type and align adoption, migration, template-update, Pending Work, CI, Skills, docs, and manifest-managed digests with the same contract.
+- Reject new slugged, `work/`, `agent/`, and unsupported human branch refs. Existing refs are not mass-renamed or deleted.
+
+### Compatibility
+- Existing open work and historical refs remain resumable; consumers should adopt this contract only through a reviewed Preview/Apply rollout after checking their own branch inventory. No consumer is updated by this source release.
+- Gateway runtime acceptance for this exact Bootstrap source remains independently gated and must be reported by the generated compatibility descriptor.
+
+
 ## [0.2.26] - 2026-12-23
 
 ### Fixed
