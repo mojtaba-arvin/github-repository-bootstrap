@@ -717,5 +717,16 @@
         "authorization_issue_number": null
       }
     }
+  },
+  "update_policy": {
+    "contract_version": 1,
+    "enabled": true,
+    "auto_merge": "when_required_checks_pass",
+    "update_channels": [
+      "compatible",
+      "registered_migration"
+    ],
+    "require_required_checks": true,
+    "require_exact_preview_apply_binding": true
   }
 }
