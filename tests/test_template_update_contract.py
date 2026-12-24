@@ -164,6 +164,24 @@ class TemplateUpdateContractTests(unittest.TestCase):
             "component-compatibility.json": {},
             "component-compatibility.schema.json": {},
         }
+        target_manifest = {
+            **manifest,
+            "desired_state": {
+                **manifest["desired_state"],
+                "managed_paths": {
+                    "bootstrap-manifest.schema.json": {
+                        "owner": "bootstrap-managed",
+                        "source_path": "bootstrap-manifest.schema.json",
+                        "reconciliation": {
+                            "version": 1,
+                            "migration_id": "update-policy-v1",
+                            "base_source_path": "migration-bases/bootstrap-manifest-schema-v2.json",
+                            "base_sha256": "7" * 64,
+                        },
+                    }
+                },
+            },
+        }
         source_snapshot = {"defaultBranchRef": {"name": "main"}}
         target_snapshot = {
             "isArchived": False,
@@ -176,9 +194,10 @@ class TemplateUpdateContractTests(unittest.TestCase):
             "component-compatibility.json": {"type": "blob", "mode": "100644", "sha": "2" * 40},
             "component-compatibility.schema.json": {"type": "blob", "mode": "100644", "sha": "3" * 40},
             "AGENTS.md": {"type": "blob", "mode": "100644", "sha": "e" * 40},
+            "migration-bases/bootstrap-manifest-schema-v2.json": {"type": "blob", "mode": "100644", "sha": "4" * 40},
         }
         target_documents = {
-            "bootstrap-manifest.json": manifest,
+            "bootstrap-manifest.json": target_manifest,
             "bootstrap-manifest.schema.json": {"schema_revision": "destination"},
             "component-compatibility.json": {"matrix_revision": "destination"},
             "component-compatibility.schema.json": {"matrix_schema_revision": "destination"},
@@ -213,8 +232,13 @@ class TemplateUpdateContractTests(unittest.TestCase):
                     patch("template_update.validate_contract") as validate_contract,
                     patch("template_update.gateway_component_pinned", return_value=True),
                     patch("template_update.gateway_child_plan_enabled", return_value=False),
-                    patch("template_update.decode_blob", return_value=b"# Consumer guidance\n"),
-                    patch("template_update.plan_update", return_value=plan),
+                    patch(
+                        "template_update.decode_blob",
+                        side_effect=lambda _repo, entry, _cache: (
+                            b"BASE_CONTENT" if entry.get("sha") == "4" * 40 else b"# Consumer guidance\n"
+                        ),
+                    ),
+                    patch("template_update.plan_update", return_value=plan) as plan_update,
                     patch("template_update.merge_source_components", return_value=manifest),
                     patch("template_update_contract.create_update_pr",
                           wraps=template_update.create_update_pr),
@@ -235,6 +259,10 @@ class TemplateUpdateContractTests(unittest.TestCase):
                 self.assertEqual(contract_calls[1].args[1], target_documents["bootstrap-manifest.schema.json"])
                 self.assertEqual(contract_calls[1].args[2], target_documents["component-compatibility.json"])
                 self.assertEqual(contract_calls[1].args[3], target_documents["component-compatibility.schema.json"])
+                self.assertEqual(
+                    plan_update.call_args.kwargs["reconciliation_bases"],
+                    {"bootstrap-manifest.schema.json": b"BASE_CONTENT"},
+                )
                 self.assertTrue(preview["no_writes"])
                 self.assertFalse(preview["writes_performed"])
                 self.assertEqual(self.client.calls, [])
