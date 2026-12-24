@@ -155,7 +155,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         )
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["sha256"], INITIALIZER_SHA256)
         self.assertEqual(manifest["desired_state"]["managed_paths"][".github/workflows/initialize-template.yml"]["owner"], "bootstrap-managed")
-        self.assertEqual(manifest["desired_state"]["managed_paths"]["scripts/github-repository-bootstrap/initialize-template-ci.sh"]["sha256"], "749a192e8ab634a54297806397f38b4a2cf40726de0de460fd719b5eb3875092")
+        self.assertEqual(manifest["desired_state"]["managed_paths"]["scripts/github-repository-bootstrap/initialize-template-ci.sh"]["sha256"], "6f65c4924f1e7ea43b716242ed0932f20540c68a0e4d8a087743460c804fc986")
         for path in (".github/workflows/initialize-template.yml", "scripts/github-repository-bootstrap/initialize-template-ci.sh", "scripts/github-repository-bootstrap/initialize_template.py", "scripts/github-repository-bootstrap/gateway_attestation.py", "scripts/check_trusted_actor_policy.py"):
             expected = manifest["desired_state"]["managed_paths"][path]["sha256"]
             self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), expected, path)
