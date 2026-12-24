@@ -5,9 +5,11 @@ set -euo pipefail
 python3 - "$@" <<'PY'
 from __future__ import annotations
 import argparse
+import base64
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 RULESET_NAME = "standard-main-governance"
 TAG_RULESET_NAME = "protected-semver-tags"
@@ -40,20 +42,68 @@ def branch_name_metadata_supported(repo):
 
 
 def ensure_post_create_guard(repo, apply):
-    try:
-        workflow = api("GET", f"repos/{repo}/contents/.github/workflows/branch-name-enforcement.yml")
-        validator = api("GET", f"repos/{repo}/contents/scripts/enforce_branch_name.py")
-    except RuntimeError as exc:
-        if apply:
+    """Install and verify the post-create branch-name guard where metadata rules are unavailable."""
+    repo_state = api("GET", f"repos/{repo}")
+    default_branch = repo_state.get("default_branch")
+    if not isinstance(default_branch, str) or not default_branch:
+        raise RuntimeError("repository default branch could not be determined")
+
+    managed_files = {
+        ".github/workflows/branch-name-enforcement.yml": Path(".github/workflows/branch-name-enforcement.yml"),
+        "scripts/enforce_branch_name.py": Path("scripts/enforce_branch_name.py"),
+    }
+    missing = []
+    for destination, source in managed_files.items():
+        if not source.is_file():
+            raise RuntimeError(f"Bootstrap source file is missing: {source}")
+        desired = source.read_bytes()
+        try:
+            current = api("GET", f"repos/{repo}/contents/{destination}?ref={default_branch}")
+        except RuntimeError as exc:
+            message = str(exc)
+            if "HTTP 404" not in message and "Not Found" not in message:
+                raise
+            current = None
+
+        if current is None:
+            missing.append((destination, desired))
+            continue
+        encoded = current.get("content")
+        if not isinstance(encoded, str):
+            raise RuntimeError(f"could not read existing branch guard file: {destination}")
+        try:
+            observed = base64.b64decode(encoded)
+        except (ValueError, TypeError) as exc:
+            raise RuntimeError(f"could not decode existing branch guard file: {destination}") from exc
+        if observed != desired:
             raise RuntimeError(
-                "personal/non-Enterprise repositories require the Bootstrap create-event branch cleanup workflow"
-            ) from exc
-        print("Branch naming enforcement: NOT_CONFIGURED (create-event cleanup workflow is missing)")
+                f"existing {destination} differs from the Bootstrap-managed source; "
+                "refusing to overwrite an unverified local customization"
+            )
+
+    if missing and not apply:
+        print(
+            "Branch naming enforcement: NOT_CONFIGURED "
+            "(audit only; would install create-event cleanup workflow and validator)"
+        )
         return None
-    if not workflow.get("sha") or not validator.get("sha"):
-        raise RuntimeError("branch cleanup workflow or validator could not be verified")
+
+    for destination, content in missing:
+        payload = {
+            "message": f"chore(bootstrap): install branch naming guard ({destination})",
+            "content": base64.b64encode(content).decode("ascii"),
+            "branch": default_branch,
+        }
+        api("PUT", f"repos/{repo}/contents/{destination}", payload)
+
+    # Read back both files after installation; never report success based only on write responses.
+    for destination, source in managed_files.items():
+        observed = api("GET", f"repos/{repo}/contents/{destination}?ref={default_branch}")
+        if base64.b64decode(observed.get("content", "")) != source.read_bytes():
+            raise RuntimeError(f"branch naming guard read-back failed: {destination}")
+
     print(
-        "Branch naming enforcement: POST_CREATE_CLEANUP_VERIFIED "
+        "Branch naming enforcement: POST_CREATE_CLEANUP_APPLIED_VERIFIED "
         "(invalid refs are removed after creation; this is not pre-create blocking)"
     )
     return None
