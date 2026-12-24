@@ -16,7 +16,7 @@ The branch naming policy must be applied before an agent asks GitHub or Git to c
 |---|---|---|
 | OpenAI Codex CLI / local IDE integration | `.codex/hooks.json` | `PreToolUse` checks supported tool calls, including MCP calls and Bash. Project hooks load only for a trusted project; users must review/trust the hook definition. |
 | GitHub Copilot CLI and Copilot cloud agent | `.github/hooks/branch-name-enforcement.json` | `preToolUse` checks tool calls in the local CLI and the cloud agent sandbox. |
-| Claude Code | Skill-scoped `PreToolUse` hook in the Skill frontmatter | Active after the Skill is invoked; uses the documented Skill hook frontmatter format. |
+| Claude Code / ChatGPT hosted connector | Not installed automatically | Claude requires a native `.claude/skills/` installation and managed settings; ChatGPT hosted GitHub tools do not execute repository-local command hooks. |
 
 The hook examines actual tool arguments for recognized branch/ref creation tools and common Git branch-creation/push commands. It blocks a recognized create operation when its name is invalid or cannot be extracted safely. Unrelated tools are left untouched.
 
@@ -24,7 +24,7 @@ The hook examines actual tool arguments for recognized branch/ref creation tools
 
 - These are agent-host controls, not GitHub server-side rules. They do not intercept every possible execution path or a user who deliberately disables/untrusts hooks.
 - ChatGPT hosted conversations using connected GitHub tools do not automatically execute repository-local command hooks. Managed cloud MCP hooks require a supported managed Work/Codex configuration; personal hosted sessions do not gain local command execution merely because these files are present.
-- Codex project hooks require the project layer to be trusted and the hook definition to be reviewed. Copilot and Claude have their own repository trust and hook settings.
+- Codex project hooks require the project layer to be trusted and the hook definition to be reviewed. Copilot hooks run only on supported CLI/cloud-agent surfaces and follow their repository trust settings.
 - The hook validates branch-name syntax. The Skill and existing PR policy check remain responsible for ensuring the prefix matches the linked Issue title and that the Issue is real/open.
 - If a host does not load a pre-tool hook, the agent must still follow the Skill and validate the exact name before using the GitHub connector. Do not report that a hook ran when it did not.
 - The GitHub `create`-event workflow is only a last-resort post-create detector/cleanup mechanism for bypass paths. It is not immediate, atomic, or the primary enforcement mechanism.
