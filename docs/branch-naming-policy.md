@@ -5,7 +5,7 @@
 Every new human-authored Issue branch must use exactly one of these forms:
 
 \`\`\`regex
-^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[1-9][0-9]*(?:-recovery-[1-9][0-9]*)?)$
+^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[1-9][0-9]*(?:-recovery-[1-9][0-9]*)?)\n?$
 \`\`\`
 
 The only non-task exception is exactly \`main\`. No slug, Issue title fragment,
