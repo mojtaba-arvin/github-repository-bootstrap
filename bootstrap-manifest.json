@@ -459,7 +459,7 @@
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/bootstrap-adoption-architecture.md",
-        "sha256": "eca1049b081305434c8c3418a5cec183b0bbc97619f8bbb5b36ca942f57465d9"
+        "sha256": "9b1e933b595fa32f6ba3d484857bc2970d59278703ef8aa4d19092d39d2d0307"
       },
       "docs/architecture/adoption-execution-contract.md": {
         "owner": "bootstrap-managed",
@@ -469,7 +469,7 @@
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/template-maintenance.md",
-        "sha256": "81c713396171892f62f5d4a57aec756579d4c1af7efe9aaf04c247f7810e6184"
+        "sha256": "defb82b0a47b5ce6da5f1826f142ed5d375ab3880d0494e756225472ed7824df"
       },
       "docs/architecture/component-ownership.md": {
         "owner": "bootstrap-managed",
