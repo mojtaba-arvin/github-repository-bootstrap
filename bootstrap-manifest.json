@@ -664,6 +664,26 @@
         "owner": "bootstrap-managed",
         "source_path": "scripts/agent_branch_name_hook.py",
         "sha256": "dbe3155d13ccb8120c87da5a0eeda65cb673391e159c047469d8b342ea0c254b"
+      },
+      ".codex/hooks.json": {
+        "owner": "bootstrap-managed",
+        "source_path": ".codex/hooks.json",
+        "sha256": "03becbafbaa417140ca130dcd4b15eb9f8a0ef9ea33bdaafe42b4e126e50b087"
+      },
+      ".github/hooks/branch-name-enforcement.json": {
+        "owner": "bootstrap-managed",
+        "source_path": ".github/hooks/branch-name-enforcement.json",
+        "sha256": "376e430de468b0f2712c3d55812a06b5e39e43b6813f5d157d7b85c85fa41c20"
+      },
+      "docs/architecture/branch-naming-agent-enforcement.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/branch-naming-agent-enforcement.md",
+        "sha256": "e75fd1bd330b66f83e4c949247c7ef727cb138decbd1a5cc873e478a2c549ee2"
+      },
+      "scripts/check_branch_name.py": {
+        "owner": "bootstrap-managed",
+        "source_path": "scripts/check_branch_name.py",
+        "sha256": "4ab807c1d15007972ec8e9d8c65673a7f815051469fa05154053490c456a62ca"
       }
     }
   },
