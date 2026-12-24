@@ -4,6 +4,16 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-25
+
+### Added
+- Install the Branch Naming Skill and pre-tool branch-name enforcement hooks for Codex and GitHub Copilot, using one shared validator and actionable denials before supported agent tool calls.
+- Publish the canonical branch naming instructions, host hook configurations, validator adapter, and managed distribution metadata to Bootstrap consumers.
+
+### Changed
+- Keep the GitHub create-event workflow as a last-resort post-create detector rather than primary branch-name enforcement. Hosted GitHub connector surfaces without repository command hooks continue to rely on the Skill instructions.
+- Register the exact Bootstrap 1.0.6 and Gateway 0.3.3 compatibility pair for downstream installation.
+
 ## [1.0.5] - 2026-12-24
 
 ### Added
