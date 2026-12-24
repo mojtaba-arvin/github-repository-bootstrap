@@ -67,9 +67,10 @@ See [the accepted template maintenance architecture](docs/architecture/template-
 3. Create the repository. GitHub copies default-branch files into a new repository with fresh, unrelated Git history.
 4. Have the configured central Gateway initialize the destination. The agent submits a Gateway request; Gateway verifies the human requester's effective `admin` permission and dispatches the destination-owned **Initialize template repository** workflow at the exact current default-branch SHA. No local clone, local `gh auth`, or manual Actions dispatch is required. Set `preview_only=true` for a read-only preview.
 5. Review and merge the initialization PR. It updates destination identity/provenance, enrolls the Gateway-verified administrator as the initial Task-v1 actor, and clears copied source verification evidence. It does not push directly to the default branch.
-6. Replace project-specific README sections and review `AGENTS.md`, issue/PR templates, workflows, and engineering policy. Keep only checks that match the new project's real build/test conventions.
-7. Ensure GitHub Actions is enabled and the configured Gateway App installation includes the destination. If the App is configured for selected repositories, include the new destination. GitHub template creation does not copy Actions settings or App installations.
-8. Verify the destination's own CI, ruleset, branch protection, token permissions, and task-v1 behavior before describing it as operational.
+6. After the initialization PR's exact-head `PR gate` succeeds, have a repository administrator run the Bootstrap administration reconciler with that exact PR-head SHA. It installs and reads back the active all-branches naming Ruleset, protected semantic-version tag Ruleset, and main governance Ruleset. A template copy or initialization PR alone never configures GitHub administration.
+7. Replace project-specific README sections and review `AGENTS.md`, issue/PR templates, workflows, and engineering policy. Keep only checks that match the new project's real build/test conventions.
+8. Ensure GitHub Actions is enabled and the configured Gateway App installation includes the destination. If the App is configured for selected repositories, include the new destination. GitHub template creation does not copy Actions settings or App installations.
+9. Verify the destination's own CI, rulesets, branch protection, token permissions, and task-v1 behavior before describing it as operational.
 
 ### Trusted actor security boundary
 
