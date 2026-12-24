@@ -13,25 +13,64 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from check_branch_name import canonical_issue_branch, valid_name
+from check_branch_name import (
+    branch_type_for_issue_title, canonical_issue_branch,
+    canonical_recovery_branch, valid_name,
+)
 from check_commit_message import validate
 import check_pr_commits
 
 
 class BranchNameTests(unittest.TestCase):
-    def test_main_and_every_allowed_type(self):
+    def test_main_primary_and_recovery_names_for_every_allowed_type(self):
         self.assertTrue(valid_name("main"))
-        self.assertTrue(valid_name("work/issue-123-execution"))
-        self.assertEqual(canonical_issue_branch(123), "work/issue-123-execution")
-        for kind in ("feat", "fix", "test", "docs", "refactor", "perf", "ci", "build", "chore", "audit", "quality", "work"):
+        for kind in (
+            "feat", "fix", "test", "docs", "refactor", "perf",
+            "ci", "build", "chore", "audit", "quality",
+        ):
             with self.subTest(kind=kind):
-                self.assertTrue(valid_name(f"{kind}/issue-123-add-policy-tests"))
+                self.assertTrue(valid_name(f"{kind}/issue-123"))
+                self.assertTrue(valid_name(f"{kind}/issue-123-recovery-1"))
+                self.assertTrue(valid_name(f"{kind}/issue-123-recovery-12"))
+                self.assertEqual(canonical_issue_branch(123, kind), f"{kind}/issue-123")
+                self.assertEqual(
+                    canonical_recovery_branch(123, kind, 2),
+                    f"{kind}/issue-123-recovery-2",
+                )
+
+    def test_issue_title_type_mapping_is_stable(self):
+        cases = {
+            "feat(api): add endpoint": "feat",
+            "enhancement(api): improve endpoint": "feat",
+            "fix(api): reject invalid input": "fix",
+            "security(auth): enforce scope": "audit",
+            "research(api): evaluate protocol": "audit",
+            "release(api): publish stable package": "build",
+            "quality(ci): strengthen checks": "quality",
+            "[Bootstrap migration] Manifest v1 to v2 (abc123)": "chore",
+            "[Bootstrap self-adoption] Enroll prior release v0.2.26": "chore",
+            "[Template update] Apply baseline abc123": "chore",
+        }
+        for title, expected in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(branch_type_for_issue_title(title), expected)
+
+    def test_canonical_branch_helpers_reject_invalid_numbers_and_types(self):
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            canonical_issue_branch(0, "feat")
+        with self.assertRaisesRegex(ValueError, "canonical types"):
+            canonical_issue_branch(1, "work")
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            canonical_recovery_branch(1, "feat", 0)
 
     def test_invalid_branch_names(self):
         invalid = [
-            "master", "develop", "agent/issue-1-agent-task", "feature/issue-1-new-feature",
-            "feat/no-issue-marker", "feat/issue-x-no-number", "feat/issue-1-", "Feat/issue-1-uppercase",
-            "feat/issue-1/extra/path", "feat/issue-1-add__tests", "feat/issue-1--double",
+            "master", "develop", "agent/issue-1", "work/issue-1-execution",
+            "integration/issue-1", "dependabot/issue-1", "feature/issue-1",
+            "feat/no-issue-marker", "feat/issue-x", "feat/issue-0", "feat/issue-01",
+            "feat/issue-1-", "Feat/issue-1", "feat/issue-1/extra/path",
+            "feat/issue-1-add__tests", "feat/issue-1-recovery-0",
+            "feat/issue-1-recovery-01", "feat/issue-1-recovery-1-extra",
             "feat/issue-1-add-task\n",
         ]
         for branch in invalid:
@@ -41,19 +80,13 @@ class BranchNameTests(unittest.TestCase):
     def test_cli_exit_codes_and_diagnostics(self):
         script = ROOT / "scripts" / "check_branch_name.py"
         valid = subprocess.run(
-            [sys.executable, str(script), "feat/issue-123-add-policy-tests"],
+            [sys.executable, str(script), "feat/issue-123"],
             capture_output=True, text=True, check=False,
         )
         invalid = subprocess.run(
             [sys.executable, str(script), "feature/no-issue"],
             capture_output=True, text=True, check=False,
         )
-        claim = subprocess.run(
-            [sys.executable, str(script), "--claim-branch", "123"],
-            capture_output=True, text=True, check=False,
-        )
-        self.assertEqual(claim.returncode, 0)
-        self.assertEqual(claim.stdout.strip(), "work/issue-123-execution")
         self.assertEqual(valid.returncode, 0)
         self.assertEqual(invalid.returncode, 1)
         self.assertIn("Invalid branch name", invalid.stderr)

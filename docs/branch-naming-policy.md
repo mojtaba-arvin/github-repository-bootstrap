@@ -2,49 +2,104 @@
 
 ## Canonical pattern
 
-All new human-authored task branches must match this exact full-string pattern:
+Every new human-authored Issue branch must use exactly one of these forms:
 
-```regex
-^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality|work)/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$
-```
+\`\`\`regex
+^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[1-9][0-9]*(?:-recovery-[1-9][0-9]*)?)$
+\`\`\`
 
-Allowed types are exactly: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `ci`, `build`, `chore`, `audit`, `quality`, and `work`. The only human-authored exception is exactly `main`. New Issue-backed execution must use the single canonical ref `work/issue-N-execution`, independent of agent identity or Issue title. Other type prefixes remain accepted for existing branches and specialized non-execution refs.
+The only non-task exception is exactly \`main\`. No slug, Issue title fragment,
+source SHA, date, session, agent name, or arbitrary suffix is permitted.
 
-Examples:
-- `feat/issue-123-add-request-routing`
-- `fix/issue-124-preserve-token-scope`
-- `docs/issue-125-explain-runner-setup`
-- `work/issue-126-execution` (canonical, deterministic execution ref for Issue #126)
+Allowed branch types are exactly: \`feat\`, \`fix\`, \`test\`, \`docs\`,
+\`refactor\`, \`perf\`, \`ci\`, \`build\`, \`chore\`, \`audit\`, and \`quality\`.
+\`work\`, \`agent\`, \`integration\`, and \`dependabot\` are not human branch
+types.
 
-Invalid examples:
-- `feature/add-routing` (unsupported prefix and no Issue)
-- `feat/123-add-routing` (missing `issue-`)
-- `agent/issue-123-runner-work` (agent/session prefixes are prohibited)
-- `Feat/issue-123-add-routing` (uppercase)
-- `chore/issue-123-add__tests` (underscore)
+## Stable Issue type
 
-## Issue linkage
+The branch type is derived from the type in the Issue's Conventional title and
+does not change during that Issue's execution:
 
-Create or reuse a real, relevant **open** Issue in this repository before creating the branch. For new Issue-backed work, use exactly `work/issue-N-execution`; obtain it with `python3 scripts/check_branch_name.py --claim-branch N`. The name is independent of the title and agent identity, so concurrent starts for the same Issue converge on one Git ref. PR descriptions must reference the same Issue (prefer `Closes #NUMBER`). The PR CI check verifies that the Issue exists, is not itself a pull request, and is referenced by the PR body.
+| Issue title type | Branch type |
+|---|---|
+| \`feat\`, \`enhancement\` | \`feat\` |
+| \`fix\` | \`fix\` |
+| \`test\` | \`test\` |
+| \`docs\` | \`docs\` |
+| \`refactor\` | \`refactor\` |
+| \`perf\` | \`perf\` |
+| \`ci\` | \`ci\` |
+| \`build\`, \`release\` | \`build\` |
+| \`chore\` | \`chore\` |
+| \`security\`, \`research\`, \`audit\` | \`audit\` |
+| \`quality\` | \`quality\` |
 
-## Validation
+Do not change the Issue type after its first branch is claimed. The PR validator
+checks that the branch prefix still matches the linked Issue title. Historical
+machine-generated Issue titles beginning `[Bootstrap migration]`,
+`[Bootstrap self-adoption]`, or `[Template update]` are read as `chore`
+only to preserve old in-flight records; all new Issues must use the Conventional
+title format above. A type change requires a separately reviewed migration; it
+must not create a second branch for the same Issue.
 
-Run:
+## Primary and recovery refs
 
-```bash
-python3 scripts/check_branch_name.py feat/issue-123-add-request-routing
-```
+The primary ref is deterministic:
 
-To validate the current PR head and verify its Issue reference, CI calls the validator with `--check-issue` and the pull-request body. The validator uses only Python's standard library.
+- Issue #123 of type \`feat\`: \`feat/issue-123\`
+- Issue #456 of type \`fix\`: \`fix/issue-456\`
+
+Only when the primary branch cannot safely be continued and a fresh execution
+is genuinely required, create a numbered recovery ref with the same type:
+
+- \`feat/issue-123-recovery-1\`
+- \`feat/issue-123-recovery-2\`
+
+A conflict, failing test, or merge conflict is not by itself a reason to create
+a recovery ref. Repair the existing branch first. Choose the smallest positive
+recovery number not already present in the complete ref and PR inventory.
+Before creating it, read that exact ref; if concurrent creation returns
+already-exists/conflict, read and reuse that same ref. Never increment the
+number as a response to a create conflict. Never overwrite an existing ref.
+
+## Validation and Issue linkage
+
+Create or reuse one relevant open Issue first. The claim helper resolves the
+type from the live Issue title:
+
+\`\`\`bash
+GITHUB_REPOSITORY=OWNER/REPOSITORY GITHUB_TOKEN=... python3 scripts/check_branch_name.py --claim-branch 123
+GITHUB_REPOSITORY=OWNER/REPOSITORY GITHUB_TOKEN=... python3 scripts/check_branch_name.py --claim-branch 123 --recovery-number 1
+python3 scripts/check_branch_name.py feat/issue-123
+\`\`\`
+
+The token is supplied by the normal authenticated environment; never put it
+in shell history, a PR, or an Issue. PR descriptions must reference the same
+Issue (prefer \`Closes #NUMBER\`). CI verifies the Issue exists, is open, is not
+a pull request, the PR body links it, and the branch type matches its title.
 
 ## Enforcement boundary
 
-The validator and PR workflow enforce names after a PR exists. They do not prevent arbitrary Git ref creation. GitHub's create-ref operation is the atomic claim boundary: concurrent attempts to create the same canonical ref cannot both succeed. A losing attempt must read and reuse the exact existing ref; it must never choose another branch name. A GitHub branch ruleset or push rule capable of rejecting invalid names at ref creation would need separate verified configuration; none is claimed by this document.
+The validator and PR workflow enforce names after a PR exists. They do not
+prevent arbitrary Git ref creation. GitHub's create-ref operation is the
+atomic claim boundary for one exact ref: concurrent attempts cannot both
+create the same name. The losing attempt must read and reuse that exact ref,
+not invent a second name. No claim is made that the current repository
+Rulesets reject arbitrary names at ref-creation time.
 
 ## Legacy transition
 
-The initial default branch is `main`. Historical refs and open PR heads are preserved; no existing refs are mass-renamed or deleted. The policy applies prospectively to new human-authored branches and PRs. GitHub-generated bot refs may be inventoried separately, but are never accepted by the human validator.
+This policy is prospective. Historical refs are preserved and are not
+mass-renamed or deleted. Existing PR heads created before
+\`2026-12-24T05:00:00Z\` may retain the prior slug or
+\`work/issue-N-execution\` form so policy rollout does not silently close or
+invalidate review history. Those names are not valid for new PRs. New
+human-authored branches must use the canonical form above.
 
 ## Ownership and changes
 
-This document is the canonical source of truth. Update the validator, tests, CI and this document together in one PR. Do not introduce parallel prefix lists or undocumented exceptions.
+This document, \`scripts/check_branch_name.py\`, the shared helpers in
+\`pending_actions.py\`, tests, and \`.github/workflows/policy.yml\` form one
+contract. Update them together. The manifest records digests for Bootstrap-
+managed consumers.

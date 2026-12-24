@@ -34,15 +34,20 @@ from repository_access import (
     decode_blob, tree_map, resolve_commit,
 )
 from source_checkout import decode_local_source_blob, local_source_tree_map, verify_source_checkout
+from pending_actions import canonical_issue_branch, branch_type_for_issue_title
 
 
-def adoption_branch_name(issue_number: int, source_commit: str) -> str:
-    """Return a deterministic semantic feature branch for an adoption Issue."""
+def adoption_branch_name(
+    issue_number: int,
+    source_commit: str,
+    issue_title: str = "chore(bootstrap): adopt shared repository baseline",
+) -> str:
+    """Return one adoption ref; source revisions never create alternate names."""
     if type(issue_number) is not int or issue_number <= 0:
         raise ValueError("adoption issue number must be a positive integer")
     if not SHA_RE.fullmatch(source_commit):
         raise ValueError("adoption source commit must be a full lowercase SHA")
-    return f"feat/issue-{issue_number}-bootstrap-adoption-{source_commit[:12]}"
+    return canonical_issue_branch(issue_number, branch_type_for_issue_title(issue_title))
 
 
 def source_bundle(source_repository: str, source_commit: str, source_root: Path, profile: str):
@@ -1143,7 +1148,7 @@ def create_adoption_pr(
         repository, source_commit, target_base_sha, profile, changed_paths,
         title=issue_title, process_label_id=process_label_id,
     )
-    branch_name = adoption_branch_name(issue_number, source_commit)
+    branch_name = adoption_branch_name(issue_number, source_commit, issue_title)
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     head_sha = None
 

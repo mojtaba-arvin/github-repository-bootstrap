@@ -56,9 +56,11 @@ class BranchLifecyclePolicyTests(unittest.TestCase):
         self.assertIn("target repository's own branch-naming policy", section)
         self.assertIn("executable branch-name validator", section)
         self.assertIn("hard constraints", section)
-        self.assertIn("Bootstrap repository only", section)
-        self.assertIn("<type>/issue-N-<slug>", section)
-        self.assertIn("not a universal consumer branch name", section)
+        self.assertIn("For this Bootstrap repository", section)
+        self.assertIn("<type>/issue-N", section)
+        self.assertIn("issue-N-recovery-K", section)
+        self.assertIn("slugs are prohibited", section.lower())
+        self.assertIn("For consumers, inspect their own policy", section)
         self.assertNotIn("use exactly `work/issue-N-execution`", section)
 
 

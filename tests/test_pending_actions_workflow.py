@@ -115,7 +115,9 @@ class PendingActionsWorkflowTests(unittest.TestCase):
         guidance = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         recovery = (ROOT / "docs/architecture/pending-work-recovery.md").read_text(encoding="utf-8")
         for source in (guidance, recovery):
-            self.assertIn("work/issue-N-execution", source)
+            self.assertIn("<type>/issue-N", source)
+            self.assertIn("issue-N-recovery-K", source)
+            self.assertNotIn("work/issue-N-execution", source)
             self.assertIn("atomic", source.lower())
             self.assertIn("already-exists", source)
             self.assertIn("head/base", source)

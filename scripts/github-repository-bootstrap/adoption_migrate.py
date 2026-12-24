@@ -16,6 +16,7 @@ from repository_access import (
 )
 from source_checkout import decode_local_source_blob, local_source_tree_map, verify_source_checkout
 from hash_validation import sha256
+from pending_actions import canonical_issue_branch
 
 
 def prepare_manifest_migration(
@@ -225,7 +226,7 @@ def _open_migration_issue(repository: str, marker: str, source_commit: str, base
         "mutation($input:CreateIssueInput!){createIssue(input:$input){issue{number url}}}",
         {"input": {
             "repositoryId": snapshot["id"],
-            "title": f"[Bootstrap migration] Manifest v1 to v2 ({source_commit[:12]})",
+            "title": "chore(bootstrap): migrate manifest schema",
             "body": body,
         }},
     )
@@ -266,7 +267,7 @@ def create_manifest_migration_pr(
 
     marker = f"bootstrap-manifest-migration:v1-to-v2:source:{source_commit}:destination:{base_sha}"
     issue_number = _open_migration_issue(repository, marker, source_commit, base_sha)
-    branch_name = f"chore/issue-{issue_number}-manifest-v1-to-v2-{source_commit[:12]}"
+    branch_name = canonical_issue_branch(issue_number, "chore")
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     head_sha = None
 

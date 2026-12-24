@@ -11,10 +11,14 @@ from adoption_apply import adoption_branch_name  # noqa: E402
 
 
 class AdoptionBranchNameTests(unittest.TestCase):
-    def test_branch_uses_supported_semantic_feature_prefix(self):
+    def test_branch_is_stable_across_source_revisions_and_uses_issue_type(self):
         self.assertEqual(
             adoption_branch_name(396, "3171829387b97f2d784034c66874136ba1476c36"),
-            "feat/issue-396-bootstrap-adoption-3171829387b9",
+            "chore/issue-396",
+        )
+        self.assertEqual(
+            adoption_branch_name(396, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+            "chore/issue-396",
         )
 
     def test_branch_name_rejects_noncanonical_inputs(self):

@@ -22,6 +22,8 @@ class IssueTitleTests(unittest.TestCase):
             "docs(operations): explain failure recovery",
             "research(execution): evaluate isolated child execution",
             "ci(workflow): validate issue titles",
+            "audit(policy): reconcile branch lifecycle controls",
+            "quality(validation): enforce deterministic issue refs",
         ]
         for title in valid:
             with self.subTest(title=title):

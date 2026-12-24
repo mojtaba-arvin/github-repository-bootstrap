@@ -25,7 +25,26 @@ The catalog is the discovery index; it does not mean all Skills execute on every
 
 Before every new Issue/feature/task and every repository switch, use GitHub Connector to search for the single open Issue matching `repo:OWNER/REPOSITORY is:issue is:open label:bootstrap:state`, then fetch and validate its title, label, v2 body marker, repository identity, and schema. Match the task against recorded PR numbers, head branches/SHAs, Issue numbers, and Issue-linked branches before creating a new branch or PR. Inspect `relationship_status`: resume exact recorded work only when it is `matched`; when `ambiguous`, do not choose a branch/PR arbitrarily or create another execution item for that Issue; when `unknown`, do not infer absence or start duplicate work for that Issue; when `unmatched`, assignment alone is not proof of execution and normal Issue/branch preflight still applies.
 
-For every new Issue-backed task, the canonical identity is `OWNER/REPOSITORY#issue-N` and the one execution ref is exactly `work/issue-N-execution` (independent of title, agent, or conversation). Read `claim_status`: `claimed` means resume the recorded branch/PR; `ambiguous` or `unknown` means stop for that Issue; `unclaimed` permits a claim only after all three snapshot collections are complete and normal Issue preflight is satisfied. Before creating the ref, GET that exact ref and check open PR heads for the same head/base. If the ref exists, reuse it; never create an alternative branch name. If absent, create the ref from the exact current default-branch SHA. GitHub's create-ref operation is atomic: if a concurrent attempt returns already-exists/conflict, GET the exact ref again and resume it; never overwrite it or try another name. Before creating a PR, query the exact head/base pair; if PR creation reports an existing/conflicting PR, query again and reuse exactly one match, otherwise fail closed. Do not treat a partial, stale, missing, or unknown snapshot as proof of absence. For legacy issue-linked branch names, resume the one unambiguous recorded ref; multiple branches/PRs are ambiguous and prohibit a new claim.
+For every new Issue-backed task, the canonical identity is `OWNER/REPOSITORY#issue-N`.
+The one primary ref is `<type>/issue-N`, where type is derived from the
+Conventional Issue title by the [branch naming policy](docs/branch-naming-policy.md).
+The Issue type must not change after its first claim. Only a genuinely
+unrecoverable primary branch may be replaced by `<same-type>/issue-N-recovery-K`;
+resolve the smallest unused positive K from complete ref/PR inventory. Repair
+conflicts and failing CI on the existing branch instead of creating Recovery
+branches. Read `claim_status`: `claimed` means resume the recorded branch/PR;
+`ambiguous` or `unknown` means stop for that Issue; `unclaimed` permits a claim
+only after all three snapshot collections are complete and normal Issue preflight
+is satisfied. Before creating a ref, GET that exact ref and check open PR heads
+for the same head/base. If it exists, reuse it; never create an alternative
+name. If absent, create it from the exact current default-branch SHA. GitHub's
+create-ref operation is atomic: if a concurrent attempt returns
+already-exists/conflict, GET the exact same ref again and resume it; never
+increment K, overwrite a ref, or try another name. Before creating a PR, query
+the exact head/base pair; on conflict, read again and reuse exactly one match.
+Do not treat a partial, stale, missing, or unknown snapshot as proof of absence.
+For legacy issue-linked names, resume the one unambiguous recorded ref; multiple
+branches/PRs are ambiguous and prohibit a new claim.
 
 The state Issue is a compact, eventually consistent read model. Its `status` values are `active`, `stale`, `orphaned`, or `unknown`; `claim_status` independently records `claimed`, `unclaimed`, `ambiguous`, or `unknown`. Assignment alone is never active execution. A closed Issue with a surviving execution branch or open PR is `orphaned`, not safe to delete. Do not enumerate the backlog or scan all branches/PRs to check freshness or search for missing prior work. Missing, stale, partial, or unavailable state must not block independent work; an absent entry is never proof that no matching work exists. The workflow is the canonical writer. Agents may read the state Issue but must not edit its body, title, label, assignees, or state.
 
