@@ -126,7 +126,7 @@ A generated repository is a starting point, not a claim that its settings, CI, o
 
 ## Shared public Agent Skills
 
-The public Agent Skills architecture has been redesigned before first consumer adoption. The canonical 16-Skill library is in [.agents/skills/](.agents/skills/), with a [discovery catalog](.agents/skills/README.md), [host compatibility guide](docs/architecture/agent-skill-host-compatibility.md), and [architecture decision](docs/architecture/agent-skills-architecture-redesign.md).
+The public Agent Skills architecture has been redesigned before first consumer adoption. The canonical 17-Skill library is in [.agents/skills/](.agents/skills/), with a [discovery catalog](.agents/skills/README.md), [host compatibility guide](docs/architecture/agent-skill-host-compatibility.md), and [architecture decision](docs/architecture/agent-skills-architecture-redesign.md).
 
 This repository maintains 16 canonical public Agent Skills spanning GitHub operations, engineering standards/evidence, backlog management, data enablement, developer tooling, OCI acceptance, change governance, and repository engineering governance. The destination AGENTS.md points agents to the [public Skill catalog](.agents/skills/README.md), which defines conditional invocation and immutable snapshot selection. These files are versioned together at a full Bootstrap commit SHA and digest-checked as Bootstrap-managed paths; a consumer adopts a new snapshot only through an explicit, reviewed update PR.
 
