@@ -298,6 +298,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
             expected.append(historical_0223_pair)
         if historical_0219_pair not in expected:
             expected.append(historical_0219_pair)
+        historical_101_pair = {
+            "github-repository-bootstrap": "1.0.1",
+            "github-agent-gateway": "0.3.3",
+        }
+        if historical_101_pair not in expected:
+            expected.append(historical_101_pair)
         unsupported_pairs = [
             item["components"] for item in MATRIX["unsupported_combinations"]
         ]
