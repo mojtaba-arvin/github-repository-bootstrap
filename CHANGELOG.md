@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-24
+
+### Fixed
+- Preserve all three pinned Gateway source-contract values in read-only adoption Preview, including routing-document migration bases, preventing Gateway-enabled Preview from failing during contract loading.
+
+
 ## [1.0.0] - 2026-12-24
 
 ### Breaking
