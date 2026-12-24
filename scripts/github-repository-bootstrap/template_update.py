@@ -113,6 +113,58 @@ def prepare_self_adoption_target_manifest(
     return updated
 
 
+def build_self_adoption_manifest_only_plan(
+    target_manifest: dict,
+    *,
+    source_repository: str,
+    source_commit: str,
+    destination_base_sha: str,
+) -> dict:
+    """Prepare a manifest-only self-adoption plan without reconciling managed files."""
+    if not isinstance(target_manifest, dict):
+        raise ValueError("SELF_ADOPTION_TARGET_MANIFEST_INVALID")
+    updated_manifest = copy.deepcopy(target_manifest)
+    applied_state = updated_manifest.setdefault("applied_state", {})
+    if not isinstance(applied_state, dict):
+        raise ValueError("SELF_ADOPTION_APPLIED_STATE_INVALID")
+    operations = applied_state.setdefault("operations", [])
+    if not isinstance(operations, list):
+        raise ValueError("SELF_ADOPTION_APPLIED_OPERATIONS_INVALID")
+    applied_state.update({
+        "status": "APPLIED",
+        "source_repository": source_repository,
+        "source_commit": source_commit,
+        "destination_base_sha": destination_base_sha,
+    })
+    return {
+        "status": "READY",
+        "updated_manifest": updated_manifest,
+        "operations": [],
+        "conflicts": [],
+        "changed_paths": ["bootstrap-manifest.json"],
+        "plan_mode": "SELF_ADOPTION",
+    }
+
+
+def verify_self_adoption_candidate_in_destination(
+    source_root: Path,
+    candidate_sha: str,
+    destination_base_sha: str,
+) -> None:
+    """Require the selected candidate to be integrated into the exact destination base."""
+    result = run_source_git(
+        source_root, "merge-base", "--is-ancestor", candidate_sha, destination_base_sha, check=False
+    )
+    if result.returncode == 0:
+        return
+    if result.returncode == 1:
+        raise ValueError("SELF_ADOPTION_CANDIDATE_NOT_IN_DESTINATION")
+    raise SourceCheckoutError(
+        "SELF_ADOPTION_DESTINATION_ANCESTRY_UNKNOWN",
+        "could not verify that the candidate is an ancestor of the destination base",
+    )
+
+
 def api(method: str, endpoint: str, payload: dict | None = None):
     return _repository_access.api(method, endpoint, payload)
 
@@ -1680,6 +1732,9 @@ def create_update_pr(
     if self_adoption:
         try:
             validate_self_adoption_base(source_commit, target_base_sha, self_adoption_candidate_sha)
+            verify_self_adoption_candidate_in_destination(
+                Path(source_root), self_adoption_candidate_sha, target_base_sha
+            )
         except ValueError as exc:
             return {
                 "status": "BLOCKED_SELF_ADOPTION_BASE",
@@ -1913,12 +1968,20 @@ def create_update_pr(
         "reason": "existing adopter update preserves all repository-owned AGENTS.md content",
     }
 
-    plan = plan_update(
-        target_manifest, source_manifest, destination_files, source_files,
-        destination_modes, source_modes, source_repository=source_repository,
-        source_commit=source_commit, target_base_sha=target_base_sha,
-        reconciliation_bases=reconciliation_bases,
-    )
+    if self_adoption:
+        plan = build_self_adoption_manifest_only_plan(
+            target_manifest,
+            source_repository=source_repository,
+            source_commit=source_commit,
+            destination_base_sha=target_base_sha,
+        )
+    else:
+        plan = plan_update(
+            target_manifest, source_manifest, destination_files, source_files,
+            destination_modes, source_modes, source_repository=source_repository,
+            source_commit=source_commit, target_base_sha=target_base_sha,
+            reconciliation_bases=reconciliation_bases,
+        )
 
     existing_update_manifest = None
     if not self_adoption and plan.get("status") in ("READY", "NOOP"):
@@ -2552,7 +2615,7 @@ def create_update_pr(
             f"- Immutable source SHA: `{source_commit}`\n"
             f"- Destination base SHA: `{target_base_sha}`\n"
             "- This PR changes only `bootstrap-manifest.json`; all managed file contents, modes, and ownership classifications are preserved.\n"
-            "- The source release is an ancestor of the candidate and equals the destination base; a newer destination is rejected to prevent downgrade.\n"
+            "- The published source release is an ancestor of the candidate, and the candidate is an ancestor of the exact destination base; the destination may be ahead without rewriting managed files.\n"
         )
     elif plan.get("plan_mode") == "TEMPLATE_UPDATE":
         summary = (
