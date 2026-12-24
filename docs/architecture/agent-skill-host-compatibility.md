@@ -68,11 +68,11 @@ Bootstrap distributes a shared branch-name guard through native host hook locati
 
 | Host / surface | Hook configuration | Execution notes |
 |---|---|---|
-| OpenAI Codex CLI / local IDE integration | `.codex/hooks.json` | Project `PreToolUse` hooks can inspect MCP tool arguments and Bash commands. The project layer must be trusted and the exact hook definition reviewed. |
-| GitHub Copilot CLI | `.github/hooks/branch-name-enforcement.json` | Repository `preToolUse` command hooks run in the CLI execution environment. |
-| GitHub Copilot cloud agent | `.github/hooks/branch-name-enforcement.json` | Repository hooks run in the ephemeral Linux sandbox; only supported command entries/events are available. |
-| Claude Code | Skill-scoped `PreToolUse` hook in `.agents/skills/branch-naming/SKILL.md` | The hook is active after the Skill is invoked and uses the documented Skill hook frontmatter format. |
+| OpenAI Codex CLI / local IDE integration | `.codex/hooks.json` | Project `PreToolUse` checks supported tool calls, including MCP calls and Bash. The project layer must be trusted and the exact hook definition reviewed. |
+| GitHub Copilot CLI and cloud agent | `.github/hooks/branch-name-enforcement.json` | Repository `preToolUse` command hooks run in the CLI or cloud-agent sandbox. |
 
-All adapters call `scripts/agent_branch_name_hook.py`, which imports `scripts/check_branch_name.py`. Do not add a second regex or host-specific copy of the policy.
+Both adapters call `scripts/agent_branch_name_hook.py`, which imports `scripts/check_branch_name.py`. Do not add a second regex or host-specific copy of the policy.
 
-These repository command hooks do not automatically run in ChatGPT hosted conversations that use connected GitHub tools without a local execution environment. Managed cloud MCP hooks are a separate enterprise/workspace capability and are not enabled merely by committing repository files. A host without hook execution must follow the Skill instructions; the repository must not claim that pre-tool blocking is active on that surface.
+Claude Code is not auto-configured by this package: its native Skill location is `.claude/skills/`, and installing a second copy beside `.agents/skills/` can create duplicate Skill discovery in Copilot. Add a dedicated Claude host profile only when the repository explicitly selects Claude Code and can safely manage its native settings. Do not claim a Claude pre-tool hook is active from the canonical `.agents/skills/` package alone.
+
+These repository command hooks do not automatically run in ChatGPT hosted conversations that use connected GitHub tools without a local execution environment. Managed cloud MCP hooks are a separate workspace capability and are not enabled merely by committing repository files. A host without hook execution must follow the Skill; the repository must not claim that pre-tool blocking is active on that surface.
