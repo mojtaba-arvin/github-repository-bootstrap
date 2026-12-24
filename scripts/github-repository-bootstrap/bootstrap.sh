@@ -12,7 +12,7 @@ import sys
 RULESET_NAME = "standard-main-governance"
 TAG_RULESET_NAME = "protected-semver-tags"
 BRANCH_RULESET_NAME = "canonical-branch-naming"
-BRANCH_NAME_PATTERN = r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[1-9][0-9]*(?:-recovery-[1-9][0-9]*)?)\n?$"
+BRANCH_NAME_PATTERN = r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[1-9][0-9]*(?:-recovery-[1-9][0-9]*)?)$"
 MANIFEST_PATH = "bootstrap-manifest.json"
 
 def gateway_app_id():
