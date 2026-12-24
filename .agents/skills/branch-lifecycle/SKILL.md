@@ -24,6 +24,10 @@ Do not load merely to rename a branch or inspect one known ref when no lifecycle
 - Never force-push, rewrite shared history, bypass protections, weaken CI, or write directly to a protected default branch.
 - Do not classify the open Issue labeled `bootstrap:state` as project work or close it as stale backlog. It is a machine-maintained pending-work index; agents may read it but must not edit its body, title, label, assignees, or state.
 
+## Branch creation preflight
+
+Before claiming or creating a human-authored branch, invoke the [Branch Naming Skill](../branch-naming/SKILL.md). Derive the name from the real Issue title, check/reuse the exact ref and PR head/base, and create only the canonical primary or justified recovery form. Supported host pre-tool hooks are an additional blocking guard; they do not replace this lifecycle preflight. If a hook denies creation, correct the name rather than retrying or switching transports.
+
 ## Required inputs and inventory
 ## Atomic Issue work claims
 
