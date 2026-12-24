@@ -311,12 +311,12 @@
       ".agents/skills/branch-lifecycle/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/SKILL.md",
-        "sha256": "a4d85e41660f0e0e025c5d111df11ec112b234737e025b2c3c3b9078f944a8d3"
+        "sha256": "83019d1526ffb89e7df809c854ed8466121c1d027d507db4adcc2dfdd8071e36"
       },
       ".agents/skills/branch-policy-implementation/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-policy-implementation/SKILL.md",
-        "sha256": "d6fdb6ba896684efd6c202255132d0e5609988f996860acd874ea156337b1261"
+        "sha256": "6573bfe19b4eaad2ae3d452f1f3ca5428bdebbd8ba90d51797a06ea66e9745dc"
       },
       ".agents/skills/cli-data-efficiency/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -498,13 +498,13 @@
       },
       ".agents/skills/issue-naming/SKILL.md": {
         "owner": "bootstrap-managed",
-        "sha256": "3a577918b9292e44c049034319aa7ac7c4c98afe449601de9dc66215ab1204c0",
+        "sha256": "ce86fca495a761b755a1154e9f95b66a7854b2462aaf6673d69db25fdc062f04",
         "source_path": ".agents/skills/issue-naming/SKILL.md"
       },
       ".agents/skills/issue-naming/scripts/check_issue_title.py": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/issue-naming/scripts/check_issue_title.py",
-        "sha256": "c8bb8fe66ad2fdc3649a666b3141d0d43ec30df70205baf1757aba49277dc60a"
+        "sha256": "482e68a3fe404bb232b0a0c33c34da26fdc1131b5e614142928ef0aba46c7334"
       },
       ".agents/skills/branch-lifecycle/references/branch-disposition-playbook.md": {
         "owner": "bootstrap-managed",
@@ -541,7 +541,7 @@
       },
       "scripts/github-repository-bootstrap/pending_actions.py": {
         "owner": "bootstrap-managed",
-        "sha256": "33f6e0adc2f16527f16237c6f6281c7463def3faeba641ae8ea58dc7ab5cc31e",
+        "sha256": "3020c5f8d9c7626a3de2f1ddf401d83cf55a89ed77d1fe418e5170813b881e94",
         "source_path": "scripts/github-repository-bootstrap/pending_actions.py"
       },
       "scripts/github-repository-bootstrap/configure_auto_merge.py": {
@@ -551,13 +551,13 @@
       },
       "docs/architecture/pending-work-recovery.md": {
         "owner": "bootstrap-managed",
-        "sha256": "39b05f770f3310b2744236aeea21f87a70bfcb6cd06d4b92329981b7424ff9a1",
+        "sha256": "0ff2685389d6880b6464440d5377e80a20023b19431171191153554c01044921",
         "source_path": "docs/architecture/pending-work-recovery.md"
       },
       "schemas/pending-actions-v2.schema.json": {
         "owner": "bootstrap-managed",
         "source_path": "schemas/pending-actions-v2.schema.json",
-        "sha256": "d53015bdd61e20241aff56314da64595bb82c2899de1d781f7c5f3789bcf3e20"
+        "sha256": "7da93e04f9c800d8dd93ea15ea156ed2ce095323b8537081bfea04d66d437c8d"
       },
       ".github/workflows/pending-actions-manual.yml": {
         "owner": "bootstrap-managed",

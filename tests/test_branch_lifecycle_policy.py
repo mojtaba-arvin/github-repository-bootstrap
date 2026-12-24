@@ -52,7 +52,7 @@ class BranchLifecyclePolicyTests(unittest.TestCase):
         self.assertIn("pagination", SKILL.lower())
 
     def test_issue_branch_claim_follows_target_repository_validator(self):
-        section = SKILL.split("## Atomic Issue work claims", 1)[1].split("\\n## ", 1)[0]
+        section = " ".join(SKILL.split("## Atomic Issue work claims", 1)[1].split("\\n## ", 1)[0].split())
         self.assertIn("target repository's own branch-naming policy", section)
         self.assertIn("executable branch-name validator", section)
         self.assertIn("hard constraints", section)
