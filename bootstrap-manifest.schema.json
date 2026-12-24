@@ -160,7 +160,8 @@
                 "legacy-inspect-v1",
                 "gateway-capabilities-v1",
                 "gateway-capabilities-v2",
-                "legacy-inspect-preserve-v1"
+                "legacy-inspect-preserve-v1",
+            "update-policy-v1"
               ]
             },
             "base_source_path": {
