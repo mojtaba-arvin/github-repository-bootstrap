@@ -232,7 +232,7 @@
       },
       "scripts/github-repository-bootstrap/initialize-template-ci.sh": {
         "owner": "bootstrap-managed",
-        "sha256": "749a192e8ab634a54297806397f38b4a2cf40726de0de460fd719b5eb3875092",
+        "sha256": "6f65c4924f1e7ea43b716242ed0932f20540c68a0e4d8a087743460c804fc986",
         "source_path": "scripts/github-repository-bootstrap/initialize-template-ci.sh"
       },
       "scripts/github-repository-bootstrap/initialize_template.py": {
@@ -612,7 +612,7 @@
       "docs/architecture/repository-administration-reconciliation.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/repository-administration-reconciliation.md",
-        "sha256": "d941420f39c4066f272e2273240fe360a040ee8103c2d7e08dbf37b600f32fca"
+        "sha256": "530016e7a5f24808743b1c398d0e1f272932f4bc1b9b4c0f62ecd1d839a00eb3"
       },
       ".agents/skills/project-execution-specification/SKILL.md": {
         "owner": "bootstrap-managed",
