@@ -35,7 +35,11 @@ class BranchNamingRulesetContractTests(unittest.TestCase):
         source = SCRIPT.read_text(encoding="utf-8")
         self.assertIn('account.get("type") == "User"', source)
         self.assertIn("branch_name_metadata_supported(repo)", source)
-        self.assertIn("POST_CREATE_CLEANUP_VERIFIED", source)
+        self.assertIn("POST_CREATE_CLEANUP_APPLIED_VERIFIED", source)
+        self.assertIn("base64.b64encode(content)", source)
+        self.assertIn('api("PUT", f"repos/{repo}/contents/{destination}", payload)', source)
+        self.assertIn("refusing to overwrite an unverified local customization", source)
+        self.assertIn("audit only; would install create-event cleanup workflow and validator", source)
         self.assertIn(".github/workflows/branch-name-enforcement.yml", source)
         self.assertIn("scripts/enforce_branch_name.py", source)
 
