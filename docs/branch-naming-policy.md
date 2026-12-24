@@ -81,14 +81,11 @@ a pull request, the PR body links it, and the branch type matches its title.
 
 ## Enforcement boundary
 
-The validator and PR workflow enforce names after a PR exists. They do not
-prevent arbitrary Git ref creation. GitHub's create-ref operation is the
-atomic claim boundary for one exact ref: concurrent attempts cannot both
-create the same name. The losing attempt must read and reuse that exact ref,
-not invent a second name. No claim is made that the current repository
-Rulesets reject arbitrary names at ref-creation time.
+The validator and PR workflow enforce names after a PR exists. They do not prevent arbitrary Git ref creation by themselves. The repository administration reconciler installs the active `canonical-branch-naming` Ruleset across all branch refs, using this exact pattern as a GitHub `branch_name_pattern` rule. The Ruleset includes `main`, permits only the canonical primary/Recovery forms above, and has no bypass actors. The installer verifies the complete ruleset by GET read-back; a missing Administration:write permission or mismatched existing ruleset is a hard failure, never success.
 
-## Legacy transition
+GitHub's create-ref operation remains the atomic claim boundary for one exact ref: concurrent attempts cannot both create the same name. The losing attempt must read and reuse that exact ref, not invent a second name. The Ruleset rejects invalid names at the GitHub ref-creation boundary; PR CI remains a second independent validation layer.
+
+A template copy or initialization PR alone does not copy or configure repository administration. Until `bootstrap.sh --apply` completes with `APPLIED_VERIFIED` on the destination using an administrator-authorized token, creation-time enforcement remains `NOT_CONFIGURED` and must not be claimed.## Legacy transition
 
 This policy is prospective. Historical refs are preserved and are not
 mass-renamed or deleted. Existing PR heads created before

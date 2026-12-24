@@ -66,7 +66,7 @@ EOF
   issue_number="${issue_url##*/}"
 fi
 
-branch="chore/issue-${issue_number}-initialize-template"
+branch="chore/issue-${issue_number}"
 existing_pr="$(gh pr list --state all --head "$branch" --json number,state,url,mergedAt --jq '.[0] // empty')"
 existing_pr_number=""
 existing_pr_url=""

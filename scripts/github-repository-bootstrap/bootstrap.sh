@@ -11,6 +11,8 @@ import sys
 
 RULESET_NAME = "standard-main-governance"
 TAG_RULESET_NAME = "protected-semver-tags"
+BRANCH_RULESET_NAME = "canonical-branch-naming"
+BRANCH_NAME_PATTERN = r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[1-9][0-9]*(?:-recovery-[1-9][0-9]*)?)\n?$"
 MANIFEST_PATH = "bootstrap-manifest.json"
 
 def gateway_app_id():
@@ -20,6 +22,56 @@ def gateway_app_id():
     if type(value) is not int or value <= 0:
         raise RuntimeError("bootstrap manifest must declare a positive gateway.app_id")
     return value
+
+def ensure_branch_naming_ruleset(repo, apply):
+    rulesets = flatten(api("GET", f"repos/{repo}/rulesets?per_page=100", paginate=True))
+    existing = [item for item in rulesets if item.get("name") == BRANCH_RULESET_NAME]
+    required_rule = {
+        "type": "branch_name_pattern",
+        "parameters": {
+            "name": "Canonical Bootstrap branch names",
+            "negate": False,
+            "operator": "regex",
+            "pattern": BRANCH_NAME_PATTERN,
+        },
+    }
+    expected_conditions = {"ref_name": {"include": ["~ALL"], "exclude": []}}
+    if not existing:
+        if not apply:
+            print("Branch naming ruleset: NOT_CONFIGURED (would create canonical-branch-naming)")
+            return None
+        created = api("POST", f"repos/{repo}/rulesets", {
+            "name": BRANCH_RULESET_NAME,
+            "target": "branch",
+            "enforcement": "active",
+            "conditions": expected_conditions,
+            "rules": [required_rule],
+            "bypass_actors": [],
+        })
+        ruleset_id = created["id"]
+    else:
+        if len(existing) != 1:
+            raise RuntimeError("multiple canonical-branch-naming rulesets exist; refusing ambiguous reconciliation")
+        ruleset_id = existing[0]["id"]
+        detail = api("GET", f"repos/{repo}/rulesets/{ruleset_id}")
+        actual_rules = detail.get("rules", [])
+        matching = [rule for rule in actual_rules if rule.get("type") == "branch_name_pattern"]
+        if (detail.get("target") != "branch"
+                or detail.get("enforcement") != "active"
+                or detail.get("conditions") != expected_conditions
+                or matching != [required_rule]
+                or detail.get("bypass_actors", []) != []):
+            raise RuntimeError("existing canonical-branch-naming ruleset conflicts; refusing to overwrite or weaken it")
+    final = api("GET", f"repos/{repo}/rulesets/{ruleset_id}")
+    final_rules = [rule for rule in final.get("rules", []) if rule.get("type") == "branch_name_pattern"]
+    if (final.get("target") != "branch"
+            or final.get("enforcement") != "active"
+            or final.get("conditions") != expected_conditions
+            or final_rules != [required_rule]
+            or final.get("bypass_actors", []) != []):
+        raise RuntimeError("canonical branch naming ruleset read-back failed")
+    print("Branch naming ruleset: APPLIED_VERIFIED (all branches; exact canonical regex; no bypass actors)")
+    return final
 
 def ensure_tag_ruleset(repo, app_id, apply):
     rulesets = flatten(api("GET", f"repos/{repo}/rulesets?per_page=100", paginate=True))
@@ -141,6 +193,7 @@ def main():
     if not args.apply:
         app_id = gateway_app_id()
         ensure_tag_ruleset(repo, app_id, False)
+        ensure_branch_naming_ruleset(repo, False)
         print("PREPARED_NOT_APPLIED: read-only audit completed.")
         return 0
 
@@ -172,6 +225,7 @@ def main():
 
     app_id = gateway_app_id()
     ensure_tag_ruleset(repo, app_id, True)
+    ensure_branch_naming_ruleset(repo, True)
 
     # Preserve Description, Homepage, Topics, Actions enablement, secrets, variables,
     # App installations, collaborators, and all unspecified repository features.
