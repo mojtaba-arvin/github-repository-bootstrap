@@ -5,9 +5,9 @@
   "components": {
     "github-repository-bootstrap": {
       "repository": "mojtaba-arvin/github-repository-bootstrap",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "channel": "stable",
-      "commit": "07874c14f74a2ab5cfb216a7b940dd4113bb22fd",
+      "commit": "a02c0da90af8821dd1b0ed412dc17e937e5cc9ca",
       "contracts": {
         "manifest_schemas": [
           2
@@ -559,9 +559,9 @@
       "task_contract": "task-v1"
     },
     {
-      "id": "bootstrap-v1-0-0-gateway-v0-3-3",
+      "id": "bootstrap-v1-0-2-gateway-v0-3-3",
       "components": {
-        "github-repository-bootstrap": "1.0.1",
+        "github-repository-bootstrap": "1.0.2",
         "github-agent-gateway": "0.3.3"
       },
       "manifest_schema": 2,
