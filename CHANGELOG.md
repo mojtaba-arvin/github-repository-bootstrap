@@ -4,6 +4,19 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-24
+
+### Added
+- Add a create-event branch-name enforcement workflow for personal and non-Enterprise repositories, with verified post-create cleanup, tag exclusion, and default-branch protection.
+
+### Fixed
+- Make Bootstrap initialization detect when GitHub metadata branch-name Rulesets are unsupported and report the actual enforcement mode instead of claiming the Ruleset was installed.
+- Align the canonical issue-only branch grammar across Bootstrap and Gateway; reject slugs and arbitrary suffixes.
+
+### Compatibility
+- The personal-account workflow is post-create cleanup, not server-side pre-create rejection. Gateway's pre-create guard is a separately versioned capability; the release distribution descriptor remains `PENDING_GATEWAY` until independently qualified.
+
+
 ## [1.0.1] - 2026-12-24
 
 ### Fixed
