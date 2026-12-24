@@ -54,8 +54,8 @@ class BranchLifecyclePolicyTests(unittest.TestCase):
     def test_issue_branch_claim_follows_target_repository_validator(self):
         section = " ".join(SKILL.split("## Atomic Issue work claims", 1)[1].split("\\n## ", 1)[0].split())
         self.assertIn("target repository's own branch-naming policy", section)
-        self.assertIn("executable branch-name validator", section)
-        self.assertIn("hard constraints", section)
+        self.assertIn("validator", section)
+        self.assertIn("Never weaken a validator", section)
         self.assertIn("For this Bootstrap repository", section)
         self.assertIn("<type>/issue-N", section)
         self.assertIn("issue-N-recovery-K", section)
