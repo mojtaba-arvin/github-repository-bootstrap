@@ -26,7 +26,7 @@ Rejected examples:
 ## Enforcement by GitHub account capability
 
 - On GitHub Enterprise Cloud accounts where GitHub accepts metadata restrictions, Bootstrap may install an active `branch_name_pattern` Ruleset. GitHub's documented metadata-rule end anchor is `\n?$` for push/CLI flows.
-- On personal or non-Enterprise accounts, GitHub rejects this metadata rule. Bootstrap therefore installs agent-host pre-tool hooks for supported Codex, GitHub Copilot, and Claude Code environments. These hooks reject invalid create-branch tool arguments before the host calls GitHub.
+- On personal or non-Enterprise accounts, GitHub rejects this metadata rule. Bootstrap therefore installs agent-host pre-tool hooks for supported Codex and GitHub Copilot environments. These hooks reject invalid create-branch tool arguments before the host calls GitHub.
 - Host hooks are not GitHub-side rules and cannot protect unsupported hosts, disabled/untrusted hooks, or direct requests made outside the hooked agent runtime. On such paths the agent must follow the Branch Naming Skill; the GitHub `create`-event workflow remains a last-resort post-create detector/cleanup mechanism, not pre-create enforcement.
 - Gateway may independently reject invalid names on its own ref-creation path, but ordinary valid branch creation does not require Gateway mediation.
 - The workflow ignores tags, never deletes the repository default branch, and fails visibly if it cannot verify deletion.
