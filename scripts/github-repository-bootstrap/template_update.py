@@ -42,6 +42,24 @@ from adoption_reconciliation import reconcile_file
 
 
 
+def load_immutable_source_version(source_root: Path, source_commit: str) -> str:
+    """Read VERSION from the exact immutable source commit, not the candidate worktree HEAD."""
+    if not SHA_RE.fullmatch(source_commit):
+        raise SourceCheckoutError(
+            "SOURCE_VERSION_METADATA_INVALID",
+            "immutable Bootstrap source VERSION revision is not a full commit SHA",
+        )
+    try:
+        return run_source_git(
+            Path(source_root), "show", f"{source_commit}:VERSION"
+        ).stdout.decode("utf-8")
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise SourceCheckoutError(
+            "SOURCE_VERSION_METADATA_INVALID",
+            "immutable Bootstrap source VERSION file is missing or unreadable",
+        ) from exc
+
+
 def validate_source_version_consistency(source_version: str, source_manifest: dict) -> str:
     """Require the immutable source VERSION and manifest component version to agree."""
     normalized_version = source_version.strip() if isinstance(source_version, str) else ""
@@ -1729,13 +1747,7 @@ def create_update_pr(
     else:
         _target_tree_sha, target_tree = tree_map(repository, target_base_sha, {"bootstrap-manifest.json"})
     source_manifest = source_json("bootstrap-manifest.json")
-    try:
-        source_version = (Path(source_root) / "VERSION").read_text(encoding="utf-8")
-    except (OSError, UnicodeError) as exc:
-        raise SourceCheckoutError(
-            "SOURCE_VERSION_METADATA_INVALID",
-            "immutable Bootstrap source VERSION file is missing or unreadable",
-        ) from exc
+    source_version = load_immutable_source_version(source_root, source_commit)
     validate_source_version_consistency(source_version, source_manifest)
     source_schema = source_json("bootstrap-manifest.schema.json")
     source_matrix = source_json("component-compatibility.json")

@@ -4,6 +4,8 @@ import copy
 import hashlib
 import json
 import sys
+import subprocess
+import tempfile
 import threading
 import unittest
 from contextlib import redirect_stdout
@@ -35,6 +37,7 @@ from template_update import (  # noqa: E402
     merge_source_components,
     destination_paths_to_read,
     validate_source_version_consistency,
+    load_immutable_source_version,
     update_gateway_child_manifest,
     merge_existing_pr_trees,
     merge_agents_guidance_after_full_file_move,
@@ -63,6 +66,26 @@ MATRIX_SCHEMA = __import__("json").loads((ROOT / "component-compatibility.schema
 
 
 class TemplateUpdatePlanTests(unittest.TestCase):
+    def test_immutable_source_version_comes_from_prior_commit_not_candidate_worktree(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Bootstrap Test"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "bootstrap-test@example.invalid"], check=True)
+            (root / "VERSION").write_text("1.0.4\\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "VERSION"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "test: prior release"], check=True, capture_output=True)
+            source_commit = subprocess.run(
+                ["git", "-C", str(root), "rev-parse", "HEAD"],
+                check=True, capture_output=True, text=True,
+            ).stdout.strip()
+
+            (root / "VERSION").write_text("1.0.5\\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "commit", "-am", "test: candidate release"], check=True, capture_output=True)
+
+            self.assertEqual(load_immutable_source_version(root, source_commit), "1.0.4\\n")
+            self.assertEqual((root / "VERSION").read_text(encoding="utf-8"), "1.0.5\\n")
+
     def test_immutable_source_version_matches_manifest_component_version(self):
         manifest = {
             "desired_state": {
