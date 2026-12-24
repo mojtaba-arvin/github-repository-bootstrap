@@ -18,7 +18,11 @@
         },
         {
           "path": ".agents/skills/branch-lifecycle/SKILL.md",
-          "sha256": "43f7a6c700611a740797e822c05a23e25b10fb76847e6e4836561fdd7b2d19ac"
+          "sha256": "4f0cb0e71eb87c4f081b6972e4c70895f7c5e881946f55c393669a09aaadce8f"
+        },
+        {
+          "path": ".agents/skills/branch-naming/SKILL.md",
+          "sha256": "8c3e8fa79bfd28618e7888abf2ed4a58b43688e280a652b2ba4e544e085ab9ef"
         },
         {
           "path": ".agents/skills/branch-policy-implementation/SKILL.md"
@@ -148,6 +152,16 @@
       "dependencies": [
         {
           "kind": "path",
+          "path": ".codex/hooks.json",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": ".github/hooks/branch-name-enforcement.json",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
           "path": "docs/architecture/adoption-execution-contract.md",
           "requirement": "required"
         },
@@ -159,6 +173,11 @@
         {
           "kind": "path",
           "path": "docs/architecture/bootstrap-adoption-architecture.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": "docs/architecture/branch-naming-agent-enforcement.md",
           "requirement": "required"
         },
         {
@@ -193,12 +212,32 @@
         },
         {
           "kind": "path",
+          "path": "docs/branch-naming-policy.md",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
           "path": "policies/engineering-baseline/v1/ISSUE-LIFECYCLE.md",
           "requirement": "required"
         },
         {
           "kind": "path",
           "path": "schemas/adoption-execution-v1.schema.json",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": "scripts/agent_branch_name_hook.py",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": "scripts/check_branch_name.py",
+          "requirement": "required"
+        },
+        {
+          "kind": "path",
+          "path": "scripts/github-repository-bootstrap/pending_actions.py",
           "requirement": "required"
         }
       ]
