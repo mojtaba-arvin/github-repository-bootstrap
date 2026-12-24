@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +50,56 @@ class TemplateUpdateContractTests(unittest.TestCase):
             "no_writes": True,
             "writes_performed": False,
         }
+
+    def test_self_adoption_plan_changes_manifest_only_and_preserves_managed_paths(self):
+        target_manifest = {
+            "desired_state": {
+                "managed_paths": {
+                    "bootstrap-manifest.schema.json": {
+                        "owner": "bootstrap-managed",
+                        "reconciliation": {"migration_id": "update-policy-v1"},
+                    }
+                }
+            },
+            "applied_state": {"status": "APPLIED", "operations": [{"kind": "prior"}]},
+            "template_provenance": {"status": "PREVIOUS"},
+        }
+        plan = template_update.build_self_adoption_manifest_only_plan(
+            target_manifest,
+            source_repository="mojtaba-arvin/github-repository-bootstrap",
+            source_commit="a" * 40,
+            destination_base_sha="b" * 40,
+        )
+        self.assertEqual(plan["status"], "READY")
+        self.assertEqual(plan["operations"], [])
+        self.assertEqual(plan["conflicts"], [])
+        self.assertEqual(plan["changed_paths"], ["bootstrap-manifest.json"])
+        self.assertEqual(plan["updated_manifest"]["desired_state"], target_manifest["desired_state"])
+        self.assertEqual(
+            plan["updated_manifest"]["applied_state"]["operations"],
+            target_manifest["applied_state"]["operations"],
+        )
+        self.assertEqual(plan["updated_manifest"]["applied_state"]["source_commit"], "a" * 40)
+        self.assertEqual(plan["updated_manifest"]["applied_state"]["destination_base_sha"], "b" * 40)
+
+    def test_self_adoption_requires_candidate_to_be_ancestor_of_destination_base(self):
+        root = Path("/tmp/bootstrap-self-adoption-test")
+        candidate = "a" * 40
+        destination = "b" * 40
+        with patch(
+            "template_update.run_source_git",
+            return_value=SimpleNamespace(returncode=0),
+        ) as git:
+            template_update.verify_self_adoption_candidate_in_destination(root, candidate, destination)
+        git.assert_called_once_with(
+            root, "merge-base", "--is-ancestor", candidate, destination, check=False
+        )
+        with patch(
+            "template_update.run_source_git",
+            return_value=SimpleNamespace(returncode=1),
+        ):
+            with self.assertRaisesRegex(ValueError, "SELF_ADOPTION_CANDIDATE_NOT_IN_DESTINATION"):
+                template_update.verify_self_adoption_candidate_in_destination(root, candidate, destination)
 
     def ready_preview(self):
         return {
