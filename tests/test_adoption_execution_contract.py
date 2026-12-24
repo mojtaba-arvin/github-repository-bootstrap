@@ -1635,5 +1635,28 @@ class AdoptionGatewayApplyContractTests(unittest.TestCase):
             (gateway_source, capability_bases, routing_document_bases),
         )
 
+class AdoptionGatewayPreviewContractTests(unittest.TestCase):
+    def test_preview_preserves_all_three_gateway_contract_return_values(self):
+        from template_update import load_gateway_contract_for_preview
+
+        gateway_source = {"repository": "mojtaba-arvin/github-agent-gateway"}
+        capability_bases = {"a" * 40: b"capability migration base"}
+        routing_document_bases = {"a" * 40: b"routing document migration base"}
+        source_root = Path(".")
+        source_commit = "b" * 40
+
+        with patch(
+            "adoption.load_gateway_source_contract",
+            return_value=(gateway_source, capability_bases, routing_document_bases),
+        ) as load_source_contract:
+            actual = load_gateway_contract_for_preview(source_root, source_commit)
+
+        self.assertEqual(
+            actual,
+            (gateway_source, capability_bases, routing_document_bases),
+        )
+        load_source_contract.assert_called_once_with(source_root, source_commit)
+
+
 if __name__ == "__main__":
     unittest.main()

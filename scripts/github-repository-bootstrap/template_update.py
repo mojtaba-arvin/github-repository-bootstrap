@@ -1556,6 +1556,16 @@ def destination_paths_to_read(
     return paths
 
 
+def load_gateway_contract_for_preview(source_root: Path, source_commit: str):
+    """Load all three pinned Gateway contract results for read-only Preview."""
+    from adoption import load_gateway_source_contract
+
+    gateway_source, capability_bases, routing_document_bases = load_gateway_source_contract(
+        source_root, source_commit
+    )
+    return gateway_source, capability_bases, routing_document_bases
+
+
 def create_update_pr(
     repository: str,
     source_repository: str,
@@ -1742,10 +1752,11 @@ def create_update_pr(
     gateway_child_required = gateway_child_plan_enabled(source_manifest, target_manifest, gateway_child_result)
     gateway_source = None
     gateway_capability_bases: dict[str, bytes] = {}
+    gateway_routing_document_bases: dict[str, bytes] = {}
     gateway_paths: set[str] = set()
     gateway_context_paths: set[str] = set()
     if gateway_child_required:
-        from adoption import GATEWAY_CHILD_CONTEXT_PATHS, GATEWAY_CHILD_PATHS, load_gateway_source_contract
+        from adoption import GATEWAY_CHILD_CONTEXT_PATHS, GATEWAY_CHILD_PATHS
         from adoption_contract import (
             build_gateway_child_plan,
             canonical_plan_document,
@@ -1755,7 +1766,7 @@ def create_update_pr(
         )
         gateway_paths = set(GATEWAY_CHILD_PATHS)
         gateway_context_paths = set(GATEWAY_CHILD_CONTEXT_PATHS)
-        gateway_source, gateway_capability_bases = load_gateway_source_contract(source_root, source_commit)
+        gateway_source, gateway_capability_bases, gateway_routing_document_bases = load_gateway_contract_for_preview(source_root, source_commit)
         if not isinstance(gateway_child_result, dict):
             return {
                 "status": "BLOCKED",
@@ -2030,6 +2041,7 @@ def create_update_pr(
                 gateway_source=gateway_source,
                 destination_files=gateway_destination_files,
                 capability_bases=gateway_capability_bases,
+                routing_document_bases=gateway_routing_document_bases,
                 target_manifest=target_manifest,
             )
         gateway_plan = build_gateway_child_plan(
