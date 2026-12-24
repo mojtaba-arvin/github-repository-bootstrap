@@ -642,7 +642,7 @@
       ".github/workflows/branch-name-enforcement.yml": {
         "owner": "bootstrap-managed",
         "source_path": ".github/workflows/branch-name-enforcement.yml",
-        "sha256": "c6c18026a11bf43f1f2e0415271d4dd01053f82cc20efe3e325172204896d293"
+        "sha256": "8f4942ce150771c3518d5586c7d0fd45b8a093c2fde4239d2ada30a25c5abf9c"
       }
     }
   },
