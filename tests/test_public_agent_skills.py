@@ -27,6 +27,7 @@ SPECIALISTS = {
     "actions-policy-blocker-remediation",
     "commit-message-audit",
     "branch-policy-implementation",
+    "branch-naming",
     "branch-lifecycle",
     "repository-engineering-governance",
     "bootstrap-adoption",
