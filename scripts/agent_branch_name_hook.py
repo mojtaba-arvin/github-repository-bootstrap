@@ -39,18 +39,28 @@ def _shell_creation(command:str,cwd:str|None)->tuple[bool,str|None,str|None]:
     for i,token in enumerate(tokens):
         if token!="git" or i+1>=len(tokens):continue
         sub=tokens[i+1:]
-        if sub[0]=="switch" and any(x in ("-c","--create") for x in sub[1:]):
-            j=next(j for j,x in enumerate(sub[1:],1) if x in ("-c","--create"))
-            return (True,sub[j+1],None) if j+1<len(sub) else (True,None,"git switch -c did not provide a branch name.")
+        if sub[0]=="switch":
+            equals=next((x.split("=",1)[1] for x in sub[1:] if x.startswith("--create=")),None)
+            if equals:return True,equals,None
+            if any(x in ("-c","--create") for x in sub[1:]):
+                j=next(j for j,x in enumerate(sub[1:],1) if x in ("-c","--create"))
+                return (True,sub[j+1],None) if j+1<len(sub) else (True,None,"git switch -c did not provide a branch name.")
         if sub[0]=="checkout" and "-b" in sub[1:]:
             j=sub.index("-b")
             return (True,sub[j+1],None) if j+1<len(sub) else (True,None,"git checkout -b did not provide a branch name.")
         if sub[0]=="branch":
             if any(x in ("-d","-D","--delete","--list","-l","--show-current","-a","-r","-m","-M") for x in sub[1:]):continue
+            if any(x in ("-c","-C","--copy") for x in sub[1:]):
+                args=[x for x in sub[1:] if not x.startswith("-")]
+                return (True,args[-1],None) if args else (True,None,"git branch --copy did not provide a destination branch.")
             args=[x for x in sub[1:] if not x.startswith("-")]
             if args:return True,args[0],None
         if sub[0]=="push":
             if any(x in ("--delete","-d") for x in sub[1:]):continue
+            if "--all" in sub[1:] or "--mirror" in sub[1:]:
+                return True,None,"A multi-branch push is blocked; push one validated branch at a time."
+            if "--tags" in sub[1:] and len([x for x in sub[1:] if not x.startswith("-")]) <= 1:
+                continue
             args=[];skip=False
             for x in sub[1:]:
                 if skip:skip=False;continue
