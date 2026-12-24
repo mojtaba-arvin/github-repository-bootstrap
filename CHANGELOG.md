@@ -4,7 +4,19 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-24
+
+### Fixed
+- Correct the Bootstrap functional source revision in release metadata so the tag-bound distribution verifies the exact merged source snapshot.
+- Preserve the canonical issue-only branch naming and personal-account post-create cleanup introduced in 1.0.2.
+
+### Compatibility
+- The immutable v1.0.2 tag is retained but has no GitHub Release because its distribution provenance was invalid. Version 1.0.3 is the first publishable release containing this branch enforcement implementation.
+
+
 ## [1.0.2] - 2026-12-24
+
+> Unreleased candidate: its tag is retained for audit, but no GitHub Release was published because the functional source SHA was incorrect.
 
 ### Added
 - Add a create-event branch-name enforcement workflow for personal and non-Enterprise repositories, with verified post-create cleanup, tag exclusion, and default-branch protection.
