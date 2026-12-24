@@ -4,6 +4,27 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-24
+
+### Breaking
+- Replace slugged and `work/issue-N-execution` task refs with the single canonical primary form `<type>/issue-N`. New refs must not include a slug, source SHA, agent/session name, date, title fragment, or arbitrary suffix.
+- Permit only same-type Recovery refs of the form `<type>/issue-N-recovery-K`, where K is a positive integer. The branch type is derived from the Conventional Issue title and remains fixed for the Issue lifecycle.
+- Make Pending Work's `claim_branch` nullable when evidence is ambiguous or an Issue title cannot safely determine a branch type; consumers must stop rather than invent a name.
+- Reject legacy slugged and `work/` names for new pull requests. Preserve historical refs and already-open PRs without mass renaming; finish or explicitly resume those exact refs.
+
+### Added
+- Centralize primary and Recovery naming, Issue-title type mapping, and Recovery-chain selection in the shared Pending Work contract.
+- Verify the live Issue, its title-derived branch type, and the same-Issue PR reference in the PR branch gate.
+- Add a migration guide for existing repositories and in-flight work: [Branch naming migration for Bootstrap 1.0.0](docs/migrations/1.0.0-branch-naming.md).
+
+### Changed
+- Make Adoption, manifest migration, Template Update, and self-adoption branch producers deterministic and independent of source revision hashes.
+- Align issue-naming, branch lifecycle, Pending Work schema, contributor guidance, CI, tests, and Bootstrap-managed manifest digests with the same contract.
+
+### Compatibility
+- The manifest schema remains v2 and the Gateway request/task protocols remain `gateway-request:v1` / `task-v1`; the exact Bootstrap 1.0.0 + Gateway 0.3.3 pair is declared in the component compatibility matrix.
+- Historical component combinations remain recorded where their schema and protocol contracts remain valid. Gateway qualification and self-adoption are a separate verified handshake; this source release does not claim that Gateway has already accepted the new source.
+
 ## [0.2.26] - 2026-12-23
 
 ### Fixed
