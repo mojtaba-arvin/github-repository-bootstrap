@@ -331,7 +331,7 @@ class TemplateUpdateContractTests(unittest.TestCase):
         context = {
             "pull_request_number": 398,
             "tracking_issue_number": 397,
-            "head_branch": "chore/issue-397-bootstrap-adoption-46101c07f463",
+            "head_branch": "chore/issue-397",
             "head_sha": "d" * 40,
         }
         binding = {

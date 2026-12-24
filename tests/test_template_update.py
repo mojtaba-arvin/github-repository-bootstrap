@@ -168,7 +168,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
         response = {
             "number": 343,
             "html_url": "https://github.com/example/project/pull/343",
-            "head": {"ref": "chore/issue-1-template-update"},
+            "head": {"ref": "chore/issue-1"},
             "base": {"ref": "main"},
         }
         with use_github_api_client(CliGitHubApiClient()), patch("github_api_client.subprocess.run", return_value=SimpleNamespace(
@@ -178,14 +178,14 @@ class TemplateUpdatePlanTests(unittest.TestCase):
                 "example/project",
                 title="Template update",
                 body="Review the update",
-                head="chore/issue-1-template-update",
+                head="chore/issue-1",
                 base="main",
             )
         self.assertEqual(result["number"], 343)
         self.assertEqual(mocked.call_args.args[0][:5], [
             "gh", "api", "repos/example/project/pulls", "--method", "POST"
         ])
-        self.assertIn('"head":"chore/issue-1-template-update"', mocked.call_args.kwargs["input"])
+        self.assertIn('"head":"chore/issue-1"', mocked.call_args.kwargs["input"])
 
     def test_rest_pull_request_creation_rejects_mismatched_response(self):
         response = {
@@ -1456,7 +1456,7 @@ class SelfAdoptionTargetManifestTests(unittest.TestCase):
         with patch("github_api_client.urlopen", return_value=response) as mocked:
             result = GitHubTokenApiClient("test-token").rest(
                 "PATCH",
-                "repos/example/project/git/refs/heads/feat/issue-1-update",
+                "repos/example/project/git/refs/heads/feat/issue-1",
                 {"sha": "c" * 40, "force": False},
             )
         self.assertEqual(result["object"]["sha"], "c" * 40)

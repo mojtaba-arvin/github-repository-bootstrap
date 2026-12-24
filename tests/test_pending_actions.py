@@ -36,7 +36,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
             }],
             [{
                 "number": 12,
-                "title": "Add feature",
+                "title": "feat(feature): add feature",
                 "body": "",
                 "assignees": {"nodes": []},
                 "labels": {"nodes": []},
@@ -57,7 +57,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["active_issues"], [{
             "number": 12,
             "task_identity": "example/project#issue-12",
-            "claim_branch": "work/issue-12-execution",
+            "claim_branch": "feat/issue-12-add-feature",
             "claim_status": "claimed",
             "status": "active",
             "relationship_status": "matched",
@@ -72,8 +72,10 @@ class PendingActionsSnapshotTests(unittest.TestCase):
 
     def test_includes_assigned_and_issue_branch_work_but_not_backlog_or_state_issue(self):
         issues = [
-            {"number": 2, "assignees": {"nodes": [{"login": "maintainer"}]}, "labels": {"nodes": []}},
-            {"number": 3, "assignees": {"nodes": []}, "labels": {"nodes": []}},
+            {"number": 2, "title": "feat(example): assigned work",
+             "assignees": {"nodes": [{"login": "maintainer"}]}, "labels": {"nodes": []}},
+            {"number": 3, "title": "feat(example): add branch",
+             "assignees": {"nodes": []}, "labels": {"nodes": []}},
             {"number": 4, "assignees": {"nodes": []}, "labels": {"nodes": []}},
             {"number": 5, "assignees": {"nodes": [{"login": "bot"}]},
              "labels": {"nodes": [{"name": STATE_LABEL}]}, "body": STATE_MARKER},
@@ -87,7 +89,7 @@ class PendingActionsSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["active_issues"][0]["status"], "unknown")
         self.assertEqual(snapshot["active_issues"][0]["claim_status"], "unclaimed")
         self.assertEqual(snapshot["active_issues"][0]["task_identity"], "example/project#issue-2")
-        self.assertEqual(snapshot["active_issues"][1]["claim_branch"], "work/issue-3-execution")
+        self.assertEqual(snapshot["active_issues"][1]["claim_branch"], "feat/issue-3-add-branch")
         self.assertEqual(snapshot["active_issues"][1]["claim_status"], "claimed")
         self.assertEqual(snapshot["active_issues"][1]["relationship_status"], "matched")
         self.assertEqual(snapshot["active_issues"][1]["branches"], [{
@@ -104,13 +106,14 @@ class PendingActionsSnapshotTests(unittest.TestCase):
                 "updatedAt": "2026-12-13T10:00:00Z",
                 "closingIssuesReferences": {"nodes": []},
             }],
-            [{"number": 19, "assignees": {"nodes": []}, "labels": {"nodes": []}}],
+            [{"number": 19, "title": "fix(state): recover state",
+              "assignees": {"nodes": []}, "labels": {"nodes": []}}],
             [], self.coverage, generated_at="2026-12-13T10:01:00Z",
         )
         self.assertEqual(snapshot["open_pull_requests"][0]["linked_issues"], [19])
         self.assertEqual(snapshot["active_issues"][0]["pull_requests"], [22])
         self.assertEqual(snapshot["active_issues"][0]["task_identity"], "example/project#issue-19")
-        self.assertEqual(snapshot["active_issues"][0]["claim_branch"], "work/issue-19-execution")
+        self.assertEqual(snapshot["active_issues"][0]["claim_branch"], "fix/issue-19-recover-state")
         self.assertEqual(snapshot["active_issues"][0]["claim_status"], "claimed")
 
     def test_old_branch_activity_is_classified_as_stale(self):
@@ -300,14 +303,15 @@ class PendingActionsSnapshotTests(unittest.TestCase):
     def test_assignment_alone_is_not_active_execution_or_a_claim(self):
         snapshot = build_snapshot(
             "example/project", self.repo, [],
-            [{"number": 50, "assignees": {"nodes": [{"login": "maintainer"}]}, "labels": {"nodes": []}}],
+            [{"number": 50, "title": "feat(example): assigned work",
+              "assignees": {"nodes": [{"login": "maintainer"}]}, "labels": {"nodes": []}}],
             [], self.coverage, generated_at="2026-12-13T10:01:00Z",
         )
         issue = snapshot["active_issues"][0]
         self.assertEqual(issue["status"], "unknown")
         self.assertEqual(issue["claim_status"], "unclaimed")
         self.assertEqual(issue["task_identity"], "example/project#issue-50")
-        self.assertEqual(issue["claim_branch"], "work/issue-50-execution")
+        self.assertEqual(issue["claim_branch"], "feat/issue-50")
 
     def test_closed_issue_with_surviving_branch_is_orphaned_not_deleted(self):
         snapshot = build_snapshot(
@@ -336,9 +340,38 @@ class PendingActionsSnapshotTests(unittest.TestCase):
 
     def test_canonical_issue_branch_is_stable_and_validates_positive_numbers(self):
         from pending_actions import canonical_issue_branch
-        self.assertEqual(canonical_issue_branch(539), "work/issue-539-execution")
+        self.assertEqual(canonical_issue_branch(539, "feat"), "feat/issue-539")
         with self.assertRaisesRegex(ValueError, "positive integer"):
-            canonical_issue_branch(0)
+            canonical_issue_branch(0, "feat")
+
+    def test_recovery_refs_keep_issue_type_and_select_highest_number(self):
+        from pending_actions import claim_branch_for_issue, canonical_recovery_branch
+        names = {
+            "feat/issue-539",
+            "feat/issue-539-recovery-1",
+            "feat/issue-539-recovery-2",
+        }
+        self.assertEqual(
+            claim_branch_for_issue(539, "feat(runtime): add runtime", names, []),
+            "feat/issue-539-recovery-2",
+        )
+        self.assertEqual(
+            canonical_recovery_branch(539, "feat", 2),
+            "feat/issue-539-recovery-2",
+        )
+        self.assertEqual(
+            claim_branch_for_issue(
+                539, "feat(runtime): add runtime", names,
+                [{"branch": "feat/issue-539-recovery-1"}],
+            ),
+            "feat/issue-539-recovery-1",
+        )
+        self.assertIsNone(
+            claim_branch_for_issue(
+                539, "feat(runtime): add runtime", names,
+                [{"branch": "feat/issue-539"}, {"branch": "feat/issue-539-recovery-1"}],
+            )
+        )
 
     def test_closed_state_issue_is_reopened_only_after_identity_match(self):
         snapshot = build_snapshot(

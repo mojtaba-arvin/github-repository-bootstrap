@@ -1,7 +1,7 @@
 # Contributing
 
 1. Find or create a relevant open Issue before creating a human-authored branch.
-2. Use `<type>/issue-<number>-<lowercase-kebab-slug>`. Allowed types and the exact regex are defined in [Branch naming policy](docs/branch-naming-policy.md).
+2. Use `<type>/issue-N`; only a genuine restart uses `<same-type>/issue-N-recovery-K`. Slugs are prohibited. The type is derived from the Issue title. See [Branch naming policy](docs/branch-naming-policy.md).
 3. Validate locally: `python3 scripts/check_branch_name.py <branch>`.
 4. Use Conventional Commit headers as defined in [Commit message policy](docs/commit-message-policy.md). Validate with `python3 scripts/check_commit_message.py --message 'type(scope): summary'`.
 5. Install the local commit hook with `python3 scripts/install_git_hooks.py`.

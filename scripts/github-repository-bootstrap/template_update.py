@@ -36,6 +36,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 
 from repository_access import GitHubAPIError
+from pending_actions import canonical_issue_branch
 from adoption_reconciliation import reconcile_file
 
 
@@ -1415,14 +1416,14 @@ def open_update_issue(
 ) -> int:
     if self_adoption_candidate_sha:
         marker = f"bootstrap-self-adoption-source:{source_commit}:candidate:{self_adoption_candidate_sha}"
-        title = f"[Bootstrap self-adoption] Enroll prior release {release_tag or source_commit[:12]}"
+        title = "chore(bootstrap): record self adoption"
         purpose = (
             "This is a manifest-only self-adoption record. No managed file content or mode is changed; "
             "the exact published prior release and candidate are recorded for conformance."
         )
     else:
         marker = f"template-update-source:{source_commit}"
-        title = f"[Template update] Apply baseline {source_commit[:12]}"
+        title = "chore(bootstrap): update shared template"
         purpose = "The update is delivered only through a pull request; no default-branch write is performed."
     existing = graphql_open_issues(repository, marker)
     if existing:
@@ -2340,10 +2341,7 @@ def create_update_pr(
             self_adoption_candidate_sha=self_adoption_candidate_sha,
             release_tag=release.get("tag_name") if release else None,
         )
-        branch_name = (
-            f"feat/issue-{issue_number}-bootstrap-self-adoption-{source_commit[:12]}"
-            if self_adoption else f"chore/issue-{issue_number}-template-update-{source_commit[:12]}"
-        )
+        branch_name = canonical_issue_branch(issue_number, "chore")
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     new_commit_sha = None
 

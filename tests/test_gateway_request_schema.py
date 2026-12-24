@@ -146,7 +146,7 @@ class GatewayPinnedRequestSchemaTests(unittest.TestCase):
                 "existing_pr": {
                     "pull_request_number": 359,
                     "tracking_issue_number": 358,
-                    "head_branch": "chore/issue-358-template-update-81f72f0ed35a",
+                    "head_branch": "chore/issue-358",
                     "head_sha": "05f34a158bfe51c94133d769f335feaaca93b996",
                 },
             },
