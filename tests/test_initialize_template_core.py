@@ -149,5 +149,34 @@ class InitializerCoreTests(unittest.TestCase):
                 initializer.transform(root, "example/project", "main", 1234)
 
 
+    def test_installs_safe_default_update_policy_when_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            manifest_path = root / "bootstrap-manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest.pop("update_policy", None)
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            changes = initializer.transform(root, "example/project", "main")
+            output = json.loads(changes[str(manifest_path)])
+            self.assertEqual(output["update_policy"], initializer.DEFAULT_UPDATE_POLICY)
+            initializer.validate_v2(output)
+
+    def test_preserves_explicit_update_opt_out_and_auto_merge_restriction(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.fixture(root)
+            manifest_path = root / "bootstrap-manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["update_policy"]["enabled"] = False
+            manifest["update_policy"]["auto_merge"] = "never"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            changes = initializer.transform(root, "example/project", "main")
+            output = json.loads(changes[str(manifest_path)])
+            self.assertFalse(output["update_policy"]["enabled"])
+            self.assertEqual(output["update_policy"]["auto_merge"], "never")
+            initializer.validate_v2(output)
+
+
 if __name__ == "__main__":
     unittest.main()
