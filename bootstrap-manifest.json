@@ -123,7 +123,7 @@
     "components": {
       "github-repository-bootstrap": {
         "repository": "mojtaba-arvin/github-repository-bootstrap",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "channel": "stable",
         "commit": "078496435432f88192fee8171c7ee7e5e8e13563",
         "contracts": {
@@ -627,7 +627,13 @@
       "bootstrap-manifest.schema.json": {
         "owner": "bootstrap-managed",
         "sha256": "5633fd9f3029237b0df37167814a9842433bd4539f379aa291bfaa3da43bf723",
-        "source_path": "bootstrap-manifest.schema.json"
+        "source_path": "bootstrap-manifest.schema.json",
+        "reconciliation": {
+          "version": 1,
+          "migration_id": "update-policy-v1",
+          "base_source_path": "migration-bases/bootstrap-manifest-schema-v2.json",
+          "base_sha256": "773d9fddf7b0d544a55b8463a260aaf7b320de00759ebb30d76423a167154d20"
+        }
       },
       "scripts/github-repository-bootstrap/task_owner_authorization.py": {
         "owner": "bootstrap-managed",

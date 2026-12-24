@@ -4,6 +4,15 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-24
+
+### Added
+- Register `update-policy-v1` as a path-bound migration for the additive manifest schema update-policy contract.
+- Include the exact Bootstrap 1.0.3 schema as a verified migration base so Gateway can classify and reconcile the change safely.
+
+### Compatibility
+- Preserve the default compatible-update policy while allowing enrolled destinations to opt out or disable automatic merging.
+
 ## [1.0.4] - 2026-12-24
 
 ### Added
