@@ -1634,6 +1634,51 @@ def load_gateway_contract_for_preview(source_root: Path, source_commit: str):
     return gateway_source, capability_bases, routing_document_bases
 
 
+def reconciliation_base_paths(target_manifest: dict) -> set[str]:
+    """Return safe destination-snapshot paths required by declared reconciliations."""
+    managed_paths = target_manifest.get("desired_state", {}).get("managed_paths", {})
+    if not isinstance(managed_paths, dict):
+        raise ValueError("destination manifest managed_paths is invalid")
+    paths: set[str] = set()
+    for entry in managed_paths.values():
+        if not isinstance(entry, dict):
+            continue
+        rule = entry.get("reconciliation")
+        if not isinstance(rule, dict):
+            continue
+        base_path = rule.get("base_source_path")
+        if valid_relative_path(base_path):
+            paths.add(base_path)
+    return paths
+
+
+def load_reconciliation_bases(
+    repository: str,
+    target_manifest: dict,
+    destination_tree: dict,
+    target_cache: dict,
+) -> dict[str, bytes]:
+    """Load three-way merge bases from the exact destination snapshot."""
+    bases: dict[str, bytes] = {}
+    managed_paths = target_manifest.get("desired_state", {}).get("managed_paths", {})
+    if not isinstance(managed_paths, dict):
+        raise ValueError("destination manifest managed_paths is invalid")
+    for managed_path, entry in managed_paths.items():
+        if not isinstance(entry, dict):
+            continue
+        rule = entry.get("reconciliation")
+        if not isinstance(rule, dict):
+            continue
+        base_path = rule.get("base_source_path")
+        if not valid_relative_path(base_path):
+            continue
+        base_entry = destination_tree.get(base_path)
+        if base_entry is None or base_entry.get("mode") not in ("100644", "100755"):
+            continue
+        bases[managed_path] = decode_blob(repository, base_entry, target_cache)
+    return bases
+
+
 def create_update_pr(
     repository: str,
     source_repository: str,
@@ -1886,24 +1931,12 @@ def create_update_pr(
                 "writes_performed": False,
             }
 
-    reconciliation_bases: dict[str, bytes] = {}
-    for managed_path, entry in target_manifest["desired_state"]["managed_paths"].items():
-        rule = entry.get("reconciliation")
-        if not isinstance(rule, dict):
-            continue
-        base_path = rule.get("base_source_path")
-        if not valid_relative_path(base_path):
-            continue
-        base_entry = source_tree.get(base_path)
-        if base_entry is None or base_entry.get("mode") not in ("100644", "100755"):
-            continue
-        reconciliation_bases[managed_path] = source_bytes(base_entry, base_path)
-
     destination_files: dict[str, bytes] = {}
     destination_modes: dict[str, str] = {}
     paths_to_read = destination_paths_to_read(
         target_manifest, source_manifest, gateway_paths, gateway_context_paths
     )
+    paths_to_read.update(reconciliation_base_paths(target_manifest))
     if existing_pr_state is not None:
         target_tree, existing_pr_tree_updates, existing_pr_merge_evidence, merge_conflicts = build_existing_pr_tree(
             repository, existing_pr_state, target_base_sha,
@@ -1928,6 +1961,10 @@ def create_update_pr(
         if entry is not None and path not in gateway_paths and path != "AGENTS.md":
             destination_files[path] = decode_blob(repository, entry, target_cache)
             destination_modes[path] = entry.get("mode", "")
+
+    reconciliation_bases = load_reconciliation_bases(
+        repository, target_manifest, target_tree, target_cache
+    )
 
     gateway_destination_files: dict[str, bytes] = {}
     gateway_destination_modes: dict[str, str] = {}
