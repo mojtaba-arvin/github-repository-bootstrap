@@ -12,6 +12,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ### Changed
 - Keep the GitHub create-event workflow as a last-resort post-create detector rather than primary branch-name enforcement. Hosted GitHub connector surfaces without repository command hooks continue to rely on the Skill instructions.
+- Register the exact Bootstrap 1.0.6 and Gateway 0.3.3 compatibility pair for downstream installation.
 
 ## [1.0.5] - 2026-12-24
 
