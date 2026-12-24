@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import unittest
 
 
@@ -34,6 +35,22 @@ class BranchNamingRulesetContractTests(unittest.TestCase):
         source = INITIALIZER.read_text(encoding="utf-8")
         self.assertIn('branch="chore/issue-${issue_number}"', source)
         self.assertNotIn("initialize-template\"", source)
+
+    def test_ruleset_regex_matches_only_the_canonical_contract(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        match = re.search(r'BRANCH_NAME_PATTERN = r"([^"]+)"', source)
+        self.assertIsNotNone(match)
+        pattern = re.compile(match.group(1))
+        for valid in ("main", "feat/issue-123", "docs/issue-1005", "fix/issue-7-recovery-1"):
+            self.assertRegex(valid, pattern)
+        for invalid in (
+            "docs/issue-1005-automatic-rollout",
+            "feat/issue-123-add-login",
+            "work/issue-123-execution",
+            "feat/issue-0",
+            "feat/issue-123-recovery-0",
+        ):
+            self.assertIsNone(pattern.fullmatch(invalid), invalid)
 
 
 if __name__ == "__main__":
