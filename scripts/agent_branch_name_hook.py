@@ -97,7 +97,7 @@ def _deny(host:str,reason:str)->dict[str,Any]:
     if host=="copilot":return {"permissionDecision":"deny","permissionDecisionReason":reason}
     return {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":reason}}
 def main()->int:
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("--host",choices=("codex","copilot","claude"),required=True);host=parser.parse_args().host
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("--host",choices=("codex","copilot"),required=True);host=parser.parse_args().host
     try:
         event=json.load(sys.stdin)
         if not isinstance(event,dict):raise ValueError("hook input must be a JSON object")
