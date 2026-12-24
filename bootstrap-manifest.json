@@ -237,7 +237,7 @@
       },
       "scripts/github-repository-bootstrap/initialize_template.py": {
         "owner": "bootstrap-managed",
-        "sha256": "1d188e74b8aeea357cabe773bacee5e609511e2341b7c0ceaa168e81d32447d2",
+        "sha256": "1dc5ccf94bfd106a76cade9d842e1660f7f78f55086ba4809880b06cf6d0db2d",
         "source_path": "scripts/github-repository-bootstrap/initialize_template.py"
       },
       "scripts/github-repository-bootstrap/gateway_attestation.py": {
@@ -626,7 +626,7 @@
       },
       "bootstrap-manifest.schema.json": {
         "owner": "bootstrap-managed",
-        "sha256": "773d9fddf7b0d544a55b8463a260aaf7b320de00759ebb30d76423a167154d20",
+        "sha256": "5633fd9f3029237b0df37167814a9842433bd4539f379aa291bfaa3da43bf723",
         "source_path": "bootstrap-manifest.schema.json"
       },
       "scripts/github-repository-bootstrap/task_owner_authorization.py": {
@@ -717,5 +717,16 @@
         "authorization_issue_number": null
       }
     }
+  },
+  "update_policy": {
+    "contract_version": 1,
+    "enabled": true,
+    "auto_merge": "when_required_checks_pass",
+    "update_channels": [
+      "compatible",
+      "registered_migration"
+    ],
+    "require_required_checks": true,
+    "require_exact_preview_apply_binding": true
   }
 }
