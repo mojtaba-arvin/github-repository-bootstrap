@@ -278,6 +278,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_0226_pair not in expected:
             expected.append(historical_0226_pair)
+        historical_030_pair = {
+            "github-repository-bootstrap": "0.3.0",
+            "github-agent-gateway": "0.3.3",
+        }
+        if historical_030_pair not in expected:
+            expected.append(historical_030_pair)
         historical_0225_pair = {
             "github-repository-bootstrap": "0.2.25",
             "github-agent-gateway": "0.3.3",
@@ -316,7 +322,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         self.assertFalse(current_pair_is_explicitly_unsupported)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
         self.assertIn(current_pair, actual)
-        self.assertEqual(MATRIX["policy_version"], "1.0.34")
+        self.assertEqual(MATRIX["policy_version"], "1.0.35")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.3.3")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "8b0b156156411db9cc4ba964e71cbe420a0dc75a")
         self.assertCountEqual(actual, expected)
