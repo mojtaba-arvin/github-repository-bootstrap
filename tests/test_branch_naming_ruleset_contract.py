@@ -41,9 +41,9 @@ class BranchNamingRulesetContractTests(unittest.TestCase):
         match = re.search(r'BRANCH_NAME_PATTERN = r"([^"]+)"', source)
         self.assertIsNotNone(match)
         policy = (ROOT / "docs/branch-naming-policy.md").read_text(encoding="utf-8")
-        policy_match = re.search(r"```regex\\n([^\\n]+)\\n```", policy)
-        self.assertIsNotNone(policy_match)
-        self.assertEqual(match.group(1), policy_match.group(1))
+        policy_patterns = [line for line in policy.splitlines() if line.startswith("^(main|") and line.endswith(")$")]
+        self.assertEqual(len(policy_patterns), 1)
+        self.assertEqual(match.group(1), policy_patterns[0])
         pattern = re.compile(match.group(1))
         for valid in ("main", "feat/issue-123", "docs/issue-1005", "fix/issue-7-recovery-1"):
             self.assertRegex(valid, pattern)
