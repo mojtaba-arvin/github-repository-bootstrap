@@ -121,7 +121,16 @@ class TemplateUpdateContractTests(unittest.TestCase):
         }
         target_tree = {
             "bootstrap-manifest.json": {"type": "blob", "mode": "100644", "sha": "d" * 40},
+            "bootstrap-manifest.schema.json": {"type": "blob", "mode": "100644", "sha": "1" * 40},
+            "component-compatibility.json": {"type": "blob", "mode": "100644", "sha": "2" * 40},
+            "component-compatibility.schema.json": {"type": "blob", "mode": "100644", "sha": "3" * 40},
             "AGENTS.md": {"type": "blob", "mode": "100644", "sha": "e" * 40},
+        }
+        target_documents = {
+            "bootstrap-manifest.json": manifest,
+            "bootstrap-manifest.schema.json": {"schema_revision": "destination"},
+            "component-compatibility.json": {"matrix_revision": "destination"},
+            "component-compatibility.schema.json": {"matrix_schema_revision": "destination"},
         }
 
         for status in ("BLOCKED", "NOOP"):
@@ -146,8 +155,11 @@ class TemplateUpdateContractTests(unittest.TestCase):
                     patch("template_update.load_local_source_json",
                           side_effect=lambda _root, _tree, path, _cache: source_documents[path]),
                     patch("template_update.tree_map", return_value=("f" * 40, target_tree)),
-                    patch("template_update.load_json_blob", return_value=manifest),
-                    patch("template_update.validate_contract"),
+                    patch(
+                        "template_update.load_json_blob",
+                        side_effect=lambda _repo, _tree, path, _cache: target_documents[path],
+                    ),
+                    patch("template_update.validate_contract") as validate_contract,
                     patch("template_update.gateway_component_pinned", return_value=True),
                     patch("template_update.gateway_child_plan_enabled", return_value=False),
                     patch("template_update.decode_blob", return_value=b"# Consumer guidance\n"),
@@ -167,6 +179,11 @@ class TemplateUpdateContractTests(unittest.TestCase):
 
                 self.assertEqual(preview["status"], status)
                 self.assertEqual(preview["destination_base_sha"], self.base_sha)
+                contract_calls = validate_contract.call_args_list
+                self.assertEqual(contract_calls[0].args[1], source_documents["bootstrap-manifest.schema.json"])
+                self.assertEqual(contract_calls[1].args[1], target_documents["bootstrap-manifest.schema.json"])
+                self.assertEqual(contract_calls[1].args[2], target_documents["component-compatibility.json"])
+                self.assertEqual(contract_calls[1].args[3], target_documents["component-compatibility.schema.json"])
                 self.assertTrue(preview["no_writes"])
                 self.assertFalse(preview["writes_performed"])
                 self.assertEqual(self.client.calls, [])

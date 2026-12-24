@@ -1743,7 +1743,13 @@ def create_update_pr(
                 "writes_performed": False,
             }
     else:
-        _target_tree_sha, target_tree = tree_map(repository, target_base_sha, {"bootstrap-manifest.json"})
+        target_contract_paths = {
+            "bootstrap-manifest.json",
+            "bootstrap-manifest.schema.json",
+            "component-compatibility.json",
+            "component-compatibility.schema.json",
+        }
+        _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_contract_paths)
     source_manifest = source_json("bootstrap-manifest.json")
     source_version = read_source_version(source_root, source_tree, source_cache)
     validate_source_version_consistency(source_version, source_manifest)
@@ -1753,8 +1759,13 @@ def create_update_pr(
     validate_contract(source_manifest, source_schema, source_matrix, matrix_schema, source_repository)
 
     target_manifest = load_json_blob(repository, target_tree, "bootstrap-manifest.json", target_cache)
+    target_schema = load_json_blob(repository, target_tree, "bootstrap-manifest.schema.json", target_cache)
+    target_matrix = load_json_blob(repository, target_tree, "component-compatibility.json", target_cache)
+    target_matrix_schema = load_json_blob(
+        repository, target_tree, "component-compatibility.schema.json", target_cache
+    )
     validate_contract(
-        target_manifest, source_schema, source_matrix, matrix_schema, repository,
+        target_manifest, target_schema, target_matrix, target_matrix_schema, repository,
         check_component_compatibility=False,
     )
 
