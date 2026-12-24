@@ -12,6 +12,10 @@ hooks:
 
 # Branch Naming
 
+## Trigger and non-trigger
+
+Trigger: invoke this Skill before any human-authored branch/ref creation, branch claim, or branch-name correction. Do not invoke it for read-only branch inventory or work that does not create a ref.
+
 ## Mission
 
 Choose one canonical branch name before any branch/ref creation operation. This Skill is the agent-facing procedure; `docs/branch-naming-policy.md` is the authoritative policy and `scripts/check_branch_name.py` is the canonical syntax validator.
