@@ -43,3 +43,7 @@ Invalid examples: `feature/issue-123`, `feat/issue-123-add-login`, `work/issue-1
 The installed host adapters call the shared `scripts/agent_branch_name_hook.py`, which imports the canonical `scripts/check_branch_name.py` validator. The hook blocks recognized branch-creation tools before execution and returns an actionable denial. It is not a universal GitHub-side control: it only applies on hosts that load and execute the corresponding repository hook configuration.
 
 Do not use the post-create deletion workflow as normal enforcement. It remains a last-resort detector for branch creation paths that bypass supported hooks.
+
+## Consumer customization
+
+Do not edit this Bootstrap-managed Skill in a consuming repository. Put repository-specific extensions in `agent-customizations/skills/branch-naming.md` and keep the canonical naming rule in `docs/branch-naming-policy.md`.
