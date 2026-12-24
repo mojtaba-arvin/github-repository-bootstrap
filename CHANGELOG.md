@@ -4,6 +4,15 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-24
+
+### Added
+- Define a versioned destination update policy in manifest schema v2, enabled by default for compatible updates and registered migrations.
+- Install the safe update policy during template initialization while preserving destination opt-out and auto-merge restrictions.
+
+### Security and compatibility
+- Require exact Preview/Apply binding and destination required checks for automatic updates; breaking, unknown, and destructive changes remain outside automatic channels.
+
 ## [1.0.3] - 2026-12-24
 
 ### Fixed
