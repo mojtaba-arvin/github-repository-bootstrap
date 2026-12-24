@@ -31,6 +31,14 @@ class BranchNamingRulesetContractTests(unittest.TestCase):
         self.assertIn("ensure_branch_naming_ruleset(repo, False)", source)
         self.assertIn("ensure_branch_naming_ruleset(repo, True)", source)
 
+    def test_personal_accounts_use_post_create_cleanup_instead_of_metadata_rules(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('account.get("type") == "User"', source)
+        self.assertIn("branch_name_metadata_supported(repo)", source)
+        self.assertIn("POST_CREATE_CLEANUP_VERIFIED", source)
+        self.assertIn(".github/workflows/branch-name-enforcement.yml", source)
+        self.assertIn("scripts/enforce_branch_name.py", source)
+
     def test_initializer_uses_canonical_issue_branch_without_slug(self):
         source = INITIALIZER.read_text(encoding="utf-8")
         self.assertIn('branch="chore/issue-${issue_number}"', source)
@@ -41,7 +49,7 @@ class BranchNamingRulesetContractTests(unittest.TestCase):
         match = re.search(r'BRANCH_NAME_PATTERN = r"([^"]+)"', source)
         self.assertIsNotNone(match)
         policy = (ROOT / "docs/branch-naming-policy.md").read_text(encoding="utf-8")
-        policy_patterns = [line for line in policy.splitlines() if line.startswith("^(main|") and line.endswith(")$")]
+        policy_patterns = [line for line in policy.splitlines() if line.startswith("^(main|") and line.endswith(r"\n?$")]
         self.assertEqual(len(policy_patterns), 1)
         self.assertEqual(match.group(1), policy_patterns[0])
         pattern = re.compile(match.group(1))
