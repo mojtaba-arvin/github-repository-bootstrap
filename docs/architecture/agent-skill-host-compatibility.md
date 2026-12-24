@@ -61,3 +61,18 @@ The seed positive, negative, ambiguous, and composition cases are maintained in 
 - A host-specific copy installed through gh skill is managed by that installer's provenance/update workflow; it is not an independently edited Bootstrap-managed file.
 - Never edit a managed Skill copy to customize it. Use the repository-owned extension path.
 - If a host-specific install cannot preserve the required source SHA and file integrity, treat it as an optional convenience rather than the authoritative update channel.
+
+## Repository pre-tool hooks
+
+Bootstrap distributes a shared branch-name guard through native host hook locations:
+
+| Host / surface | Hook configuration | Execution notes |
+|---|---|---|
+| OpenAI Codex CLI / local IDE integration | `.codex/hooks.json` | Project `PreToolUse` hooks can inspect MCP tool arguments and Bash commands. The project layer must be trusted and the exact hook definition reviewed. |
+| GitHub Copilot CLI | `.github/hooks/branch-name-enforcement.json` | Repository `preToolUse` command hooks run in the CLI execution environment. |
+| GitHub Copilot cloud agent | `.github/hooks/branch-name-enforcement.json` | Repository hooks run in the ephemeral Linux sandbox; only supported command entries/events are available. |
+| Claude Code | Skill-scoped `PreToolUse` hook in `.agents/skills/branch-naming/SKILL.md` | The hook is active after the Skill is invoked and uses the documented Skill hook frontmatter format. |
+
+All adapters call `scripts/agent_branch_name_hook.py`, which imports `scripts/check_branch_name.py`. Do not add a second regex or host-specific copy of the policy.
+
+These repository command hooks do not automatically run in ChatGPT hosted conversations that use connected GitHub tools without a local execution environment. Managed cloud MCP hooks are a separate enterprise/workspace capability and are not enabled merely by committing repository files. A host without hook execution must follow the Skill instructions; the repository must not claim that pre-tool blocking is active on that surface.
