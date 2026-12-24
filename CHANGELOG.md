@@ -9,6 +9,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ### Fixed
 - Correct the Bootstrap functional source revision in release metadata so the tag-bound distribution verifies the exact merged source snapshot.
 - Preserve the canonical issue-only branch naming and personal-account post-create cleanup introduced in 1.0.2.
+- Retain the previously published Bootstrap 1.0.1 and Gateway 0.3.3 compatibility pair.
 
 ### Compatibility
 - The immutable v1.0.2 tag is retained but has no GitHub Release because its distribution provenance was invalid. Version 1.0.3 is the first publishable release containing this branch enforcement implementation.
