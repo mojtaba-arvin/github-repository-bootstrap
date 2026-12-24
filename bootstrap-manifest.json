@@ -454,7 +454,7 @@
       "docs/architecture/agent-skill-host-compatibility.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/agent-skill-host-compatibility.md",
-        "sha256": "ec72a15c7b168724e9b299597a6ce013f9a964fbad0267e6826d23dcce595900"
+        "sha256": "0ac0b7aecfe8ae20bd490c21afe24540096e112073a57b885177180b2c939449"
       },
       "docs/architecture/bootstrap-adoption-architecture.md": {
         "owner": "bootstrap-managed",
@@ -653,17 +653,17 @@
       "docs/branch-naming-policy.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/branch-naming-policy.md",
-        "sha256": "ad61a78108f4c299836b2be8559ba7e546615360af1190571bf27831245f078a"
+        "sha256": "99a9feb973421328c3ed1b3d41cc7529ef0a68405f9c9e7a5d9f1833ff8d60fb"
       },
       ".agents/skills/branch-naming/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-naming/SKILL.md",
-        "sha256": "8c3e8fa79bfd28618e7888abf2ed4a58b43688e280a652b2ba4e544e085ab9ef"
+        "sha256": "7beb6eb568fb2e0279f5791fbefee6dae26ae12763c18a2e37d53ecc581b297e"
       },
       "scripts/agent_branch_name_hook.py": {
         "owner": "bootstrap-managed",
         "source_path": "scripts/agent_branch_name_hook.py",
-        "sha256": "dbe3155d13ccb8120c87da5a0eeda65cb673391e159c047469d8b342ea0c254b"
+        "sha256": "0d38d69c661b0c0992f860942d200d264c3549379543103f52db1502933d7fc4"
       },
       ".codex/hooks.json": {
         "owner": "bootstrap-managed",
@@ -678,7 +678,7 @@
       "docs/architecture/branch-naming-agent-enforcement.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/branch-naming-agent-enforcement.md",
-        "sha256": "e75fd1bd330b66f83e4c949247c7ef727cb138decbd1a5cc873e478a2c549ee2"
+        "sha256": "eed038bd3dd15b08521ed38ad337980a6b8003730a82f91e43a74ba0c7f1ad0c"
       },
       "scripts/check_branch_name.py": {
         "owner": "bootstrap-managed",
