@@ -138,7 +138,11 @@ class TemplateUpdateContractTests(unittest.TestCase):
                     patch("template_update.verify_source_checkout", return_value=ROOT),
                     patch("template_update.repository_snapshot",
                           side_effect=[source_snapshot, target_snapshot]),
-                    patch("template_update.local_source_tree_map", return_value=("c" * 40, {})),
+                    patch(
+                        "template_update.local_source_tree_map",
+                        return_value=("c" * 40, {"VERSION": {"type": "blob", "mode": "100644", "sha": "1" * 40}}),
+                    ),
+                    patch("template_update.decode_local_source_blob", return_value=b"1.0.5"),
                     patch("template_update.load_local_source_json",
                           side_effect=lambda _root, _tree, path, _cache: source_documents[path]),
                     patch("template_update.tree_map", return_value=("f" * 40, target_tree)),

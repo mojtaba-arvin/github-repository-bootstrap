@@ -61,6 +61,22 @@ def validate_source_version_consistency(source_version: str, source_manifest: di
         )
     return normalized_version
 
+def read_source_version(source_root: Path, source_tree: dict, source_cache: dict[str, bytes]) -> str:
+    """Read VERSION from the exact immutable source tree, never the candidate checkout HEAD."""
+    entry = source_tree.get("VERSION") if isinstance(source_tree, dict) else None
+    if not isinstance(entry, dict):
+        raise SourceCheckoutError(
+            "SOURCE_VERSION_METADATA_INVALID",
+            "immutable Bootstrap source VERSION file is missing or unreadable",
+        )
+    try:
+        return decode_local_source_blob(source_root, entry, source_cache).decode("utf-8")
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise SourceCheckoutError(
+            "SOURCE_VERSION_METADATA_INVALID",
+            "immutable Bootstrap source VERSION file is missing, non-regular, or unreadable",
+        ) from exc
+
 
 def prepare_self_adoption_target_manifest(
     target_manifest: dict,
@@ -1729,13 +1745,7 @@ def create_update_pr(
     else:
         _target_tree_sha, target_tree = tree_map(repository, target_base_sha, {"bootstrap-manifest.json"})
     source_manifest = source_json("bootstrap-manifest.json")
-    try:
-        source_version = (Path(source_root) / "VERSION").read_text(encoding="utf-8")
-    except (OSError, UnicodeError) as exc:
-        raise SourceCheckoutError(
-            "SOURCE_VERSION_METADATA_INVALID",
-            "immutable Bootstrap source VERSION file is missing or unreadable",
-        ) from exc
+    source_version = read_source_version(source_root, source_tree, source_cache)
     validate_source_version_consistency(source_version, source_manifest)
     source_schema = source_json("bootstrap-manifest.schema.json")
     source_matrix = source_json("component-compatibility.json")
