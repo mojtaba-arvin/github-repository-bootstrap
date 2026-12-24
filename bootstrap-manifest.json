@@ -658,7 +658,7 @@
       ".agents/skills/branch-naming/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-naming/SKILL.md",
-        "sha256": "0e8f668cb511de023adec63bcfccb79f85035c82c68fbec58a5a321b4cfbca41"
+        "sha256": "8c3e8fa79bfd28618e7888abf2ed4a58b43688e280a652b2ba4e544e085ab9ef"
       },
       "scripts/agent_branch_name_hook.py": {
         "owner": "bootstrap-managed",
