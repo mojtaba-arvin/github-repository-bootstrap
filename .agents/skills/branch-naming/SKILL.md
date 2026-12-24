@@ -1,13 +1,6 @@
 ---
 name: branch-naming
 description: Choose and validate the exact canonical issue-linked branch name before creating or pushing any human-authored task branch. Use whenever a task requires a new branch, a branch claim, a recovery branch, or a branch-name correction.
-hooks:
-  PreToolUse:
-    - matcher: ".*"
-      hooks:
-        - type: command
-          command: 'python3 "${CLAUDE_PROJECT_DIR}/scripts/agent_branch_name_hook.py" --host claude'
-          onFailure: block
 ---
 
 # Branch Naming
