@@ -32,6 +32,12 @@ class AgentBranchNameHookTests(unittest.TestCase):
     def test_git_push_explicit_invalid_ref(self):
         e={"tool_name":"bash","tool_input":{"command":"git push -u origin feature/issue-123"}}
         create,name,error=hook.inspect_event(e);self.assertTrue(create);self.assertEqual(name,"feature/issue-123");self.assertIsNone(error)
+    def test_git_push_all_is_blocked_as_ambiguous(self):
+        e={"tool_name":"Bash","tool_input":{"command":"git push --all origin"}}
+        create,name,error=hook.inspect_event(e);self.assertTrue(create);self.assertIsNone(name);self.assertIn("multi-branch",error)
+    def test_git_switch_create_equals_is_detected(self):
+        e={"tool_name":"Bash","tool_input":{"command":"git switch --create=feature/issue-123"}}
+        self.assertEqual(hook.inspect_event(e),(True,"feature/issue-123",None))
     def test_host_denial_shapes(self):
         self.assertEqual(hook._deny("codex","invalid")["hookSpecificOutput"]["permissionDecision"],"deny")
         self.assertEqual(hook._deny("copilot","invalid")["permissionDecision"],"deny")
