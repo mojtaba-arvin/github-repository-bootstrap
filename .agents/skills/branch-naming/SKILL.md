@@ -46,7 +46,7 @@ Do not copy the Bootstrap forms above unless the consumer has explicitly adopted
 
 The installed host adapters call scripts/agent_branch_name_hook.py, which resolves policy through scripts/branch_name_policy.py. The resolver uses scripts/validate_branch_name.py when present. If a consumer policy document exists without its executable validator, or the validator cannot be loaded or returns an invalid result type, the hook fails closed and blocks the branch operation.
 
-Only when no consumer-specific policy or validator exists does the resolver fall back to Bootstrap's scripts/check_branch_name.py. The create-event cleanup workflow uses the same resolver and must never delete a branch because a consumer validator failed to load.
+Only when no consumer-specific policy or validator exists does the resolver fall back to Bootstrap's scripts/check_branch_name.py. The create-event detector uses the same resolver and is strictly read-only. It reports the exact ref and observed SHA for a rejected branch; it never deletes a ref. Any deletion must use Gateway GH-005 after verifying the exact SHA and confirming the ref is neither default nor protected. Never issue a direct REST DELETE for branch cleanup.
 
 These are host controls, not universal GitHub-side rules. They apply only on hosts that load and execute the corresponding repository hook configuration. The post-create workflow remains a last-resort detector for bypass paths, not the primary enforcement mechanism.
 
