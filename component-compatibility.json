@@ -649,7 +649,7 @@
       "task_contract": "task-v1"
     },
     {
-      "id": "bootstrap-1.0.12-gateway-0.4.0",
+      "id": "bootstrap-1-0-12-gateway-0-4-0",
       "components": {
         "github-repository-bootstrap": "1.0.12",
         "github-agent-gateway": "0.4.0"
