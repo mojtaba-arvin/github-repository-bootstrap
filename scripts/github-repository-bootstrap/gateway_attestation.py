@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
-import os
 import re
 import sys
 import time
@@ -23,15 +22,14 @@ MAX_PERMISSION_AGE_SECONDS = 900
 
 
 def _json_request(url: str) -> tuple[dict[str, Any] | list[Any], dict[str, str]]:
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "github-repository-bootstrap",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
-    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(url, headers=headers)
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "github-repository-bootstrap",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
             payload = json.loads(response.read(2_000_001).decode("utf-8"))
@@ -40,8 +38,6 @@ def _json_request(url: str) -> tuple[dict[str, Any] | list[Any], dict[str, str]]
             if not isinstance(payload, (dict, list)):
                 raise ValueError("GitHub returned an unexpected JSON shape")
             return payload, dict(response.headers.items())
-    except urllib.error.HTTPError as exc:
-        raise ValueError(f"Unable to verify public Gateway evidence: HTTP {exc.code}") from exc
     except (OSError, urllib.error.URLError, json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise ValueError(f"Unable to verify public Gateway evidence: {type(exc).__name__}") from exc
 
@@ -89,12 +85,8 @@ def _result_comment(
         if isinstance(body, str) and body.startswith(RESULT_MARKER) and re.search(
             rf"^Request: {re.escape(request_id)}$", body, re.M
         ):
-            app_match = re.search(
-                r"^Gateway App: ([A-Za-z0-9-]+)" + re.escape("[bot]") + r"$", body, re.M
-            )
-            expected_app_login = app_match.group(1) + "[bot]" if app_match else ""
-            if user.get("login") != expected_app_login or user.get("type") != "Bot":
-                raise ValueError("Gateway result comment author does not match the attested Gateway App bot")
+            if user.get("login") != "github-actions[bot]" or user.get("type") != "Bot":
+                raise ValueError("Gateway result comment was not published by GitHub Actions")
             matching.append(body)
     if len(matching) != 1:
         raise ValueError("Gateway request must have exactly one correlated result comment")
@@ -260,24 +252,6 @@ def validate_attestation(
     if workflow_actor != expected_app_login or type(workflow_actor_id) is not int or workflow_actor_id <= 0:
         raise ValueError("Workflow dispatcher is not the exact Gateway App attested by Gateway results")
     return actor_id
-
-
-def _wait_for_issue_result(gateway_repository: str, issue_number: int, request_id: str,
-                           actor_id: int, expected_status: str, *, require_closed: bool) -> tuple[dict[str, Any], list[dict[str, Any]], int]:
-    api = "https://api.github.com"
-    for attempt in range(30):
-        issue, _ = _json_request(f"{api}/repos/{gateway_repository}/issues/{issue_number}")
-        comments, _ = _json_request(f"{api}/repos/{gateway_repository}/issues/{issue_number}/comments?per_page=100")
-        try:
-            _, run_id, _ = _result_comment(comments, gateway_repository, request_id, actor_id, expected_status)
-            if not require_closed or issue.get("state") == "closed":
-                return issue, comments, run_id
-        except ValueError:
-            pass
-        if attempt < 29:
-            time.sleep(2)
-    raise ValueError("Gateway result comment did not reach the required terminal state within 60 seconds")
-
 
 
 def verify_from_github(
