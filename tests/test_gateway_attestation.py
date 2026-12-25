@@ -4,6 +4,7 @@ import json
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -45,7 +46,7 @@ def issue(number, operation, request_id, params, *, state, created_at):
 
 def result_comment(request_id, status, run_id, result):
     return {
-        "user": {"login": "github-actions[bot]", "type": "Bot"},
+        "user": {"login": APP_LOGIN, "type": "Bot"},
         "body": (
             "gateway-result:v1\n\n"
             f"Request: {request_id}\n"
@@ -128,6 +129,43 @@ def fixture(permission="admin", *, actor_id=ACTOR_ID, actor_login=ACTOR,
     }
 
 
+class GatewayAttestationRequestTests(unittest.TestCase):
+    def test_json_request_uses_workflow_token_for_public_gateway_reads(self):
+        captured = {}
+
+        class Response:
+            headers = {}
+            def __enter__(self):
+                return self
+            def __exit__(self, *_args):
+                return False
+            def read(self, _limit):
+                return b'{"ok": true}'
+
+        def fake_urlopen(request, timeout):
+            captured["authorization"] = request.get_header("Authorization")
+            captured["timeout"] = timeout
+            return Response()
+
+        with patch.dict("os.environ", {"GH_TOKEN": "workflow-token"}, clear=False), patch.object(
+            MODULE.urllib.request, "urlopen", side_effect=fake_urlopen
+        ):
+            payload, _ = MODULE._json_request("https://api.github.com/repos/example/gateway")
+        self.assertEqual(payload, {"ok": True})
+        self.assertEqual(captured["authorization"], "Bearer workflow-token")
+        self.assertEqual(captured["timeout"], 15)
+
+    def test_http_errors_expose_safe_status_and_rate_limit_diagnostics(self):
+        error = MODULE.urllib.error.HTTPError(
+            "https://api.github.com/repos/example/gateway", 403, "Forbidden",
+            {"X-RateLimit-Remaining": "0", "Retry-After": "30", "X-GitHub-Request-Id": "safe-request-id"},
+            None,
+        )
+        with patch.object(MODULE.urllib.request, "urlopen", side_effect=error):
+            with self.assertRaisesRegex(ValueError, "http_status=403; rate_limit_remaining=0; retry_after=30; request_id=safe-request-id"):
+                MODULE._json_request("https://api.github.com/repos/example/gateway")
+
+
 class GatewayInitializationAttestationTests(unittest.TestCase):
     def validate(self, **overrides):
         return validate_attestation(**fixture(**overrides))
@@ -193,6 +231,12 @@ class GatewayInitializationAttestationTests(unittest.TestCase):
     def test_rejects_stale_permission_issue(self):
         data = fixture(permission_age_seconds=960)
         with self.assertRaisesRegex(ValueError, "15-minute freshness"):
+            validate_attestation(**data)
+
+    def test_rejects_result_comment_from_a_different_bot(self):
+        data = fixture()
+        data["dispatch_comments"][0]["user"]["login"] = "github-actions[bot]"
+        with self.assertRaisesRegex(ValueError, "author does not match its exact attested App identity"):
             validate_attestation(**data)
 
     def test_rejects_duplicate_result_attestations(self):
