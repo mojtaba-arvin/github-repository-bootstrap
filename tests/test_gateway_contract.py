@@ -108,7 +108,7 @@ class GatewayInstallContractTests(unittest.TestCase):
         self.assertEqual(manifest["gateway"]["repository_id"], 1485549376)
         self.assertEqual(manifest["gateway"]["app_id"], 6081322)
         self.assertEqual(manifest["gateway"]["visibility"], "public")
-        self.assertEqual(manifest["gateway"]["skill_version"], "0.3.3")
+        self.assertEqual(manifest["gateway"]["skill_version"], "0.4.0")
         gateway_component = manifest["desired_state"]["components"]["github-agent-gateway"]
         self.assertEqual(gateway_component["repository"], manifest["gateway"]["repository"])
         self.assertEqual(gateway_component["version"], "0.3.3")
