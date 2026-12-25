@@ -187,7 +187,7 @@ class GatewayInitializationAttestationTests(unittest.TestCase):
             validate_attestation(**data)
 
     def test_rejects_dispatch_result_for_another_target_run(self):
-        with self.assertRaisesRegex(ValueError, "exact target workflow run"):
+        with self.assertRaisesRegex(ValueError, "exact initialization workflow run and SHA"):
             self.validate(dispatched_run_id=999)
 
     def test_rejects_stale_permission_issue(self):
