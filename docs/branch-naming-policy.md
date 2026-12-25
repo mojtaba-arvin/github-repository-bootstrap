@@ -4,7 +4,7 @@
 
 This document defines the canonical branch naming policy for the github-repository-bootstrap repository itself. It is included in consumer installations as Bootstrap documentation, but it does not automatically override a consuming repository's own AGENTS.md, governance documents, or executable branch validator.
 
-For consumers, the most-specific target-repository policy and scripts/validate_branch_name.py take precedence. The portable Branch Naming Skill and installed hooks resolve that validator. If a consumer-specific policy document exists without an executable validator, enforcement fails closed rather than applying this Bootstrap-only pattern.
+For consumers, the most-specific target-repository policy takes precedence. The resolver accepts scripts/validate_branch_name.py::is_valid_branch_name(name) -> bool or scripts/policy.py::validate_branch(name) -> list[str] (empty means accepted). The portable Branch Naming Skill and installed hooks resolve that contract. If a consumer-specific policy document exists without either executable validator, enforcement fails closed rather than applying this Bootstrap-only pattern.
 
 ## Canonical pattern for this repository
 
