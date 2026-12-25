@@ -1463,6 +1463,37 @@ def load_json_blob(repository: str, entries: dict[str, dict], path: str, cache: 
     return _repository_access.load_json_blob(repository, entries, path, cache, graphql_fn=graphql)
 
 
+def load_destination_compatibility_contract(
+    repository: str,
+    entries: dict[str, dict],
+    cache: dict[str, bytes],
+    source_matrix: dict,
+    source_matrix_schema: dict,
+) -> tuple[dict, dict]:
+    """Validate an existing destination matrix when present; tolerate the legacy absent pair.
+
+    The destination compatibility matrix is not a Bootstrap-managed path. Older
+    schema-v2 consumers may therefore have neither file. In that case the
+    already-validated pinned source matrix is used only as a schema-valid
+    validation scaffold while destination manifest compatibility checks remain
+    disabled. A half-present pair is ambiguous and must fail closed.
+    """
+    matrix_present = "component-compatibility.json" in entries
+    schema_present = "component-compatibility.schema.json" in entries
+    if matrix_present != schema_present:
+        raise ValueError(
+            "destination component compatibility contract is partial; "
+            "component-compatibility.json and component-compatibility.schema.json "
+            "must both exist or both be absent"
+        )
+    if not matrix_present:
+        return source_matrix, source_matrix_schema
+    return (
+        load_json_blob(repository, entries, "component-compatibility.json", cache),
+        load_json_blob(repository, entries, "component-compatibility.schema.json", cache),
+    )
+
+
 
 
 def resolve_commit(repository: str, commit_sha: str) -> dict:
@@ -1860,9 +1891,8 @@ def create_update_pr(
 
     target_manifest = load_json_blob(repository, target_tree, "bootstrap-manifest.json", target_cache)
     target_schema = load_json_blob(repository, target_tree, "bootstrap-manifest.schema.json", target_cache)
-    target_matrix = load_json_blob(repository, target_tree, "component-compatibility.json", target_cache)
-    target_matrix_schema = load_json_blob(
-        repository, target_tree, "component-compatibility.schema.json", target_cache
+    target_matrix, target_matrix_schema = load_destination_compatibility_contract(
+        repository, target_tree, target_cache, source_matrix, matrix_schema
     )
     validate_contract(
         target_manifest, target_schema, target_matrix, target_matrix_schema, repository,
