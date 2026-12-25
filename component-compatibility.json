@@ -1,13 +1,13 @@
 {
   "$schema": "./component-compatibility.schema.json",
   "schema_version": 1,
-  "policy_version": "1.0.40",
+  "policy_version": "1.0.41",
   "components": {
     "github-repository-bootstrap": {
       "repository": "mojtaba-arvin/github-repository-bootstrap",
-      "version": "1.0.11",
+      "version": "1.0.12",
       "channel": "stable",
-      "commit": "d260f413bfbb0746c2b8f9e6745393e06dd8fdfd",
+      "commit": "1163a460bc52bfd97d8ee9ee6656fd1745c529f1",
       "contracts": {
         "manifest_schemas": [
           2
