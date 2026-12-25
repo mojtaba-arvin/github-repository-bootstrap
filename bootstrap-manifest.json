@@ -242,7 +242,7 @@
       },
       "scripts/github-repository-bootstrap/gateway_attestation.py": {
         "owner": "bootstrap-managed",
-        "sha256": "40eb73a9ce734866b169a74b39a6f1d25800f03b3da7f0d8f8870177d36a887a",
+        "sha256": "e7d37f4345d350ccc22697538ca7305658991aca8fb8979d3e772d7e31c4bfe8",
         "source_path": "scripts/github-repository-bootstrap/gateway_attestation.py"
       },
       "scripts/check_trusted_actor_policy.py": {
