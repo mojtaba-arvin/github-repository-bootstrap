@@ -1,30 +1,32 @@
 #!/usr/bin/env python3
-"""Remove newly-created branch refs that violate the canonical Bootstrap naming policy.
+"""Remove newly-created branch refs rejected by the repository's branch policy.
 
 GitHub personal-account repositories cannot enforce branch_name_pattern metadata
 rulesets. This create-event guard is therefore post-create cleanup, not a
-pre-receive rejection. Gateway also validates its own branch-ref creation path.
+pre-receive rejection. It resolves the consumer's local validator before using
+Bootstrap's own default policy and never deletes a ref when policy loading fails.
 """
 from __future__ import annotations
 
 import json
 import os
-import re
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Callable, Any
+from pathlib import Path
+from typing import Any, Callable
 
-BRANCH_NAME_RE = re.compile(
-    r"(?:feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/"
-    r"issue-[1-9][0-9]*(?:-recovery-[1-9][0-9]*)?"
-)
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from branch_name_policy import BranchNamePolicy, BranchPolicyError, load_branch_name_policy  # noqa: E402
+
 API = "https://api.github.com"
 
 
-def valid_branch_name(name: str) -> bool:
-    return name == "main" or BRANCH_NAME_RE.fullmatch(name) is not None
+def valid_branch_name(name: str, repository_root: str | Path | None = None) -> bool:
+    """Compatibility wrapper using the active repository policy."""
+    return load_branch_name_policy(repository_root).accepts(name)
 
 
 def github_request(method: str, path: str, repository: str, token: str) -> Any:
@@ -48,6 +50,9 @@ def enforce_created_ref(
     repository: str,
     token: str,
     request_fn: Callable[[str, str, str, str], Any] = github_request,
+    *,
+    policy: BranchNamePolicy | None = None,
+    repository_root: str | Path | None = None,
 ) -> int:
     if event.get("ref_type") != "branch":
         print("Ignored non-branch create event.")
@@ -62,17 +67,24 @@ def enforce_created_ref(
     if not isinstance(default_branch, str) or not default_branch:
         print("Create event did not contain the repository default branch; failing closed.", file=sys.stderr)
         return 2
-
-    if valid_branch_name(branch):
-        print(f"Accepted canonical branch: {branch}")
+    if branch == default_branch:
+        print(f"Accepted repository default branch: {branch}")
         return 0
 
-    if branch == default_branch:
+    try:
+        active_policy = policy or load_branch_name_policy(repository_root or ROOT)
+        accepted = active_policy.accepts(branch)
+    except BranchPolicyError as exc:
         print(
-            f"Invalid default branch {branch!r}; refusing to delete the repository's default branch.",
+            f"Could not safely load the target branch policy; refusing to delete "
+            f"{branch!r}: {exc}",
             file=sys.stderr,
         )
         return 2
+
+    if accepted:
+        print(f"Accepted branch under {active_policy.source}: {branch}")
+        return 0
 
     encoded = urllib.parse.quote(branch, safe="/")
     ref_path = f"git/refs/heads/{encoded}"
@@ -86,11 +98,18 @@ def enforce_created_ref(
         request_fn("GET", ref_path.replace("git/refs/", "git/ref/"), repository, token)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
-            print(f"Policy violation: deleted invalid branch {branch!r}.", file=sys.stderr)
+            print(
+                f"Policy violation: deleted branch rejected by "
+                f"{active_policy.source}: {branch!r}.",
+                file=sys.stderr,
+            )
             return 1
         raise
 
-    print(f"Deletion verification failed; invalid branch still exists: {branch!r}.", file=sys.stderr)
+    print(
+        f"Deletion verification failed; rejected branch still exists: {branch!r}.",
+        file=sys.stderr,
+    )
     return 2
 
 
