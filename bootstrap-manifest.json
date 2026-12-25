@@ -643,7 +643,7 @@
       "scripts/enforce_branch_name.py": {
         "owner": "bootstrap-managed",
         "source_path": "scripts/enforce_branch_name.py",
-        "sha256": "01311c94330762cb2b5041ad0d1f83b3d50a1324aa598c303fdb23218664b0fc"
+        "sha256": "531a63c47ba6fae501b4ee3d9ed09de933127ee4247a00b5f602141467557387"
       },
       ".github/workflows/branch-name-enforcement.yml": {
         "owner": "bootstrap-managed",
