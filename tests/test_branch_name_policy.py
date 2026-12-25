@@ -187,6 +187,76 @@ class BranchNamePolicyResolutionTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][0], "GET")
 
+    def test_pull_request_event_accepts_consumer_slug_without_api_calls(self):
+        self.write(
+            "scripts/validate_branch_name.py",
+            "def is_valid_branch_name(name):\n    return name == 'chore/issue-411-bootstrap-template-update'\n",
+        )
+        calls = []
+        event = {
+            "repository": {"default_branch": "main"},
+            "pull_request": {
+                "head": {
+                    "ref": "chore/issue-411-bootstrap-template-update",
+                    "sha": "b" * 40,
+                }
+            },
+        }
+        result = enforce_created_ref(
+            event,
+            "owner/repo",
+            "read-token",
+            lambda *args: calls.append(args),
+            repository_root=self.root,
+            event_name="pull_request",
+        )
+        self.assertEqual(result, 0)
+        self.assertEqual(calls, [])
+
+    def test_pull_request_event_rejects_branch_and_reports_without_api_calls(self):
+        self.write(
+            "scripts/validate_branch_name.py",
+            "def is_valid_branch_name(name):\n    return False\n",
+        )
+        calls = []
+        event = {
+            "repository": {"default_branch": "main"},
+            "pull_request": {
+                "head": {
+                    "ref": "invalid/branch",
+                    "sha": "c" * 40,
+                }
+            },
+        }
+        result = enforce_created_ref(
+            event,
+            "owner/repo",
+            "read-token",
+            lambda *args: calls.append(args),
+            repository_root=self.root,
+            event_name="pull_request",
+        )
+        self.assertEqual(result, 1)
+        self.assertEqual(calls, [])
+
+    def test_pull_request_event_without_full_head_sha_fails_closed(self):
+        self.write(
+            "scripts/validate_branch_name.py",
+            "def is_valid_branch_name(name):\n    return False\n",
+        )
+        event = {
+            "repository": {"default_branch": "main"},
+            "pull_request": {"head": {"ref": "invalid/branch", "sha": "short"}},
+        }
+        result = enforce_created_ref(
+            event,
+            "owner/repo",
+            "read-token",
+            repository_root=self.root,
+            event_name="pull_request",
+        )
+        self.assertEqual(result, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
