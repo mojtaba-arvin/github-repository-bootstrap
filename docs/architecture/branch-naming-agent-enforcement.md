@@ -8,11 +8,12 @@ The branch naming policy must be applied before an agent asks GitHub or Git to c
 
 The enforcement layers must use the same policy resolver:
 
-1. If the target repository contains scripts/validate_branch_name.py, load its is_valid_branch_name(name) function and treat it as authoritative.
+1. If the target repository contains scripts/validate_branch_name.py, load its is_valid_branch_name(name) -> bool function and treat it as authoritative.
+2. Otherwise, if scripts/policy.py exports validate_branch(name) -> list[str], treat an empty error list as accepted and any non-empty list as rejected.
 2. If a target-specific governance document exists under docs/governance/branch-naming.md or docs/governance/branch-naming-policy.md but the executable validator is missing, fail closed. Do not guess and do not fall back to Bootstrap's pattern.
 3. Only when no target-specific validator or governance document exists, fall back to the Bootstrap default scripts/check_branch_name.py.
 
-scripts/branch_name_policy.py implements this resolution. It validates that the selected callable returns a bool and converts import/runtime failures into BranchPolicyError. A malformed or unavailable consumer validator must block pre-tool creation and must never trigger post-create deletion.
+scripts/branch_name_policy.py implements this resolution. It adapts the two supported consumer contracts to a strict bool result and converts import/runtime/type failures into BranchPolicyError. A malformed or unavailable consumer validator must block pre-tool creation and must never trigger post-create deletion.
 
 For github-repository-bootstrap itself, docs/branch-naming-policy.md and scripts/check_branch_name.py remain authoritative. The Bootstrap default no-slug pattern is not automatically imposed on consumers.
 
@@ -20,9 +21,9 @@ For github-repository-bootstrap itself, docs/branch-naming-policy.md and scripts
 
 - docs/branch-naming-policy.md defines the policy for this Bootstrap repository. A consumer's more-specific local governance document takes precedence.
 - .agents/skills/branch-naming/SKILL.md teaches the agent to read the target repository policy and use its executable validator before selecting a name.
-- scripts/branch_name_policy.py resolves the target validator or the Bootstrap fallback. scripts/agent_branch_name_hook.py adapts that result to supported host pre-tool events; scripts/enforce_branch_name.py uses the same result for post-create cleanup.
+- scripts/branch_name_policy.py resolves the target validator or the Bootstrap fallback. scripts/agent_branch_name_hook.py adapts that result to supported host pre-tool events; scripts/enforce_branch_name.py uses the same result for read-only create/PR detection.
 
-A consumer validator must export is_valid_branch_name(name: str) -> bool from scripts/validate_branch_name.py. A custom validator that exists but cannot be imported, lacks the callable, raises, or returns a non-bool result is a policy error. Fail closed without creating or deleting a ref.
+A consumer validator may export is_valid_branch_name(name: str) -> bool from scripts/validate_branch_name.py, or validate_branch(name: str) -> list[str] from scripts/policy.py (empty list means accepted). A declared consumer policy without either executable contract, or a validator that cannot be imported, lacks its callable, raises, or returns the wrong type, is a policy error. Fail closed without creating or deleting a ref.
 
 ## Installed host adapters
 
