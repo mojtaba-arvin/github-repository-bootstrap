@@ -663,7 +663,7 @@
       "scripts/agent_branch_name_hook.py": {
         "owner": "bootstrap-managed",
         "source_path": "scripts/agent_branch_name_hook.py",
-        "sha256": "7d2e02a34f63576f7b0387c5cf189e3b4aabacab193ab45e125ff6ad186c98a9"
+        "sha256": "7c35b926ef46c93a8b3b48d93746e30611ecacf01826a8fde8ba4e9e2d4b866b"
       },
       ".codex/hooks.json": {
         "owner": "bootstrap-managed",
