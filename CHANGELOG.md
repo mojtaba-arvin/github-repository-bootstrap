@@ -4,8 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.13] - 2026-12-25
+
 ### Fixed
-- Register the immutable Gateway 0.4.0 child source against the byte-identical verified capability snapshot so automatic Template Update Preview can reconcile current Gateway pins without weakening fail-closed provenance checks.
+- Register Gateway 0.4.0's exact immutable child source against the byte-identical verified 0.3.3 capability snapshot, restoring fail-closed Template Update Preview for current consumers.
+- Correct the supported stable pair to Bootstrap 1.0.13 with Gateway 0.4.0; Bootstrap 1.0.12 did not contain the required 0.4.0 source mapping and is not listed as a supported pair.
 
 ## [1.0.12] - 2026-12-25
 
