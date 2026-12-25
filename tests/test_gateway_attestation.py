@@ -4,6 +4,7 @@ import json
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -200,6 +201,60 @@ class GatewayInitializationAttestationTests(unittest.TestCase):
         data["dispatch_comments"].append(dict(data["dispatch_comments"][0]))
         with self.assertRaisesRegex(ValueError, "exactly one"):
             validate_attestation(**data)
+
+
+class GatewayIssueResultPollingTests(unittest.TestCase):
+    def test_accepts_terminal_dispatch_result_while_dispatch_issue_is_open(self):
+        open_issue = {"number": 600, "state": "open"}
+        comments = [result_comment(
+            DISPATCH_REQUEST_ID, "dispatched", 124,
+            {
+                "protocol_version": 1,
+                "request_id": DISPATCH_REQUEST_ID,
+                "operation": "workflow.dispatch",
+                "repository": TARGET,
+                "capability_id": "GH-001",
+                "status": "dispatched",
+                "data": {"run_id": 124},
+            },
+        )]
+        with patch.object(MODULE, "_json_request", side_effect=[
+            (open_issue, {}), (comments, {}),
+        ]):
+            issue_result, observed_comments, run_id = MODULE._wait_for_issue_result(
+                GATEWAY, 600, DISPATCH_REQUEST_ID, ACTOR_ID, "dispatched",
+                require_closed=False,
+            )
+        self.assertEqual(issue_result["state"], "open")
+        self.assertEqual(observed_comments, comments)
+        self.assertEqual(run_id, 124)
+
+    def test_permission_result_waits_until_permission_issue_is_closed(self):
+        open_issue = {"number": 588, "state": "open"}
+        closed_issue = {"number": 588, "state": "closed"}
+        comments = [result_comment(
+            PERMISSION_REQUEST_ID, "ok", 123,
+            {
+                "protocol_version": 1,
+                "request_id": PERMISSION_REQUEST_ID,
+                "operation": "rest.request",
+                "repository": TARGET,
+                "capability_id": "GH-003",
+                "status": "ok",
+                "data": {"permission": "admin"},
+            },
+        )]
+        with patch.object(MODULE, "_json_request", side_effect=[
+            (open_issue, {}), (comments, {}),
+            (closed_issue, {}), (comments, {}),
+        ]), patch.object(MODULE.time, "sleep"):
+            issue_result, observed_comments, run_id = MODULE._wait_for_issue_result(
+                GATEWAY, 588, PERMISSION_REQUEST_ID, ACTOR_ID, "ok",
+                require_closed=True,
+            )
+        self.assertEqual(issue_result["state"], "closed")
+        self.assertEqual(observed_comments, comments)
+        self.assertEqual(run_id, 123)
 
 
 if __name__ == "__main__":
