@@ -2,13 +2,15 @@ name: Branch name enforcement
 
 on:
   create:
+  pull_request:
+    types: [opened, reopened, synchronize]
 
 permissions:
   contents: read
 
 jobs:
   enforce:
-    if: github.event.ref_type == 'branch'
+    if: github.event_name == 'pull_request' || github.event.ref_type == 'branch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -32,10 +34,11 @@ jobs:
       - name: Explain first-install bootstrap window
         if: steps.detector.outputs.ready != 'true'
         run: |
-          echo "The read-only branch detector is not yet installed on the default branch. This first-create event is skipped; no ref mutation is performed." >> "$GITHUB_STEP_SUMMARY"
+          echo "The read-only branch detector is not yet installed on the default branch. This first-create or first-PR event is skipped; no ref mutation is performed." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Validate new branch without mutating refs
+      - name: Validate branch without mutating refs
         if: steps.detector.outputs.ready == 'true'
         env:
           GITHUB_TOKEN: \${{ github.token }}
+          GITHUB_EVENT_NAME: \${{ github.event_name }}
         run: python3 scripts/enforce_branch_name.py
