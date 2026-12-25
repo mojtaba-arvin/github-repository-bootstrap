@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.14] - 2026-12-26
+
+### Fixed
+- Expose bounded Preview error codes and reason-only conflicts in the top-level contract so Gateway can classify blocked consumers without leaking file paths or repository identities.
+- Return an explicit BLOCKED_UNCLASSIFIED_PLAN diagnostic when a blocked plan has no machine-readable reason.
+
 ## [1.0.13] - 2026-12-25
 
 ### Fixed
