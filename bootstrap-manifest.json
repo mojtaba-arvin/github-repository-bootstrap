@@ -440,11 +440,11 @@
       },
       ".github/agent-gateway.json": {
         "owner": "externally-managed",
-        "sha256": "35bcbe1abd7a7bb3063cd4f685d6113cc3234fe9bd56aad6a93d1accc8577bce"
+        "sha256": "1272abc2d5eb68eec55cc691fe153f861d39c0e9d14528ef21260c6e6fd00865"
       },
       ".github/agent-gateway-skill.json": {
         "owner": "externally-managed",
-        "sha256": "d04bc2f0601eeecb3b8f39761087c1a339c49812ddd7edbcaec96135828d9d19"
+        "sha256": "1f658ff52e71b9923805a91a9f95c33583ce9d5daa89ef792d629e79961682b2"
       },
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
