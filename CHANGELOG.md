@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.11] - 2026-12-25
+
+### Fixed
+- Restore bounded Gateway result-comment polling in initialization attestation; accept a terminal dispatch result while its Gateway Issue remains open, avoiding a circular wait.
+
 ## [1.0.10] - 2026-12-25
 
 ### Fixed
