@@ -258,6 +258,7 @@ class TemplateUpdateContractTests(unittest.TestCase):
                     "operations": [],
                     "no_writes": True,
                     "writes_performed": False,
+                    "error_codes": ["MANAGED_PATH_DRIFT"] if status == "BLOCKED" else [],
                     "conflicts": [{"path": "managed.txt", "reason": "MANAGED_PATH_DRIFT"}]
                     if status == "BLOCKED" else [],
                     "updated_manifest": manifest,
@@ -302,6 +303,14 @@ class TemplateUpdateContractTests(unittest.TestCase):
 
                 self.assertEqual(preview["status"], status)
                 self.assertEqual(preview["destination_base_sha"], self.base_sha)
+                if status == "BLOCKED":
+                    self.assertEqual(preview["error_code"], "MANAGED_PATH_DRIFT")
+                    self.assertEqual(preview["error_codes"], ["MANAGED_PATH_DRIFT"])
+                    self.assertEqual(preview["conflicts"], [{"reason": "MANAGED_PATH_DRIFT"}])
+                    self.assertNotIn("path", preview["conflicts"][0])
+                else:
+                    self.assertNotIn("error_code", preview)
+                    self.assertEqual(preview["conflicts"], [])
                 self.assertTrue(preview["no_writes"])
                 self.assertFalse(preview["writes_performed"])
                 self.assertEqual(self.client.calls, [])
