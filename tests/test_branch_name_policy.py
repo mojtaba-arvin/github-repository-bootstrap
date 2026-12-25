@@ -112,32 +112,80 @@ class BranchNamePolicyResolutionTests(unittest.TestCase):
         self.assertEqual(result, 2)
         self.assertEqual(calls, [])
 
-    def test_rejected_custom_branch_is_deleted_and_absence_verified(self):
+    def test_rejected_custom_branch_is_reported_with_sha_without_delete(self):
         self.write(
             "scripts/validate_branch_name.py",
             "def is_valid_branch_name(name):\n    return name == 'feat/issue-123-valid'\n",
         )
         calls = []
+
         def request(method, path, repository, token):
             calls.append((method, path))
-            if method == "GET":
-                raise urllib.error.HTTPError("url", 404, "not found", {}, None)
+            self.assertEqual(method, "GET")
+            return {
+                "ref": "refs/heads/feat/issue-123-invalid",
+                "object": {"sha": "a" * 40},
+            }
+
         event = {
             "ref_type": "branch",
             "ref": "feat/issue-123-invalid",
             "repository": {"default_branch": "main"},
         }
         result = enforce_created_ref(
-            event, "owner/repo", "token", request, repository_root=self.root
+            event, "owner/repo", "read-token", request, repository_root=self.root
         )
         self.assertEqual(result, 1)
         self.assertEqual(
             calls,
-            [
-                ("DELETE", "git/refs/heads/feat/issue-123-invalid"),
-                ("GET", "git/ref/heads/feat/issue-123-invalid"),
-            ],
+            [("GET", "git/ref/heads/feat%2Fissue-123-invalid")],
         )
+
+    def test_rejected_custom_branch_without_exact_sha_fails_closed(self):
+        self.write(
+            "scripts/validate_branch_name.py",
+            "def is_valid_branch_name(name):\n    return name == 'feat/issue-123-valid'\n",
+        )
+        calls = []
+
+        def request(method, path, repository, token):
+            calls.append((method, path))
+            return {"ref": "refs/heads/feat/issue-123-invalid", "object": {}}
+
+        event = {
+            "ref_type": "branch",
+            "ref": "feat/issue-123-invalid",
+            "repository": {"default_branch": "main"},
+        }
+        result = enforce_created_ref(
+            event, "owner/repo", "read-token", request, repository_root=self.root
+        )
+        self.assertEqual(result, 2)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], "GET")
+
+    def test_rejected_custom_branch_missing_ref_fails_closed_without_delete(self):
+        self.write(
+            "scripts/validate_branch_name.py",
+            "def is_valid_branch_name(name):\n    return name == 'feat/issue-123-valid'\n",
+        )
+        calls = []
+
+        def request(method, path, repository, token):
+            calls.append((method, path))
+            raise urllib.error.HTTPError("url", 404, "not found", {}, None)
+
+        event = {
+            "ref_type": "branch",
+            "ref": "feat/issue-123-invalid",
+            "repository": {"default_branch": "main"},
+        }
+        result = enforce_created_ref(
+            event, "owner/repo", "read-token", request, repository_root=self.root
+        )
+        self.assertEqual(result, 2)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], "GET")
 
 
 if __name__ == "__main__":
