@@ -43,7 +43,7 @@ class GatewayOperationRoutingContractTests(unittest.TestCase):
                 self.assertIn("Issue", source)
                 self.assertIn("authenticated GitHub integration", source)
                 self.assertIn("not a tooling blocker", source.lower())
-        self.assertIn("only the absence of the required Issue transport itself", self.agents)
+        self.assertIn("Only the absence of the required Issue transport itself", self.agents)
         self.assertIn("genuinely cannot create or read Issues", self.routing)
         self.assertNotIn("not automatically exposed as a ChatGPT tool/MCP server", self.agents)
         self.assertNotIn("not automatically exposed as a ChatGPT tool or MCP server", self.readme)
