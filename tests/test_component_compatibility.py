@@ -411,6 +411,11 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_current_manifest_and_component_pins_match_matrix(self):
         self.assertEqual(validate_manifest_compatibility(MANIFEST, MATRIX), [])
 
+    def test_bootstrap_1_0_10_pins_gateway_attestation_source_commit(self):
+        expected = "e9fe0e08161e8e39278573ebcba988ef7bad8f4f"
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], expected)
+        self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["commit"], expected)
+
     def test_manifest_schema_matrix_disagreement_is_rejected(self):
         manifest = json.loads(json.dumps(MANIFEST))
         manifest["schema_version"] = 1
