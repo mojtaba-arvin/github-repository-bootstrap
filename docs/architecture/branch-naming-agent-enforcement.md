@@ -34,11 +34,13 @@ A consumer validator must export is_valid_branch_name(name: str) -> bool from sc
 
 The hook examines actual tool arguments for recognized branch/ref creation tools and common Git branch-creation/push commands. It blocks a recognized create operation when the target policy rejects its name or cannot be loaded safely. Unrelated tools are left untouched.
 
-## Post-create cleanup
+## Post-create detection and Gateway disposition
 
-The GitHub create-event workflow checks out the target repository's default branch and runs scripts/enforce_branch_name.py. The script uses scripts/branch_name_policy.py, accepts the repository default branch, ignores tag events, and deletes only a branch explicitly rejected by the loaded target validator. It verifies deletion with a read-back request.
+The GitHub create-event workflow checks out the target repository's default branch and runs the same consumer-aware policy resolver. It is strictly read-only: it validates the new branch, reads back the exact ref and full head SHA when the policy rejects it, and reports the violation. It never deletes or rewrites a ref.
 
-If the custom validator or declared local policy cannot be loaded safely, the workflow fails visibly and does not delete the created ref. This is a last-resort detector for bypass paths; it is not immediate, atomic, or the primary enforcement mechanism.
+A rejected branch remains available for review. If removal is appropriate, use Gateway GH-005 with the exact ref and observed SHA after verifying that the ref is neither the default branch nor protected. Never use a workflow's GITHUB_TOKEN or a direct REST DELETE for branch cleanup.
+
+If the policy resolver or exact-ref read-back fails, the workflow fails closed and performs no mutation. During first installation, the workflow skips the create event when the detector is not yet present on the default branch; pre-tool policy validation remains the primary control until the reviewed installation PR merges.
 
 ## Important limitations
 
