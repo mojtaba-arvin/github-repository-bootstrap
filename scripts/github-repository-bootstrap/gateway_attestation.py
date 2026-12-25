@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import os
 import re
 import sys
 import time
@@ -22,14 +23,15 @@ MAX_PERMISSION_AGE_SECONDS = 900
 
 
 def _json_request(url: str) -> tuple[dict[str, Any] | list[Any], dict[str, str]]:
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "github-repository-bootstrap",
-            "X-GitHub-Api-Version": "2022-11-28",
-        },
-    )
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "github-repository-bootstrap",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
             payload = json.loads(response.read(2_000_001).decode("utf-8"))
@@ -38,6 +40,8 @@ def _json_request(url: str) -> tuple[dict[str, Any] | list[Any], dict[str, str]]
             if not isinstance(payload, (dict, list)):
                 raise ValueError("GitHub returned an unexpected JSON shape")
             return payload, dict(response.headers.items())
+    except urllib.error.HTTPError as exc:
+        raise ValueError(f"Unable to verify public Gateway evidence: HTTP {exc.code}") from exc
     except (OSError, urllib.error.URLError, json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise ValueError(f"Unable to verify public Gateway evidence: {type(exc).__name__}") from exc
 
@@ -85,8 +89,12 @@ def _result_comment(
         if isinstance(body, str) and body.startswith(RESULT_MARKER) and re.search(
             rf"^Request: {re.escape(request_id)}$", body, re.M
         ):
-            if user.get("login") != "github-actions[bot]" or user.get("type") != "Bot":
-                raise ValueError("Gateway result comment was not published by GitHub Actions")
+            app_match = re.search(
+                r"^Gateway App: ([A-Za-z0-9-]+)" + re.escape("[bot]") + r"$", body, re.M
+            )
+            expected_app_login = app_match.group(1) + "[bot]" if app_match else ""
+            if user.get("login") != expected_app_login or user.get("type") != "Bot":
+                raise ValueError("Gateway result comment author does not match the attested Gateway App bot")
             matching.append(body)
     if len(matching) != 1:
         raise ValueError("Gateway request must have exactly one correlated result comment")
