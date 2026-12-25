@@ -7,6 +7,11 @@ from typing import Any
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
 from branch_name_policy import BranchPolicyError, load_branch_name_policy  # noqa: E402
+def valid_name(name:str,repository_root:Path=ROOT)->bool:
+    """Compatibility predicate backed by the resolved repository policy."""
+    return load_branch_name_policy(repository_root).accepts(name)
+
+
 def validate_requested_branch(name:str,repository_root:Path=ROOT)->tuple[bool,str|None]:
     try:
         policy=load_branch_name_policy(repository_root)
