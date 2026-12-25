@@ -4,6 +4,13 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-25
+
+### Fixed
+- Allow existing schema-v2 consumers without destination component-compatibility files to pass read-only Preview, while rejecting partial destination compatibility pairs.
+- Keep Preview non-mutating; no compatibility files are added to target repositories as a side effect.
+
+
 ## [1.0.8] - 2026-12-25
 
 ### Fixed
