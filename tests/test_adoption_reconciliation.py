@@ -1170,6 +1170,65 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 self.assertEqual(entry["migration_id"], expected_migration)
                 self.assertEqual(digest(base), entry["sha256"])
 
+    def test_22_gateway_v040_pin_selects_the_byte_identical_v033_base(self):
+        ref = "1adf15e1a814099b07c9430b4a83ce0162de8e26"
+        previous_ref = "8b0b156156411db9cc4ba964e71cbe420a0dc75a"
+        entry = GATEWAY_CAPABILITY_BASES[ref]
+        previous = GATEWAY_CAPABILITY_BASES[previous_ref]
+        base = (ROOT / entry["source_path"]).read_bytes()
+
+        self.assertEqual(entry["version"], "0.4.0")
+        self.assertEqual(entry["source_path"], previous["source_path"])
+        self.assertEqual(entry["sha256"], previous["sha256"])
+        self.assertEqual(digest(base), entry["sha256"])
+        self.assertEqual(entry["skill_blob_sha"], "9cc8845eafd29fdcfa18119ce93334098e2e5b6f")
+        self.assertEqual(entry["capability_catalog_path"], "templates/agent-capabilities.md")
+        self.assertEqual(entry["capability_catalog_blob_sha"], "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec")
+
+        gateway_source = {
+            "repository": "mojtaba-arvin/github-agent-gateway",
+            "repository_id": 1485549376,
+            "app_id": 6081322,
+            "visibility": "public",
+            "commit": ref,
+            "version": "0.4.0",
+        }
+        locator = {
+            "schema_version": 1,
+            "gateway_repository": gateway_source["repository"],
+            "gateway_ref": ref,
+            "gateway_repository_id": gateway_source["repository_id"],
+            "gateway_app_id": gateway_source["app_id"],
+            "gateway_visibility": gateway_source["visibility"],
+            "gateway_skill_version": gateway_source["version"],
+        }
+        lock = {
+            "schema_version": 1,
+            "document_type": "gateway_agent_skill_lock",
+            "skill": "github-agent-gateway",
+            "source": {
+                "repository_config": ".github/agent-gateway.json",
+                "repository_field": "gateway_repository",
+                "ref_field": "gateway_ref",
+                "ref": ref,
+                "path": "skills/github-agent-gateway/SKILL.md",
+                "version_file": "VERSION",
+            },
+            "version": "0.4.0",
+        }
+        destination_files = {
+            ".github/agent-capabilities.md": base,
+            ".github/agent-gateway.json": json.dumps(locator).encode("utf-8"),
+            ".github/agent-gateway-skill.json": json.dumps(lock).encode("utf-8"),
+        }
+        selected_base, selected_ref = select_gateway_capability_base(
+            gateway_source=gateway_source,
+            destination_files=destination_files,
+            capability_bases={ref: base},
+        )
+        self.assertEqual(selected_base, base)
+        self.assertEqual(selected_ref, ref)
+
     def test_22_bootstrap_manifest_keeps_its_separate_template_reconciliation_digest(self):
         manifest = json.loads((ROOT / "bootstrap-manifest.json").read_text(encoding="utf-8"))
         rule = manifest["desired_state"]["managed_paths"][".github/agent-capabilities.md"]["reconciliation"]
