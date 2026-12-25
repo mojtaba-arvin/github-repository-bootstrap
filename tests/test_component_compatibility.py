@@ -376,7 +376,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         self.assertFalse(current_pair_is_explicitly_unsupported)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
         self.assertIn(current_pair, actual)
-        self.assertEqual(MATRIX["policy_version"], "1.0.41")
+        self.assertEqual(MATRIX["policy_version"], "1.0.42")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.4.0")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "1adf15e1a814099b07c9430b4a83ce0162de8e26")
         self.assertCountEqual(actual, expected)
@@ -417,10 +417,18 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_current_manifest_and_component_pins_match_matrix(self):
         self.assertEqual(validate_manifest_compatibility(MANIFEST, MATRIX), [])
 
-    def test_bootstrap_1_0_12_pins_gateway_attestation_source_commit(self):
-        expected = "1163a460bc52bfd97d8ee9ee6656fd1745c529f1"
+    def test_bootstrap_1_0_13_pins_gateway_capability_snapshot_source_commit(self):
+        expected = "e137d7e8a411b4c0768ee9c2f780803548e28d20"
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], expected)
         self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["commit"], expected)
+
+    def test_bootstrap_1_0_12_gateway_0_4_0_pair_is_not_claimed_supported(self):
+        old_pair = {
+            "github-repository-bootstrap": "1.0.12",
+            "github-agent-gateway": "0.4.0",
+        }
+        actual = [item["components"] for item in MATRIX["supported_combinations"]]
+        self.assertNotIn(old_pair, actual)
 
     def test_manifest_schema_matrix_disagreement_is_rejected(self):
         manifest = json.loads(json.dumps(MANIFEST))
