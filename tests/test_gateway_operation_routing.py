@@ -35,6 +35,19 @@ class GatewayOperationRoutingContractTests(unittest.TestCase):
                 self.assertIn("configured Gateway", text)
         self.assertIn("do not claim an operation is impossible", skill.lower())
 
+    def test_gateway_inbox_does_not_require_a_dedicated_tool(self):
+        skill = (ROOT / ".agents/skills/github-operation-routing/SKILL.md").read_text()
+        for source in (self.agents, self.readme, self.routing, skill):
+            with self.subTest(source="gateway-inbox-transport"):
+                self.assertIn("dedicated Gateway", source)
+                self.assertIn("Issue", source)
+                self.assertIn("authenticated GitHub integration", source)
+                self.assertIn("not a tooling blocker", source.lower())
+        self.assertIn("Only the absence of the required Issue transport itself", self.agents)
+        self.assertIn("genuinely cannot create or read Issues", self.routing)
+        self.assertNotIn("not automatically exposed as a ChatGPT tool/MCP server", self.agents)
+        self.assertNotIn("not automatically exposed as a ChatGPT tool or MCP server", self.readme)
+
     def test_requires_explicit_gateway_locator_and_pre_submission_visibility(self):
         self.assertIn("GATEWAY_REPOSITORY=OWNER/REPOSITORY", self.routing)
         self.assertIn("Never guess", self.routing)
