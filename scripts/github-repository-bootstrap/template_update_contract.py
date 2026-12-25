@@ -147,6 +147,12 @@ def preview_template_update(
             and isinstance(item.get("reason"), str)
             and re.fullmatch(r"[A-Z0-9_]{2,80}", item["reason"])
         ]
+    if (
+        plan.get("status") == "BLOCKED"
+        and not envelope.get("error_code")
+        and not envelope.get("conflicts")
+    ):
+        envelope["error_code"] = "BLOCKED_UNCLASSIFIED_PLAN"
     if existing_pr_context is not None:
         envelope["existing_pr_context"] = dict(existing_pr_context)
     digest = plan.get("plan_id")
