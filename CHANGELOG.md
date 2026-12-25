@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Honor consumer-specific branch validators in pre-tool, create-event, and pull-request enforcement; support scripts/policy.py consumer validators, make create/PR detection read-only, and route all branch deletion through Gateway GH-005, and skip safely during first installation.
+
 ## [1.0.13] - 2026-12-25
 
 ### Fixed
