@@ -643,22 +643,22 @@
       "scripts/enforce_branch_name.py": {
         "owner": "bootstrap-managed",
         "source_path": "scripts/enforce_branch_name.py",
-        "sha256": "97bc569401e3425da11a01c1c57fd426f4d54ec0ed9a10550254db8f9257c4d2"
+        "sha256": "16e7cadbdbcac37ce52f6911091bc8379d47044c1a748fc98f9fb800955f7aae"
       },
       ".github/workflows/branch-name-enforcement.yml": {
         "owner": "bootstrap-managed",
         "source_path": ".github/workflows/branch-name-enforcement.yml",
-        "sha256": "91addf1116105d35dad6d07667ee6c042d26e35b6f2920509b99d04e12741301"
+        "sha256": "20009ced94b792bd5376d9698a8490aefd259c191f4f6fb7c846469e2d6f48d4"
       },
       "docs/branch-naming-policy.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/branch-naming-policy.md",
-        "sha256": "efc8faefbc67559f973bc433b3b50c758d2e148d0bb654816ed7673c26d66910"
+        "sha256": "0a7fe0508777fc64883f305335d8bcd5eceb32c0300d330d184000f4cdde1017"
       },
       ".agents/skills/branch-naming/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-naming/SKILL.md",
-        "sha256": "226867fcbe882fb5cd0d4f9c07d28de6a44b9df8916959b624d8a1ba955a8d2e"
+        "sha256": "497eb6067685801a55e20ae9075f9826bc8bfbc64b796c1d14009abd3b9f6b38"
       },
       "scripts/agent_branch_name_hook.py": {
         "owner": "bootstrap-managed",
@@ -678,7 +678,7 @@
       "docs/architecture/branch-naming-agent-enforcement.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/branch-naming-agent-enforcement.md",
-        "sha256": "241a30d565f7cd349811752567f2a26f7aba25ef724b95621a3cd9f54585ee59"
+        "sha256": "76e22eec614a4d20ea24f20d351f42f2b38014fe9bed6b8776b8900f3116c3ad"
       },
       "scripts/check_branch_name.py": {
         "owner": "bootstrap-managed",
