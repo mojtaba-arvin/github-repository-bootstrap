@@ -30,6 +30,9 @@ class PreviewEnvelope(TypedDict, total=False):
     plan_digest: str
     idempotency_key: str
     changed_paths: list[str]
+    error_code: str
+    error_codes: list[str]
+    conflicts: list[dict[str, Any]]
     plan: dict[str, Any]
     existing_pr_context: dict[str, Any]
     no_writes: bool
@@ -120,6 +123,30 @@ def preview_template_update(
         "no_writes": True,
         "writes_performed": False,
     }
+    # Promote bounded machine-readable block diagnostics for Gateway consumers.
+    # Paths and raw conflict payloads stay inside the nested plan; only reason codes
+    # cross the adapter boundary, where they are aggregated without target identities.
+    raw_error_code = plan.get("error_code")
+    if isinstance(raw_error_code, str) and re.fullmatch(r"[A-Z0-9_]{2,80}", raw_error_code):
+        envelope["error_code"] = raw_error_code
+    raw_error_codes = plan.get("error_codes")
+    if isinstance(raw_error_codes, list):
+        safe_error_codes = [
+            item for item in raw_error_codes
+            if isinstance(item, str) and re.fullmatch(r"[A-Z0-9_]{2,80}", item)
+        ][:50]
+        if safe_error_codes:
+            envelope["error_codes"] = safe_error_codes
+            envelope.setdefault("error_code", safe_error_codes[0])
+    raw_conflicts = plan.get("conflicts")
+    if isinstance(raw_conflicts, list):
+        envelope["conflicts"] = [
+            {"reason": item["reason"]}
+            for item in raw_conflicts[:200]
+            if isinstance(item, dict)
+            and isinstance(item.get("reason"), str)
+            and re.fullmatch(r"[A-Z0-9_]{2,80}", item["reason"])
+        ]
     if existing_pr_context is not None:
         envelope["existing_pr_context"] = dict(existing_pr_context)
     digest = plan.get("plan_id")
