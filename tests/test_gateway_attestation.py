@@ -174,7 +174,7 @@ class GatewayInitializationAttestationTests(unittest.TestCase):
         self.assertEqual(self.validate(), ACTOR_ID)
 
     def test_rejects_non_admin_effective_permission(self):
-        with self.assertRaisesRegex(ValueError, "does not prove admin permission"):
+        with self.assertRaisesRegex(ValueError, "does not prove admin access"):
             self.validate(permission="write")
 
     def test_rejects_untrusted_gateway_request_author(self):
