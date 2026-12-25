@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.12] - 2026-12-25
+
+### Fixed
+- Accept the exact Gateway App bot as the author of terminal result attestations and authenticate public Gateway API reads with the workflow token.
+- Pin the Bootstrap component commit to an ancestor of the release tag so tag-bound source distributions can be built reproducibly.
+
 ## [1.0.11] - 2026-12-25
 
 ### Fixed
