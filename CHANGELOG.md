@@ -4,6 +4,14 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.10] - 2026-12-25
+
+### Fixed
+- Validate exact Gateway permission and workflow-dispatch result payloads without polling Apply-run completion.
+- Accept Gateway's terminal dispatch issue lifecycle and keep the 15-minute permission freshness invariant.
+- Bound Gateway result-comment polling to avoid unauthenticated API request bursts during concurrent initialization.
+
+
 ## [1.0.9] - 2026-12-25
 
 ### Fixed
