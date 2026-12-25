@@ -18,7 +18,7 @@ jobs:
       - name: Checkout the default branch policy
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: \${{ github.event.repository.default_branch }}
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
       - name: Check whether the detector is installed on the default branch
@@ -39,6 +39,6 @@ jobs:
       - name: Validate branch without mutating refs
         if: steps.detector.outputs.ready == 'true'
         env:
-          GITHUB_TOKEN: \${{ github.token }}
-          GITHUB_EVENT_NAME: \${{ github.event_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: python3 scripts/enforce_branch_name.py
