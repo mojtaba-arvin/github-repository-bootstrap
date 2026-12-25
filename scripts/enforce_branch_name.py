@@ -67,10 +67,6 @@ def enforce_created_ref(
     if not isinstance(default_branch, str) or not default_branch:
         print("Create event did not contain the repository default branch; failing closed.", file=sys.stderr)
         return 2
-    if branch == default_branch:
-        print(f"Accepted repository default branch: {branch}")
-        return 0
-
     try:
         active_policy = policy or load_branch_name_policy(repository_root or ROOT)
         accepted = active_policy.accepts(branch)
@@ -78,6 +74,17 @@ def enforce_created_ref(
         print(
             f"Could not safely load the target branch policy; refusing to delete "
             f"{branch!r}: {exc}",
+            file=sys.stderr,
+        )
+        return 2
+
+    if branch == default_branch:
+        if accepted:
+            print(f"Accepted repository default branch under {active_policy.source}: {branch}")
+            return 0
+        print(
+            f"Repository default branch {branch!r} is rejected by {active_policy.source}; "
+            "refusing to delete the default branch.",
             file=sys.stderr,
         )
         return 2
