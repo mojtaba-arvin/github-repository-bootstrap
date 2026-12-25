@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-25
+
+### Fixed
+- Reuse suitable Issue-linked branches and open PRs instead of creating redundant branches; common repair, session-loss, workspace, and cleanup conditions do not justify replacement refs.
+
+
 ## [1.0.6] - 2026-12-25
 
 ### Added

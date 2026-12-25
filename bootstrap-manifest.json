@@ -123,7 +123,7 @@
     "components": {
       "github-repository-bootstrap": {
         "repository": "mojtaba-arvin/github-repository-bootstrap",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "channel": "stable",
         "commit": "9f2dc24e8c3cdc00cbb1507f66ef66df089dae3e",
         "contracts": {
@@ -311,7 +311,7 @@
       ".agents/skills/branch-lifecycle/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-lifecycle/SKILL.md",
-        "sha256": "4f0cb0e71eb87c4f081b6972e4c70895f7c5e881946f55c393669a09aaadce8f"
+        "sha256": "42905b2f104e8fa7ffd68fbd772da2e6349745ec2d62b7e3c62da1848d427b28"
       },
       ".agents/skills/branch-policy-implementation/SKILL.md": {
         "owner": "bootstrap-managed",

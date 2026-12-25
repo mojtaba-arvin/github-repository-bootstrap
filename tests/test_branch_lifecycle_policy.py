@@ -51,6 +51,15 @@ class BranchLifecyclePolicyTests(unittest.TestCase):
                 self.assertIn(phrase, SKILL.lower())
         self.assertIn("pagination", SKILL.lower())
 
+    def test_reuse_existing_work_before_creating_or_recovering_a_branch(self):
+        section = SKILL.split("## Branch creation preflight", 1)[1].split("\\n## ", 1)[0].lower()
+        self.assertIn("do not create a branch when a suitable issue-linked branch or open pr already exists", section)
+        for reason in ("ci failures", "a behind base", "agent/session change", "unavailable local workspace", "cleanup intent"):
+            with self.subTest(reason=reason):
+                self.assertIn(reason, section)
+        self.assertIn("only under the existing atomic issue work claims rule", section)
+        self.assertIn("naming skill and validator", section)
+
     def test_issue_branch_claim_follows_target_repository_validator(self):
         section = " ".join(SKILL.split("## Atomic Issue work claims", 1)[1].split("\\n## ", 1)[0].split())
         self.assertIn("target repository's own branch-naming policy", section)
