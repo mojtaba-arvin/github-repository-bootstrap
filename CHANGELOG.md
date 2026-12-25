@@ -4,6 +4,9 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Honor consumer-specific branch validators in pre-tool and create-event enforcement; make post-create detection read-only, route all branch deletion through Gateway GH-005, and skip safely during first installation.
+
 ## [1.0.13] - 2026-12-25
 
 ### Fixed
