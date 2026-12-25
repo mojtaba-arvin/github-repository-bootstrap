@@ -154,6 +154,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_106_pair not in expected:
             expected.append(historical_106_pair)
+        historical_107_pair = {
+            "github-repository-bootstrap": "1.0.7",
+            "github-agent-gateway": "0.3.3",
+        }
+        if historical_107_pair not in expected:
+            expected.append(historical_107_pair)
         historical_105_pair = {
             "github-repository-bootstrap": "1.0.5",
             "github-agent-gateway": "0.3.3",
