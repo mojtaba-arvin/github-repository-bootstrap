@@ -26,7 +26,7 @@ Do not load merely to rename a branch or inspect one known ref when no lifecycle
 
 ## Branch creation preflight
 
-Before claiming or creating a human-authored branch, invoke the [Branch Naming Skill](../branch-naming/SKILL.md). Derive the name from the real Issue title, check/reuse the exact ref and PR head/base, and create only the canonical primary or justified recovery form. Supported host pre-tool hooks are an additional blocking guard; they do not replace this lifecycle preflight. If a hook denies creation, correct the name rather than retrying or switching transports.
+Before claiming or creating a human-authored branch, invoke the [Branch Naming Skill](../branch-naming/SKILL.md). Derive the name from the real Issue title, check/reuse the exact ref and PR head/base, and create only the canonical primary or justified recovery form. Supported host pre-tool hooks are an additional blocking guard; they do not replace this lifecycle preflight. If a hook denies creation, correct the name rather than retrying or switching transports. Do not create a branch when a suitable Issue-linked branch or open PR already exists; continue that work instead. CI failures, a behind base, an agent/session change, a reset or unavailable local workspace, or cleanup intent do not make an existing branch unsuitable. Create a Recovery ref only under the existing Atomic Issue work claims rule when the primary is genuinely unrecoverable; all creation must pass the target repository's naming Skill and validator.
 
 ## Required inputs and inventory
 ## Atomic Issue work claims
