@@ -44,6 +44,7 @@ from template_update import (  # noqa: E402
     git_blob_sha,
     resolve_commit,
     validate_contract,
+    load_destination_compatibility_contract,
     tree_map,
     main as template_update_main,
 )
@@ -60,6 +61,57 @@ MANIFEST = __import__("json").loads((ROOT / "bootstrap-manifest.json").read_text
 MANIFEST_SCHEMA = __import__("json").loads((ROOT / "bootstrap-manifest.schema.json").read_text(encoding="utf-8"))
 MATRIX = __import__("json").loads((ROOT / "component-compatibility.json").read_text(encoding="utf-8"))
 MATRIX_SCHEMA = __import__("json").loads((ROOT / "component-compatibility.schema.json").read_text(encoding="utf-8"))
+
+
+class DestinationCompatibilityContractTests(unittest.TestCase):
+    def setUp(self):
+        self.repository = "example/legacy-project"
+        self.source_matrix = {"source": "pinned"}
+        self.source_matrix_schema = {"schema": "pinned"}
+        self.cache = {}
+
+    def test_legacy_destination_without_both_matrix_files_uses_pinned_validation_scaffold(self):
+        with patch("template_update.load_json_blob") as load:
+            matrix, schema = load_destination_compatibility_contract(
+                self.repository, {}, self.cache, self.source_matrix, self.source_matrix_schema
+            )
+        self.assertIs(matrix, self.source_matrix)
+        self.assertIs(schema, self.source_matrix_schema)
+        load.assert_not_called()
+
+    def test_destination_with_both_matrix_files_keeps_validating_its_own_pair(self):
+        entries = {
+            "component-compatibility.json": {"type": "blob", "mode": "100644"},
+            "component-compatibility.schema.json": {"type": "blob", "mode": "100644"},
+        }
+        loaded = {
+            "component-compatibility.json": {"matrix": "destination"},
+            "component-compatibility.schema.json": {"schema": "destination"},
+        }
+        with patch(
+            "template_update.load_json_blob",
+            side_effect=lambda _repo, _entries, path, _cache: loaded[path],
+        ) as load:
+            matrix, schema = load_destination_compatibility_contract(
+                self.repository, entries, self.cache, self.source_matrix, self.source_matrix_schema
+            )
+        self.assertEqual(matrix, loaded["component-compatibility.json"])
+        self.assertEqual(schema, loaded["component-compatibility.schema.json"])
+        self.assertEqual(
+            [call.args[2] for call in load.call_args_list],
+            ["component-compatibility.json", "component-compatibility.schema.json"],
+        )
+
+    def test_partial_destination_matrix_fails_closed(self):
+        for entries in (
+            {"component-compatibility.json": {"type": "blob", "mode": "100644"}},
+            {"component-compatibility.schema.json": {"type": "blob", "mode": "100644"}},
+        ):
+            with self.subTest(entries=sorted(entries)):
+                with self.assertRaisesRegex(ValueError, "must both exist or both be absent"):
+                    load_destination_compatibility_contract(
+                        self.repository, entries, self.cache, self.source_matrix, self.source_matrix_schema
+                    )
 
 
 class TemplateUpdatePlanTests(unittest.TestCase):
