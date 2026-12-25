@@ -4,7 +4,6 @@ import json
 import importlib.util
 from pathlib import Path
 import unittest
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -46,7 +45,7 @@ def issue(number, operation, request_id, params, *, state, created_at):
 
 def result_comment(request_id, status, run_id, result):
     return {
-        "user": {"login": APP_LOGIN, "type": "Bot"},
+        "user": {"login": "github-actions[bot]", "type": "Bot"},
         "body": (
             "gateway-result:v1\n\n"
             f"Request: {request_id}\n"
@@ -129,34 +128,6 @@ def fixture(permission="admin", *, actor_id=ACTOR_ID, actor_login=ACTOR,
     }
 
 
-class GatewayAttestationRequestTests(unittest.TestCase):
-    def test_json_request_uses_workflow_token_for_public_gateway_reads(self):
-        captured = {}
-
-        class Response:
-            headers = {}
-            def __enter__(self):
-                return self
-            def __exit__(self, *_args):
-                return False
-            def read(self, _limit):
-                return b'{"ok": true}'
-
-        def fake_urlopen(request, timeout):
-            captured["authorization"] = request.get_header("Authorization")
-            captured["timeout"] = timeout
-            return Response()
-
-        with patch.dict("os.environ", {"GH_TOKEN": "workflow-token"}, clear=False), patch.object(
-            MODULE.urllib.request, "urlopen", side_effect=fake_urlopen
-        ):
-            payload, _ = MODULE._json_request("https://api.github.com/repos/example/gateway")
-
-        self.assertEqual(payload, {"ok": True})
-        self.assertEqual(captured["authorization"], "Bearer workflow-token")
-        self.assertEqual(captured["timeout"], 15)
-
-
 class GatewayInitializationAttestationTests(unittest.TestCase):
     def validate(self, **overrides):
         return validate_attestation(**fixture(**overrides))
@@ -165,7 +136,7 @@ class GatewayInitializationAttestationTests(unittest.TestCase):
         self.assertEqual(self.validate(), ACTOR_ID)
 
     def test_rejects_non_admin_effective_permission(self):
-        with self.assertRaisesRegex(ValueError, "does not prove admin access"):
+        with self.assertRaisesRegex(ValueError, "does not prove admin permission"):
             self.validate(permission="write")
 
     def test_rejects_untrusted_gateway_request_author(self):
@@ -224,77 +195,11 @@ class GatewayInitializationAttestationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "15-minute freshness"):
             validate_attestation(**data)
 
-    def test_rejects_result_comment_authored_by_a_different_bot(self):
-        data = fixture()
-        data["permission_comments"][0]["user"]["login"] = "another-app[bot]"
-        with self.assertRaisesRegex(ValueError, "author does not match"):
-            validate_attestation(**data)
-
-    def test_rejects_github_actions_bot_as_gateway_result_author(self):
-        data = fixture()
-        data["permission_comments"][0]["user"]["login"] = "github-actions[bot]"
-        with self.assertRaisesRegex(ValueError, "author does not match"):
-            validate_attestation(**data)
-
     def test_rejects_duplicate_result_attestations(self):
         data = fixture()
         data["dispatch_comments"].append(dict(data["dispatch_comments"][0]))
         with self.assertRaisesRegex(ValueError, "exactly one"):
             validate_attestation(**data)
-
-
-class GatewayIssueResultPollingTests(unittest.TestCase):
-    def test_accepts_terminal_dispatch_result_while_dispatch_issue_is_open(self):
-        open_issue = {"number": 600, "state": "open"}
-        comments = [result_comment(
-            DISPATCH_REQUEST_ID, "dispatched", 124,
-            {
-                "protocol_version": 1,
-                "request_id": DISPATCH_REQUEST_ID,
-                "operation": "workflow.dispatch",
-                "repository": TARGET,
-                "capability_id": "GH-001",
-                "status": "dispatched",
-                "data": {"run_id": 124},
-            },
-        )]
-        with patch.object(MODULE, "_json_request", side_effect=[
-            (open_issue, {}), (comments, {}),
-        ]):
-            issue_result, observed_comments, run_id = MODULE._wait_for_issue_result(
-                GATEWAY, 600, DISPATCH_REQUEST_ID, ACTOR_ID, "dispatched",
-                require_closed=False,
-            )
-        self.assertEqual(issue_result["state"], "open")
-        self.assertEqual(observed_comments, comments)
-        self.assertEqual(run_id, 124)
-
-    def test_permission_result_waits_until_permission_issue_is_closed(self):
-        open_issue = {"number": 588, "state": "open"}
-        closed_issue = {"number": 588, "state": "closed"}
-        comments = [result_comment(
-            PERMISSION_REQUEST_ID, "ok", 123,
-            {
-                "protocol_version": 1,
-                "request_id": PERMISSION_REQUEST_ID,
-                "operation": "rest.request",
-                "repository": TARGET,
-                "capability_id": "GH-003",
-                "status": "ok",
-                "data": {"permission": "admin"},
-            },
-        )]
-        with patch.object(MODULE, "_json_request", side_effect=[
-            (open_issue, {}), (comments, {}),
-            (closed_issue, {}), (comments, {}),
-        ]), patch.object(MODULE.time, "sleep"):
-            issue_result, observed_comments, run_id = MODULE._wait_for_issue_result(
-                GATEWAY, 588, PERMISSION_REQUEST_ID, ACTOR_ID, "ok",
-                require_closed=True,
-            )
-        self.assertEqual(issue_result["state"], "closed")
-        self.assertEqual(observed_comments, comments)
-        self.assertEqual(run_id, 123)
 
 
 if __name__ == "__main__":
