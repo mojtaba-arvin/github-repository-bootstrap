@@ -12,7 +12,7 @@
   },
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "8b0b156156411db9cc4ba964e71cbe420a0dc75a",
+    "commit": "1adf15e1a814099b07c9430b4a83ce0162de8e26",
     "enabled_task_types": [
       "inspect",
       "test",
@@ -36,7 +36,7 @@
     "repository_id": 1485549376,
     "app_id": 6081322,
     "visibility": "public",
-    "skill_version": "0.3.3"
+    "skill_version": "0.4.0"
   },
   "identity": {
     "trusted_actor_ids": []
@@ -123,9 +123,9 @@
     "components": {
       "github-repository-bootstrap": {
         "repository": "mojtaba-arvin/github-repository-bootstrap",
-        "version": "1.0.10",
+        "version": "1.0.11",
         "channel": "stable",
-        "commit": "e9fe0e08161e8e39278573ebcba988ef7bad8f4f",
+        "commit": "d260f413bfbb0746c2b8f9e6745393e06dd8fdfd",
         "contracts": {
           "manifest_schemas": [
             2
@@ -134,9 +134,9 @@
       },
       "github-agent-gateway": {
         "repository": "mojtaba-arvin/github-agent-gateway",
-        "version": "0.3.3",
+        "version": "0.4.0",
         "channel": "stable",
-        "commit": "8b0b156156411db9cc4ba964e71cbe420a0dc75a",
+        "commit": "1adf15e1a814099b07c9430b4a83ce0162de8e26",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
