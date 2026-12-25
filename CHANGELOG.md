@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-25
+
+### Fixed
+- Clarify that central Gateway Issue Inbox execution uses ordinary authenticated GitHub Issue create/read operations; no dedicated Gateway tool or MCP server is required.
+- Treat a missing direct privileged connector mutation as a Gateway routing signal, not a tooling blocker, while retaining the required privacy, authorization, capability, and read-back checks.
+
 ## [1.0.7] - 2026-12-25
 
 ### Fixed
