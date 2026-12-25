@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from enforce_branch_name import enforce_created_ref, valid_branch_name
+from enforce_branch_name import enforce_created_ref, github_request, valid_branch_name
 
 
 class BranchNameValidationTests(unittest.TestCase):
@@ -115,6 +115,10 @@ class BranchNameValidationTests(unittest.TestCase):
             "repository": {"default_branch": "main"},
         }
         self.assertEqual(enforce_created_ref(event, "owner/repo", "token", request), 2)
+
+    def test_write_methods_are_rejected_without_network_access(self):
+        with self.assertRaisesRegex(ValueError, "read-only"):
+            github_request("DELETE", "git/refs/heads/invalid", "owner/repo", "token")
 
 
 if __name__ == "__main__":
