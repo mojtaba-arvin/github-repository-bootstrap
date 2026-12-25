@@ -10,7 +10,9 @@ For consumers, the most-specific target-repository policy and scripts/validate_b
 
 Every human-authored Issue branch in github-repository-bootstrap must use exactly one of these forms:
 
-    ^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[1-9][0-9]*(?:-recovery-[1-9][0-9]*)?)\n?$
+```regex
+^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)/issue-[1-9][0-9]*(?:-recovery-[1-9][0-9]*)?)\n?$
+```
 
 The only non-task exception is exactly main. Slugs are deliberately prohibited so one Issue cannot create multiple competing branch names. A recovery branch may use only the explicit -recovery-N suffix.
 
