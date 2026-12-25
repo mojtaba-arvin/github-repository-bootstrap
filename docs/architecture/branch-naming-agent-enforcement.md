@@ -10,8 +10,8 @@ The enforcement layers must use the same policy resolver:
 
 1. If the target repository contains scripts/validate_branch_name.py, load its is_valid_branch_name(name) -> bool function and treat it as authoritative.
 2. Otherwise, if scripts/policy.py exports validate_branch(name) -> list[str], treat an empty error list as accepted and any non-empty list as rejected.
-2. If a target-specific governance document exists under docs/governance/branch-naming.md or docs/governance/branch-naming-policy.md but the executable validator is missing, fail closed. Do not guess and do not fall back to Bootstrap's pattern.
-3. Only when no target-specific validator or governance document exists, fall back to the Bootstrap default scripts/check_branch_name.py.
+3. If a target-specific governance document exists under docs/governance/branch-naming.md, docs/governance/branch-naming-policy.md, or docs/governance/branch-and-commit-policy.md but the executable validator is missing, fail closed. Do not guess and do not fall back to Bootstrap's pattern.
+4. Only when no target-specific validator or governance document exists, fall back to the Bootstrap default scripts/check_branch_name.py.
 
 scripts/branch_name_policy.py implements this resolution. It adapts the two supported consumer contracts to a strict bool result and converts import/runtime/type failures into BranchPolicyError. A malformed or unavailable consumer validator must block pre-tool creation and must never trigger post-create deletion.
 
