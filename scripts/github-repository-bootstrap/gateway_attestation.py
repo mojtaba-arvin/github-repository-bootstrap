@@ -254,6 +254,24 @@ def validate_attestation(
     return actor_id
 
 
+def _wait_for_issue_result(gateway_repository: str, issue_number: int, request_id: str,
+                           actor_id: int, expected_status: str, *, require_closed: bool) -> tuple[dict[str, Any], list[dict[str, Any]], int]:
+    api = "https://api.github.com"
+    for attempt in range(30):
+        issue, _ = _json_request(f"{api}/repos/{gateway_repository}/issues/{issue_number}")
+        comments, _ = _json_request(f"{api}/repos/{gateway_repository}/issues/{issue_number}/comments?per_page=100")
+        try:
+            _, run_id, _ = _result_comment(comments, gateway_repository, request_id, actor_id, expected_status)
+            if not require_closed or issue.get("state") == "closed":
+                return issue, comments, run_id
+        except ValueError:
+            pass
+        if attempt < 29:
+            time.sleep(2)
+    raise ValueError("Gateway result comment did not reach the required terminal state within 60 seconds")
+
+
+
 def verify_from_github(
     gateway_repository: str, permission_issue_number: int, dispatch_issue_number: int,
     target_repository: str, default_branch: str, current_default_sha: str, ref: str,

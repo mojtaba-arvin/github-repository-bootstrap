@@ -12,7 +12,7 @@
   },
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "8b0b156156411db9cc4ba964e71cbe420a0dc75a",
+    "commit": "1adf15e1a814099b07c9430b4a83ce0162de8e26",
     "enabled_task_types": [
       "inspect",
       "test",
@@ -36,7 +36,7 @@
     "repository_id": 1485549376,
     "app_id": 6081322,
     "visibility": "public",
-    "skill_version": "0.3.3"
+    "skill_version": "0.4.0"
   },
   "identity": {
     "trusted_actor_ids": []
@@ -123,9 +123,9 @@
     "components": {
       "github-repository-bootstrap": {
         "repository": "mojtaba-arvin/github-repository-bootstrap",
-        "version": "1.0.10",
+        "version": "1.0.11",
         "channel": "stable",
-        "commit": "e9fe0e08161e8e39278573ebcba988ef7bad8f4f",
+        "commit": "d260f413bfbb0746c2b8f9e6745393e06dd8fdfd",
         "contracts": {
           "manifest_schemas": [
             2
@@ -134,9 +134,9 @@
       },
       "github-agent-gateway": {
         "repository": "mojtaba-arvin/github-agent-gateway",
-        "version": "0.3.3",
+        "version": "0.4.0",
         "channel": "stable",
-        "commit": "8b0b156156411db9cc4ba964e71cbe420a0dc75a",
+        "commit": "1adf15e1a814099b07c9430b4a83ce0162de8e26",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
@@ -242,7 +242,7 @@
       },
       "scripts/github-repository-bootstrap/gateway_attestation.py": {
         "owner": "bootstrap-managed",
-        "sha256": "7e57ffe43c75a68ae681c2d979ea457fb257a3a72bacdba4b206101d64c247c6",
+        "sha256": "40eb73a9ce734866b169a74b39a6f1d25800f03b3da7f0d8f8870177d36a887a",
         "source_path": "scripts/github-repository-bootstrap/gateway_attestation.py"
       },
       "scripts/check_trusted_actor_policy.py": {
@@ -440,11 +440,11 @@
       },
       ".github/agent-gateway.json": {
         "owner": "externally-managed",
-        "sha256": "35bcbe1abd7a7bb3063cd4f685d6113cc3234fe9bd56aad6a93d1accc8577bce"
+        "sha256": "1272abc2d5eb68eec55cc691fe153f861d39c0e9d14528ef21260c6e6fd00865"
       },
       ".github/agent-gateway-skill.json": {
         "owner": "externally-managed",
-        "sha256": "d04bc2f0601eeecb3b8f39761087c1a339c49812ddd7edbcaec96135828d9d19"
+        "sha256": "1f658ff52e71b9923805a91a9f95c33583ce9d5daa89ef792d629e79961682b2"
       },
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
