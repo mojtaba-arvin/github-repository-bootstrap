@@ -34,13 +34,13 @@ A consumer validator must export is_valid_branch_name(name: str) -> bool from sc
 
 The hook examines actual tool arguments for recognized branch/ref creation tools and common Git branch-creation/push commands. It blocks a recognized create operation when the target policy rejects its name or cannot be loaded safely. Unrelated tools are left untouched.
 
-## Post-create detection and Gateway disposition
+## Create-event and pull-request detection with Gateway disposition
 
-The GitHub create-event workflow checks out the target repository's default branch and runs the same consumer-aware policy resolver. It is strictly read-only: it validates the new branch, reads back the exact ref and full head SHA when the policy rejects it, and reports the violation. It never deletes or rewrites a ref.
+The GitHub create-event and pull-request workflows check out the target repository's default-branch policy and run the same consumer-aware resolver. The create-event path reads back the exact ref and full head SHA when the policy rejects it; the pull-request path uses the exact head ref/SHA supplied by the GitHub event. Both paths are strictly read-only: they report violations and never delete or rewrite a ref.
 
 A rejected branch remains available for review. If removal is appropriate, use Gateway GH-005 with the exact ref and observed SHA after verifying that the ref is neither the default branch nor protected. Never use a workflow's GITHUB_TOKEN or a direct REST DELETE for branch cleanup.
 
-If the policy resolver or exact-ref read-back fails, the workflow fails closed and performs no mutation. During first installation, the workflow skips the create event when the detector is not yet present on the default branch; pre-tool policy validation remains the primary control until the reviewed installation PR merges.
+If the policy resolver or exact-ref read-back fails, the workflow fails closed and performs no mutation. During first installation, the workflow skips create/PR events when the detector is not yet present on the default branch; pre-tool policy validation remains the primary control until the reviewed installation PR merges.
 
 ## Important limitations
 
