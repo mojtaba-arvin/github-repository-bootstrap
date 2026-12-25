@@ -648,7 +648,7 @@
       ".github/workflows/branch-name-enforcement.yml": {
         "owner": "bootstrap-managed",
         "source_path": ".github/workflows/branch-name-enforcement.yml",
-        "sha256": "4f1a3cc285f22e320449dbcf03806b31ffafd84693d5b29597f06538d7c0eb34"
+        "sha256": "9c167e017bf9b26330188afba538ebb03f5244ea123ae8f2c0f87e9893c39d36"
       },
       "docs/branch-naming-policy.md": {
         "owner": "bootstrap-managed",
@@ -678,7 +678,7 @@
       "docs/architecture/branch-naming-agent-enforcement.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/branch-naming-agent-enforcement.md",
-        "sha256": "d0b9dff67c723294dcba810597bae743cb57642696d888c57760c325182e3ca6"
+        "sha256": "53c6625be3fae70bf0a02cb493b0e5a0d1f15120e10d2a155d2d6700d4651fd7"
       },
       "scripts/check_branch_name.py": {
         "owner": "bootstrap-managed",
