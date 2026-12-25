@@ -55,9 +55,13 @@ def _load_module(path: Path, module_name: str, root: Path):
 def load_branch_name_policy(repository_root: str | Path | None = None) -> BranchNamePolicy:
     """Load a consumer validator when present, otherwise the Bootstrap default.
 
-    A consumer-specific policy document without its executable validator is an
-    error. Falling back to Bootstrap's no-slug rule in that case could delete a
-    branch that is valid under the consumer's declared policy.
+    Supported consumer contracts, in precedence order:
+    1. scripts/validate_branch_name.py::is_valid_branch_name(name) -> bool
+    2. scripts/policy.py::validate_branch(name) -> list[str], where [] means valid
+
+    A consumer-specific policy document without either executable validator is
+    an error. Falling back to Bootstrap's no-slug rule in that case could reject
+    a branch that is valid under the consumer's declared policy.
     """
     root = Path(repository_root or Path(__file__).resolve().parents[1]).resolve()
     if not root.is_dir():
@@ -84,16 +88,41 @@ def load_branch_name_policy(repository_root: str | Path | None = None) -> Branch
     local_policy_documents = (
         root / "docs" / "governance" / "branch-naming.md",
         root / "docs" / "governance" / "branch-naming-policy.md",
+        root / "docs" / "governance" / "branch-and-commit-policy.md",
     )
     declared_local_policy = [
         path for path in local_policy_documents
         if path.exists() or path.is_symlink()
     ]
+
+    consumer_policy_script = root / "scripts" / "policy.py"
+    if consumer_policy_script.exists() or consumer_policy_script.is_symlink():
+        module = _load_module(
+            consumer_policy_script,
+            "bootstrap_consumer_repository_policy",
+            root,
+        )
+        validator = getattr(module, "validate_branch", None)
+        if callable(validator):
+            def accepts_from_error_list(name: str) -> bool:
+                errors = validator(name)
+                if type(errors) is not list or any(type(error) is not str for error in errors):
+                    raise BranchPolicyError(
+                        "scripts/policy.py::validate_branch must return list[str]"
+                    )
+                return not errors
+
+            return BranchNamePolicy(
+                "consumer policy scripts/policy.py::validate_branch",
+                accepts_from_error_list,
+            )
+
     if declared_local_policy:
         names = ", ".join(str(path.relative_to(root)) for path in declared_local_policy)
         raise BranchPolicyError(
-            f"consumer branch policy document(s) exist ({names}) but "
-            "scripts/validate_branch_name.py is missing; refusing Bootstrap fallback"
+            f"consumer branch policy document(s) exist ({names}) but neither "
+            "scripts/validate_branch_name.py nor scripts/policy.py::validate_branch "
+            "is available; refusing Bootstrap fallback"
         )
 
     bootstrap_validator = root / "scripts" / "check_branch_name.py"
