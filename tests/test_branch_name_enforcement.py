@@ -36,6 +36,20 @@ class BranchNameValidationTests(unittest.TestCase):
         self.assertEqual(enforce_created_ref(event, "owner/repo", "token", request), 0)
         self.assertEqual(calls, [])
 
+    def test_default_branch_is_accepted_when_policy_accepts_it(self):
+        calls = []
+
+        def request(method, path, repository, token):
+            calls.append((method, path))
+
+        event = {
+            "ref_type": "branch",
+            "ref": "main",
+            "repository": {"default_branch": "main"},
+        }
+        self.assertEqual(enforce_created_ref(event, "owner/repo", "token", request), 0)
+        self.assertEqual(calls, [])
+
     def test_valid_branch_is_kept_without_api_calls(self):
         calls = []
         def request(method, path, repository, token):
