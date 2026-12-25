@@ -257,6 +257,35 @@ class BranchNamePolicyResolutionTests(unittest.TestCase):
         )
         self.assertEqual(result, 2)
 
+    def test_consumer_policy_py_error_list_validator_is_supported(self):
+        self.write(
+            "scripts/policy.py",
+            "def validate_branch(name):\n"
+            "    return [] if name == 'chore/issue-411-bootstrap-template-update' else ['invalid branch']\n",
+        )
+        self.write("docs/governance/branch-and-commit-policy.md", "Consumer policy.\n")
+        policy = load_branch_name_policy(self.root)
+        self.assertEqual(
+            policy.source,
+            "consumer policy scripts/policy.py::validate_branch",
+        )
+        self.assertTrue(policy.accepts("chore/issue-411-bootstrap-template-update"))
+        self.assertFalse(policy.accepts("chore/issue-411"))
+
+    def test_consumer_policy_py_malformed_error_list_fails_closed(self):
+        self.write("scripts/policy.py", "def validate_branch(name):\n    return 'not a list'\n")
+        policy = load_branch_name_policy(self.root)
+        with self.assertRaises(BranchPolicyError):
+            policy.accepts("chore/issue-411-bootstrap-template-update")
+
+    def test_branch_and_commit_policy_without_validator_fails_closed(self):
+        self.write(
+            "docs/governance/branch-and-commit-policy.md",
+            "Consumer branch policy is documented here.\n",
+        )
+        with self.assertRaises(BranchPolicyError):
+            load_branch_name_policy(self.root)
+
 
 if __name__ == "__main__":
     unittest.main()
