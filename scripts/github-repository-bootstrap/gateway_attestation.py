@@ -126,12 +126,9 @@ def validate_attestation(
     gateway_repo: dict[str, Any],
     permission_issue: dict[str, Any],
     permission_comments: list[dict[str, Any]],
-    permission_apply_run: dict[str, Any],
     dispatch_issue: dict[str, Any],
     dispatch_comments: list[dict[str, Any]],
-    dispatch_apply_run: dict[str, Any],
     policy: dict[str, Any],
-    app_user: dict[str, Any],
     target_repo: dict[str, Any],
     target_repository: str,
     permission_issue_number: int,
@@ -208,16 +205,21 @@ def validate_attestation(
     if age < 0 or age > MAX_PERMISSION_AGE_SECONDS:
         raise ValueError("Gateway permission attestation is older than the 15-minute freshness window")
 
-    permission_app, permission_run_id, permission_result = _result_comment(
+    permission_app, _, permission_result = _result_comment(
         permission_comments, gateway_repository, permission_request_id, actor_id, "ok"
     )
-    dispatch_app, dispatch_run_id, dispatch_result = _result_comment(
+    dispatch_app, _, dispatch_result = _result_comment(
         dispatch_comments, gateway_repository, workflow_request_id, actor_id, "dispatched"
     )
+    if permission_app != dispatch_app:
+        raise ValueError("Permission and dispatch attestations were produced by different Gateway Apps")
+
     permission_data = permission_result.get("data") if isinstance(permission_result, dict) else None
     permission_response = permission_data.get("data") if isinstance(permission_data, dict) else None
     permission_user = permission_response.get("user") if isinstance(permission_response, dict) else None
-    if (permission_result.get("operation") != "rest.request"
+    if (permission_result.get("request_id") != permission_request_id
+            or permission_result.get("operation") != "rest.request"
+            or permission_result.get("capability_id") != "GH-003"
             or permission_result.get("repository", "").casefold() != target_repository.casefold()
             or permission_result.get("status") != "ok"
             or not isinstance(permission_data, dict)
@@ -227,10 +229,14 @@ def validate_attestation(
             or permission_response.get("permission") != "admin"
             or not isinstance(permission_user, dict)
             or permission_user.get("login", "").casefold() != actor_login.casefold()
+            or type(permission_user.get("id")) is not int
             or permission_user.get("id") != actor_id):
         raise ValueError("Gateway permission result does not prove admin access for the exact human and target")
+
     dispatch_data = dispatch_result.get("data") if isinstance(dispatch_result, dict) else None
-    if (dispatch_result.get("operation") != "workflow.dispatch"
+    if (dispatch_result.get("request_id") != workflow_request_id
+            or dispatch_result.get("operation") != "workflow.dispatch"
+            or dispatch_result.get("capability_id") != "GH-001"
             or dispatch_result.get("repository", "").casefold() != target_repository.casefold()
             or dispatch_result.get("status") != "dispatched"
             or not isinstance(dispatch_data, dict)
@@ -241,69 +247,11 @@ def validate_attestation(
             or dispatch_data.get("head_sha") != workflow_sha
             or dispatch_data.get("head_branch") != default_branch):
         raise ValueError("Gateway dispatch result does not attest the exact initialization workflow run and SHA")
-    if permission_app != dispatch_app:
-        raise ValueError("Permission and dispatch attestations were produced by different Gateway Apps")
+
     expected_app_login = permission_app + "[bot]"
     if workflow_actor != expected_app_login or type(workflow_actor_id) is not int or workflow_actor_id <= 0:
         raise ValueError("Workflow dispatcher is not the exact Gateway App attested by Gateway results")
-    if not _valid_apply_run(permission_apply_run, permission_run_id):
-        raise ValueError("Gateway permission Apply run did not complete successfully")
-    if not _valid_apply_run(dispatch_apply_run, dispatch_run_id):
-        raise ValueError("Gateway dispatch Apply run did not complete successfully")
-
-    permission_data = ((permission_result.get("data") or {}).get("data") or {})
-    permission_user = permission_data.get("user") or {}
-    if (permission_result.get("status") != "ok"
-            or permission_result.get("request_id") != permission_request_id
-            or permission_result.get("repository", "").casefold() != target_repository.casefold()
-            or permission_result.get("operation") != "rest.request"
-            or permission_result.get("capability_id") != "GH-003"
-            or (permission_result.get("data") or {}).get("method") != "GET"
-            or (permission_result.get("data") or {}).get("path") != f"/collaborators/{actor_login}/permission"
-            or permission_data.get("permission") != "admin"
-            or permission_user.get("login", "").casefold() != actor_login.casefold()
-            or type(permission_user.get("id")) is not int or permission_user["id"] != actor_id):
-        raise ValueError("Gateway result does not prove admin permission for this actor on this target")
-
-    dispatch_data = dispatch_result.get("data") or {}
-    if (dispatch_result.get("status") != "dispatched"
-            or dispatch_result.get("request_id") != workflow_request_id
-            or dispatch_result.get("repository", "").casefold() != target_repository.casefold()
-            or dispatch_result.get("operation") != "workflow.dispatch"
-            or dispatch_result.get("capability_id") != "GH-001"
-            or dispatch_data.get("run_id") != workflow_run_id
-            or dispatch_data.get("head_sha") != workflow_sha
-            or dispatch_data.get("head_branch") != default_branch):
-        raise ValueError("Gateway result does not attest this exact target workflow run")
     return actor_id
-
-
-def _wait_for_issue_result(gateway_repository: str, issue_number: int, request_id: str,
-                           actor_id: int, expected_status: str, *, require_closed: bool) -> tuple[dict[str, Any], list[dict[str, Any]], int]:
-    api = "https://api.github.com"
-    for attempt in range(6):
-        issue, _ = _json_request(f"{api}/repos/{gateway_repository}/issues/{issue_number}")
-        comments, _ = _json_request(f"{api}/repos/{gateway_repository}/issues/{issue_number}/comments?per_page=100")
-        try:
-            _, run_id, _ = _result_comment(comments, gateway_repository, request_id, actor_id, expected_status)
-            if not require_closed or issue.get("state") == "closed":
-                return issue, comments, run_id
-        except ValueError:
-            pass
-        if attempt < 5:
-            time.sleep(5)
-    raise ValueError("Gateway result comment did not reach a closed, terminal state within 60 seconds")
-
-
-def _wait_for_apply_run(gateway_repository: str, run_id: int) -> dict[str, Any]:
-    api = "https://api.github.com"
-    for attempt in range(30):
-        run, _ = _json_request(f"{api}/repos/{gateway_repository}/actions/runs/{run_id}")
-        if isinstance(run, dict) and run.get("status") == "completed":
-            return run
-        if attempt < 29:
-            time.sleep(2)
-    raise ValueError("Gateway Apply run did not reach a terminal state within 60 seconds")
 
 
 def verify_from_github(
