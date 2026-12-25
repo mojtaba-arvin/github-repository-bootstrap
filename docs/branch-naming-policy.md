@@ -33,9 +33,9 @@ Rejected under this Bootstrap repository policy:
 
 - On GitHub Enterprise Cloud accounts where GitHub accepts metadata restrictions, Bootstrap may install an active branch_name_pattern Ruleset. GitHub's documented metadata-rule end anchor is \n?$ for push/CLI flows.
 - On personal or non-Enterprise accounts, GitHub rejects this metadata rule. Bootstrap therefore installs agent-host pre-tool hooks for supported Codex and GitHub Copilot environments. These hooks resolve the target repository's validator before checking a branch name.
-- Host hooks are not GitHub-side rules and cannot protect unsupported hosts, disabled/untrusted hooks, or direct requests made outside the hooked agent runtime. On such paths the agent must follow the target repository's policy; the GitHub create-event workflow remains a last-resort post-create detector/cleanup mechanism, not pre-create enforcement.
+- Host hooks are not GitHub-side rules and cannot protect unsupported hosts, disabled/untrusted hooks, or direct requests made outside the hooked agent runtime. On such paths the agent must follow the target repository's policy; the GitHub create-event workflow is a last-resort read-only detector, not pre-create enforcement, and never deletes refs. Any branch deletion must use Gateway GH-005 with an exact ref/SHA and protected-ref checks.
 - Gateway may independently reject invalid names on its own ref-creation path, but ordinary valid branch creation does not require Gateway mediation.
-- The create-event workflow ignores tags, never deletes the repository default branch, and fails visibly without deleting when it cannot load or verify the applicable policy.
+- The create-event workflow ignores tags, has read-only contents permission, reports the exact rejected ref/SHA, and never deletes any branch. Branch removal is a separate Gateway GH-005 operation.
 
 ## Legacy transition
 
