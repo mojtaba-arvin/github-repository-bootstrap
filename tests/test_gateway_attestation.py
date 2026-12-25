@@ -46,7 +46,7 @@ def issue(number, operation, request_id, params, *, state, created_at):
 
 def result_comment(request_id, status, run_id, result):
     return {
-        "user": {"login": "github-actions[bot]", "type": "Bot"},
+        "user": {"login": APP_LOGIN, "type": "Bot"},
         "body": (
             "gateway-result:v1\n\n"
             f"Request: {request_id}\n"
@@ -129,6 +129,34 @@ def fixture(permission="admin", *, actor_id=ACTOR_ID, actor_login=ACTOR,
     }
 
 
+class GatewayAttestationRequestTests(unittest.TestCase):
+    def test_json_request_uses_workflow_token_for_public_gateway_reads(self):
+        captured = {}
+
+        class Response:
+            headers = {}
+            def __enter__(self):
+                return self
+            def __exit__(self, *_args):
+                return False
+            def read(self, _limit):
+                return b'{"ok": true}'
+
+        def fake_urlopen(request, timeout):
+            captured["authorization"] = request.get_header("Authorization")
+            captured["timeout"] = timeout
+            return Response()
+
+        with patch.dict("os.environ", {"GH_TOKEN": "workflow-token"}, clear=False), patch.object(
+            MODULE.urllib.request, "urlopen", side_effect=fake_urlopen
+        ):
+            payload, _ = MODULE._json_request("https://api.github.com/repos/example/gateway")
+
+        self.assertEqual(payload, {"ok": True})
+        self.assertEqual(captured["authorization"], "Bearer workflow-token")
+        self.assertEqual(captured["timeout"], 15)
+
+
 class GatewayInitializationAttestationTests(unittest.TestCase):
     def validate(self, **overrides):
         return validate_attestation(**fixture(**overrides))
@@ -194,6 +222,18 @@ class GatewayInitializationAttestationTests(unittest.TestCase):
     def test_rejects_stale_permission_issue(self):
         data = fixture(permission_age_seconds=960)
         with self.assertRaisesRegex(ValueError, "15-minute freshness"):
+            validate_attestation(**data)
+
+    def test_rejects_result_comment_authored_by_a_different_bot(self):
+        data = fixture()
+        data["permission_comments"][0]["user"]["login"] = "another-app[bot]"
+        with self.assertRaisesRegex(ValueError, "author does not match"):
+            validate_attestation(**data)
+
+    def test_rejects_github_actions_bot_as_gateway_result_author(self):
+        data = fixture()
+        data["permission_comments"][0]["user"]["login"] = "github-actions[bot]"
+        with self.assertRaisesRegex(ValueError, "author does not match"):
             validate_attestation(**data)
 
     def test_rejects_duplicate_result_attestations(self):
