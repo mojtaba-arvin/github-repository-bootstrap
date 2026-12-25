@@ -52,7 +52,7 @@ class BranchLifecyclePolicyTests(unittest.TestCase):
         self.assertIn("pagination", SKILL.lower())
 
     def test_reuse_existing_work_before_creating_or_recovering_a_branch(self):
-        section = SKILL.split("## Branch creation preflight", 1)[1].split("\\n## ", 1)[0].lower()
+        section = SKILL.split("## Branch creation preflight", 1)[1].split("\n## ", 1)[0].lower()
         self.assertIn("do not create a branch when a suitable issue-linked branch or open pr already exists", section)
         for reason in ("ci failures", "a behind base", "agent/session change", "unavailable local workspace", "cleanup intent"):
             with self.subTest(reason=reason):
