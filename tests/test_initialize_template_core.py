@@ -36,6 +36,22 @@ class InitializerCoreTests(unittest.TestCase):
             self.assertEqual(before_policy, (root / ".github/agent-policy.json").read_bytes())
             self.assertEqual(before_manifest, (root / "bootstrap-manifest.json").read_bytes())
             output_manifest = json.loads(first[str(root / "bootstrap-manifest.json")])
+            provenance = output_manifest["template_provenance"]
+            distribution = output_manifest["template_distribution"]
+            self.assertEqual(provenance, {
+                "used": True,
+                "status": "TEMPLATE_INITIALIZED",
+                "source_repository": initializer.SOURCE,
+            })
+            self.assertEqual(distribution, {
+                "source": initializer.SOURCE,
+                "repository_template_setting": "NOT_APPLICABLE_TO_DESTINATION",
+                "copy_model": "GitHub repository template copy initialized through a reviewed destination pull request",
+                "status": "TEMPLATE_INITIALIZED",
+            })
+            self.assertEqual(output_manifest["applied_state"]["status"], "NOT_RECORDED")
+            self.assertEqual(output_manifest["verification"]["state"], "NOT_VERIFIED")
+            self.assertEqual(output_manifest["verification"]["evidence"], {})
             initializer.validate_v2(output_manifest)
 
 
@@ -113,7 +129,10 @@ class InitializerCoreTests(unittest.TestCase):
             self.assertEqual(output_policy["trusted_actor_ids"], [])
             self.assertEqual(output_manifest["identity"]["trusted_actor_ids"], [])
             self.assertEqual(output_manifest["repository"], "example/organization-project")
-            self.assertEqual(output_manifest["template_provenance"]["used"], True)
+            self.assertEqual(output_manifest["template_provenance"]["status"], "TEMPLATE_INITIALIZED")
+            self.assertEqual(output_manifest["template_provenance"]["source_repository"], initializer.SOURCE)
+            self.assertEqual(output_manifest["template_distribution"]["status"], "TEMPLATE_INITIALIZED")
+            self.assertEqual(output_manifest["template_distribution"]["repository_template_setting"], "NOT_APPLICABLE_TO_DESTINATION")
 
     def test_rejects_policy_manifest_actor_allowlist_mismatch(self):
         with tempfile.TemporaryDirectory() as directory:
