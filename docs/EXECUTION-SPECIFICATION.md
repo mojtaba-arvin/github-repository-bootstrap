@@ -327,7 +327,7 @@ Bootstrap does not copy App secrets or credentials into destinations. Short-live
 
 ### Privacy and data minimization
 
-Only bounded repository metadata and declared Bootstrap-managed files are needed for the product workflows. The Pending Work index intentionally omits Issue titles/bodies, PR titles, review decisions, check states, and unrelated application data. Consumer rollout summaries use reason counts and do not expose target identities or raw file paths.
+Only bounded repository metadata and content in explicitly declared Bootstrap-managed paths are needed for the product workflows; this can include private destination repositories when the authorized App installation can read them. The Pending Work index intentionally omits Issue titles/bodies, PR titles, review decisions, check states, and unrelated application data. Consumer rollout summaries use reason counts and do not expose target identities or raw file paths.
 
 ### Jurisdiction and regulation
 
