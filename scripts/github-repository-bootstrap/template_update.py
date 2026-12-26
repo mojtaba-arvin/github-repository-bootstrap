@@ -46,9 +46,7 @@ def template_update_branch_name(issue_number: int, source_commit: str, *, self_a
         raise ValueError("Issue number must be a positive integer")
     if not SHA_RE.fullmatch(source_commit or ""):
         raise ValueError("source_commit must be a full lowercase commit SHA")
-    if self_adoption:
-        return canonical_issue_branch(issue_number, "chore")
-    return f"chore/issue-{issue_number}-bootstrap-update-{source_commit[:12]}"
+    return canonical_issue_branch(issue_number, "chore")
 
 
 def format_update_pr_body(issue_number: int, summary: str) -> str:
