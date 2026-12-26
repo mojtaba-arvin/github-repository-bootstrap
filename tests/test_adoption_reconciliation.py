@@ -1298,8 +1298,98 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 capability_bases={ref: base},
             )
 
+    def test_update_policy_v1_merges_identical_schema_addition_and_unions_migration_ids(self):
+        base_doc = {
+            "$defs": {
+                "managed_path": {
+                    "properties": {
+                        "reconciliation": {
+                            "properties": {
+                                "migration_id": {"enum": ["legacy-agent-policy-v1"]},
+                            },
+                        },
+                    },
+                },
+            },
+            "properties": {"schema_version": {"const": 2}},
+        }
+        source_doc = json.loads(json.dumps(base_doc))
+        destination_doc = json.loads(json.dumps(base_doc))
+        policy_ref = {"$ref": "#/$defs/update_policy"}
+        policy_definition = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["enabled"],
+            "properties": {"enabled": {"type": "boolean"}},
+        }
+        for document in (source_doc, destination_doc):
+            document["properties"]["update_policy"] = policy_ref
+            document["$defs"]["update_policy"] = policy_definition
+        source_doc["$defs"]["managed_path"]["properties"]["source_sha256"] = {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+        }
+        source_doc["$defs"]["managed_path"]["properties"]["reconciliation"]["properties"]["migration_id"]["enum"] = [
+            "legacy-agent-policy-v1",
+            "update-policy-v1",
+            "template-update-three-way-v1",
+        ]
+        destination_doc["$defs"]["managed_path"]["properties"]["reconciliation"]["properties"]["migration_id"]["enum"] = [
+            "legacy-agent-policy-v1",
+            "update-policy-v1",
+        ]
+        encode = lambda document: (json.dumps(document, indent=2) + "\\n").encode("utf-8")
+        base, source, destination = encode(base_doc), encode(source_doc), encode(destination_doc)
+
+        merged = reconcile_file(
+            path="bootstrap-manifest.schema.json",
+            source=source,
+            source_mode="100644",
+            destination=destination,
+            destination_mode="100644",
+            base=base,
+            rule=self.rule("update-policy-v1", base),
+        )
+        self.assertEqual(merged["status"], "READY")
+        self.assertEqual(merged["kind"], "THREE_WAY_MERGE")
+        result = json.loads(merged["content"].decode("utf-8"))
+        self.assertEqual(
+            result["$defs"]["managed_path"]["properties"]["reconciliation"]["properties"]["migration_id"]["enum"],
+            ["legacy-agent-policy-v1", "update-policy-v1", "template-update-three-way-v1"],
+        )
+        self.assertIn("source_sha256", result["$defs"]["managed_path"]["properties"])
+        self.assertEqual(result["properties"]["update_policy"], policy_ref)
+        self.assertEqual(result["$defs"]["update_policy"], policy_definition)
+
+        divergent = json.loads(json.dumps(destination_doc))
+        divergent["$defs"]["update_policy"]["properties"]["enabled"]["type"] = "string"
+        conflict = reconcile_file(
+            path="bootstrap-manifest.schema.json",
+            source=source,
+            source_mode="100644",
+            destination=encode(divergent),
+            destination_mode="100644",
+            base=base,
+            rule=self.rule("update-policy-v1", base),
+        )
+        self.assertEqual(conflict["status"], "BLOCKED")
+        self.assertEqual(conflict["kind"], "THREE_WAY_CONFLICT")
+        self.assertEqual(conflict["reason"], "UPDATE_POLICY_SCHEMA_DIVERGED")
+
+        wrong_path = reconcile_file(
+            path="other-schema.json",
+            source=source,
+            source_mode="100644",
+            destination=destination,
+            destination_mode="100644",
+            base=base,
+            rule=self.rule("update-policy-v1", base),
+        )
+        self.assertEqual(wrong_path["status"], "BLOCKED")
+        self.assertEqual(wrong_path["reason"], "UPDATE_POLICY_MIGRATION_PATH_UNSUPPORTED")
+
     def test_update_policy_v1_is_registered_and_uses_fail_closed_three_way_merge(self):
-        path = "bootstrap-manifest.schema.json"
+        path = "docs/example.txt"
         base = b"first: base\nmiddle: unchanged\nlast: base\n"
         source = b"first: source\nmiddle: unchanged\nlast: base\n"
         destination = b"first: base\nmiddle: unchanged\nlast: destination\n"
