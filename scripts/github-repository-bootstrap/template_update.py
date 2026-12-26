@@ -730,9 +730,10 @@ def plan_update(
         updated_entry = {
             "owner": "bootstrap-managed",
             "sha256": planned_digest,
-            "source_sha256": source_digest,
             "source_path": source_path,
         }
+        if planned_content != source_content:
+            updated_entry["source_sha256"] = source_digest
         if isinstance(destination_entry, dict) and isinstance(destination_entry.get("reconciliation"), dict):
             updated_entry["reconciliation"] = copy.deepcopy(destination_entry["reconciliation"])
         updated_paths[path] = updated_entry
@@ -794,6 +795,7 @@ def plan_update(
         "operations": changes,
         "conflicts": [],
         "reconciliation_evidence": reconciliation_evidence,
+        "preserved_untracked_paths": preserved_untracked_paths,
         "updated_manifest": updated,
     }
 
