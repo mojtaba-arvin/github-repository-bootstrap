@@ -54,6 +54,7 @@ from template_update import (  # noqa: E402
 from adoption_contract import combine_composite_plan  # noqa: E402
 from github_api_client import CliGitHubApiClient, GitHubTokenApiClient, current_github_api_client, use_github_api_client
 from check_commit_message import validate as validate_commit_message
+from check_branch_name import valid_name
 
 
 def digest(value: bytes) -> str:
@@ -67,12 +68,14 @@ MATRIX_SCHEMA = __import__("json").loads((ROOT / "component-compatibility.schema
 
 
 class TemplateUpdateBranchAndPRBodyTests(unittest.TestCase):
-    def test_consumer_update_branch_is_descriptive_and_source_deterministic(self):
-        source = "a" * 40
-        self.assertEqual(
-            template_update_branch_name(397, source),
-            "chore/issue-397-bootstrap-update-aaaaaaaaaaaa",
-        )
+    def test_consumer_update_branch_uses_canonical_issue_name(self):
+        source_a = "a" * 40
+        source_b = "b" * 40
+        branch_a = template_update_branch_name(397, source_a)
+        branch_b = template_update_branch_name(397, source_b)
+        self.assertEqual(branch_a, "chore/issue-397")
+        self.assertEqual(branch_a, branch_b)
+        self.assertTrue(valid_name(branch_a))
 
     def test_self_adoption_keeps_bootstrap_no_slug_branch_policy(self):
         self.assertEqual(
