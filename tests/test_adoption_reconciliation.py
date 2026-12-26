@@ -1338,7 +1338,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             "legacy-agent-policy-v1",
             "update-policy-v1",
         ]
-        encode = lambda document: (json.dumps(document, indent=2) + "\\n").encode("utf-8")
+        encode = lambda document: (json.dumps(document, indent=2) + "\n").encode("utf-8")
         base, source, destination = encode(base_doc), encode(source_doc), encode(destination_doc)
 
         merged = reconcile_file(
