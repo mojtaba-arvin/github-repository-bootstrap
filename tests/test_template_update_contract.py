@@ -258,6 +258,7 @@ class TemplateUpdateContractTests(unittest.TestCase):
                     "operations": [],
                     "no_writes": True,
                     "writes_performed": False,
+                    "error_codes": ["MANAGED_PATH_DRIFT"] if status == "BLOCKED" else [],
                     "conflicts": [{"path": "managed.txt", "reason": "MANAGED_PATH_DRIFT"}]
                     if status == "BLOCKED" else [],
                     "updated_manifest": manifest,
@@ -302,9 +303,41 @@ class TemplateUpdateContractTests(unittest.TestCase):
 
                 self.assertEqual(preview["status"], status)
                 self.assertEqual(preview["destination_base_sha"], self.base_sha)
+                if status == "BLOCKED":
+                    self.assertEqual(preview["error_code"], "MANAGED_PATH_DRIFT")
+                    self.assertEqual(preview["error_codes"], ["MANAGED_PATH_DRIFT"])
+                    self.assertEqual(preview["conflicts"], [{"reason": "MANAGED_PATH_DRIFT"}])
+                    self.assertNotIn("path", preview["conflicts"][0])
+                else:
+                    self.assertNotIn("error_code", preview)
+                    self.assertEqual(preview["conflicts"], [])
                 self.assertTrue(preview["no_writes"])
                 self.assertFalse(preview["writes_performed"])
                 self.assertEqual(self.client.calls, [])
+
+    def test_blocked_preview_without_reason_codes_has_safe_fallback(self):
+        plan = {
+            "status": "BLOCKED",
+            "destination_base_sha": self.base_sha,
+            "changed_paths": [],
+            "operations": [],
+            "conflicts": [],
+            "no_writes": True,
+            "writes_performed": False,
+        }
+        with patch("template_update_contract.create_update_pr", return_value=plan):
+            preview = preview_template_update(
+                target_repository=self.target,
+                source_repository=self.source,
+                source_commit=self.source_sha,
+                source_root=ROOT,
+                github_api_client=self.client,
+                gateway_child_result=self.gateway_child,
+            )
+        self.assertEqual(preview["error_code"], "BLOCKED_UNCLASSIFIED_PLAN")
+        self.assertEqual(preview["conflicts"], [])
+        self.assertTrue(preview["no_writes"])
+        self.assertFalse(preview["writes_performed"])
 
     def test_preview_requires_gateway_child_before_calling_engine(self):
         with patch("template_update_contract.create_update_pr") as engine:

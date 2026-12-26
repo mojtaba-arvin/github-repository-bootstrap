@@ -469,7 +469,7 @@
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/template-maintenance.md",
-        "sha256": "defb82b0a47b5ce6da5f1826f142ed5d375ab3880d0494e756225472ed7824df"
+        "sha256": "9e9a828970a91d7a9bd1ce58c47f29abb4f6e0f827e02888cc1e10337ef99e78"
       },
       "docs/architecture/component-ownership.md": {
         "owner": "bootstrap-managed",
