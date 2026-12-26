@@ -460,7 +460,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         self.assertEqual(validate_manifest_compatibility(MANIFEST, MATRIX), [])
 
     def test_bootstrap_1_1_2_pins_functional_source_snapshot(self):
-        expected = "0577ac3acbf77b5e394e68910996197c63785639"
+        expected = "2462f35bff48d9e8847a1ab06a3501ae9bbeeb95"
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], expected)
         self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["commit"], expected)
 
