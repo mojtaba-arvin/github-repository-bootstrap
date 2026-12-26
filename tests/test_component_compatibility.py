@@ -362,6 +362,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if transitional_112_gateway_033_pair not in expected:
             expected.append(transitional_112_gateway_033_pair)
+        transitional_113_gateway_033_pair = {
+            "github-repository-bootstrap": "1.1.3",
+            "github-agent-gateway": "0.3.3",
+        }
+        if transitional_113_gateway_033_pair not in expected:
+            expected.append(transitional_113_gateway_033_pair)
         historical_112_gateway_040_pair = {
             "github-repository-bootstrap": "1.1.2",
             "github-agent-gateway": "0.4.0",
