@@ -18,7 +18,7 @@ Import `preview_template_update`, `apply_template_update`, and `idempotency_key_
 
 ## Ownership and failure behavior
 
-Only `bootstrap-managed` paths are eligible for update. `repository-owned`, `owner-managed`, and `externally-managed` paths remain untouched. Untracked destination collisions, retired source ownership, unsafe paths, unapproved local drift, invalid source digests, stale destination bases, and Preview digest mismatches fail closed.
+Only `bootstrap-managed` paths are eligible for update. `repository-owned`, `owner-managed`, and `externally-managed` paths remain untouched. Untracked branch-governance collisions recognized by the explicit preservation policy are recorded as `repository-owned`; all other untracked destination collisions, retired source ownership, unsafe paths, unapproved local drift, invalid source digests, stale destination bases, and Preview digest mismatches fail closed.
 
 ### Previously applied destination drift
 
