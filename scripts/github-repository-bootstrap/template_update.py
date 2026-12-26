@@ -1819,7 +1819,8 @@ def load_applied_source_bases(
     applied = target_manifest.get("applied_state")
     if not isinstance(applied, dict) or applied.get("status") != "APPLIED":
         return {}
-    if applied.get("source_repository", "").casefold() != SOURCE_REPOSITORY.casefold():
+    applied_repository = applied.get("source_repository")
+    if not isinstance(applied_repository, str) or applied_repository.casefold() != SOURCE_REPOSITORY.casefold():
         return {}
     prior_commit = applied.get("source_commit")
     if not isinstance(prior_commit, str) or not SHA_RE.fullmatch(prior_commit):
