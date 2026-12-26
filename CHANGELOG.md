@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-26
+
+### Fixed
+- Preserve the Gateway child v0.3.3 transition pair while Bootstrap v1.1.1 continues to desire the v0.4.0 child pin, allowing existing consumers to reconcile without weakening protocol or task-contract validation.
+
 ## [1.1.0] - 2026-12-26
 
 ### Added

@@ -123,7 +123,7 @@
     "components": {
       "github-repository-bootstrap": {
         "repository": "mojtaba-arvin/github-repository-bootstrap",
-        "version": "1.1.0",
+        "version": "1.1.1",
         "channel": "stable",
         "commit": "2941d6ea642a717bf51eaed95445a0fcec71df23",
         "contracts": {
