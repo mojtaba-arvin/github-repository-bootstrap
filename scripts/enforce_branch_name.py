@@ -160,7 +160,7 @@ def enforce_created_ref(
         print(f"Accepted branch under {active_policy.source}: {branch}")
         return 0
 
-    encoded = urllib.parse.quote(branch, safe="")
+    encoded = urllib.parse.quote(branch, safe="/")
     ref_path = f"git/ref/heads/{encoded}"
     try:
         ref = request_fn("GET", ref_path, repository, token)
