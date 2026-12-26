@@ -1298,5 +1298,44 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 capability_bases={ref: base},
             )
 
+    def test_update_policy_v1_is_registered_and_uses_fail_closed_three_way_merge(self):
+        path = "bootstrap-manifest.schema.json"
+        base = b"first: base\nmiddle: unchanged\nlast: base\n"
+        source = b"first: source\nmiddle: unchanged\nlast: base\n"
+        destination = b"first: base\nmiddle: unchanged\nlast: destination\n"
+        rule = self.rule("update-policy-v1", base)
+
+        merged = reconcile_file(
+            path=path, source=source, source_mode="100644",
+            destination=destination, destination_mode="100644",
+            base=base, rule=rule,
+        )
+        self.assertEqual(merged["status"], "READY")
+        self.assertEqual(merged["kind"], "THREE_WAY_MERGE")
+        self.assertEqual(merged["migration_id"], "update-policy-v1")
+        self.assertEqual(
+            merged["content"],
+            b"first: source\nmiddle: unchanged\nlast: destination\n",
+        )
+
+        overlapping_destination = b"first: destination\nmiddle: unchanged\nlast: base\n"
+        conflict = reconcile_file(
+            path=path, source=source, source_mode="100644",
+            destination=overlapping_destination, destination_mode="100644",
+            base=base, rule=rule,
+        )
+        self.assertEqual(conflict["status"], "BLOCKED")
+        self.assertEqual(conflict["kind"], "THREE_WAY_CONFLICT")
+
+        invalid_rule = self.rule("update-policy-v1", base + b"tampered\n")
+        invalid = reconcile_file(
+            path=path, source=source, source_mode="100644",
+            destination=destination, destination_mode="100644",
+            base=base, rule=invalid_rule,
+        )
+        self.assertEqual(invalid["status"], "BLOCKED")
+        self.assertEqual(invalid["kind"], "INVALID_RECONCILIATION_RULE")
+
+
 if __name__ == "__main__":
     unittest.main()
