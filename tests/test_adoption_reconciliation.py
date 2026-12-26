@@ -338,7 +338,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         source = (ROOT / "migration-bases/gateway-capabilities-v2.md").read_text(encoding="utf-8")
         heading = "## Required operation routing — do not stop at Connector capability gaps"
         block = source[source.index(heading):].rstrip()
-        existing = ("# Repository instructions\\n" + block + "\\n").encode()
+        existing = ("# Repository instructions\\n" + block + "\n").encode()
         result = plan_agents_guidance(existing, gateway_routing_block=block)
         self.assertEqual(result["status"], "READY")
         self.assertEqual(result["action"], "replace")
