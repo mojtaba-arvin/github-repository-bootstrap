@@ -362,6 +362,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if transitional_112_gateway_033_pair not in expected:
             expected.append(transitional_112_gateway_033_pair)
+        historical_112_gateway_040_pair = {
+            "github-repository-bootstrap": "1.1.2",
+            "github-agent-gateway": "0.4.0",
+        }
+        if historical_112_gateway_040_pair not in expected:
+            expected.append(historical_112_gateway_040_pair)
         historical_109_pair = {
             "github-repository-bootstrap": "1.0.9",
             "github-agent-gateway": "0.3.3",
@@ -460,7 +466,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         self.assertEqual(validate_manifest_compatibility(MANIFEST, MATRIX), [])
 
     def test_bootstrap_1_1_3_pins_functional_source_snapshot(self):
-        expected = "a975786b8502357464f4e24957f22f8d24cd6ec"
+        expected = "2462f35bff48d9e8847a1ab06a3501ae9bbeeb95"
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], expected)
         self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["commit"], expected)
 
