@@ -8,6 +8,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ### Fixed
 - Reconcile the shared `update-policy-v1` schema extension by verifying identical policy definitions, deterministically unioning migration identifiers, and retaining fail-closed three-way conflict detection for unrelated edits.
+- Reset copied self-adoption provenance during template initialization so destination manifests do not inherit stale source commit, release, or verification evidence.
 
 
 ## [1.1.2] - 2026-12-26
