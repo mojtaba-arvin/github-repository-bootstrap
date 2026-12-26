@@ -522,6 +522,137 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
     }
 
 
+def _reconcile_update_policy_schema(base: bytes, source: bytes, destination: bytes) -> dict[str, Any]:
+    """Merge the canonical update-policy schema addition and migration IDs fail-closed."""
+    try:
+        base_doc = json.loads(base.decode("utf-8"))
+        source_doc = json.loads(source.decode("utf-8"))
+        destination_doc = json.loads(destination.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_INVALID"}
+    for raw, document in ((source, source_doc), (destination, destination_doc)):
+        canonical = (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        if canonical != raw:
+            return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_NOT_CANONICAL"}
+
+    def policy_shape(document: Any) -> tuple[Any, Any] | None:
+        if not isinstance(document, dict):
+            return None
+        properties = document.get("properties")
+        definitions = document.get("$defs")
+        if not isinstance(properties, dict) or not isinstance(definitions, dict):
+            return None
+        return properties.get("update_policy"), definitions.get("update_policy")
+
+    source_policy = policy_shape(source_doc)
+    destination_policy = policy_shape(destination_doc)
+    base_policy = policy_shape(base_doc)
+    if (
+        source_policy is None
+        or destination_policy is None
+        or source_policy[0] is None
+        or not isinstance(source_policy[1], dict)
+        or source_policy != destination_policy
+        or (base_policy is not None and base_policy[0] is not None and base_policy != source_policy)
+    ):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_DIVERGED"}
+
+    def migration_ids(document: Any) -> list[str] | None:
+        try:
+            values = document["$defs"]["managed_path"]["properties"]["reconciliation"]["properties"]["migration_id"]["enum"]
+        except (KeyError, TypeError):
+            return None
+        if not isinstance(values, list) or not all(isinstance(item, str) and item for item in values):
+            return None
+        if len(values) != len(set(values)):
+            return None
+        return values
+
+    base_ids = migration_ids(base_doc)
+    source_ids = migration_ids(source_doc)
+    destination_ids = migration_ids(destination_doc)
+    if base_ids is None or source_ids is None or destination_ids is None:
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_MIGRATION_ENUM_INVALID"}
+    if (
+        source_ids[: len(base_ids)] != base_ids
+        or destination_ids[: len(base_ids)] != base_ids
+        or "update-policy-v1" not in source_ids
+        or "update-policy-v1" not in destination_ids
+    ):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_MIGRATION_ENUM_DIVERGED"}
+
+    missing = object()
+    conflict = object()
+    enum_path = ("$defs", "managed_path", "properties", "reconciliation", "properties", "migration_id", "enum")
+
+    def equal(left: Any, right: Any) -> bool:
+        if left is missing or right is missing:
+            return left is right
+        return left == right
+
+    def merge_json(base_value: Any, source_value: Any, destination_value: Any, path: tuple[str, ...]) -> Any:
+        if path == enum_path:
+            values = (base_value, source_value, destination_value)
+            if not all(isinstance(value, list) for value in values):
+                return conflict
+            base_list, source_list, destination_list = values
+            if (
+                not all(isinstance(item, str) and item for value in values for item in value)
+                or any(len(value) != len(set(value)) for value in values)
+                or source_list[: len(base_list)] != base_list
+                or destination_list[: len(base_list)] != base_list
+            ):
+                return conflict
+            result = list(base_list)
+            for value in (source_list, destination_list):
+                for item in value[len(base_list) :]:
+                    if item not in result:
+                        result.append(item)
+            return result
+        if equal(source_value, base_value):
+            return destination_value
+        if equal(destination_value, base_value):
+            return source_value
+        if equal(source_value, destination_value):
+            return source_value
+        object_values = (base_value, source_value, destination_value)
+        if all(value is missing or isinstance(value, dict) for value in object_values):
+            keys: list[str] = []
+            for value in object_values:
+                if isinstance(value, dict):
+                    for key in value:
+                        if key not in keys:
+                            keys.append(key)
+            result: dict[str, Any] = {}
+            for key in keys:
+                child = merge_json(
+                    base_value.get(key, missing) if isinstance(base_value, dict) else missing,
+                    source_value.get(key, missing) if isinstance(source_value, dict) else missing,
+                    destination_value.get(key, missing) if isinstance(destination_value, dict) else missing,
+                    path + (key,),
+                )
+                if child is conflict:
+                    return conflict
+                if child is not missing:
+                    result[key] = child
+            return result
+        return conflict
+
+    merged_doc = merge_json(base_doc, source_doc, destination_doc, ())
+    if merged_doc is conflict or not isinstance(merged_doc, dict):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_OVERLAPPING_EDITS"}
+    encoded = (json.dumps(merged_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    return {
+        "status": "READY",
+        "kind": "THREE_WAY_MERGE",
+        "content": encoded,
+        "before_sha256": content_sha256(destination),
+        "source_sha256": content_sha256(source),
+        "after_sha256": content_sha256(encoded),
+        "preserved_destination_changes": destination != base and encoded != source,
+    }
+
+
 def reconcile_file(
     *,
     path: str,
@@ -576,7 +707,11 @@ def reconcile_file(
                 "preserved_destination_changes": False,
                 "reason": "exact historical inspect task is retained byte-for-byte and mode-for-mode as repository-owned state",
             }
-        if migration_id == "legacy-agent-policy-v1":
+        if migration_id == "update-policy-v1":
+            if path != "bootstrap-manifest.schema.json":
+                return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "path": path, "reason": "UPDATE_POLICY_MIGRATION_PATH_UNSUPPORTED"}
+            merged = _reconcile_update_policy_schema(base, source, destination)
+        elif migration_id == "legacy-agent-policy-v1":
             merged = _reconcile_legacy_policy(base, source, destination)
         elif migration_id in ("gateway-capabilities-v1", GATEWAY_CAPABILITIES_MIGRATION_ID, "gateway-capabilities-legacy-f0a74-v1"):
             if migration_id == "gateway-capabilities-legacy-f0a74-v1":

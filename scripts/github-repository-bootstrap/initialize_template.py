@@ -102,14 +102,17 @@ def transform(root: Path, repository: str, default_branch: str, actor_id: int | 
     manifest["default_branch"] = default_branch
     manifest.setdefault("creation", {})["method"] = "github-template"
     manifest.setdefault("identity", {})["trusted_actor_ids"] = actors
-    manifest.setdefault("template_provenance", {}).update({
+    manifest["template_provenance"] = {
         "used": True,
+        "status": "TEMPLATE_INITIALIZED",
         "source_repository": SOURCE,
-    })
-    manifest.setdefault("template_distribution", {}).update({
+    }
+    manifest["template_distribution"] = {
         "source": SOURCE,
         "repository_template_setting": "NOT_APPLICABLE_TO_DESTINATION",
-    })
+        "copy_model": "GitHub repository template copy initialized through a reviewed destination pull request",
+        "status": "TEMPLATE_INITIALIZED",
+    }
     manifest["desired_state"]["managed_paths"][".github/agent-policy.json"]["sha256"] = hashlib.sha256(
         policy_text.encode("utf-8")
     ).hexdigest()
