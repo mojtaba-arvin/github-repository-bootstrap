@@ -1388,7 +1388,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(wrong_path["status"], "BLOCKED")
         self.assertEqual(wrong_path["reason"], "UPDATE_POLICY_MIGRATION_PATH_UNSUPPORTED")
 
-    def test_update_policy_v1_is_registered_and_uses_fail_closed_three_way_merge(self):
+    def test_template_update_three_way_v1_merges_disjoint_edits_and_fails_closed(self):
         path = "docs/example.txt"
         base = b"first: base\nmiddle: unchanged\nlast: base\n"
         source = b"first: source\nmiddle: unchanged\nlast: base\n"
