@@ -237,7 +237,7 @@
       },
       "scripts/github-repository-bootstrap/initialize_template.py": {
         "owner": "bootstrap-managed",
-        "sha256": "1dc5ccf94bfd106a76cade9d842e1660f7f78f55086ba4809880b06cf6d0db2d",
+        "sha256": "fec65ebdb5e34179ba93079f1f01390106dc3d713255b593d1c43180c4150540",
         "source_path": "scripts/github-repository-bootstrap/initialize_template.py"
       },
       "scripts/github-repository-bootstrap/gateway_attestation.py": {
