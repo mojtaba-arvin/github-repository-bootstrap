@@ -138,7 +138,7 @@ class BranchNamePolicyResolutionTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertEqual(
             calls,
-            [("GET", "git/ref/heads/feat%2Fissue-123-invalid")],
+            [("GET", "git/ref/heads/feat/issue-123-invalid")],
         )
 
     def test_rejected_custom_branch_without_exact_sha_fails_closed(self):
