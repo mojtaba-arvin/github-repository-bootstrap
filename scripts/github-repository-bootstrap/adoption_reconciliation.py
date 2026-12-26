@@ -29,6 +29,7 @@ KNOWN_MIGRATIONS = frozenset({
     GATEWAY_CHILD_CAPABILITIES_RC4_SELF_DOCUMENT_MIGRATION_ID,
     GATEWAY_CHILD_SKILL_PIN_MIGRATION_ID,
     "template-update-three-way-v1",
+    "update-policy-v1",
 })
 
 
