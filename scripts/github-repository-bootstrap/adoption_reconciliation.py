@@ -522,6 +522,76 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
     }
 
 
+def _reconcile_update_policy_schema(base: bytes, source: bytes, destination: bytes) -> dict[str, Any]:
+    """Merge the canonical update-policy schema addition and migration IDs fail-closed."""
+    try:
+        base_doc = json.loads(base.decode("utf-8"))
+        source_doc = json.loads(source.decode("utf-8"))
+        destination_doc = json.loads(destination.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_INVALID"}
+
+    def policy_shape(document: Any) -> tuple[Any, Any] | None:
+        if not isinstance(document, dict):
+            return None
+        properties = document.get("properties")
+        definitions = document.get("$defs")
+        if not isinstance(properties, dict) or not isinstance(definitions, dict):
+            return None
+        return properties.get("update_policy"), definitions.get("update_policy")
+
+    source_policy = policy_shape(source_doc)
+    destination_policy = policy_shape(destination_doc)
+    base_policy = policy_shape(base_doc)
+    if (
+        source_policy is None
+        or destination_policy is None
+        or source_policy[0] is None
+        or not isinstance(source_policy[1], dict)
+        or source_policy != destination_policy
+        or (base_policy is not None and base_policy[0] is not None and base_policy != source_policy)
+    ):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_DIVERGED"}
+
+    def migration_ids(document: Any) -> list[str] | None:
+        try:
+            values = document["$defs"]["managed_path"]["properties"]["reconciliation"]["properties"]["migration_id"]["enum"]
+        except (KeyError, TypeError):
+            return None
+        if not isinstance(values, list) or not all(isinstance(item, str) and item for item in values):
+            return None
+        if len(values) != len(set(values)):
+            return None
+        return values
+
+    base_ids = migration_ids(base_doc)
+    source_ids = migration_ids(source_doc)
+    destination_ids = migration_ids(destination_doc)
+    if base_ids is None or source_ids is None or destination_ids is None:
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_MIGRATION_ENUM_INVALID"}
+    if (
+        source_ids[: len(base_ids)] != base_ids
+        or destination_ids[: len(base_ids)] != base_ids
+        or "update-policy-v1" not in source_ids
+        or "update-policy-v1" not in destination_ids
+    ):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_MIGRATION_ENUM_DIVERGED"}
+
+    merged_ids = list(base_ids)
+    for values in (source_ids, destination_ids):
+        for value in values[len(base_ids) :]:
+            if value not in merged_ids:
+                merged_ids.append(value)
+    for document in (source_doc, destination_doc):
+        document["$defs"]["managed_path"]["properties"]["reconciliation"]["properties"]["migration_id"]["enum"] = merged_ids
+
+    source_normalized = (json.dumps(source_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    destination_normalized = (json.dumps(destination_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    if source_normalized != source or destination_normalized != destination:
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_NOT_CANONICAL"}
+    return three_way_merge(base, source_normalized, destination_normalized)
+
+
 def reconcile_file(
     *,
     path: str,
@@ -576,7 +646,11 @@ def reconcile_file(
                 "preserved_destination_changes": False,
                 "reason": "exact historical inspect task is retained byte-for-byte and mode-for-mode as repository-owned state",
             }
-        if migration_id == "legacy-agent-policy-v1":
+        if migration_id == "update-policy-v1":
+            if path != "bootstrap-manifest.schema.json":
+                return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "path": path, "reason": "UPDATE_POLICY_MIGRATION_PATH_UNSUPPORTED"}
+            merged = _reconcile_update_policy_schema(base, source, destination)
+        elif migration_id == "legacy-agent-policy-v1":
             merged = _reconcile_legacy_policy(base, source, destination)
         elif migration_id in ("gateway-capabilities-v1", GATEWAY_CAPABILITIES_MIGRATION_ID, "gateway-capabilities-legacy-f0a74-v1"):
             if migration_id == "gateway-capabilities-legacy-f0a74-v1":
