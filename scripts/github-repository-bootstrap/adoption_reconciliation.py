@@ -531,6 +531,12 @@ def _reconcile_update_policy_schema(base: bytes, source: bytes, destination: byt
     except (UnicodeDecodeError, json.JSONDecodeError):
         return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_INVALID"}
 
+    if (
+        (json.dumps(source_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8") != source
+        or (json.dumps(destination_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8") != destination
+    ):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_NOT_CANONICAL"}
+
     def policy_shape(document: Any) -> tuple[Any, Any] | None:
         if not isinstance(document, dict):
             return None
@@ -587,8 +593,6 @@ def _reconcile_update_policy_schema(base: bytes, source: bytes, destination: byt
 
     source_normalized = (json.dumps(source_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     destination_normalized = (json.dumps(destination_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    if source_normalized != source or destination_normalized != destination:
-        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_NOT_CANONICAL"}
     return three_way_merge(base, source_normalized, destination_normalized)
 
 
