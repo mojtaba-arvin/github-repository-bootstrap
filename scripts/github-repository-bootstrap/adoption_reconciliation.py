@@ -530,12 +530,10 @@ def _reconcile_update_policy_schema(base: bytes, source: bytes, destination: byt
         destination_doc = json.loads(destination.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_INVALID"}
-
-    if (
-        (json.dumps(source_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8") != source
-        or (json.dumps(destination_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8") != destination
-    ):
-        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_NOT_CANONICAL"}
+    for raw, document in ((source, source_doc), (destination, destination_doc)):
+        canonical = (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        if canonical != raw:
+            return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_NOT_CANONICAL"}
 
     def policy_shape(document: Any) -> tuple[Any, Any] | None:
         if not isinstance(document, dict):
@@ -583,17 +581,76 @@ def _reconcile_update_policy_schema(base: bytes, source: bytes, destination: byt
     ):
         return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_MIGRATION_ENUM_DIVERGED"}
 
-    merged_ids = list(base_ids)
-    for values in (source_ids, destination_ids):
-        for value in values[len(base_ids) :]:
-            if value not in merged_ids:
-                merged_ids.append(value)
-    for document in (source_doc, destination_doc):
-        document["$defs"]["managed_path"]["properties"]["reconciliation"]["properties"]["migration_id"]["enum"] = merged_ids
+    missing = object()
+    conflict = object()
+    enum_path = ("$defs", "managed_path", "properties", "reconciliation", "properties", "migration_id", "enum")
 
-    source_normalized = (json.dumps(source_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    destination_normalized = (json.dumps(destination_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    return three_way_merge(base, source_normalized, destination_normalized)
+    def equal(left: Any, right: Any) -> bool:
+        if left is missing or right is missing:
+            return left is right
+        return left == right
+
+    def merge_json(base_value: Any, source_value: Any, destination_value: Any, path: tuple[str, ...]) -> Any:
+        if path == enum_path:
+            values = (base_value, source_value, destination_value)
+            if not all(isinstance(value, list) for value in values):
+                return conflict
+            base_list, source_list, destination_list = values
+            if (
+                not all(isinstance(item, str) and item for value in values for item in value)
+                or any(len(value) != len(set(value)) for value in values)
+                or source_list[: len(base_list)] != base_list
+                or destination_list[: len(base_list)] != base_list
+            ):
+                return conflict
+            result = list(base_list)
+            for value in (source_list, destination_list):
+                for item in value[len(base_list) :]:
+                    if item not in result:
+                        result.append(item)
+            return result
+        if equal(source_value, base_value):
+            return destination_value
+        if equal(destination_value, base_value):
+            return source_value
+        if equal(source_value, destination_value):
+            return source_value
+        object_values = (base_value, source_value, destination_value)
+        if all(value is missing or isinstance(value, dict) for value in object_values):
+            keys: list[str] = []
+            for value in object_values:
+                if isinstance(value, dict):
+                    for key in value:
+                        if key not in keys:
+                            keys.append(key)
+            result: dict[str, Any] = {}
+            for key in keys:
+                child = merge_json(
+                    base_value.get(key, missing) if isinstance(base_value, dict) else missing,
+                    source_value.get(key, missing) if isinstance(source_value, dict) else missing,
+                    destination_value.get(key, missing) if isinstance(destination_value, dict) else missing,
+                    path + (key,),
+                )
+                if child is conflict:
+                    return conflict
+                if child is not missing:
+                    result[key] = child
+            return result
+        return conflict
+
+    merged_doc = merge_json(base_doc, source_doc, destination_doc, ())
+    if merged_doc is conflict or not isinstance(merged_doc, dict):
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_OVERLAPPING_EDITS"}
+    encoded = (json.dumps(merged_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    return {
+        "status": "READY",
+        "kind": "THREE_WAY_MERGE",
+        "content": encoded,
+        "before_sha256": content_sha256(destination),
+        "source_sha256": content_sha256(source),
+        "after_sha256": content_sha256(encoded),
+        "preserved_destination_changes": destination != base and encoded != source,
+    }
 
 
 def reconcile_file(
