@@ -106,11 +106,11 @@
     "used": true,
     "status": "SELF_ADOPTED",
     "source_repository": "mojtaba-arvin/github-repository-bootstrap",
-    "source_commit": "20bbb2863a341c8cf78095afef59fff6f3b9f6b7",
-    "source_release_tag": "v1.0.14",
-    "source_release_published_at": "2026-12-26T01:37:54Z",
-    "destination_base_sha": "1636bdf1750a5f5b2e93de1d958efa7df58f1271",
-    "candidate_commit": "1636bdf1750a5f5b2e93de1d958efa7df58f1271"
+    "source_commit": "9e297a267ea102606bc31cdea201d23c57e8c0a8",
+    "source_release_tag": "v1.0.15",
+    "source_release_published_at": "2026-12-26T06:07:38Z",
+    "destination_base_sha": "beb9062a41024a5811d5ca2d78494123d9cb5a80",
+    "candidate_commit": "beb9062a41024a5811d5ca2d78494123d9cb5a80"
   },
   "template_distribution": {
     "source": "versioned-self-adoption",
@@ -701,8 +701,8 @@
   "applied_state": {
     "status": "APPLIED",
     "source_repository": "mojtaba-arvin/github-repository-bootstrap",
-    "source_commit": "20bbb2863a341c8cf78095afef59fff6f3b9f6b7",
-    "destination_base_sha": "1636bdf1750a5f5b2e93de1d958efa7df58f1271",
+    "source_commit": "9e297a267ea102606bc31cdea201d23c57e8c0a8",
+    "destination_base_sha": "beb9062a41024a5811d5ca2d78494123d9cb5a80",
     "operations": []
   },
   "migration_state": {
