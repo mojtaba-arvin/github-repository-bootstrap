@@ -332,6 +332,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_1014_pair not in expected:
             expected.append(historical_1014_pair)
+        historical_1015_pair = {
+            "github-repository-bootstrap": "1.0.15",
+            "github-agent-gateway": "0.4.0",
+        }
+        if historical_1015_pair not in expected:
+            expected.append(historical_1015_pair)
         historical_109_pair = {
             "github-repository-bootstrap": "1.0.9",
             "github-agent-gateway": "0.3.3",
@@ -388,7 +394,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         self.assertFalse(current_pair_is_explicitly_unsupported)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
         self.assertIn(current_pair, actual)
-        self.assertEqual(MATRIX["policy_version"], "1.0.44")
+        self.assertEqual(MATRIX["policy_version"], "1.0.45")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.4.0")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "1adf15e1a814099b07c9430b4a83ce0162de8e26")
         self.assertCountEqual(actual, expected)
@@ -429,8 +435,8 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_current_manifest_and_component_pins_match_matrix(self):
         self.assertEqual(validate_manifest_compatibility(MANIFEST, MATRIX), [])
 
-    def test_bootstrap_1_0_15_pins_functional_source_snapshot(self):
-        expected = "927998dcbba02cde41cd09ac926191abb6296069"
+    def test_bootstrap_1_1_0_pins_functional_source_snapshot(self):
+        expected = "2941d6ea642a717bf51eaed95445a0fcec71df23"
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], expected)
         self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["commit"], expected)
 

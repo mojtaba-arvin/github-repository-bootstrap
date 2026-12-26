@@ -4,6 +4,17 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-26
+
+### Added
+- Reconcile previously applied destination-local edits with the exact prior Bootstrap source commit, verifying the recorded source digest and merging only disjoint UTF-8 line changes.
+- Record pristine source digests separately from merged destination content so later releases retain a verifiable three-way base.
+- Preserve untracked branch-governance files byte-for-byte and record their `repository-owned` ownership; overlapping, missing, or unverifiable bases remain blocked.
+
+### Compatibility
+- Preserve manifest schema v2, Gateway request protocol v1, and Task-v1. The source release remains PENDING_GATEWAY until the exact Gateway GH-021 source pin and runtime compatibility are independently verified.
+
+
 ## [1.0.15] - 2026-12-26
 
 ### Fixed
