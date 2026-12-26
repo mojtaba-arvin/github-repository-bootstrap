@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-26
+
+### Fixed
+- Accept the schema-registered `update-policy-v1` reconciliation rule and route it through the existing digest-verified, fail-closed three-way merge.
+
+
 ## [1.1.1] - 2026-12-26
 
 ### Fixed
