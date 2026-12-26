@@ -28,6 +28,7 @@ from template_update import (  # noqa: E402
     GitHubAPIError,
     destination_head_is_current,
     plan_update,
+    load_applied_source_bases,
     agent_policy_preservation_verification,
     prepare_self_adoption_target_manifest,
     SELF_ADOPTION_COMMIT_MESSAGE,
@@ -205,7 +206,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             "target_base_sha": "b" * 40,
         }
 
-    def plan(self, destination_files=None, destination_modes=None, source_files=None):
+    def plan(self, destination_files=None, destination_modes=None, source_files=None, reconciliation_bases=None):
         return plan_update(
             copy.deepcopy(self.destination),
             copy.deepcopy(self.source),
@@ -213,8 +214,116 @@ class TemplateUpdatePlanTests(unittest.TestCase):
             source_files if source_files is not None else {self.path: self.new},
             destination_modes if destination_modes is not None else {self.path: "100644"},
             {self.path: "100644"},
+            reconciliation_bases=reconciliation_bases,
             **self.common,
         )
+
+    def test_applied_source_base_merges_disjoint_destination_edits_and_tracks_source_digest(self):
+        path = self.path
+        base = b"first\nold baseline\nlast\n"
+        source_content = b"first\nnew baseline\nlast\n"
+        destination_content = b"first local\nold baseline\nlast\n"
+        destination = copy.deepcopy(self.destination)
+        destination["desired_state"]["managed_paths"][path]["sha256"] = digest(base)
+        destination["applied_state"] = {
+            "status": "APPLIED",
+            "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+            "source_commit": "c" * 40,
+            "operations": [],
+        }
+        source = copy.deepcopy(self.source)
+        source["desired_state"]["managed_paths"][path]["sha256"] = digest(source_content)
+        result = plan_update(
+            destination, source, {path: destination_content}, {path: source_content},
+            {path: "100644"}, {path: "100644"},
+            source_repository="mojtaba-arvin/github-repository-bootstrap",
+            source_commit="d" * 40, target_base_sha="e" * 40,
+            reconciliation_bases={path: base},
+        )
+        self.assertEqual(result["status"], "READY")
+        merged = result["operations"][0]["content"]
+        self.assertEqual(merged, b"first local\nnew baseline\nlast\n")
+        updated_entry = result["updated_manifest"]["desired_state"]["managed_paths"][path]
+        self.assertEqual(updated_entry["sha256"], digest(merged))
+        self.assertEqual(updated_entry["source_sha256"], digest(source_content))
+        self.assertEqual(result["reconciliation_evidence"][0]["kind"], "THREE_WAY_MERGE")
+
+    def test_applied_source_base_overlapping_edits_remain_blocked(self):
+        path = self.path
+        base = b"first\nold baseline\nlast\n"
+        source_content = b"first\nnew source\nlast\n"
+        destination_content = b"first\nnew local\nlast\n"
+        destination = copy.deepcopy(self.destination)
+        destination["desired_state"]["managed_paths"][path]["sha256"] = digest(base)
+        destination["applied_state"] = {
+            "status": "APPLIED",
+            "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+            "source_commit": "c" * 40,
+            "operations": [],
+        }
+        source = copy.deepcopy(self.source)
+        source["desired_state"]["managed_paths"][path]["sha256"] = digest(source_content)
+        result = plan_update(
+            destination, source, {path: destination_content}, {path: source_content},
+            {path: "100644"}, {path: "100644"},
+            source_repository="mojtaba-arvin/github-repository-bootstrap",
+            source_commit="d" * 40, target_base_sha="e" * 40,
+            reconciliation_bases={path: base},
+        )
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["operations"], [])
+        self.assertEqual(result["conflicts"][0]["reconciliation_reason"], "THREE_WAY_CONFLICT")
+
+    def test_untracked_branch_policy_file_is_preserved_and_marked_repository_owned(self):
+        path = ".agents/skills/branch-naming/SKILL.md"
+        source = {
+            "schema_version": 2,
+            "desired_state": {"managed_paths": {
+                path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(b"shared policy\n")}
+            }},
+        }
+        destination = {
+            "schema_version": 2,
+            "desired_state": {"managed_paths": {}},
+            "applied_state": {"status": "NOT_RECORDED", "operations": []},
+        }
+        local = b"destination-specific branch policy\n"
+        result = plan_update(
+            destination, source, {path: local}, {path: b"shared policy\n"},
+            {path: "100644"}, {path: "100644"},
+            source_repository="mojtaba-arvin/github-repository-bootstrap",
+            source_commit="a" * 40, target_base_sha="b" * 40,
+        )
+        self.assertEqual(result["status"], "READY")
+        self.assertEqual(result["operations"], [])
+        self.assertEqual(result["preserved_untracked_paths"], [path])
+        self.assertEqual(result["updated_manifest"]["desired_state"]["managed_paths"][path], {
+            "owner": "repository-owned"
+        })
+
+    def test_load_applied_source_bases_requires_exact_manifest_digest(self):
+        path = self.path
+        base = b"previous baseline\n"
+        manifest = {
+            "applied_state": {
+                "status": "APPLIED",
+                "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+                "source_commit": "c" * 40,
+            },
+            "desired_state": {"managed_paths": {
+                path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(base)}
+            }},
+        }
+        ancestry = SimpleNamespace(returncode=0, stdout=b"")
+        shown = SimpleNamespace(returncode=0, stdout=base)
+        with patch("template_update.run_source_git", side_effect=[ancestry, shown]) as run:
+            bases = load_applied_source_bases(Path("."), manifest, "d" * 40)
+        self.assertEqual(bases, {path: base})
+        self.assertEqual(run.call_count, 2)
+
+        manifest["desired_state"]["managed_paths"][path]["sha256"] = "0" * 64
+        with patch("template_update.run_source_git", side_effect=[ancestry, shown]):
+            self.assertEqual(load_applied_source_bases(Path("."), manifest, "d" * 40), {})
 
     def test_git_database_api_failure_is_not_masked_by_undefined_flag(self):
         failed = SimpleNamespace(returncode=1, stdout="", stderr="HTTP 403: Resource not accessible by integration")
