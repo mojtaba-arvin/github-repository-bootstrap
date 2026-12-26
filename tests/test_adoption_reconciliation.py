@@ -1393,7 +1393,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         base = b"first: base\nmiddle: unchanged\nlast: base\n"
         source = b"first: source\nmiddle: unchanged\nlast: base\n"
         destination = b"first: base\nmiddle: unchanged\nlast: destination\n"
-        rule = self.rule("update-policy-v1", base)
+        rule = self.rule("template-update-three-way-v1", base)
 
         merged = reconcile_file(
             path=path, source=source, source_mode="100644",
@@ -1402,7 +1402,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         )
         self.assertEqual(merged["status"], "READY")
         self.assertEqual(merged["kind"], "THREE_WAY_MERGE")
-        self.assertEqual(merged["migration_id"], "update-policy-v1")
+        self.assertEqual(merged["migration_id"], "template-update-three-way-v1")
         self.assertEqual(
             merged["content"],
             b"first: source\nmiddle: unchanged\nlast: destination\n",
@@ -1417,7 +1417,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(conflict["status"], "BLOCKED")
         self.assertEqual(conflict["kind"], "THREE_WAY_CONFLICT")
 
-        invalid_rule = self.rule("update-policy-v1", base + b"tampered\n")
+        invalid_rule = self.rule("template-update-three-way-v1", base + b"tampered\n")
         invalid = reconcile_file(
             path=path, source=source, source_mode="100644",
             destination=destination, destination_mode="100644",
