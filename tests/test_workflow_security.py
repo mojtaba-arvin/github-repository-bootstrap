@@ -15,6 +15,13 @@ class WorkflowSecurityTests(unittest.TestCase):
             with self.subTest(workflow=path.name):
                 self.assertRegex(content, r"(?m)^permissions:\s*$")
 
+    def test_branch_name_enforcement_is_serialized_and_bounded(self):
+        content = (ROOT / ".github/workflows/branch-name-enforcement.yml").read_text(encoding="utf-8")
+        self.assertIn("concurrency:", content)
+        self.assertIn("github.event.pull_request.head.ref || github.ref", content)
+        self.assertIn("cancel-in-progress: false", content)
+        self.assertIn("timeout-minutes: 5", content)
+
     def test_all_third_party_action_references_are_immutable_full_shas(self):
         for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
             content = path.read_text(encoding="utf-8")

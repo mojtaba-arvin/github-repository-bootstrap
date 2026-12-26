@@ -40,6 +40,32 @@ from pending_actions import canonical_issue_branch
 from adoption_reconciliation import reconcile_file
 
 
+def template_update_branch_name(issue_number: int, source_commit: str, *, self_adoption: bool = False) -> str:
+    """Choose a deterministic branch that respects Bootstrap and consumer naming boundaries."""
+    if type(issue_number) is not int or issue_number < 1:
+        raise ValueError("Issue number must be a positive integer")
+    if not SHA_RE.fullmatch(source_commit or ""):
+        raise ValueError("source_commit must be a full lowercase commit SHA")
+    if self_adoption:
+        return canonical_issue_branch(issue_number, "chore")
+    return f"chore/issue-{issue_number}-bootstrap-update-{source_commit[:12]}"
+
+
+def format_update_pr_body(issue_number: int, summary: str) -> str:
+    """Include the machine-required Issue reference and GitHub's merge-close directive."""
+    if type(issue_number) is not int or issue_number < 1:
+        raise ValueError("Issue number must be a positive integer")
+    if not isinstance(summary, str) or not summary:
+        raise ValueError("summary must be non-empty text")
+    return (
+        "## Summary\n" + summary
+        + "- The destination default branch was not modified; its own PR checks and maintainers control merge.\n\n"
+        + "Review the changed files and destination CI before merging.\n\n"
+        + f"Issue: #{issue_number}\n"
+        + f"Closes #{issue_number}"
+    )
+
+
 
 
 def validate_source_version_consistency(source_version: str, source_manifest: dict) -> str:
@@ -2504,7 +2530,7 @@ def create_update_pr(
             self_adoption_candidate_sha=self_adoption_candidate_sha,
             release_tag=release.get("tag_name") if release else None,
         )
-        branch_name = canonical_issue_branch(issue_number, "chore")
+        branch_name = template_update_branch_name(issue_number, source_commit, self_adoption=self_adoption)
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     new_commit_sha = None
 
@@ -2703,12 +2729,7 @@ def create_update_pr(
             "- Only paths explicitly marked `bootstrap-managed` were considered.\n"
             "- Locally drifted, untracked, repository-owned, and owner-managed files were not overwritten.\n"
         )
-    pr_body = (
-        "## Summary\n" + summary
-        + "- The destination default branch was not modified; its own PR checks and maintainers control merge.\n\n"
-        + "Review the changed files and destination CI before merging.\n\n"
-        + f"Closes #{issue_number}"
-    )
+    pr_body = format_update_pr_body(issue_number, summary)
     verified_pr = resolve_update_pull_request(
         repository,
         existing_pr_state=existing_pr_state,

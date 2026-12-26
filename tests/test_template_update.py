@@ -19,6 +19,8 @@ sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from template_update import (  # noqa: E402
     branch_content_matches_plan,
+    template_update_branch_name,
+    format_update_pr_body,
     api,
     graphql,
     create_pull_request_rest,
@@ -61,6 +63,32 @@ MANIFEST = __import__("json").loads((ROOT / "bootstrap-manifest.json").read_text
 MANIFEST_SCHEMA = __import__("json").loads((ROOT / "bootstrap-manifest.schema.json").read_text(encoding="utf-8"))
 MATRIX = __import__("json").loads((ROOT / "component-compatibility.json").read_text(encoding="utf-8"))
 MATRIX_SCHEMA = __import__("json").loads((ROOT / "component-compatibility.schema.json").read_text(encoding="utf-8"))
+
+
+class TemplateUpdateBranchAndPRBodyTests(unittest.TestCase):
+    def test_consumer_update_branch_is_descriptive_and_source_deterministic(self):
+        source = "a" * 40
+        self.assertEqual(
+            template_update_branch_name(397, source),
+            "chore/issue-397-bootstrap-update-aaaaaaaaaaaa",
+        )
+
+    def test_self_adoption_keeps_bootstrap_no_slug_branch_policy(self):
+        self.assertEqual(
+            template_update_branch_name(1100, "b" * 40, self_adoption=True),
+            "chore/issue-1100",
+        )
+
+    def test_branch_name_rejects_invalid_issue_or_source(self):
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            template_update_branch_name(0, "a" * 40)
+        with self.assertRaisesRegex(ValueError, "full lowercase commit SHA"):
+            template_update_branch_name(397, "A" * 40)
+
+    def test_pr_body_contains_one_explicit_issue_field_and_merge_close_directive(self):
+        body = format_update_pr_body(397, "Apply the compatible managed update.\n\n")
+        self.assertEqual(body.count("Issue: #397"), 1)
+        self.assertEqual(body.count("Closes #397"), 1)
 
 
 class DestinationCompatibilityContractTests(unittest.TestCase):
