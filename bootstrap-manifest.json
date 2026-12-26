@@ -469,7 +469,7 @@
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/template-maintenance.md",
-        "sha256": "9e9a828970a91d7a9bd1ce58c47f29abb4f6e0f827e02888cc1e10337ef99e78"
+        "sha256": "69f33526b40d3696d56f31f353f0887718594fcba702e9beccae9f7361a00f1f"
       },
       "docs/architecture/component-ownership.md": {
         "owner": "bootstrap-managed",
@@ -648,7 +648,7 @@
       ".github/workflows/branch-name-enforcement.yml": {
         "owner": "bootstrap-managed",
         "source_path": ".github/workflows/branch-name-enforcement.yml",
-        "sha256": "9c167e017bf9b26330188afba538ebb03f5244ea123ae8f2c0f87e9893c39d36"
+        "sha256": "9a2cb0746287a6dbd1a2ebea6e689cc672d61ce1a52d66800ab2963cca37cf92"
       },
       "docs/branch-naming-policy.md": {
         "owner": "bootstrap-managed",
