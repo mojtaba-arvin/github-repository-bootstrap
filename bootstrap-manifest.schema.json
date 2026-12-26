@@ -165,7 +165,7 @@
                 "gateway-capabilities-v1",
                 "gateway-capabilities-v2",
                 "legacy-inspect-preserve-v1",
-            "update-policy-v1",
+                "update-policy-v1",
                 "template-update-three-way-v1"
               ]
             },
