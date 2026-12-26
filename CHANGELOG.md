@@ -4,6 +4,12 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-26
+
+### Fixed
+- Reconcile the shared `update-policy-v1` schema extension by verifying identical policy definitions, deterministically unioning migration identifiers, and retaining fail-closed three-way conflict detection for unrelated edits.
+
+
 ## [1.1.2] - 2026-12-26
 
 ### Fixed
