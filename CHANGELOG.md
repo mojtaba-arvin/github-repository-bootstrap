@@ -13,15 +13,6 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ### Compatibility
 - Preserve manifest schema v2, Gateway request protocol v1, and Task-v1. The source release remains PENDING_GATEWAY until the exact Gateway GH-021 source pin and runtime compatibility are independently verified.
 
-## [1.0.15] - 2026-12-26
-
-### Fixed
-- Generate consumer update branches with a descriptive, immutable source suffix and include the explicit tracking-Issue field required by destination PR policy.
-- Serialize branch-name enforcement per ref and bound its runtime so concurrent create/PR events cannot race indefinitely.
-
-### Compatibility
-- Backward-compatible PATCH release for Bootstrap `1.0.14`; retains the supported Gateway `0.4.0` contract and manifest schema v2.
-
 ## [1.0.14] - 2026-12-26
 
 ### Fixed
