@@ -522,6 +522,35 @@ def validate_contract(
         raise ValueError("component compatibility contract invalid: " + "; ".join(errors))
 
 
+def is_branch_policy_path(path: str) -> bool:
+    """Recognize untracked destination branch-governance files that must remain destination-owned."""
+    if not valid_relative_path(path):
+        return False
+    normalized = path.casefold()
+    name = PurePosixPath(normalized).name
+    exact_names = {
+        "branch-naming-policy.md", "branch-policy.md", "branch-policy.json",
+        "branch-policy.yml", "branch-policy.yaml", "validate_branch_name.py",
+        "branch_name_policy.py", "check_branch_name.py", "enforce_branch_name.py",
+    }
+    return (
+        name in exact_names
+        or normalized.startswith(".agents/skills/branch-naming/")
+        or normalized.startswith(".agents/skills/branch-lifecycle/")
+        or normalized.startswith(".github/workflows/branch-name-")
+        or (
+            normalized.startswith("scripts/")
+            and "branch" in name
+            and any(token in name for token in ("policy", "name", "validate", "check", "enforce"))
+        )
+        or (
+            normalized.startswith("docs/")
+            and "branch" in name
+            and any(token in name for token in ("policy", "naming"))
+        )
+    )
+
+
 def plan_update(
     destination_manifest: dict,
     source_manifest: dict,
@@ -549,6 +578,7 @@ def plan_update(
     changes: list[dict] = []
     conflicts: list[dict] = []
     reconciliation_evidence: list[dict] = []
+    preserved_untracked_paths: list[str] = []
     reconciliation_bases = reconciliation_bases or {}
     seen_source_paths: set[str] = set()
 
@@ -597,6 +627,10 @@ def plan_update(
                 action = "create"
             elif sha256(current_content, path) == source_digest and current_mode in ("100644", "100755"):
                 action = None
+            elif is_branch_policy_path(path):
+                updated_paths[path] = {"owner": "repository-owned"}
+                preserved_untracked_paths.append(path)
+                continue
             else:
                 conflicts.append({"path": path, "reason": "UNTRACKED_DESTINATION_PATH"})
                 continue
@@ -651,6 +685,43 @@ def plan_update(
                 })
             elif current_digest == destination_entry.get("sha256"):
                 action = "replace"
+            elif path in reconciliation_bases:
+                base = reconciliation_bases[path]
+                rule = {
+                    "version": 1,
+                    "migration_id": "template-update-three-way-v1",
+                    "base_sha256": sha256(base, path),
+                }
+                reconciled = reconcile_file(
+                    path=path,
+                    source=source_content,
+                    source_mode=source_mode,
+                    destination=current_content,
+                    destination_mode=current_mode,
+                    base=base,
+                    rule=rule,
+                )
+                if reconciled.get("status") != "READY" or not isinstance(reconciled.get("content"), bytes):
+                    conflicts.append({
+                        "path": path,
+                        "reason": "MANAGED_PATH_DRIFT",
+                        "reconciliation_reason": reconciled.get("kind") or reconciled.get("reason") or "RECONCILIATION_BLOCKED",
+                    })
+                    continue
+                planned_content = reconciled["content"]
+                if planned_content != current_content or source_mode != current_mode:
+                    action = "replace"
+                reconciliation_evidence.append({
+                    "path": path,
+                    "status": "READY",
+                    "kind": reconciled.get("kind", "THREE_WAY_MERGE"),
+                    "migration_id": reconciled.get("migration_id"),
+                    "base_sha256": reconciled.get("base_sha256"),
+                    "before_sha256": reconciled.get("before_sha256"),
+                    "source_sha256": reconciled.get("source_sha256"),
+                    "after_sha256": reconciled.get("after_sha256"),
+                    "preserved_destination_changes": reconciled.get("preserved_destination_changes") is True,
+                })
             else:
                 conflicts.append({"path": path, "reason": "MANAGED_PATH_DRIFT"})
                 continue
@@ -661,6 +732,8 @@ def plan_update(
             "sha256": planned_digest,
             "source_path": source_path,
         }
+        if planned_content != source_content:
+            updated_entry["source_sha256"] = source_digest
         if isinstance(destination_entry, dict) and isinstance(destination_entry.get("reconciliation"), dict):
             updated_entry["reconciliation"] = copy.deepcopy(destination_entry["reconciliation"])
         updated_paths[path] = updated_entry
@@ -683,6 +756,7 @@ def plan_update(
             "operations": [],
             "conflicts": conflicts,
             "reconciliation_evidence": reconciliation_evidence,
+            "preserved_untracked_paths": preserved_untracked_paths,
             "updated_manifest": None,
         }
 
@@ -699,6 +773,7 @@ def plan_update(
             "operations": [],
             "conflicts": [],
             "reconciliation_evidence": reconciliation_evidence,
+            "preserved_untracked_paths": preserved_untracked_paths,
             "updated_manifest": updated,
         }
 
@@ -720,6 +795,7 @@ def plan_update(
         "operations": changes,
         "conflicts": [],
         "reconciliation_evidence": reconciliation_evidence,
+        "preserved_untracked_paths": preserved_untracked_paths,
         "updated_manifest": updated,
     }
 
@@ -1736,6 +1812,53 @@ def load_reconciliation_bases(
     return bases
 
 
+def load_applied_source_bases(
+    source_root: Path,
+    target_manifest: dict,
+    current_source_commit: str,
+) -> dict[str, bytes]:
+    """Load prior Bootstrap bytes only when immutable ancestry and manifest digests agree."""
+    applied = target_manifest.get("applied_state")
+    if not isinstance(applied, dict) or applied.get("status") != "APPLIED":
+        return {}
+    applied_repository = applied.get("source_repository")
+    if not isinstance(applied_repository, str) or applied_repository.casefold() != SOURCE_REPOSITORY.casefold():
+        return {}
+    prior_commit = applied.get("source_commit")
+    if not isinstance(prior_commit, str) or not SHA_RE.fullmatch(prior_commit):
+        return {}
+    if not SHA_RE.fullmatch(current_source_commit or ""):
+        return {}
+    ancestry = run_source_git(
+        source_root, "merge-base", "--is-ancestor", prior_commit, current_source_commit, check=False
+    )
+    if ancestry.returncode != 0:
+        return {}
+
+    managed_paths = target_manifest.get("desired_state", {}).get("managed_paths", {})
+    if not isinstance(managed_paths, dict):
+        return {}
+    bases: dict[str, bytes] = {}
+    for managed_path, entry in sorted(managed_paths.items()):
+        if not isinstance(entry, dict) or entry.get("owner") != "bootstrap-managed":
+            continue
+        source_path = entry.get("source_path", managed_path)
+        if not valid_relative_path(source_path):
+            continue
+        expected_digest = entry.get("source_sha256") or entry.get("sha256")
+        if not isinstance(expected_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_digest):
+            continue
+        result = run_source_git(
+            source_root, "show", f"{prior_commit}:{source_path}", check=False
+        )
+        if result.returncode != 0 or not isinstance(result.stdout, bytes):
+            continue
+        if sha256(result.stdout, managed_path) != expected_digest:
+            continue
+        bases[managed_path] = result.stdout
+    return bases
+
+
 def create_update_pr(
     repository: str,
     source_repository: str,
@@ -2021,6 +2144,10 @@ def create_update_pr(
     reconciliation_bases = load_reconciliation_bases(
         repository, target_manifest, target_tree, target_cache
     )
+    for managed_path, base_content in load_applied_source_bases(
+        Path(source_root), target_manifest, source_commit
+    ).items():
+        reconciliation_bases.setdefault(managed_path, base_content)
 
     gateway_destination_files: dict[str, bytes] = {}
     gateway_destination_modes: dict[str, str] = {}
@@ -2185,6 +2312,7 @@ def create_update_pr(
                 item["path"] for item in destination_verification
                 if item.get("status") == "PRESERVED_CUSTOMIZATION"
             }
+            | set(plan.get("preserved_untracked_paths", []))
         )
         bootstrap_plan = {
             "status": "READY",
@@ -2198,9 +2326,12 @@ def create_update_pr(
             "ownership": {},
             "preserved_destination_paths": preserved_paths,
             "preserved_destination_owners": {
-                path: entry.get("owner")
-                for path, entry in target_manifest["desired_state"]["managed_paths"].items()
-                if isinstance(entry, dict) and entry.get("owner") in ("repository-owned", "owner-managed")
+                **{
+                    path: entry.get("owner")
+                    for path, entry in target_manifest["desired_state"]["managed_paths"].items()
+                    if isinstance(entry, dict) and entry.get("owner") in ("repository-owned", "owner-managed")
+                },
+                **{path: "repository-owned" for path in plan.get("preserved_untracked_paths", [])},
             },
             "conflicts": list(plan.get("conflicts", [])),
             "summary": {

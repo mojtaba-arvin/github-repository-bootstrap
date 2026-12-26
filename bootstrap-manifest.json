@@ -469,7 +469,7 @@
       "docs/architecture/template-maintenance.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/template-maintenance.md",
-        "sha256": "69f33526b40d3696d56f31f353f0887718594fcba702e9beccae9f7361a00f1f"
+        "sha256": "e74238b2c4aebf15cf3efc999af398c4e7259def42cda754b162c50eccb27665"
       },
       "docs/architecture/component-ownership.md": {
         "owner": "bootstrap-managed",
@@ -626,7 +626,7 @@
       },
       "bootstrap-manifest.schema.json": {
         "owner": "bootstrap-managed",
-        "sha256": "b961b14ff67cdb61669120b3826929d356c1eedf90d897eabdadd25a66e84ee0",
+        "sha256": "e0c5b2a57c88752431afe28dcf162d3daac5ed69697dd83dff0e4d62d0be384c",
         "source_path": "bootstrap-manifest.schema.json",
         "reconciliation": {
           "version": 1,

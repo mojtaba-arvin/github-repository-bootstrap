@@ -18,7 +18,15 @@ Import `preview_template_update`, `apply_template_update`, and `idempotency_key_
 
 ## Ownership and failure behavior
 
-Only `bootstrap-managed` paths are eligible for update. `repository-owned`, `owner-managed`, and `externally-managed` paths remain untouched. Untracked destination collisions, retired source ownership, unsafe paths, unapproved local drift, invalid source digests, stale destination bases, and Preview digest mismatches fail closed.
+Only `bootstrap-managed` paths are eligible for update. `repository-owned`, `owner-managed`, and `externally-managed` paths remain untouched. Untracked branch-governance collisions recognized by the explicit preservation policy are recorded as `repository-owned`; all other untracked destination collisions, retired source ownership, unsafe paths, unapproved local drift, invalid source digests, stale destination bases, and Preview digest mismatches fail closed.
+
+### Previously applied destination drift
+
+When a destination manifest records `applied_state.status=APPLIED` and the exact Bootstrap `applied_state.source_commit`, Preview may use that immutable source commit as the three-way merge base for a Bootstrap-managed path. The source commit must be an ancestor of the requested source commit, the path must exist at that commit, and the base bytes must match the path's recorded `source_sha256` (or the legacy `sha256` field when no source digest has yet been recorded). A mismatch, missing object, unsupported mode, binary/oversized content, or overlapping edit remains blocked.
+
+A successful update records both the resulting destination-content digest in `sha256` and the new pristine source digest in `source_sha256`. This keeps subsequent updates anchored to the exact prior source baseline even when a previous merge preserved destination edits. The merge combines only disjoint UTF-8 line edits; it never inserts conflict markers or chooses one side for overlapping changes.
+
+An untracked destination collision matching a recognized branch-governance path is preserved byte-for-byte and recorded as `repository-owned` in the destination manifest. It is included in Preview ownership evidence and excluded from Bootstrap writes on subsequent updates. Other untracked collisions remain blocking.
 
 ## Minimal integration
 
