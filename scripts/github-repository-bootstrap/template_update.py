@@ -36,10 +36,15 @@ ROOT = Path(__file__).resolve().parents[2]
 DESTINATION_BRANCH_POLICY_PATHS = (
     "scripts/check_branch_name.py",
     "scripts/validate_branch_name.py",
+    "scripts/branch_name_policy.py",
+    "scripts/policy.py",
     "branch-policy.json",
     ".github/branch-policy.json",
     "docs/branch-naming-policy.md",
     ".agents/skills/branch-naming/SKILL.md",
+    "docs/governance/branch-naming.md",
+    "docs/governance/branch-naming-policy.md",
+    "docs/governance/branch-and-commit-policy.md",
     ".github/workflows/branch-name-enforcement.yml",
     ".github/hooks/branch-name-enforcement.json",
 )
@@ -85,22 +90,49 @@ def extract_destination_branch_pattern(source: str) -> str:
 
 
 def load_destination_branch_policy(
-    repository: str, entries: dict[str, dict], cache: dict[str, bytes]
+    repository: str,
+    entries: dict[str, dict],
+    cache: dict[str, bytes],
+    *,
+    source_entries: dict[str, dict] | None = None,
 ) -> dict:
-    """Read and bind the destination's machine-readable branch policy at its exact base SHA."""
+    """Bind a literal destination policy or an exact immutable Bootstrap default."""
     present = {path: entries[path] for path in DESTINATION_BRANCH_POLICY_PATHS if path in entries}
-    validator_paths = [
-        path for path in ("scripts/check_branch_name.py", "scripts/validate_branch_name.py")
-        if path in present
-    ]
     json_paths = [path for path in ("branch-policy.json", ".github/branch-policy.json") if path in present]
-    markers = set(present) - set(validator_paths) - set(json_paths)
+    if "scripts/validate_branch_name.py" in present:
+        validator_paths = ["scripts/validate_branch_name.py"]
+    elif "scripts/policy.py" in present:
+        validator_paths = ["scripts/policy.py"]
+    elif "scripts/check_branch_name.py" in present:
+        validator_paths = ["scripts/check_branch_name.py"]
+    else:
+        validator_paths = []
+
+    loader_path = "scripts/branch_name_policy.py"
+    enforcement_paths = (
+        ".github/workflows/branch-name-enforcement.yml",
+        ".github/hooks/branch-name-enforcement.json",
+    )
+    policy_document_paths = {
+        "docs/branch-naming-policy.md",
+        ".agents/skills/branch-naming/SKILL.md",
+        "docs/governance/branch-naming.md",
+        "docs/governance/branch-naming-policy.md",
+        "docs/governance/branch-and-commit-policy.md",
+    }
+    markers = set(present) - set(validator_paths) - set(json_paths) - {loader_path} - set(enforcement_paths)
     patterns = []
     digests = {}
     for path in validator_paths:
         content = decode_blob(repository, present[path], cache)
-        patterns.append(extract_destination_branch_pattern(content.decode("utf-8")))
         digests[path] = sha256(content, path)
+        if path == "scripts/check_branch_name.py":
+            source_sha = (source_entries or {}).get(path, {}).get("sha")
+            if source_sha and present[path].get("sha") == source_sha:
+                # The exact pinned Bootstrap default uses a composed f-string PATTERN.
+                # Bind its immutable blob instead of evaluating destination code.
+                continue
+        patterns.append(extract_destination_branch_pattern(content.decode("utf-8")))
     for path in json_paths:
         content = decode_blob(repository, present[path], cache)
         try:
@@ -122,7 +154,57 @@ def load_destination_branch_policy(
             "source_sha256": {path: digests[path] for path in sorted(digests)},
             "pattern": patterns[0],
         }
-    if markers:
+
+    source_entries = source_entries or {}
+    default_validator_path = "scripts/check_branch_name.py"
+    default_validator_matches = (
+        default_validator_path in present
+        and bool(source_entries.get(default_validator_path, {}).get("sha"))
+        and present[default_validator_path].get("sha") == source_entries[default_validator_path].get("sha")
+    )
+    default_loader_matches = (
+        loader_path not in present
+        or (
+            bool(source_entries.get(loader_path, {}).get("sha"))
+            and present[loader_path].get("sha") == source_entries[loader_path].get("sha")
+        )
+    )
+    enforcement_matches = all(
+        bool(source_entries.get(path, {}).get("sha"))
+        and present[path].get("sha") == source_entries[path].get("sha")
+        for path in enforcement_paths if path in present
+    )
+    has_custom_policy = (
+        "scripts/validate_branch_name.py" in present
+        or "scripts/policy.py" in present
+        or bool(json_paths)
+        or bool(policy_document_paths.intersection(present))
+    )
+    if (
+        default_validator_matches
+        and default_loader_matches
+        and enforcement_matches
+        and not has_custom_policy
+        and not markers
+    ):
+        default_paths = [default_validator_path]
+        if loader_path in present:
+            default_paths.append(loader_path)
+        default_paths.extend(path for path in enforcement_paths if path in present)
+        for path in default_paths:
+            content = decode_blob(repository, present[path], cache)
+            digests[path] = sha256(content, path)
+        return {
+            "contract": "bootstrap-no-slug-v1",
+            "source_paths": sorted(default_paths),
+            "source_sha256": {path: digests[path] for path in sorted(digests)},
+            "bootstrap_default_source_blobs": {
+                path: source_entries[path]["sha"] for path in sorted(default_paths)
+            },
+            "pattern": None,
+        }
+
+    if markers or loader_path in present or any(path in present for path in enforcement_paths):
         raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
     return {
         "contract": "bootstrap-no-slug-v1",
@@ -2142,7 +2224,7 @@ def create_update_pr(
         }
         _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_contract_paths)
     destination_branch_policy = (
-        None if self_adoption else load_destination_branch_policy(repository, target_tree, target_cache)
+        None if self_adoption else load_destination_branch_policy(repository, target_tree, target_cache, source_entries=source_tree)
     )
     source_manifest = source_json("bootstrap-manifest.json")
     source_version = read_source_version(source_root, source_tree, source_cache)
