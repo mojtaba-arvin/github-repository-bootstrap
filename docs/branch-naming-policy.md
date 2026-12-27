@@ -6,6 +6,8 @@ This document defines the canonical branch naming policy for the github-reposito
 
 For consumers, the most-specific target-repository policy takes precedence. The resolver accepts scripts/validate_branch_name.py::is_valid_branch_name(name) -> bool or scripts/policy.py::validate_branch(name) -> list[str] (empty means accepted). The portable Branch Naming Skill and installed hooks resolve that contract. If a consumer-specific policy document exists without either executable validator, enforcement fails closed rather than applying this Bootstrap-only pattern.
 
+Automated template-update planning uses a deliberately stricter, read-only contract: it accepts a literal `PATTERN` from the selected validator, a declarative `branch-policy.json` pattern, or an exact blob match for the pinned Bootstrap `scripts/branch_name_policy.py` + `scripts/check_branch_name.py` default pair (and any present enforcement workflow/hook must also match the pinned source). It never executes destination Python or YAML. A dynamic custom validator or local policy document that cannot be represented by this contract is deferred with `DESTINATION_BRANCH_POLICY_UNSUPPORTED`; no destination branch or PR is created. This prevents a false default-policy assumption while still recognizing unmodified Bootstrap consumers.
+
 ## Canonical pattern for this repository
 
 Every human-authored Issue branch in github-repository-bootstrap must use exactly one of these forms:
