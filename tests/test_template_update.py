@@ -217,6 +217,32 @@ PATTERN = re.compile(
         self.assertEqual(policy["source_paths"], ["scripts/validate_branch_name.py"])
         self.assertEqual(policy["pattern"], r"^(main|feat/issue-[0-9]+-[a-z0-9]+)$")
 
+    def test_modified_loader_or_enforcement_workflow_fails_closed(self):
+        source_paths = (
+            "scripts/check_branch_name.py",
+            "scripts/branch_name_policy.py",
+            ".github/workflows/branch-name-enforcement.yml",
+        )
+        source_entries = {
+            path: {"path": path, "sha": "c" * 40, "mode": "100644"}
+            for path in source_paths
+        }
+        entries = {
+            path: {"path": path, "sha": ("d" * 40 if path.endswith(".yml") else "c" * 40), "mode": "100644"}
+            for path in source_paths
+        }
+        with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
+            load_destination_branch_policy(
+                "example/target", entries, {}, source_entries=source_entries
+            )
+
+        entries[".github/workflows/branch-name-enforcement.yml"]["sha"] = "c" * 40
+        entries["scripts/branch_name_policy.py"]["sha"] = "d" * 40
+        with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
+            load_destination_branch_policy(
+                "example/target", entries, {}, source_entries=source_entries
+            )
+
     def test_local_policy_document_prevents_default_fallback(self):
         paths = ("scripts/check_branch_name.py", "scripts/branch_name_policy.py")
         shas = {path: "c" * 40 for path in paths}
