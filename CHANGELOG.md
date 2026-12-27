@@ -4,6 +4,17 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-27
+
+### Fixed
+- Restore bounded Gateway Issue result polling during template initialization and verify both correlated Apply runs against the exact workflow path, event, run ID, terminal status, and successful conclusion.
+- Verify the result-comment Gateway App identity against the exact GitHub Bot login and numeric actor ID before accepting initialization attestation.
+- Honor each consumer's exact branch naming policy for Template Update branches; bind validator source digests and patterns into the plan and fail closed for unsupported policies.
+- Preserve the 15-minute permission freshness window, exact actor/request/target/SHA binding, and fail-closed behavior.
+
+### Compatibility
+- Preserve manifest schema v2, Gateway request protocol v1, and Task-v1. Register exact supported pairs with Gateway 0.3.3 and 0.4.0.
+
 ## [1.1.3] - 2026-12-26
 
 ### Fixed
