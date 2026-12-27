@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mojtaba-arvin/github-repository-bootstrap/blob/main/schemas/branch-policy-attestation-v1.schema.json",
+  "title": "Destination Branch Policy Attestation v1",
+  "description": "A destination-owned, immutable binding for a custom branch validator, policy pattern, and every present branch-policy support file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "branch_pattern",
+    "preferred_branch_template",
+    "validator",
+    "bound_files"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "branch_pattern": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "One full-string regular expression. Multiple accepted branch forms must be represented in this single expression."
+    },
+    "preferred_branch_template": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9._/-]*\\{issue_number\\}[A-Za-z0-9._/-]*$",
+      "description": "Deterministic branch template containing exactly one {issue_number} placeholder; the rendered name must match branch_pattern."
+    },
+    "validator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "enum": [
+            "scripts/validate_branch_name.py",
+            "scripts/policy.py",
+            "scripts/check_branch_name.py"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "bound_files": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "description": "Exact SHA-256 bindings for every present branch-policy support, enforcement, hook, and documentation path, excluding this attestation file itself."
+    }
+  }
+}
