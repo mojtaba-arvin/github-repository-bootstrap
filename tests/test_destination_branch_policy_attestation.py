@@ -33,17 +33,39 @@ class DestinationBranchPolicyAttestationTests(unittest.TestCase):
                 b"def validate_branch(name):\n"
                 b"    return [] if is_valid_branch_name(name) else ['invalid branch']\n"
             ),
+            "scripts/agent_branch_name_hook.py": (
+                b"from check_branch_name import valid_name\n"
+                b"def pre_tool_use(name):\n"
+                b"    return valid_name(name)\n"
+            ),
+            "scripts/enforce_branch_name.py": (
+                b"from check_branch_name import valid_name\n"
+                b"def enforce(name):\n"
+                b"    return valid_name(name)\n"
+            ),
+            "scripts/github-repository-bootstrap/pending_actions.py": (
+                b"BRANCH_TYPES = ('feat', 'fix', 'docs')\n"
+            ),
             ".github/workflows/branch-name-enforcement.yml": (
                 b"name: Custom branch enforcement\non: [pull_request]\n"
             ),
             ".github/hooks/branch-name-enforcement.json": (
                 b'{"version":1,"hook":"custom-branch-validator"}\n'
             ),
+            ".codex/hooks.json": (
+                b'{"hooks":{"PreToolUse":[{"command":"python3 scripts/agent_branch_name_hook.py"}]}}\n'
+            ),
             ".agents/skills/branch-naming/SKILL.md": (
                 b"# Destination branch policy\nUse the destination validator.\n"
             ),
             "docs/branch-naming-policy.md": (
                 b"# Local branch policy\nCustom policy with feat, fix, and docs branches.\n"
+            ),
+            "docs/architecture/branch-naming-agent-enforcement.md": (
+                b"# Branch naming enforcement\nHost hooks validate names before ref creation.\n"
+            ),
+            "docs/migrations/1.0.0-branch-naming.md": (
+                b"# Branch naming migration\nLegacy branch names are not renamed automatically.\n"
             ),
         }
         bound_files = {
