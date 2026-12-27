@@ -73,11 +73,19 @@ class TemplateUpdateBranchAndPRBodyTests(unittest.TestCase):
     def test_consumer_update_branch_uses_canonical_issue_name(self):
         source_a = "a" * 40
         source_b = "b" * 40
-        branch_a = template_update_branch_name(397, source_a)
-        branch_b = template_update_branch_name(397, source_b)
+        policy = {
+            "contract": "bootstrap-no-slug-v1", "source_paths": [],
+            "source_sha256": {}, "pattern": None,
+        }
+        branch_a = template_update_branch_name(397, source_a, destination_branch_policy=policy)
+        branch_b = template_update_branch_name(397, source_b, destination_branch_policy=policy)
         self.assertEqual(branch_a, "chore/issue-397")
         self.assertEqual(branch_a, branch_b)
         self.assertTrue(valid_name(branch_a))
+
+    def test_consumer_update_branch_rejects_missing_destination_policy(self):
+        with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_REQUIRED"):
+            template_update_branch_name(397, "a" * 40)
 
     def test_self_adoption_keeps_bootstrap_no_slug_branch_policy(self):
         self.assertEqual(
