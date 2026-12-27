@@ -106,6 +106,20 @@ def _strict_json_object(pairs: list[tuple[str, object]]) -> dict:
     return result
 
 
+def valid_attested_branch_candidate(candidate: str, pattern: str) -> bool:
+    """Require both the attested pattern and Git's conservative branch-ref syntax."""
+    if not isinstance(candidate, str) or not re.fullmatch(r"[A-Za-z0-9._/-]+", candidate):
+        return False
+    if candidate.startswith("/") or candidate.endswith("/") or "//" in candidate or ".." in candidate:
+        return False
+    if any(
+        not part or part.startswith(".") or part.endswith(".") or part.endswith(".lock")
+        for part in candidate.split("/")
+    ):
+        return False
+    return re.fullmatch(pattern, candidate) is not None
+
+
 def load_destination_branch_policy_attestation(
     repository: str,
     attestation_path: str,
@@ -134,6 +148,9 @@ def load_destination_branch_policy_attestation(
     except re.error as exc:
         raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
 
+    if present[attestation_path].get("mode") != "100644":
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+
     preferred_template = attestation.get("preferred_branch_template")
     if (
         not isinstance(preferred_template, str)
@@ -147,14 +164,7 @@ def load_destination_branch_policy_attestation(
         raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
     for issue_number in (1, 123456):
         candidate = preferred_template.replace("{issue_number}", str(issue_number))
-        if (
-            not re.fullmatch(r"[A-Za-z0-9._/-]+", candidate)
-            or candidate.startswith("/")
-            or candidate.endswith("/")
-            or "//" in candidate
-            or ".." in candidate
-            or not re.fullmatch(pattern, candidate)
-        ):
+        if not valid_attested_branch_candidate(candidate, pattern):
             raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
 
     validator = attestation.get("validator")
@@ -190,6 +200,7 @@ def load_destination_branch_policy_attestation(
         if (
             not isinstance(path, str)
             or not valid_relative_path(path)
+            or present[path].get("mode") not in {"100644", "100755"}
             or not isinstance(digest, str)
             or not re.fullmatch(r"[0-9a-f]{64}", digest)
         ):
@@ -431,7 +442,7 @@ def template_update_branch_name(
         if not isinstance(template, str) or not isinstance(pattern, str):
             raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
         candidate = template.replace("{issue_number}", str(issue_number))
-        if not re.fullmatch(pattern, candidate):
+        if not valid_attested_branch_candidate(candidate, pattern):
             raise ValueError("DESTINATION_BRANCH_NAME_REJECTED")
         return candidate
     if policy.get("contract") == "bootstrap-no-slug-v1" and policy.get("pattern") is None:
