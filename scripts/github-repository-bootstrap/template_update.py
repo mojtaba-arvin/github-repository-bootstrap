@@ -204,10 +204,7 @@ def load_destination_branch_policy(
         and not has_custom_policy
         and not markers
     ):
-        default_paths = [default_validator_path]
-        if loader_path in present:
-            default_paths.append(loader_path)
-        default_paths.extend(support_paths)
+        default_paths = [default_validator_path, *support_paths]
         for path in default_paths:
             content = decode_blob(repository, present[path], cache)
             digests[path] = sha256(content, path)
