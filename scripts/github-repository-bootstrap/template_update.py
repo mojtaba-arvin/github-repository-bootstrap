@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import fnmatch
 import base64
 import copy
@@ -32,6 +33,16 @@ SOURCE_REPOSITORY = "mojtaba-arvin/github-repository-bootstrap"
 SELF_ADOPTION_COMMIT_MESSAGE = "chore(bootstrap): record self adoption from prior release"
 SELF_ADOPTION_PR_TITLE = "chore(bootstrap): self adopt prior release"
 ROOT = Path(__file__).resolve().parents[2]
+DESTINATION_BRANCH_POLICY_PATHS = (
+    "scripts/check_branch_name.py",
+    "scripts/validate_branch_name.py",
+    "branch-policy.json",
+    ".github/branch-policy.json",
+    "docs/branch-naming-policy.md",
+    ".agents/skills/branch-naming/SKILL.md",
+    ".github/workflows/branch-name-enforcement.yml",
+    ".github/hooks/branch-name-enforcement.json",
+)
 sys.path.insert(0, str(ROOT / "scripts"))
 
 
@@ -40,13 +51,114 @@ from pending_actions import canonical_issue_branch
 from adoption_reconciliation import reconcile_file
 
 
-def template_update_branch_name(issue_number: int, source_commit: str, *, self_adoption: bool = False) -> str:
-    """Choose a deterministic branch that respects Bootstrap and consumer naming boundaries."""
+def extract_destination_branch_pattern(source: str) -> str:
+    """Extract only a literal re.compile PATTERN; never execute destination code."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
+    for node in tree.body:
+        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+            continue
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        if not any(isinstance(target, ast.Name) and target.id == "PATTERN" for target in targets):
+            continue
+        value = node.value
+        if (
+            isinstance(value, ast.Call)
+            and isinstance(value.func, ast.Attribute)
+            and isinstance(value.func.value, ast.Name)
+            and value.func.value.id == "re"
+            and value.func.attr == "compile"
+            and len(value.args) == 1
+            and not value.keywords
+        ):
+            try:
+                pattern = ast.literal_eval(value.args[0])
+            except (ValueError, TypeError) as exc:
+                raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
+            if isinstance(pattern, str) and pattern and len(pattern) <= 4096:
+                re.compile(pattern)
+                return pattern
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+
+
+def load_destination_branch_policy(
+    repository: str, entries: dict[str, dict], cache: dict[str, bytes]
+) -> dict:
+    """Read and bind the destination's machine-readable branch policy at its exact base SHA."""
+    present = {path: entries[path] for path in DESTINATION_BRANCH_POLICY_PATHS if path in entries}
+    validator_paths = [
+        path for path in ("scripts/check_branch_name.py", "scripts/validate_branch_name.py")
+        if path in present
+    ]
+    json_paths = [path for path in ("branch-policy.json", ".github/branch-policy.json") if path in present]
+    markers = set(present) - set(validator_paths) - set(json_paths)
+    patterns = []
+    digests = {}
+    for path in validator_paths:
+        content = decode_blob(repository, present[path], cache)
+        patterns.append(extract_destination_branch_pattern(content.decode("utf-8")))
+        digests[path] = sha256(content, path)
+    for path in json_paths:
+        content = decode_blob(repository, present[path], cache)
+        try:
+            policy = json.loads(content.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
+        pattern = policy.get("branch_pattern", policy.get("pattern")) if isinstance(policy, dict) else None
+        if not isinstance(pattern, str) or not pattern or len(pattern) > 4096:
+            raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+        re.compile(pattern)
+        patterns.append(pattern)
+        digests[path] = sha256(content, path)
+    if patterns:
+        if len(set(patterns)) != 1:
+            raise ValueError("DESTINATION_BRANCH_POLICY_CONFLICT")
+        return {
+            "contract": "destination-branch-pattern-v1",
+            "source_paths": sorted(validator_paths + json_paths),
+            "source_sha256": {path: digests[path] for path in sorted(digests)},
+            "pattern": patterns[0],
+        }
+    if markers:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    return {
+        "contract": "bootstrap-no-slug-v1",
+        "source_paths": [],
+        "source_sha256": {},
+        "pattern": None,
+    }
+
+
+def template_update_branch_name(
+    issue_number: int,
+    source_commit: str,
+    *,
+    self_adoption: bool = False,
+    destination_branch_policy: dict | None = None,
+) -> str:
+    """Choose a deterministic issue branch accepted by the exact destination policy."""
     if type(issue_number) is not int or issue_number < 1:
         raise ValueError("Issue number must be a positive integer")
     if not SHA_RE.fullmatch(source_commit or ""):
         raise ValueError("source_commit must be a full lowercase commit SHA")
-    return canonical_issue_branch(issue_number, "chore")
+    canonical = canonical_issue_branch(issue_number, "chore")
+    if self_adoption:
+        return canonical
+    if destination_branch_policy is None:
+        raise ValueError("DESTINATION_BRANCH_POLICY_REQUIRED")
+    policy = destination_branch_policy
+    if policy.get("contract") == "bootstrap-no-slug-v1" and policy.get("pattern") is None:
+        return canonical
+    if policy.get("contract") != "destination-branch-pattern-v1" or not isinstance(policy.get("pattern"), str):
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    candidates = (canonical, f"chore/issue-{issue_number}-update-shared-template")
+    for candidate in candidates:
+        if re.fullmatch(policy["pattern"], candidate):
+            return candidate
+    raise ValueError("DESTINATION_BRANCH_NAME_REJECTED")
 
 
 def format_update_pr_body(issue_number: int, summary: str) -> str:
@@ -2026,8 +2138,12 @@ def create_update_pr(
             "bootstrap-manifest.schema.json",
             "component-compatibility.json",
             "component-compatibility.schema.json",
+            *DESTINATION_BRANCH_POLICY_PATHS,
         }
         _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_contract_paths)
+    destination_branch_policy = (
+        None if self_adoption else load_destination_branch_policy(repository, target_tree, target_cache)
+    )
     source_manifest = source_json("bootstrap-manifest.json")
     source_version = read_source_version(source_root, source_tree, source_cache)
     validate_source_version_consistency(source_version, source_manifest)
@@ -2369,6 +2485,7 @@ def create_update_pr(
         plan = combine_composite_plan(
             bootstrap_plan, gateway_plan, destination_base_sha=target_base_sha
         )
+        plan["destination_branch_policy"] = destination_branch_policy
         if plan.get("status") != "READY":
             return {
                 **plan,
@@ -2659,7 +2776,7 @@ def create_update_pr(
             self_adoption_candidate_sha=self_adoption_candidate_sha,
             release_tag=release.get("tag_name") if release else None,
         )
-        branch_name = template_update_branch_name(issue_number, source_commit, self_adoption=self_adoption)
+        branch_name = template_update_branch_name(issue_number, source_commit, self_adoption=self_adoption, destination_branch_policy=plan.get("destination_branch_policy"))
     existing_ref = graphql_ref(repository, f"refs/heads/{branch_name}")
     new_commit_sha = None
 
