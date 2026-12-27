@@ -4,6 +4,15 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-27
+
+### Fixed
+- Recognize the exact pinned Bootstrap default branch-policy loader, validator, enforcement workflow/hook, and informational policy files without executing destination code.
+- Keep modified validators, custom dynamic policies, and local governance documents fail-closed while avoiding false `DESTINATION_BRANCH_POLICY_UNSUPPORTED` deferrals for unmodified Bootstrap consumers.
+
+### Compatibility
+- Preserve manifest schema v2, Gateway request protocol v1, and Task-v1. Register the exact supported pair with Gateway 0.4.0.
+
 ## [1.1.4] - 2026-12-27
 
 ### Fixed
