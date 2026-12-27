@@ -98,6 +98,17 @@ def load_destination_branch_policy(
 ) -> dict:
     """Bind a literal destination policy or an exact immutable Bootstrap default."""
     present = {path: entries[path] for path in DESTINATION_BRANCH_POLICY_PATHS if path in entries}
+    source_entries = source_entries or {}
+    loader_path = "scripts/branch_name_policy.py"
+    enforcement_paths = (
+        ".github/workflows/branch-name-enforcement.yml",
+        ".github/hooks/branch-name-enforcement.json",
+    )
+    for path in (loader_path, *enforcement_paths):
+        if path in present:
+            expected_sha = source_entries.get(path, {}).get("sha")
+            if not expected_sha or present[path].get("sha") != expected_sha:
+                raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
     json_paths = [path for path in ("branch-policy.json", ".github/branch-policy.json") if path in present]
     if "scripts/validate_branch_name.py" in present:
         validator_paths = ["scripts/validate_branch_name.py"]
@@ -108,11 +119,6 @@ def load_destination_branch_policy(
     else:
         validator_paths = []
 
-    loader_path = "scripts/branch_name_policy.py"
-    enforcement_paths = (
-        ".github/workflows/branch-name-enforcement.yml",
-        ".github/hooks/branch-name-enforcement.json",
-    )
     policy_document_paths = {
         "docs/branch-naming-policy.md",
         ".agents/skills/branch-naming/SKILL.md",
@@ -155,7 +161,6 @@ def load_destination_branch_policy(
             "pattern": patterns[0],
         }
 
-    source_entries = source_entries or {}
     default_validator_path = "scripts/check_branch_name.py"
     default_validator_matches = (
         default_validator_path in present
