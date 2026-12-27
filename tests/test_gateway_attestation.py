@@ -246,5 +246,56 @@ class GatewayInitializationAttestationTests(unittest.TestCase):
             validate_attestation(**data)
 
 
+class GatewayTerminalEvidenceTests(unittest.TestCase):
+    def test_wait_for_issue_result_waits_until_permission_issue_is_closed(self):
+        data = fixture()
+        open_issue = dict(data["permission_issue"], state="open")
+        with patch.object(MODULE, "_json_request", side_effect=[
+            (open_issue, {}), (data["permission_comments"], {}),
+            (data["permission_issue"], {}), (data["permission_comments"], {}),
+        ]), patch.object(MODULE.time, "sleep") as sleep:
+            issue_result, comments, run_id = MODULE._wait_for_issue_result(
+                GATEWAY, 588, PERMISSION_REQUEST_ID, ACTOR_ID, "ok", require_closed=True
+            )
+        self.assertEqual(issue_result["state"], "closed")
+        self.assertEqual(comments, data["permission_comments"])
+        self.assertEqual(run_id, 123)
+        sleep.assert_called_once_with(2)
+
+    def test_wait_for_apply_run_waits_until_terminal(self):
+        pending = {"id": 123, "status": "in_progress"}
+        completed = {
+            "id": 123, "path": ".github/workflows/gateway-inbox-apply.yml",
+            "event": "workflow_dispatch", "status": "completed", "conclusion": "success",
+        }
+        with patch.object(MODULE, "_json_request", side_effect=[(pending, {}), (completed, {})]), patch.object(MODULE.time, "sleep") as sleep:
+            result = MODULE._wait_for_apply_run(GATEWAY, 123)
+        self.assertEqual(result, completed)
+        sleep.assert_called_once_with(2)
+
+    def test_apply_run_requires_exact_id_path_event_and_successful_terminal_state(self):
+        valid = {
+            "id": 123, "path": ".github/workflows/gateway-inbox-apply.yml",
+            "event": "workflow_dispatch", "status": "completed", "conclusion": "success",
+        }
+        self.assertTrue(MODULE._valid_apply_run(valid, 123))
+        for field, value in (
+            ("id", 124), ("path", ".github/workflows/other.yml"),
+            ("event", "push"), ("status", "in_progress"), ("conclusion", "failure"),
+        ):
+            with self.subTest(field=field):
+                invalid = dict(valid)
+                invalid[field] = value
+                self.assertFalse(MODULE._valid_apply_run(invalid, 123))
+
+    def test_gateway_app_identity_requires_exact_bot_login_and_numeric_id(self):
+        app_user = {"login": APP_LOGIN, "id": APP_ID, "type": "Bot"}
+        self.assertTrue(MODULE._valid_gateway_app_identity(app_user, APP_SLUG, APP_ID))
+        self.assertFalse(MODULE._valid_gateway_app_identity(app_user, APP_SLUG, APP_ID + 1))
+        self.assertFalse(MODULE._valid_gateway_app_identity(
+            {"login": APP_LOGIN, "id": APP_ID, "type": "User"}, APP_SLUG, APP_ID
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()

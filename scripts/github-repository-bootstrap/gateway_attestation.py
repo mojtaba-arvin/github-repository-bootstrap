@@ -135,6 +135,59 @@ def _parse_timestamp(value: str) -> datetime:
         raise ValueError("Gateway Issue timestamp is malformed") from exc
 
 
+def _valid_apply_run(run: dict[str, Any], run_id: int) -> bool:
+    return (
+        run.get("id") == run_id
+        and run.get("path") == ".github/workflows/gateway-inbox-apply.yml"
+        and run.get("event") == "workflow_dispatch"
+        and run.get("status") == "completed"
+        and run.get("conclusion") == "success"
+    )
+
+
+def _valid_gateway_app_identity(app_user: dict[str, Any], app_slug: str, actor_id: int) -> bool:
+    return (
+        app_user.get("login") == app_slug + "[bot]"
+        and app_user.get("type") == "Bot"
+        and type(app_user.get("id")) is int
+        and app_user.get("id") == actor_id
+    )
+
+
+def _wait_for_issue_result(
+    gateway_repository: str, issue_number: int, request_id: str,
+    actor_id: int, expected_status: str, *, require_closed: bool,
+) -> tuple[dict[str, Any], list[dict[str, Any]], int]:
+    api = "https://api.github.com"
+    for attempt in range(30):
+        issue, _ = _json_request(f"{api}/repos/{gateway_repository}/issues/{issue_number}")
+        comments, _ = _json_request(
+            f"{api}/repos/{gateway_repository}/issues/{issue_number}/comments?per_page=100"
+        )
+        try:
+            _, run_id, _ = _result_comment(
+                comments, gateway_repository, request_id, actor_id, expected_status
+            )
+            if not require_closed or issue.get("state") == "closed":
+                return issue, comments, run_id
+        except ValueError:
+            pass
+        if attempt < 29:
+            time.sleep(2)
+    raise ValueError("Gateway result comment did not reach a closed, terminal state within 60 seconds")
+
+
+def _wait_for_apply_run(gateway_repository: str, run_id: int) -> dict[str, Any]:
+    api = "https://api.github.com"
+    for attempt in range(30):
+        run, _ = _json_request(f"{api}/repos/{gateway_repository}/actions/runs/{run_id}")
+        if isinstance(run, dict) and run.get("status") == "completed":
+            return run
+        if attempt < 29:
+            time.sleep(2)
+    raise ValueError("Gateway Apply run did not reach a terminal state within 60 seconds")
+
+
 def validate_attestation(
     *,
     gateway_repository: str,
@@ -301,6 +354,17 @@ def verify_from_github(
     dispatch_app, _, _ = _result_comment(dispatch_comments, gateway_repository, workflow_request_id, actor_id, "dispatched")
     if permission_app != dispatch_app:
         raise ValueError("Permission and dispatch attestations were produced by different Gateway Apps")
+    app_user, _ = _json_request(
+        f"{api}/users/{urllib.parse.quote(permission_app + '[bot]', safe='')}"
+    )
+    if not _valid_gateway_app_identity(app_user, permission_app, workflow_actor_id):
+        raise ValueError("Workflow dispatcher does not match the exact verified Gateway App identity")
+    permission_apply_run = _wait_for_apply_run(gateway_repository, permission_apply_id)
+    dispatch_apply_run = _wait_for_apply_run(gateway_repository, dispatch_apply_id)
+    if not _valid_apply_run(permission_apply_run, permission_apply_id):
+        raise ValueError("Gateway permission Apply run did not complete successfully with the canonical workflow")
+    if not _valid_apply_run(dispatch_apply_run, dispatch_apply_id):
+        raise ValueError("Gateway dispatch Apply run did not complete successfully with the canonical workflow")
     target_repo, _ = _json_request(f"{api}/repos/{target_repository}")
     return validate_attestation(
         gateway_repository=gateway_repository, gateway_repo=gateway_repo,
