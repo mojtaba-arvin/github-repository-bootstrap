@@ -152,6 +152,8 @@ PATTERN = re.compile(
             "scripts/branch_name_policy.py",
             ".github/workflows/branch-name-enforcement.yml",
             ".github/hooks/branch-name-enforcement.json",
+            "docs/branch-naming-policy.md",
+            ".agents/skills/branch-naming/SKILL.md",
         )
         shas = {path: chr(ord("c") + index) * 40 for index, path in enumerate(paths)}
         entries = {
@@ -238,6 +240,25 @@ PATTERN = re.compile(
 
         entries[".github/workflows/branch-name-enforcement.yml"]["sha"] = "c" * 40
         entries["scripts/branch_name_policy.py"]["sha"] = "d" * 40
+        with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
+            load_destination_branch_policy(
+                "example/target", entries, {}, source_entries=source_entries
+            )
+
+    def test_modified_informational_policy_document_fails_closed(self):
+        paths = (
+            "scripts/check_branch_name.py",
+            "scripts/branch_name_policy.py",
+            "docs/branch-naming-policy.md",
+        )
+        source_entries = {
+            path: {"path": path, "sha": "c" * 40, "mode": "100644"}
+            for path in paths
+        }
+        entries = {
+            path: {"path": path, "sha": ("d" * 40 if path.endswith(".md") else "c" * 40), "mode": "100644"}
+            for path in paths
+        }
         with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
             load_destination_branch_policy(
                 "example/target", entries, {}, source_entries=source_entries
