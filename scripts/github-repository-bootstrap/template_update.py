@@ -147,9 +147,9 @@ def template_update_branch_name(
     canonical = canonical_issue_branch(issue_number, "chore")
     if self_adoption:
         return canonical
-    policy = destination_branch_policy or {
-        "contract": "bootstrap-no-slug-v1", "source_paths": [], "source_sha256": {}, "pattern": None,
-    }
+    if destination_branch_policy is None:
+        raise ValueError("DESTINATION_BRANCH_POLICY_REQUIRED")
+    policy = destination_branch_policy
     if policy.get("contract") == "bootstrap-no-slug-v1" and policy.get("pattern") is None:
         return canonical
     if policy.get("contract") != "destination-branch-pattern-v1" or not isinstance(policy.get("pattern"), str):
