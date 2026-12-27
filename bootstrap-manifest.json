@@ -579,7 +579,7 @@
       "docs/branch-naming-policy.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/branch-naming-policy.md",
-        "sha256": "4ced1c2e3014e587390018e47fa807086a6c289e94666a5d9350b01e9408adef"
+        "sha256": "dc1bf15e13a6cf645beeef353b1e56e45ef630a24d397ea8ff5a2a3fe23ab133"
       },
       "Makefile": {
         "owner": "repository-owned"
