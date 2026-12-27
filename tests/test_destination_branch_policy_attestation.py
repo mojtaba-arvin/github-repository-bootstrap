@@ -211,5 +211,20 @@ class DestinationBranchPolicyAttestationTests(unittest.TestCase):
             )
 
 
+    def test_invalid_git_ref_template_fails_closed_even_when_pattern_matches(self):
+        contents, entries, attestation = self.make_fixture()
+        attestation["branch_pattern"] = r"^\.hidden/issue-[1-9][0-9]*$"
+        attestation["preferred_branch_template"] = ".hidden/issue-{issue_number}"
+        contents["branch-policy.json"] = json.dumps(attestation, sort_keys=True).encode("utf-8")
+        with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
+            self.load_fixture(contents, entries)
+
+    def test_symlinked_support_file_fails_closed(self):
+        contents, entries, _ = self.make_fixture()
+        entries["scripts/branch_name_policy.py"]["mode"] = "120000"
+        with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
+            self.load_fixture(contents, entries)
+
+
 if __name__ == "__main__":
     unittest.main()
