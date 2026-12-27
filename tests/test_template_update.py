@@ -171,7 +171,7 @@ PATTERN = re.compile(
                 "example/target", entries, {}, source_entries=source_entries
             )
         self.assertEqual(policy["contract"], "bootstrap-no-slug-v1")
-        self.assertEqual(policy["source_paths"], list(paths))
+        self.assertEqual(policy["source_paths"], sorted(paths))
         self.assertEqual(
             policy["bootstrap_default_source_blobs"],
             {path: shas[path] for path in paths},
