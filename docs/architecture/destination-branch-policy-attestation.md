@@ -14,7 +14,7 @@ The file must conform to schemas/branch-policy-attestation-v1.schema.json and co
 - branch_pattern: one full-string regular expression representing every accepted branch form. Multiple accepted patterns must be combined into this single expression.
 - preferred_branch_template: deterministic branch template containing exactly one {issue_number} placeholder. The rendered candidate must match branch_pattern; the planner does not try a different slug or fallback.
 - validator: exact selected validator path and SHA-256. Supported paths are scripts/validate_branch_name.py, scripts/policy.py, and scripts/check_branch_name.py.
-- bound_files: exact mapping from every other present branch-policy support, enforcement, hook, and documentation path to its SHA-256. This includes any present loader, secondary validator, workflow, hook, Skill, and governance document. It excludes the attestation file itself.
+- bound_files: exact mapping from every other present branch-policy support, enforcement, hook, and documentation path to its SHA-256. This includes any present loader, dependency module that defines allowed branch types, secondary validator, host adapter, post-create enforcement script, workflow, hook, Skill, and governance document. It excludes the attestation file itself.
 
 No unbound branch-policy path may be present. The bound_files keys must equal the complete set of present branch-policy paths other than the attestation file; extra entries and missing entries both fail closed. The selected validator must appear in bound_files, and its digest must equal validator.sha256.
 
