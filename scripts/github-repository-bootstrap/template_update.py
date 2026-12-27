@@ -70,7 +70,8 @@ def extract_destination_branch_pattern(source: str) -> str:
             and isinstance(value.func.value, ast.Name)
             and value.func.value.id == "re"
             and value.func.attr == "compile"
-            and value.args
+            and len(value.args) == 1
+            and not value.keywords
         ):
             try:
                 pattern = ast.literal_eval(value.args[0])

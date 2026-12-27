@@ -110,16 +110,24 @@ class TemplateUpdateBranchAndPRBodyTests(unittest.TestCase):
         )
 
     def test_destination_branch_pattern_is_parsed_without_executing_source(self):
-        source = 'import re\\nPATTERN = re.compile(r"^(main|chore/issue-[0-9]+-[a-z0-9]+)$")\\n'
-        self.assertEqual(
-            extract_destination_branch_pattern(source),
-            r"^(main|chore/issue-[0-9]+-[a-z0-9]+)$",
-        )
+        source = """import re
+PATTERN = re.compile(
+    r"^(main|chore/issue-[0-9]+-"
+    r"[a-z0-9]+(-[a-z0-9]+)*)$"
+)
+"""
+        expected = r"^(main|chore/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$"
+        self.assertEqual(extract_destination_branch_pattern(source), expected)
         with self.assertRaisesRegex(ValueError, "UNSUPPORTED"):
-            extract_destination_branch_pattern("PATTERN = build_pattern()\\n")
+            extract_destination_branch_pattern("PATTERN = build_pattern()")
 
     def test_destination_branch_policy_binds_exact_validator_content(self):
-        source = 'import re\\nPATTERN = re.compile(r"^(main|chore/issue-[0-9]+-[a-z0-9]+)$")\\n'.encode()
+        source = """import re
+PATTERN = re.compile(
+    r"^(main|chore/issue-[0-9]+-"
+    r"[a-z0-9]+(-[a-z0-9]+)*)$"
+)
+""".encode()
         entries = {"scripts/check_branch_name.py": {"path": "scripts/check_branch_name.py", "sha": "c" * 40, "mode": "100644"}}
         with patch("template_update.tree_map", return_value=("d" * 40, entries)), patch(
             "template_update.decode_blob", return_value=source
