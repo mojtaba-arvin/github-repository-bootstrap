@@ -135,7 +135,7 @@ PATTERN = re.compile(
             policy = load_destination_branch_policy("example/target", entries, {})
         self.assertEqual(policy["contract"], "destination-branch-pattern-v1")
         self.assertEqual(policy["source_paths"], ["scripts/check_branch_name.py"])
-        self.assertEqual(policy["pattern"], r"^(main|chore/issue-[0-9]+-[a-z0-9]+)$")
+        self.assertEqual(policy["pattern"], r"^(main|chore/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$")
         self.assertEqual(policy["source_sha256"]["scripts/check_branch_name.py"], hashlib.sha256(source).hexdigest())
 
     def test_destination_branch_policy_fails_closed_for_unparseable_policy_markers(self):
