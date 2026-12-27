@@ -19,6 +19,8 @@ sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from template_update import (  # noqa: E402
     branch_content_matches_plan,
+    extract_destination_branch_pattern,
+    load_destination_branch_policy,
     template_update_branch_name,
     format_update_pr_body,
     api,
@@ -51,7 +53,7 @@ from template_update import (  # noqa: E402
     tree_map,
     main as template_update_main,
 )
-from adoption_contract import combine_composite_plan  # noqa: E402
+from adoption_contract import combine_composite_plan, canonical_plan_document  # noqa: E402
 from github_api_client import CliGitHubApiClient, GitHubTokenApiClient, current_github_api_client, use_github_api_client
 from check_commit_message import validate as validate_commit_message
 from check_branch_name import valid_name
@@ -83,6 +85,62 @@ class TemplateUpdateBranchAndPRBodyTests(unittest.TestCase):
             "chore/issue-1100",
         )
 
+    def test_consumer_update_branch_uses_slug_required_destination_policy(self):
+        policy = {
+            "contract": "destination-branch-pattern-v1",
+            "source_paths": ["scripts/check_branch_name.py"],
+            "source_sha256": {"scripts/check_branch_name.py": "a" * 64},
+            "pattern": r"^(main|chore/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$",
+        }
+        self.assertEqual(
+            template_update_branch_name(451, "a" * 40, destination_branch_policy=policy),
+            "chore/issue-451-update-shared-template",
+        )
+
+    def test_consumer_update_branch_uses_destination_no_slug_policy(self):
+        policy = {
+            "contract": "destination-branch-pattern-v1",
+            "source_paths": ["scripts/check_branch_name.py"],
+            "source_sha256": {"scripts/check_branch_name.py": "b" * 64},
+            "pattern": r"^(main|chore/issue-[0-9]+)$",
+        }
+        self.assertEqual(
+            template_update_branch_name(451, "a" * 40, destination_branch_policy=policy),
+            "chore/issue-451",
+        )
+
+    def test_destination_branch_pattern_is_parsed_without_executing_source(self):
+        source = 'import re\\nPATTERN = re.compile(r"^(main|chore/issue-[0-9]+-[a-z0-9]+)$")\\n'
+        self.assertEqual(
+            extract_destination_branch_pattern(source),
+            r"^(main|chore/issue-[0-9]+-[a-z0-9]+)$",
+        )
+        with self.assertRaisesRegex(ValueError, "UNSUPPORTED"):
+            extract_destination_branch_pattern("PATTERN = build_pattern()\\n")
+
+    def test_destination_branch_policy_binds_exact_validator_content(self):
+        source = 'import re\\nPATTERN = re.compile(r"^(main|chore/issue-[0-9]+-[a-z0-9]+)$")\\n'.encode()
+        entries = {"scripts/check_branch_name.py": {"path": "scripts/check_branch_name.py", "sha": "c" * 40, "mode": "100644"}}
+        with patch("template_update.tree_map", return_value=("d" * 40, entries)), patch(
+            "template_update.decode_blob", return_value=source
+        ):
+            policy = load_destination_branch_policy("example/target", entries, {})
+        self.assertEqual(policy["contract"], "destination-branch-pattern-v1")
+        self.assertEqual(policy["source_paths"], ["scripts/check_branch_name.py"])
+        self.assertEqual(policy["pattern"], r"^(main|chore/issue-[0-9]+-[a-z0-9]+)$")
+        self.assertEqual(policy["source_sha256"]["scripts/check_branch_name.py"], hashlib.sha256(source).hexdigest())
+
+    def test_destination_branch_policy_fails_closed_for_unparseable_policy_markers(self):
+        entries = {"docs/branch-naming-policy.md": {"path": "docs/branch-naming-policy.md", "sha": "f" * 40, "mode": "100644"}}
+        with patch("template_update.tree_map", return_value=("d" * 40, entries)):
+            with self.assertRaisesRegex(ValueError, "UNSUPPORTED"):
+                load_destination_branch_policy("example/target", entries, {})
+
+    def test_destination_branch_policy_uses_bootstrap_default_only_without_policy_markers(self):
+        with patch("template_update.tree_map", return_value=("d" * 40, {})):
+            policy = load_destination_branch_policy("example/target", {}, {})
+        self.assertEqual(policy["contract"], "bootstrap-no-slug-v1")
+
     def test_branch_name_rejects_invalid_issue_or_source(self):
         with self.assertRaisesRegex(ValueError, "positive integer"):
             template_update_branch_name(0, "a" * 40)
@@ -93,6 +151,38 @@ class TemplateUpdateBranchAndPRBodyTests(unittest.TestCase):
         body = format_update_pr_body(397, "Apply the compatible managed update.\n\n")
         self.assertEqual(body.count("Issue: #397"), 1)
         self.assertEqual(body.count("Closes #397"), 1)
+
+
+    def test_canonical_plan_document_binds_destination_branch_policy(self):
+        plan = {
+            "status": "READY", "operations": [], "source_verification": [],
+            "destination_verification": [], "adopt_identical": [],
+            "reconciliation_evidence": [],
+            "gateway_child_validation": {"status": "READY", "mode": "BOOTSTRAP_CHILD"},
+            "agents_integration": {"status": "READY"}, "ownership": {},
+            "preserved_destination_paths": [], "conflicts": [], "summary": {},
+        }
+        kwargs = {
+            "target_repository": "example/target", "default_branch": "main",
+            "destination_base_sha": "b" * 40,
+            "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+            "source_commit": "c" * 40,
+            "gateway_source": {
+                "repository": "mojtaba-arvin/github-agent-gateway",
+                "commit": "d" * 40, "version": "0.4.0",
+            },
+            "profile": "standard-agent",
+        }
+        without_policy = canonical_plan_document(**kwargs, plan=plan)
+        plan["destination_branch_policy"] = {
+            "contract": "destination-branch-pattern-v1",
+            "source_paths": ["scripts/check_branch_name.py"],
+            "source_sha256": {"scripts/check_branch_name.py": "e" * 64},
+            "pattern": r"^chore/issue-[0-9]+-[a-z0-9]+$",
+        }
+        with_policy = canonical_plan_document(**kwargs, plan=plan)
+        self.assertNotEqual(without_policy, with_policy)
+        self.assertEqual(with_policy["plan"]["destination_branch_policy"]["pattern"], r"^chore/issue-[0-9]+-[a-z0-9]+$")
 
 
 class DestinationCompatibilityContractTests(unittest.TestCase):

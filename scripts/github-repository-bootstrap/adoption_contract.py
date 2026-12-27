@@ -109,6 +109,9 @@ def canonical_plan_document(
     _require(operation_paths, len(operation_paths) == len(operations), "plan operations must contain objects")
     _require(operation_paths, operation_paths == sorted(operation_paths), "plan operations must be sorted by path")
 
+    plan_document = {field: plan[field] for field in PLAN_FIELDS}
+    if "destination_branch_policy" in plan:
+        plan_document["destination_branch_policy"] = copy.deepcopy(plan["destination_branch_policy"])
     document = {
         "contract_version": CONTRACT_VERSION,
         "target": {
@@ -127,7 +130,7 @@ def canonical_plan_document(
         },
         "profile": profile,
         "requested_outcome": requested_outcome,
-        "plan": {field: plan[field] for field in PLAN_FIELDS},
+        "plan": plan_document,
     }
     if "manifest_update" in plan:
         document["manifest_update"] = copy.deepcopy(plan["manifest_update"])
