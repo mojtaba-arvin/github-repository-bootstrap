@@ -104,7 +104,11 @@ def load_destination_branch_policy(
         ".github/workflows/branch-name-enforcement.yml",
         ".github/hooks/branch-name-enforcement.json",
     )
-    for path in (loader_path, *enforcement_paths):
+    informational_paths = (
+        "docs/branch-naming-policy.md",
+        ".agents/skills/branch-naming/SKILL.md",
+    )
+    for path in (loader_path, *enforcement_paths, *informational_paths):
         if path in present:
             expected_sha = source_entries.get(path, {}).get("sha")
             if not expected_sha or present[path].get("sha") != expected_sha:
@@ -120,13 +124,14 @@ def load_destination_branch_policy(
         validator_paths = []
 
     policy_document_paths = {
-        "docs/branch-naming-policy.md",
-        ".agents/skills/branch-naming/SKILL.md",
         "docs/governance/branch-naming.md",
         "docs/governance/branch-naming-policy.md",
         "docs/governance/branch-and-commit-policy.md",
     }
-    markers = set(present) - set(validator_paths) - set(json_paths) - {loader_path} - set(enforcement_paths)
+    markers = (
+        set(present) - set(validator_paths) - set(json_paths)
+        - {loader_path} - set(enforcement_paths) - set(informational_paths)
+    )
     patterns = []
     digests = {}
     for path in validator_paths:
@@ -151,12 +156,19 @@ def load_destination_branch_policy(
         re.compile(pattern)
         patterns.append(pattern)
         digests[path] = sha256(content, path)
+    support_paths = [
+        path for path in (loader_path, *enforcement_paths, *informational_paths)
+        if path in present
+    ]
     if patterns:
         if len(set(patterns)) != 1:
             raise ValueError("DESTINATION_BRANCH_POLICY_CONFLICT")
+        for path in support_paths:
+            content = decode_blob(repository, present[path], cache)
+            digests[path] = sha256(content, path)
         return {
             "contract": "destination-branch-pattern-v1",
-            "source_paths": sorted(validator_paths + json_paths),
+            "source_paths": sorted(validator_paths + json_paths + support_paths),
             "source_sha256": {path: digests[path] for path in sorted(digests)},
             "pattern": patterns[0],
         }
@@ -195,7 +207,7 @@ def load_destination_branch_policy(
         default_paths = [default_validator_path]
         if loader_path in present:
             default_paths.append(loader_path)
-        default_paths.extend(path for path in enforcement_paths if path in present)
+        default_paths.extend(support_paths)
         for path in default_paths:
             content = decode_blob(repository, present[path], cache)
             digests[path] = sha256(content, path)
