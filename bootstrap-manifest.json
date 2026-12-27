@@ -653,7 +653,7 @@
       "docs/branch-naming-policy.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/branch-naming-policy.md",
-        "sha256": "deef1b9d9911c90f6455070b75d55c81473876140877fcf6b3110ea6424b0251"
+        "sha256": "4ced1c2e3014e587390018e47fa807086a6c289e94666a5d9350b01e9408adef"
       },
       ".agents/skills/branch-naming/SKILL.md": {
         "owner": "bootstrap-managed",
