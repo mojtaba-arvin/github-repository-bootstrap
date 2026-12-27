@@ -146,6 +146,97 @@ PATTERN = re.compile(
         self.assertEqual(policy["pattern"], r"^(main|chore/issue-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$")
         self.assertEqual(policy["source_sha256"]["scripts/check_branch_name.py"], hashlib.sha256(source).hexdigest())
 
+    def test_exact_bootstrap_default_policy_is_bound_by_source_blobs(self):
+        paths = (
+            "scripts/check_branch_name.py",
+            "scripts/branch_name_policy.py",
+            ".github/workflows/branch-name-enforcement.yml",
+            ".github/hooks/branch-name-enforcement.json",
+        )
+        shas = {path: chr(ord("c") + index) * 40 for index, path in enumerate(paths)}
+        entries = {
+            path: {"path": path, "sha": shas[path], "mode": "100644"}
+            for path in paths
+        }
+        source_entries = {
+            path: {"path": path, "sha": shas[path], "mode": "100644"}
+            for path in paths
+        }
+        contents = {path: f"immutable source bytes for {path}".encode() for path in paths}
+        with patch(
+            "template_update.decode_blob",
+            side_effect=lambda repository, entry, cache: contents[entry["path"]],
+        ):
+            policy = load_destination_branch_policy(
+                "example/target", entries, {}, source_entries=source_entries
+            )
+        self.assertEqual(policy["contract"], "bootstrap-no-slug-v1")
+        self.assertEqual(policy["source_paths"], list(paths))
+        self.assertEqual(
+            policy["bootstrap_default_source_blobs"],
+            {path: shas[path] for path in paths},
+        )
+        self.assertEqual(
+            policy["source_sha256"],
+            {path: hashlib.sha256(contents[path]).hexdigest() for path in paths},
+        )
+
+    def test_modified_default_validator_is_not_treated_as_bootstrap_default(self):
+        paths = ("scripts/check_branch_name.py", "scripts/branch_name_policy.py")
+        source_entries = {
+            path: {"path": path, "sha": "c" * 40, "mode": "100644"}
+            for path in paths
+        }
+        entries = {
+            "scripts/check_branch_name.py": {
+                "path": "scripts/check_branch_name.py", "sha": "d" * 40, "mode": "100644"
+            },
+            "scripts/branch_name_policy.py": {
+                "path": "scripts/branch_name_policy.py", "sha": "c" * 40, "mode": "100644"
+            },
+        }
+        with patch("template_update.decode_blob", return_value=b"PATTERN = build_pattern()"):
+            with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
+                load_destination_branch_policy(
+                    "example/target", entries, {}, source_entries=source_entries
+                )
+
+    def test_literal_custom_validator_takes_precedence_over_default_validator(self):
+        pattern_source = b'import re\nPATTERN = re.compile(r"^(main|feat/issue-[0-9]+-[a-z0-9]+)$")\n'
+        entries = {
+            "scripts/validate_branch_name.py": {
+                "path": "scripts/validate_branch_name.py", "sha": "a" * 40, "mode": "100644"
+            },
+            "scripts/check_branch_name.py": {
+                "path": "scripts/check_branch_name.py", "sha": "b" * 40, "mode": "100644"
+            },
+        }
+        with patch("template_update.decode_blob", return_value=pattern_source):
+            policy = load_destination_branch_policy("example/target", entries, {})
+        self.assertEqual(policy["contract"], "destination-branch-pattern-v1")
+        self.assertEqual(policy["source_paths"], ["scripts/validate_branch_name.py"])
+        self.assertEqual(policy["pattern"], r"^(main|feat/issue-[0-9]+-[a-z0-9]+)$")
+
+    def test_local_policy_document_prevents_default_fallback(self):
+        paths = ("scripts/check_branch_name.py", "scripts/branch_name_policy.py")
+        shas = {path: "c" * 40 for path in paths}
+        entries = {
+            path: {"path": path, "sha": shas[path], "mode": "100644"}
+            for path in paths
+        }
+        entries["docs/governance/branch-naming.md"] = {
+            "path": "docs/governance/branch-naming.md", "sha": "d" * 40, "mode": "100644"
+        }
+        source_entries = {
+            path: {"path": path, "sha": shas[path], "mode": "100644"}
+            for path in paths
+        }
+        with patch("template_update.decode_blob", return_value=b"same immutable source"):
+            with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
+                load_destination_branch_policy(
+                    "example/target", entries, {}, source_entries=source_entries
+                )
+
     def test_destination_branch_policy_fails_closed_for_unparseable_policy_markers(self):
         entries = {"docs/branch-naming-policy.md": {"path": "docs/branch-naming-policy.md", "sha": "f" * 40, "mode": "100644"}}
         with patch("template_update.tree_map", return_value=("d" * 40, entries)):
