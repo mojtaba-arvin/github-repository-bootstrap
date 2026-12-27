@@ -38,15 +38,21 @@ DESTINATION_BRANCH_POLICY_PATHS = (
     "scripts/validate_branch_name.py",
     "scripts/branch_name_policy.py",
     "scripts/policy.py",
+    "scripts/agent_branch_name_hook.py",
+    "scripts/enforce_branch_name.py",
+    "scripts/github-repository-bootstrap/pending_actions.py",
     "branch-policy.json",
     ".github/branch-policy.json",
     "docs/branch-naming-policy.md",
+    "docs/architecture/branch-naming-agent-enforcement.md",
+    "docs/migrations/1.0.0-branch-naming.md",
     ".agents/skills/branch-naming/SKILL.md",
     "docs/governance/branch-naming.md",
     "docs/governance/branch-naming-policy.md",
     "docs/governance/branch-and-commit-policy.md",
     ".github/workflows/branch-name-enforcement.yml",
     ".github/hooks/branch-name-enforcement.json",
+    ".codex/hooks.json",
 )
 sys.path.insert(0, str(ROOT / "scripts"))
 
