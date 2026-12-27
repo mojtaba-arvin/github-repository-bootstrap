@@ -693,7 +693,7 @@
       "docs/architecture/destination-branch-policy-attestation.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/destination-branch-policy-attestation.md",
-        "sha256": "41909016e00a1736e099d84f0d804a9599dba5eaf050ed8b9b7d331598778371"
+        "sha256": "42a8010538a58a48ca60876eb8c572a869c628f4a0e405061c47b62717a844f3"
       },
       "schemas/branch-policy-attestation-v1.schema.json": {
         "owner": "bootstrap-managed",
