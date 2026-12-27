@@ -44,7 +44,7 @@ The digest strings below are illustrative placeholders. A real attestation must 
 
 1. The planner reads the attestation and all bound files from the same immutable destination default-branch tree.
 2. It validates the strict v1 shape, compiles branch_pattern, checks the preferred template with representative positive Issue numbers, and verifies every SHA-256 binding.
-3. Before any branch or PR write, the planner renders the preferred template with the actual tracking Issue number and validates that exact candidate with a full-string match.
+3. Before any branch or PR write, the planner renders the preferred template with the actual tracking Issue number, validates that exact candidate against branch_pattern with a full-string match, and rejects Git-invalid ref components such as empty, dot-prefixed, dot-suffixed, or .lock path segments.
 4. The attestation and verified hashes are included in the Preview plan, so Apply is bound to the exact same policy bytes.
 5. The planner never executes destination Python, shell, workflow, or hook code. The attestation is an explicit owner-authored statement; its hashes make the statement stale if any bound file changes.
 6. If a support file changes, a new unbound path appears, a digest is stale, the schema has unknown fields, or the preferred template does not match the declared pattern, Preview fails closed before creating a destination ref or PR.
