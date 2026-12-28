@@ -94,6 +94,28 @@ class RepositoryAdminEvidenceTests(unittest.TestCase):
         self.assertEqual(admin["reconciliation"]["readback"], "MATCH")
         self.assertIs(admin["observed"]["settings"]["delete_branch_on_merge"], False)
 
+    def test_false_branch_deletion_override_mismatch_requires_update(self):
+        result = record_repository_admin_evidence(
+            manifest(False), audit(status="MATCH")
+        )
+        admin = result["repository_administration"]
+        self.assertEqual(admin["reconciliation"]["status"], "NEEDS_UPDATE")
+        self.assertEqual(admin["reconciliation"]["readback"], "MISMATCH")
+
+    def test_same_audit_recomputes_when_desired_branch_policy_changes(self):
+        original = record_repository_admin_evidence(manifest(), audit())
+        changed = manifest(False)
+        changed["repository_administration"]["observed"] = copy.deepcopy(
+            original["repository_administration"]["observed"]
+        )
+        changed["repository_administration"]["reconciliation"] = copy.deepcopy(
+            original["repository_administration"]["reconciliation"]
+        )
+        result = record_repository_admin_evidence(changed, audit())
+        admin = result["repository_administration"]
+        self.assertEqual(admin["reconciliation"]["status"], "NEEDS_UPDATE")
+        self.assertEqual(admin["reconciliation"]["readback"], "MISMATCH")
+
     def test_false_branch_deletion_override_can_be_applied_verified_with_auto_merge(self):
         settings = audit()["settings"] | {"allow_auto_merge": False, "delete_branch_on_merge": False}
         gh024 = {

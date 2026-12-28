@@ -123,17 +123,19 @@ def record_repository_admin_evidence(
     if legacy_unconfigured:
         if audit["status"] != "NOT_CONFIGURED" or audit["audit_status"] != "NOT_CONFIGURED":
             raise ValueError("a legacy manifest without desired state must have a NOT_CONFIGURED audit")
-    elif (not isinstance(desired, dict) or desired.get("allow_auto_merge") is not True or type(desired.get("delete_branch_on_merge")) is not bool):
+    elif (
+        not isinstance(desired, dict)
+        or desired.get("allow_auto_merge") is not True
+        or type(desired.get("delete_branch_on_merge")) is not bool
+    ):
         raise ValueError("repository administration desired state is not the supported baseline")
     observed = administration.setdefault("observed", {})
     reconciliation = administration.setdefault("reconciliation", {})
     existing_evidence = observed.get("evidence") if isinstance(observed, dict) else None
-    same_audit = False
     if isinstance(existing_evidence, dict):
         if existing_evidence.get("audit_idempotency_key") == idempotency_key:
             if existing_evidence.get("source_merge_sha") != merge_sha:
                 raise ValueError("idempotency key was reused for a different merge SHA")
-            same_audit = True
         elif existing_evidence.get("source_merge_sha") == merge_sha:
             raise ValueError("a different audit request already records this merged PR")
 
