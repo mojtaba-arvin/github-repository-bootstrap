@@ -6,14 +6,16 @@ The managed workflow at .github/workflows/trusted-bootstrap-repair.yml accepts o
 
 The workflow never executes candidate PR code. It reads candidate file bytes as data, applies only the path set registered for the exact target repository and repair profile, and verifies the created PR and content by read-back. It never writes directly to the protected default branch, changes required checks, edits rulesets, or grants bypass.
 
+The candidate PR is evidence-only: its body must contain exactly one standalone `Refs #N` line naming an open, non-PR tracking Issue in this repository. The generated repair branch is derived from that Issue's canonical type and number, never from the candidate PR number; the generated PR uses `Closes #N` so the tracking Issue closes only after the generated repair PR merges.
+
 ## New repositories
 
 1. Install the current Bootstrap release using the Gateway Preview/Apply adoption path.
 2. Confirm .github/workflows/trusted-bootstrap-repair.yml is present and the manifest declares it as bootstrap-managed.
 3. Confirm .github/agent-gateway.json.gateway_ref is a full immutable 40-character commit SHA and resolves to the reviewed Gateway validator.
 4. Confirm the repository's normal PR gate is required and the default branch remains protected.
-5. Run the protected self-test profile only on the Bootstrap test fixture. Verify that the workflow creates a normal PR, that the required checks pass, and that the PR and file content are read back exactly.
-6. Close the candidate test PR and merge the generated test PR only after its checks pass. Remove test branches through Gateway after verifying no open PR references them.
+5. Run the protected self-test profile only on the Bootstrap test fixture. The candidate PR must link exactly one open tracking Issue with a standalone `Refs #N` line. Verify that the workflow creates the canonical `fix/issue-N` repair PR from that Issue, that required checks pass, and that the PR and file content are read back exactly.
+6. Keep the candidate PR separate and unmerged. Merge the generated repair PR only after its checks pass; its `Closes #N` reference closes the tracking Issue. Remove remaining test branches through Gateway after verifying no open PR references them.
 
 ## Existing Bootstrap consumers
 
@@ -36,7 +38,7 @@ The workflow does not create this exception automatically. The Gateway control p
 
 ## Recovery and idempotency
 
-- Reuse the deterministic fix/issue-N branch if its exact content and PR read-back match the request.
+- Reuse the deterministic `fix/issue-N` branch derived from the linked open tracking Issue if its exact content and PR read-back match the request; never derive `issue-N` from the candidate PR number.
 - Reject a pre-existing branch with different content; do not create recovery-N duplicates automatically.
 - If the base SHA, candidate head SHA, source Issue, installation identity, or content digest changes, create a new Preview request bound to the new facts.
 - Keep candidate and generated repair PRs open until the generated PR has passed checks and its merge is verified.

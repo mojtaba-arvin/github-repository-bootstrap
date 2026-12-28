@@ -13,6 +13,11 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+from pending_actions import canonical_branch_for_issue
+
 
 GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
 GATEWAY_APP_LOGIN = "mojtaba-repository-automation[bot]"
@@ -20,6 +25,45 @@ GATEWAY_APP_LOGIN = "mojtaba-repository-automation[bot]"
 
 class TrustedBootstrapRepairError(ValueError):
     """Raised when Gateway dispatch provenance or target facts are untrusted."""
+
+
+TRACKING_ISSUE_REFERENCE = re.compile(r"(?im)^\\s*Refs\\s+#([1-9][0-9]*)\\s*$")
+
+
+def tracking_issue_number_from_candidate_pr_body(body: str, candidate_pr_number: int) -> int:
+    """Require one explicit Refs #N line to a real tracking Issue, not the candidate PR."""
+    if not isinstance(body, str):
+        raise TrustedBootstrapRepairError("candidate PR body is missing")
+    matches = TRACKING_ISSUE_REFERENCE.findall(body)
+    if len(matches) != 1:
+        raise TrustedBootstrapRepairError(
+            "candidate PR body must contain exactly one standalone 'Refs #N' tracking-Issue reference"
+        )
+    issue_number = int(matches[0])
+    if issue_number == candidate_pr_number:
+        raise TrustedBootstrapRepairError("candidate PR cannot be its own tracking Issue")
+    return issue_number
+
+
+def resolve_tracking_issue(repository: str, issue_number: int) -> tuple[dict[str, Any], str]:
+    """Resolve the candidate's linked open Issue and its canonical repair branch."""
+    issue = gh_api(f"repos/{repository}/issues/{issue_number}")
+    if (
+        issue.get("number") != issue_number
+        or "pull_request" in issue
+        or issue.get("state") != "open"
+    ):
+        raise TrustedBootstrapRepairError("candidate PR must reference an open tracking Issue, not a pull request")
+    title = issue.get("title")
+    if not isinstance(title, str):
+        raise TrustedBootstrapRepairError("tracking Issue title is missing")
+    try:
+        branch = canonical_branch_for_issue(issue_number, title)
+    except ValueError as exc:
+        raise TrustedBootstrapRepairError("tracking Issue title does not resolve to a canonical branch") from exc
+    if not branch.startswith("fix/"):
+        raise TrustedBootstrapRepairError("trusted repair profile requires a fix-type tracking Issue")
+    return issue, branch
 
 
 def gh_api(path: str, *, method: str = "GET", fields: dict[str, str] | None = None) -> dict[str, Any]:
@@ -207,6 +251,11 @@ def prepare_repair(
     ):
         raise TrustedBootstrapRepairError("candidate PR identity, base branch, or exact head SHA mismatch")
 
+    tracking_issue_number = tracking_issue_number_from_candidate_pr_body(
+        pr.get("body") or "", request.source_issue_number
+    )
+    tracking_issue, branch = resolve_tracking_issue(repository, tracking_issue_number)
+
     current_bytes, current_blob_sha = decode_contents(repository, request.changes[0].path, base_sha)
     proposed_bytes, _proposed_blob_sha = decode_contents(repository, request.changes[0].path, request.head_sha)
     current_digest = hashlib.sha256(current_bytes).hexdigest()
@@ -227,7 +276,6 @@ def prepare_repair(
     latest_ref = gh_api(f"repos/{repository}/git/ref/heads/{default_branch}")
     if ((latest_ref.get("object") or {}).get("sha")) != base_sha:
         raise TrustedBootstrapRepairError("default branch moved during repair validation")
-    branch = f"fix/issue-{request.source_issue_number}"
     ref_path = f"repos/{repository}/git/ref/heads/{branch}"
     try:
         existing = gh_api(ref_path)
@@ -243,7 +291,7 @@ def prepare_repair(
             f"repos/{repository}/contents/{request.changes[0].path}",
             method="PUT",
             fields={
-                "message": f"fix: prepare trusted repair for issue {request.source_issue_number}",
+                "message": f"fix: prepare trusted repair for issue {tracking_issue_number}",
                 "content": base64.b64encode(proposed_bytes).decode("ascii"),
                 "sha": current_blob_sha,
                 "branch": branch,
@@ -267,14 +315,14 @@ def prepare_repair(
             f"repos/{repository}/pulls",
             method="POST",
             fields={
-                "title": f"fix: trusted repair for issue {request.source_issue_number}",
+                "title": f"fix: trusted repair for issue {tracking_issue_number}",
                 "head": branch,
                 "base": default_branch,
                 "body": (
                     f"Trusted Bootstrap Repair v1 proposal verified by the pinned Gateway validator.\n\n"
                     f"Profile: {request.profile}\nRequest digest: {digest}\n"
                     f"Candidate PR: #{request.source_issue_number}\n\n"
-                    f"Refs #{request.source_issue_number}"
+                    f"Closes #{tracking_issue_number}"
                 ),
             },
         )
@@ -299,6 +347,7 @@ def prepare_repair(
         "request_id": request.request_id,
         "request_digest": digest,
         "candidate_pr": request.source_issue_number,
+        "tracking_issue": tracking_issue_number,
         "repair_pr": number,
         "repair_branch": branch,
         "base_sha": base_sha,
