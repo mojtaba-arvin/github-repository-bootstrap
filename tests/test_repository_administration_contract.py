@@ -45,6 +45,24 @@ class RepositoryAdministrationContractTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("repository_administration", result.stderr)
 
+    def test_admin_contract_accepts_both_branch_deletion_policy_values(self):
+        manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        for value in (True, False):
+            with self.subTest(delete_branch_on_merge=value):
+                candidate = json.loads(json.dumps(manifest))
+                candidate["repository_administration"]["desired"]["delete_branch_on_merge"] = value
+                result = self.validate(candidate)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_admin_contract_rejects_non_boolean_branch_deletion_policy_values(self):
+        manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        for value in (None, "false", 0, 1, []):
+            with self.subTest(delete_branch_on_merge=value):
+                candidate = json.loads(json.dumps(manifest))
+                candidate["repository_administration"]["desired"]["delete_branch_on_merge"] = value
+                result = self.validate(candidate)
+                self.assertNotEqual(result.returncode, 0)
+
     def test_legacy_manifest_without_admin_contract_remains_valid(self):
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
         manifest.pop("repository_administration")
