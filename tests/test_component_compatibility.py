@@ -398,6 +398,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_120_gateway_040_pair not in expected:
             expected.append(historical_120_gateway_040_pair)
+        historical_121_gateway_040_pair = {
+            "github-repository-bootstrap": "1.2.1",
+            "github-agent-gateway": "0.4.0",
+        }
+        if historical_121_gateway_040_pair not in expected:
+            expected.append(historical_121_gateway_040_pair)
         historical_112_gateway_040_pair = {
             "github-repository-bootstrap": "1.1.2",
             "github-agent-gateway": "0.4.0",
@@ -526,10 +532,10 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_manifest_accepts_current_gateway_version_with_immutable_commit(self):
         manifest = json.loads(json.dumps(MANIFEST))
         gateway = manifest["desired_state"]["components"]["github-agent-gateway"]
-        gateway["version"] = "0.4.0"
+        gateway["version"] = "0.8.3"
         gateway["channel"] = "stable"
         gateway["commit"] = "a" * 40
-        manifest["gateway"]["skill_version"] = "0.4.0"
+        manifest["gateway"]["skill_version"] = "0.8.3"
         manifest["gateway"]["commit"] = "a" * 40
         self.assertEqual(validate_manifest_compatibility(manifest, MATRIX), [])
 
