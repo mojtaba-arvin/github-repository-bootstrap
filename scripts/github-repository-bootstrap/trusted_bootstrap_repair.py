@@ -255,7 +255,7 @@ def prepare_repair(
     )
     request = parse_trusted_bootstrap_repair(request_body)
     if request.source_issue_number <= 0:
-        raise TrustedBootstrapRepairError("candidate PR number is invalid")
+        raise TrustedBootstrapRepairError("tracking Issue number is invalid")
     live_ref = gh_api(f"repos/{repository}/git/ref/heads/{default_branch}")
     live_sha = ((live_ref.get("object") or {}).get("sha"))
     if live_sha != base_sha:
@@ -291,7 +291,7 @@ def prepare_repair(
         actual_repository=repository,
         actual_default_branch=default_branch,
         actual_base_sha=base_sha,
-        actual_head_sha=str(head.get("sha")),
+        actual_head_sha=str((pr.get("head") or {}).get("sha")),
         current_file_sha256={request.changes[0].path: current_digest},
         proposed_file_sha256={request.changes[0].path: proposed_digest},
     )
