@@ -181,6 +181,10 @@ def prepare_repair(
     request = parse_trusted_bootstrap_repair(request_body)
     if request.source_issue_number <= 0:
         raise TrustedBootstrapRepairError("candidate PR number is invalid")
+    live_ref = gh_api(f"repos/{repository}/git/ref/heads/{default_branch}")
+    live_sha = ((live_ref.get("object") or {}).get("sha"))
+    if live_sha != base_sha:
+        raise TrustedBootstrapRepairError("default branch moved before repair validation")
 
     pr = gh_api(f"repos/{repository}/pulls/{request.source_issue_number}")
     if pr.get("state") != "open" or pr.get("draft") is True:
@@ -213,6 +217,9 @@ def prepare_repair(
         proposed_file_sha256={request.changes[0].path: proposed_digest},
     )
 
+    latest_ref = gh_api(f"repos/{repository}/git/ref/heads/{default_branch}")
+    if ((latest_ref.get("object") or {}).get("sha")) != base_sha:
+        raise TrustedBootstrapRepairError("default branch moved during repair validation")
     branch = f"fix/issue-{request.source_issue_number}"
     ref_path = f"repos/{repository}/git/ref/heads/{branch}"
     try:
@@ -271,9 +278,13 @@ def prepare_repair(
     if (
         (readback.get("head") or {}).get("ref") != branch
         or (readback.get("base") or {}).get("ref") != default_branch
+        or (readback.get("base") or {}).get("sha") != base_sha
         or (readback.get("head") or {}).get("sha") != (pull_request.get("head") or {}).get("sha")
     ):
         raise TrustedBootstrapRepairError("repair PR read-back did not match the created PR")
+    final_ref = gh_api(f"repos/{repository}/git/ref/heads/{default_branch}")
+    if ((final_ref.get("object") or {}).get("sha")) != base_sha:
+        raise TrustedBootstrapRepairError("default branch moved before repair completion read-back")
     verified_bytes, _ = decode_contents(repository, request.changes[0].path, branch)
     if hashlib.sha256(verified_bytes).hexdigest() != proposed_digest:
         raise TrustedBootstrapRepairError("repair branch content read-back digest mismatch")
