@@ -4,13 +4,15 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
-### Fixed
-- Align the Gateway child Skill locator, lock, manifest, and active compatibility pair with the pinned Gateway 0.8.3; preserve historical pairs and require fresh GH-022 qualification before marking the current installation verified.
-
 ## [1.2.2] - 2026-12-28
+
+### Added
+- Reconcile the repository Actions setting that allows GitHub Actions to create and approve pull requests through Gateway during explicit Bootstrap administration apply; preserve default workflow permissions and verify the setting by read-back.
 
 ### Fixed
 - Honor explicit manifest branch-deletion overrides in administration evidence and `bootstrap.sh --apply`, while retaining `true` as the legacy/default value.
+- Align the Gateway child Skill locator, lock, manifest, and active compatibility pair with the pinned Gateway 0.8.3; preserve historical pairs and require fresh GH-022 qualification before marking the current installation verified.
+- Validate existing schema-v2 manifests against the exact pinned Bootstrap source schema before planning managed schema updates, allowing forward contract changes while retaining exact destination-schema reconciliation and fail-closed conflict checks.
 
 ## [1.2.1] - 2026-12-28
 
