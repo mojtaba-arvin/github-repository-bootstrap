@@ -449,7 +449,7 @@
       ".agents/skills/bootstrap-adoption/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/bootstrap-adoption/SKILL.md",
-        "sha256": "8063943adb3acc3676f75bbfe7f6c88decdb5b312e9f43263beaf443a43a192f"
+        "sha256": "2927380e3b5ea161644f30c63edc71db9f10b522b2389d4b36ffbeadcfb05c90"
       },
       "docs/architecture/agent-skill-host-compatibility.md": {
         "owner": "bootstrap-managed",
@@ -612,7 +612,7 @@
       "docs/architecture/repository-administration-reconciliation.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/repository-administration-reconciliation.md",
-        "sha256": "530016e7a5f24808743b1c398d0e1f272932f4bc1b9b4c0f62ecd1d839a00eb3"
+        "sha256": "3db6c161d4f74c120bdb8d81605e4b8935298665f4e18060238da296c7d66d34"
       },
       ".agents/skills/project-execution-specification/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -626,7 +626,7 @@
       },
       "bootstrap-manifest.schema.json": {
         "owner": "bootstrap-managed",
-        "sha256": "e0c5b2a57c88752431afe28dcf162d3daac5ed69697dd83dff0e4d62d0be384c",
+        "sha256": "3eb830a8880414f935e7b1a00b242d8b172127a0e1cd17f39b58de79707275a9",
         "source_path": "bootstrap-manifest.schema.json",
         "reconciliation": {
           "version": 1,
