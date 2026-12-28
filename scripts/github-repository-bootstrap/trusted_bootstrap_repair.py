@@ -192,8 +192,11 @@ def prepare_repair(
     head = pr.get("head") or {}
     base = pr.get("base") or {}
     head_repo = head.get("repo") or {}
+    candidate_author = pr.get("user") or {}
     if (
-        head_repo.get("full_name") != repository
+        str(candidate_author.get("id")) != str(request.actor_id)
+        or candidate_author.get("login") != request.actor_login
+        or head_repo.get("full_name") != repository
         or base.get("ref") != default_branch
         or base.get("sha") != base_sha
         or head.get("sha") != request.head_sha
