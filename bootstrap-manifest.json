@@ -702,15 +702,18 @@
       },
       ".github/workflows/trusted-bootstrap-repair.yml": {
         "owner": "bootstrap-managed",
-        "source_path": ".github/workflows/trusted-bootstrap-repair.yml"
+        "source_path": ".github/workflows/trusted-bootstrap-repair.yml",
+        "sha256": "fad588f44cc36fd03da118c7803fbc5ccec16b9c0c288b7141e011b0937c5ed7"
       },
       "scripts/github-repository-bootstrap/trusted_bootstrap_repair.py": {
         "owner": "bootstrap-managed",
-        "source_path": "scripts/github-repository-bootstrap/trusted_bootstrap_repair.py"
+        "source_path": "scripts/github-repository-bootstrap/trusted_bootstrap_repair.py",
+        "sha256": "fff42f0130654b4ac91ee4ec313ef079bd7503931dbec7e0b0b233fcb55811bd"
       },
       "docs/operations/trusted-bootstrap-repair-migration.md": {
         "owner": "bootstrap-managed",
-        "source_path": "docs/operations/trusted-bootstrap-repair-migration.md"
+        "source_path": "docs/operations/trusted-bootstrap-repair-migration.md",
+        "sha256": "9346b86fb51a2eda0266c6dd39b8c797e1cbcce2f03931af5802d26e06313f9c"
       }
     }
   },
