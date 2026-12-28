@@ -1,0 +1,126 @@
+name: Trusted Bootstrap Repair
+run-name: Trusted Bootstrap Repair / \${{ inputs.gateway_request_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      gateway_request_id:
+        description: Exact Gateway request correlation ID
+        type: string
+        required: true
+      gateway_source_issue_number:
+        description: Gateway source Issue number
+        type: string
+        required: true
+      gateway_requester_id:
+        description: Authenticated requester numeric GitHub ID
+        type: string
+        required: true
+      gateway_requester_login:
+        description: Authenticated requester login
+        type: string
+        required: true
+      task_body:
+        description: Exact trusted-bootstrap-repair:v1 contract body
+        type: string
+        required: true
+
+permissions:
+  contents: write
+  issues: read
+  pull-requests: write
+
+concurrency:
+  group: trusted-bootstrap-repair-\${{ github.repository }}-\${{ inputs.gateway_request_id }}
+  cancel-in-progress: false
+
+jobs:
+  validate-and-prepare:
+    name: Validate proposal and prepare a normal PR
+    if: github.actor == 'mojtaba-repository-automation[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+    steps:
+      - name: Check out the exact protected default-branch workflow commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: \${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Resolve the immutable Gateway validator pin
+        id: gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, re
+          from pathlib import Path
+          config = json.loads(Path(".github/agent-gateway.json").read_text(encoding="utf-8"))
+          ref = config.get("gateway_ref")
+          if not isinstance(ref, str) or not re.fullmatch(r"[0-9a-f]{40}", ref):
+              raise SystemExit("gateway_ref must be a reviewed immutable 40-character commit SHA")
+          with open(__import__("os").environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"ref={ref}\n")
+          PY
+
+      - name: Check out the exact pinned Gateway validator
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mojtaba-arvin/github-agent-gateway
+          ref: \${{ steps.gateway.outputs.ref }}
+          path: gateway-src
+          persist-credentials: false
+
+      - name: Validate Gateway dispatch and prepare a repair PR
+        id: repair
+        env:
+          GH_TOKEN: \${{ github.token }}
+          GITHUB_ACTOR: \${{ github.actor }}
+          GITHUB_REF: \${{ github.ref }}
+          GITHUB_SHA: \${{ github.sha }}
+          GITHUB_EVENT_PATH: \${{ github.event_path }}
+          PYTHONPATH: \${{ github.workspace }}/gateway-src
+          GATEWAY_REQUEST_ID: \${{ inputs.gateway_request_id }}
+          GATEWAY_SOURCE_ISSUE_NUMBER: \${{ inputs.gateway_source_issue_number }}
+          GATEWAY_REQUESTER_ID: \${{ inputs.gateway_requester_id }}
+          GATEWAY_REQUESTER_LOGIN: \${{ inputs.gateway_requester_login }}
+          TASK_BODY: \${{ inputs.task_body }}
+          REPOSITORY: \${{ github.repository }}
+          WORKFLOW_PATH: .github/workflows/trusted-bootstrap-repair.yml
+          WORKFLOW_REF: \${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          default_branch="$(gh api "repos/$REPOSITORY" --jq .default_branch)"
+          if [[ "$GITHUB_REF" != "refs/heads/$default_branch" ]]; then
+            echo "Repair workflow must run from the protected default branch." >&2
+            exit 1
+          fi
+          result="$(python scripts/github-repository-bootstrap/trusted_bootstrap_repair.py \
+            --task-body "$TASK_BODY" \
+            --gateway-source-issue "$GATEWAY_SOURCE_ISSUE_NUMBER" \
+            --gateway-request-id "$GATEWAY_REQUEST_ID" \
+            --gateway-requester-id "$GATEWAY_REQUESTER_ID" \
+            --gateway-requester-login "$GATEWAY_REQUESTER_LOGIN" \
+            --repository "$REPOSITORY" \
+            --default-branch "$default_branch" \
+            --workflow-path "$WORKFLOW_PATH" \
+            --workflow-ref "$WORKFLOW_REF" \
+            --event-path "$GITHUB_EVENT_PATH")"
+          echo "$result" > "$RUNNER_TEMP/trusted-bootstrap-repair-result.json"
+          {
+            echo "### Trusted Bootstrap Repair v1"
+            echo
+            echo "Validated repair result:"
+            cat "$RUNNER_TEMP/trusted-bootstrap-repair-result.json"
+            echo
+            echo "The workflow prepared a normal pull request. It did not write to the protected default branch, alter rulesets, or add bypass actors."
+          } >> "$GITHUB_STEP_SUMMARY"
