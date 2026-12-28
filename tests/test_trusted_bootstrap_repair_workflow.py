@@ -79,15 +79,54 @@ class TrustedBootstrapRepairWorkflowTests(unittest.TestCase):
 
     def test_candidate_pr_must_reference_exactly_one_tracking_issue(self):
         body = "Candidate-only evidence.\n\nRefs #1177\n\nDo not merge this candidate."
-        self.assertEqual(repair.tracking_issue_number_from_candidate_pr_body(body, 1181), 1177)
-        invalid_bodies = [
-            "Candidate-only evidence with no issue link.",
-            "Refs #1177\nRefs #1178",
-            "Refs #1181",
-        ]
-        for body in invalid_bodies:
-            with self.subTest(body=body), self.assertRaises(repair.TrustedBootstrapRepairError):
-                repair.tracking_issue_number_from_candidate_pr_body(body, 1181)
+        self.assertTrue(repair.candidate_pr_references_tracking_issue(body, 1177))
+        self.assertFalse(repair.candidate_pr_references_tracking_issue("Refs #1178", 1177))
+        self.assertFalse(repair.candidate_pr_references_tracking_issue("No issue reference", 1177))
+        self.assertFalse(repair.candidate_pr_references_tracking_issue("Refs #1177\nRefs #1178", 1177))
+
+    def test_candidate_pr_is_discovered_by_exact_base_head_and_actor(self):
+        candidate = {
+            "number": 1181,
+            "state": "open",
+            "draft": False,
+            "head": {"sha": "a" * 40, "repo": {"full_name": "mojtaba-arvin/github-repository-bootstrap"}},
+            "base": {"ref": "main", "sha": "b" * 40},
+            "user": {"id": 6056661, "login": "mojtaba-arvin"},
+            "body": "Refs #1177",
+        }
+        with patch.object(repair, "gh_api_list", return_value=[candidate]):
+            result = repair.find_candidate_pr(
+                "mojtaba-arvin/github-repository-bootstrap",
+                "main",
+                "b" * 40,
+                "a" * 40,
+                6056661,
+                "mojtaba-arvin",
+            )
+        self.assertEqual(result["number"], 1181)
+
+    def test_candidate_pr_discovery_rejects_missing_or_ambiguous_match(self):
+        candidate = {
+            "number": 1181,
+            "state": "open",
+            "draft": False,
+            "head": {"sha": "a" * 40, "repo": {"full_name": "mojtaba-arvin/github-repository-bootstrap"}},
+            "base": {"ref": "main", "sha": "b" * 40},
+            "user": {"id": 6056661, "login": "mojtaba-arvin"},
+            "body": "Refs #1177",
+        }
+        args = (
+            "mojtaba-arvin/github-repository-bootstrap",
+            "main",
+            "b" * 40,
+            "a" * 40,
+            6056661,
+            "mojtaba-arvin",
+        )
+        for candidates in ([], [candidate, dict(candidate, number=1182)]):
+            with self.subTest(count=len(candidates)), patch.object(repair, "gh_api_list", return_value=candidates):
+                with self.assertRaises(repair.TrustedBootstrapRepairError):
+                    repair.find_candidate_pr(*args)
 
     def test_tracking_issue_resolves_to_canonical_fix_branch(self):
         issue = {

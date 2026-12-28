@@ -30,19 +30,46 @@ class TrustedBootstrapRepairError(ValueError):
 TRACKING_ISSUE_REFERENCE = re.compile(r"(?im)^\s*Refs\s+#([1-9][0-9]*)\s*$")
 
 
-def tracking_issue_number_from_candidate_pr_body(body: str, candidate_pr_number: int) -> int:
-    """Require one explicit Refs #N line to a real tracking Issue, not the candidate PR."""
+def candidate_pr_references_tracking_issue(body: str, issue_number: int) -> bool:
+    """Require the evidence PR to reference exactly the task's tracking Issue."""
     if not isinstance(body, str):
-        raise TrustedBootstrapRepairError("candidate PR body is missing")
+        return False
     matches = TRACKING_ISSUE_REFERENCE.findall(body)
+    return len(matches) == 1 and int(matches[0]) == issue_number
+
+
+def find_candidate_pr(
+    repository: str,
+    default_branch: str,
+    base_sha: str,
+    head_sha: str,
+    actor_id: int,
+    actor_login: str,
+) -> dict[str, Any]:
+    """Find exactly one open candidate PR by its immutable head/base and authenticated author."""
+    open_prs = gh_api_list(f"repos/{repository}/pulls?state=open&base={default_branch}")
+    matches = []
+    for candidate in open_prs:
+        head = candidate.get("head") or {}
+        base = candidate.get("base") or {}
+        head_repo = head.get("repo") or {}
+        author = candidate.get("user") or {}
+        if (
+            candidate.get("state") == "open"
+            and candidate.get("draft") is not True
+            and head.get("sha") == head_sha
+            and base.get("ref") == default_branch
+            and base.get("sha") == base_sha
+            and head_repo.get("full_name") == repository
+            and str(author.get("id")) == str(actor_id)
+            and author.get("login") == actor_login
+        ):
+            matches.append(candidate)
     if len(matches) != 1:
         raise TrustedBootstrapRepairError(
-            "candidate PR body must contain exactly one standalone 'Refs #N' tracking-Issue reference"
+            "exactly one open candidate PR must match the request's repository, base/head SHAs, and actor"
         )
-    issue_number = int(matches[0])
-    if issue_number == candidate_pr_number:
-        raise TrustedBootstrapRepairError("candidate PR cannot be its own tracking Issue")
-    return issue_number
+    return matches[0]
 
 
 def resolve_tracking_issue(repository: str, issue_number: int) -> tuple[dict[str, Any], str]:
@@ -234,27 +261,23 @@ def prepare_repair(
     if live_sha != base_sha:
         raise TrustedBootstrapRepairError("default branch moved before repair validation")
 
-    pr = gh_api(f"repos/{repository}/pulls/{request.source_issue_number}")
-    if pr.get("state") != "open" or pr.get("draft") is True:
-        raise TrustedBootstrapRepairError("candidate PR must be open and ready for review")
-    head = pr.get("head") or {}
-    base = pr.get("base") or {}
-    head_repo = head.get("repo") or {}
-    candidate_author = pr.get("user") or {}
-    if (
-        str(candidate_author.get("id")) != str(request.actor_id)
-        or candidate_author.get("login") != request.actor_login
-        or head_repo.get("full_name") != repository
-        or base.get("ref") != default_branch
-        or base.get("sha") != base_sha
-        or head.get("sha") != request.head_sha
-    ):
-        raise TrustedBootstrapRepairError("candidate PR identity, base branch, or exact head SHA mismatch")
-
-    tracking_issue_number = tracking_issue_number_from_candidate_pr_body(
-        pr.get("body") or "", request.source_issue_number
-    )
+    tracking_issue_number = request.source_issue_number
     tracking_issue, branch = resolve_tracking_issue(repository, tracking_issue_number)
+    pr = find_candidate_pr(
+        repository,
+        default_branch,
+        base_sha,
+        request.head_sha,
+        request.actor_id,
+        request.actor_login,
+    )
+    if not candidate_pr_references_tracking_issue(pr.get("body") or "", tracking_issue_number):
+        raise TrustedBootstrapRepairError(
+            "candidate PR body must contain exactly one standalone Refs line for the task tracking Issue"
+        )
+    candidate_pr_number = pr.get("number")
+    if type(candidate_pr_number) is not int or candidate_pr_number <= 0:
+        raise TrustedBootstrapRepairError("candidate PR number is invalid")
 
     current_bytes, current_blob_sha = decode_contents(repository, request.changes[0].path, base_sha)
     proposed_bytes, _proposed_blob_sha = decode_contents(repository, request.changes[0].path, request.head_sha)
@@ -346,7 +369,7 @@ def prepare_repair(
     return {
         "request_id": request.request_id,
         "request_digest": digest,
-        "candidate_pr": request.source_issue_number,
+        "candidate_pr": candidate_pr_number,
         "tracking_issue": tracking_issue_number,
         "repair_pr": number,
         "repair_branch": branch,

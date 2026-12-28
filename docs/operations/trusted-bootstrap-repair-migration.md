@@ -6,7 +6,7 @@ The managed workflow at .github/workflows/trusted-bootstrap-repair.yml accepts o
 
 The workflow never executes candidate PR code. It reads candidate file bytes as data, applies only the path set registered for the exact target repository and repair profile, and verifies the created PR and content by read-back. It never writes directly to the protected default branch, changes required checks, edits rulesets, or grants bypass.
 
-The candidate PR is evidence-only: its body must contain exactly one standalone `Refs #N` line naming an open, non-PR tracking Issue in this repository. The generated repair branch is derived from that Issue's canonical type and number, never from the candidate PR number; the generated PR uses `Closes #N` so the tracking Issue closes only after the generated repair PR merges.
+The candidate PR is evidence-only: its body must contain exactly one standalone `Refs #N` line naming an open, non-PR tracking Issue in this repository. In the task contract, `source_issue_number` is this tracking Issue; the candidate PR is discovered independently by exact base/head SHA and authenticated author. The generated repair branch is derived from the tracking Issue's canonical type and number, never from the candidate PR number; the generated PR uses `Closes #N` so the tracking Issue closes only after the generated repair PR merges.
 
 ## New repositories
 
