@@ -281,7 +281,7 @@ def gateway_configuration(manifest):
 
 def gateway_actions_permissions_request(
     gateway_repository, target_repository, gateway_visibility, method, *, is_private, body=None,
-    timeout_seconds=300,
+    timeout_seconds=600,
 ):
     """Use the configured Gateway GH-003 route for the single Actions workflow-permission endpoint."""
     if method not in {"GET", "PUT"}:
@@ -312,6 +312,7 @@ def gateway_actions_permissions_request(
     issue = api("POST", f"repos/{gateway_repository}/issues", {
         "title": f"[Gateway Request] rest.request — {target_repository} Actions workflow permissions ({method})",
         "body": "gateway-request:v1\n" + json.dumps(envelope, sort_keys=True, separators=(",", ":")),
+        "labels": ["gateway-request"],
     })
     issue_number = issue.get("number") if isinstance(issue, dict) else None
     if type(issue_number) is not int or issue_number <= 0:
@@ -367,7 +368,7 @@ def gateway_actions_permissions_request(
                 f"Gateway request remains pending after {timeout_seconds}s; inspect {issue_url}; "
                 "the repository must not be reported as fully configured"
             )
-        time.sleep(2)
+        time.sleep(5)
 
 
 def gateway_actions_permissions_data(result):
