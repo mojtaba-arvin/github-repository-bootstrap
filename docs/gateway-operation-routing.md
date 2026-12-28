@@ -51,15 +51,16 @@ The request target must be the exact destination repository. Its params must con
     "gateway_app_id": 123456,
     "gateway_ref": "FULL_40_CHARACTER_COMMIT_SHA",
     "gateway_visibility": "public",
-    "gateway_skill_version": "0.1.0-dev.10"
+    "gateway_skill_version": "0.8.3"
   },
   "required_permissions": {
+    "actions": "write",
     "contents": "read"
   }
 }
 ```
 
-Validate this object against the Gateway's `schemas/gateway-instance-config-v1.schema.json`. Do not include an installation ID, token, private key, JWT, or any other credential. The protected Gateway workflow supplies the App ID and installation ID from its token-mint step; the exact-target installation token verifies the repository scope. Require top-level `status: ok` and `data.qualification.status: GATEWAY_INSTANCE_QUALIFIED`, then compare the returned identities and permission map. Every failure, mismatch, or non-terminal result blocks the Bootstrap Preview. GH-022 performs GET requests only and does not create target refs, commits, PRs, or settings.
+Validate this object against the Gateway's `schemas/gateway-instance-config-v1.schema.json`; `gateway_skill_version` must equal the root `VERSION` at the exact pinned `gateway_ref`. Choose the minimum permission map for the next operation; for GH-001 `workflow.dispatch`, request `Actions:write` and `Contents:read`. Do not include an installation ID, token, private key, JWT, or any other credential. The protected Gateway workflow supplies the App ID and installation ID from its token-mint step; the exact-target installation token verifies the repository scope. Require top-level `status: ok` and `data.qualification.status: GATEWAY_INSTANCE_QUALIFIED`, then compare the returned identities and permission map. Every failure, mismatch, or non-terminal result blocks the Bootstrap Preview. GH-022 performs GET requests only and does not create target refs, commits, PRs, or settings.
 
 ## GH-005 — guarded branch/ref deletion
 
@@ -78,6 +79,10 @@ The Issue must be owner-authored and closed before dispatch. Compute SHA-256 ove
 Require one terminal outcome for every authorized ref: `deleted_verified`, `still_present`, or `rejected_preflight`. Independently read back the exact refs and observed SHAs. Never blindly replay a partial batch; re-review remaining refs and create a new authorization against current SHAs.
 
 The public batch workflow is restricted to public same-owner targets with the Gateway App installed. Private/internal/unknown/cross-owner targets must never be disclosed to a public Inbox; use an authorized private Gateway or another explicitly authorized route. Shared-inventory failure or default-branch drift aborts the batch before mutation; per-ref stale SHA, protection/ruleset, dependency, or unique-content failures reject that ref without authorizing unsafe siblings.
+
+### Owner-standing authorization for this repository
+
+The configured Gateway's `owner-branch-lifecycle-authorization:v1` policy covers `rest.refs.delete` for repositories owned by `mojtaba-arvin`; it does not grant standing authorization for the separate GH-005 batch `workflow.dispatch` operation. For this owner-scoped repository, use the single-ref Inbox path for each reviewed branch. Do not create a user-authored batch authorization Issue or ask for repeated no-linked-work/race acknowledgements; the Gateway creates its internal authorization records and child requests under the standing policy. The Gateway still requires the exact ref/default SHAs, complete lifecycle evidence, and live dependency checks; its `confirm_*` booleans are agent attestations after those checks, not user prompts.
 
 ### Single-ref compatibility path
 
@@ -104,10 +109,17 @@ gateway-request:v1
   },
   "params": {
     "ref": "heads/branch-name",
-    "expected_sha": "FULL_40_CHARACTER_BRANCH_HEAD_SHA"
+    "expected_sha": "FULL_40_CHARACTER_BRANCH_HEAD_SHA",
+    "expected_default_branch_sha": "FULL_40_CHARACTER_DEFAULT_BRANCH_SHA",
+    "lifecycle_disposition": "DELETE",
+    "lifecycle_evidence": "Exact target ref heads/branch-name at expected SHA FULL_40_CHARACTER_BRANCH_HEAD_SHA; default branch main at expected SHA FULL_40_CHARACTER_DEFAULT_BRANCH_SHA; disposition DELETE; complete branch/open-PR/linked-Issue/active-workflow inventories and exact ref read-back are complete; no active dependency remains. PR #1234 is merged to main and preserves every branch-specific changed path.",
+    "confirm_no_linked_issue_work": true,
+    "replacement_pr_number": 1234
   }
 }
 ```
+
+`confirm_no_linked_issue_work: true` is required as an agent attestation after complete live scans. For `lifecycle_disposition=DISCARD`, also provide `confirm_unique_content_discard: true` only after reviewing and enumerating every unique path that will be discarded; age, closure, or supersession alone is not evidence. For a merged replacement PR, name the exact PR in `lifecycle_evidence` and provide `replacement_pr_number`; for an open replacement PR transfer, also provide its exact `replacement_pr_branch` and `replacement_pr_head_sha`.
 
 Replace every placeholder with live, verified values. The `ref` value is `heads/<branch-name>`, not `refs/heads/<branch-name>`. Gateway re-reads the branch SHA and rejects a mismatch; checks the default branch, branch protection, active repository rulesets, open PR head/base references, linked Issues, and active workflows; revalidates the SHA immediately before deletion; deletes the ref; and verifies that the ref is absent.
 

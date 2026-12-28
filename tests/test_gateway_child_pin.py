@@ -64,6 +64,11 @@ class GatewayChildPinValidationTests(unittest.TestCase):
         (root / "bootstrap-manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         return root, ref
 
+    def test_current_repository_pin_matches_exact_gateway_version(self):
+        root = Path(__file__).resolve().parents[1]
+        version = validate_gateway_child_pin(root, lambda repository, ref: "0.8.3")
+        self.assertEqual(version, "0.8.3")
+
     def test_exact_pinned_gateway_version_is_required(self):
         root, ref = self.make_root()
         version = validate_gateway_child_pin(root, lambda repository, pinned_ref: "0.3.3")

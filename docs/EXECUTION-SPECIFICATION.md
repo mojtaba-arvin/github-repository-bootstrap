@@ -2,7 +2,7 @@
 
 > Status: DRAFT — this is the current product and engineering contract, not evidence of production readiness.
 > Specification version: 1.0
-> Last reviewed: 2026-12-26
+> Last reviewed: 2026-12-28
 > Product owner: OPEN
 > Primary industry: Cross-industry developer tooling / platform engineering
 > Product type: GitHub-native repository template and workflow toolkit
@@ -12,7 +12,7 @@
 - **Product:** GitHub Repository Bootstrap.
 - **Problem:** A repository template solves initial setup but does not safely maintain shared engineering standards over time. Blind synchronization can overwrite destination work; centralized fleet services can make otherwise independent repositories operationally dependent; agent work can be lost across crashes and concurrent sessions.
 - **Target outcome:** Let an individual maintainer or engineering team initialize a new repository, adopt an existing repository, receive deliberate updates to explicitly Bootstrap-managed files, and recover in-progress agent work using GitHub-native state while retaining destination ownership.
-- **Current stage:** Core template, adoption, update, policy, and repository-native recovery capabilities are implemented. Bootstrap v1.1.3 is published as an immutable release. Gateway GH-021 now pins the immutable v1.1.3 release for Template Update and self-adoption through merged PR #17576. The v1.1.3 enrolled-consumer full-scope Preview/Apply and separate self-adoption acceptance remain tracked by [Issue #1005](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/1005); completion must be verified independently of source publication and pin registration.
+- **Current stage:** Core template, adoption, update, policy, and repository-native recovery capabilities are implemented. Bootstrap v1.2.1 is published as an immutable release. Its post-publication record still keeps exact Gateway GH-021 source acceptance separate from release publication. The current consumer Gateway child lock mismatch (pinned Gateway VERSION 0.8.3 versus the stale 0.4.0 consumer tuple) is being corrected under [Issue #1174](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/1174); the protected trusted-repair self-test remains independently tracked under [Issue #1177](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/1177). Neither live qualification nor protected self-test completion is claimed until exact run and read-back evidence exists.
 - **Evidence:** [README](../README.md), [project positioning](project-positioning.md), accepted architecture documents in `docs/architecture/`, [v1.1.3 publication record](releases/v1.1.3.md), Gateway PR #17576, repository CI and Task-v1 evidence.
 - **Evidence boundary:** CI and a published release establish reproducible source behavior and distribution, not market validation, customer adoption, production readiness, or a fleet-scale capacity guarantee.
 
