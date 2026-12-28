@@ -4,6 +4,15 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-28
+
+### Added
+- Add destination branch-policy attestation v1 for custom policies, binding the selected validator, preferred Issue-branch template, and every present branch-policy support, enforcement, hook, Skill, and governance file by SHA-256 without executing destination code.
+- Allow consumers to explicitly set `repository_administration.desired.delete_branch_on_merge=false` while preserving the Bootstrap default of `true`; consumers that opt out of automatic deletion use the guarded Gateway GH-005 lifecycle.
+
+### Compatibility
+- Preserve manifest schema v2, Gateway request protocol v1, and Task-v1. Register the exact Bootstrap 1.2.0 + Gateway 0.4.0 component pair. The source descriptor remains `PENDING_GATEWAY` until exact Gateway runtime acceptance is independently verified.
+
 ## [1.1.5] - 2026-12-27
 
 ### Fixed

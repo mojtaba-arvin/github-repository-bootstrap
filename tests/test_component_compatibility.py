@@ -386,6 +386,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_114_gateway_040_pair not in expected:
             expected.append(historical_114_gateway_040_pair)
+        historical_115_gateway_040_pair = {
+            "github-repository-bootstrap": "1.1.5",
+            "github-agent-gateway": "0.4.0",
+        }
+        if historical_115_gateway_040_pair not in expected:
+            expected.append(historical_115_gateway_040_pair)
         historical_112_gateway_040_pair = {
             "github-repository-bootstrap": "1.1.2",
             "github-agent-gateway": "0.4.0",
@@ -448,7 +454,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         self.assertFalse(current_pair_is_explicitly_unsupported)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
         self.assertIn(current_pair, actual)
-        self.assertEqual(MATRIX["policy_version"], "1.0.50")
+        self.assertEqual(MATRIX["policy_version"], "1.0.51")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.4.0")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "1adf15e1a814099b07c9430b4a83ce0162de8e26")
         self.assertCountEqual(actual, expected)
@@ -489,8 +495,10 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_current_manifest_and_component_pins_match_matrix(self):
         self.assertEqual(validate_manifest_compatibility(MANIFEST, MATRIX), [])
 
-    def test_bootstrap_1_1_5_pins_functional_source_snapshot(self):
-        expected = "8d2d61883782b08f3e6011856df5f5b8c05d4405"
+    def test_bootstrap_1_2_0_pins_functional_source_snapshot(self):
+        expected = "b4b758c66c2d7e6b566a5b8eb6f16d9b9731d0d8"
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "1.2.0")
+        self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["version"], "1.2.0")
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], expected)
         self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["commit"], expected)
 
