@@ -461,7 +461,8 @@ class ComponentCompatibilityTests(unittest.TestCase):
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
         self.assertIn(current_pair, actual)
         self.assertEqual(MATRIX["policy_version"], "1.0.52")
-        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.4.0")
+        self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.8.3")
+        self.assertIn({"github-repository-bootstrap": "1.2.1", "github-agent-gateway": "0.8.3"}, actual)
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "e2735e19014b2be88633d346fc465056b153a3f2")
         self.assertCountEqual(actual, expected)
         for combination in MATRIX["supported_combinations"]:
