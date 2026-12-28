@@ -18,6 +18,10 @@ GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
 GATEWAY_APP_LOGIN = "mojtaba-repository-automation[bot]"
 
 
+class TrustedBootstrapRepairError(ValueError):
+    """Raised when Gateway dispatch provenance or target facts are untrusted."""
+
+
 def gh_api(path: str, *, method: str = "GET", fields: dict[str, str] | None = None) -> dict[str, Any]:
     command = ["gh", "api", path]
     if method != "GET":
@@ -122,6 +126,10 @@ def verify_gateway_dispatch(
         or params.get("source_issue_number_input") != "gateway_source_issue_number"
         or params.get("actor_id_input") != "gateway_requester_id"
         or params.get("actor_login_input") != "gateway_requester_login"
+        or inputs.get("gateway_request_id") != request_id
+        or str(inputs.get("gateway_source_issue_number")) != str(source_issue_number)
+        or str(inputs.get("gateway_requester_id")) != str(requester_id)
+        or inputs.get("gateway_requester_login") != requester_login
         or inputs.get("task_body") != task_body
     ):
         raise TrustedBootstrapRepairError("Gateway source Issue does not bind this exact workflow dispatch")
