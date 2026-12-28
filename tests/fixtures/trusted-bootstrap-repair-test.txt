@@ -1,1 +1,1 @@
-trusted bootstrap repair protected self-test baseline
+trusted bootstrap repair protected self-test candidate payload
