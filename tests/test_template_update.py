@@ -1220,6 +1220,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
     def test_component_merge_preserves_destination_admin_observation_and_evidence(self):
         destination = copy.deepcopy(MANIFEST)
         destination_admin = destination["repository_administration"]
+        destination_admin["desired"]["delete_branch_on_merge"] = False
         destination_admin["observed"]["status"] = "OBSERVED"
         destination_admin["observed"]["observed_at"] = "2026-12-17T01:02:03Z"
         destination_admin["observed"]["settings"]["allow_auto_merge"] = True
