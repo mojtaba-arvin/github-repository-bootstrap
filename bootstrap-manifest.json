@@ -12,7 +12,7 @@
   },
   "gateway": {
     "repository": "mojtaba-arvin/github-agent-gateway",
-    "commit": "677e0a8544d97b12869bd28e04f917229ef6ef07",
+    "commit": "e2735e19014b2be88633d346fc465056b153a3f2",
     "enabled_task_types": [
       "inspect",
       "test",
@@ -136,7 +136,7 @@
         "repository": "mojtaba-arvin/github-agent-gateway",
         "version": "0.4.0",
         "channel": "stable",
-        "commit": "677e0a8544d97b12869bd28e04f917229ef6ef07",
+        "commit": "e2735e19014b2be88633d346fc465056b153a3f2",
         "contracts": {
           "request_protocol": "gateway-request:v1",
           "task_contract": "task-v1",
@@ -703,12 +703,12 @@
       ".github/workflows/trusted-bootstrap-repair.yml": {
         "owner": "bootstrap-managed",
         "source_path": ".github/workflows/trusted-bootstrap-repair.yml",
-        "sha256": "fad588f44cc36fd03da118c7803fbc5ccec16b9c0c288b7141e011b0937c5ed7"
+        "sha256": "49f20b726d2f259f7bab2c8b2f6701a4d692b49998672a676d499a4cc85c2e0a"
       },
       "scripts/github-repository-bootstrap/trusted_bootstrap_repair.py": {
         "owner": "bootstrap-managed",
         "source_path": "scripts/github-repository-bootstrap/trusted_bootstrap_repair.py",
-        "sha256": "fff42f0130654b4ac91ee4ec313ef079bd7503931dbec7e0b0b233fcb55811bd"
+        "sha256": "7b324919ffac02d199090855aa2da6d9a5b3c5bdcb6e2c8ad98edac303efdb4f"
       },
       "docs/operations/trusted-bootstrap-repair-migration.md": {
         "owner": "bootstrap-managed",

@@ -126,6 +126,7 @@ def verify_gateway_dispatch(
         or params.get("source_issue_number_input") != "gateway_source_issue_number"
         or params.get("actor_id_input") != "gateway_requester_id"
         or params.get("actor_login_input") != "gateway_requester_login"
+        or params.get("installation_id_input") != "gateway_installation_id"
         or inputs.get("gateway_request_id", request_id) != request_id
         or str(inputs.get("gateway_source_issue_number", source_issue_number)) != str(source_issue_number)
         or str(inputs.get("gateway_requester_id", requester_id)) != str(requester_id)
@@ -146,6 +147,7 @@ def prepare_repair(
     gateway_request_id: str,
     gateway_requester_id: int,
     gateway_requester_login: str,
+    gateway_installation_id: int,
     workflow_path: str,
     workflow_ref: str,
     event_path: Path,
@@ -157,10 +159,12 @@ def prepare_repair(
     )
 
     event = json.loads(event_path.read_text(encoding="utf-8"))
+    if type(gateway_installation_id) is not int or gateway_installation_id <= 0:
+        raise TrustedBootstrapRepairError("Gateway-injected target App installation ID is invalid")
     installation = event.get("installation") or {}
-    installation_id = installation.get("id")
-    if type(installation_id) is not int or installation_id <= 0:
-        raise TrustedBootstrapRepairError("workflow_dispatch event lacks an authenticated App installation ID")
+    event_installation_id = installation.get("id")
+    if event_installation_id is not None and event_installation_id != gateway_installation_id:
+        raise TrustedBootstrapRepairError("Gateway-injected installation ID does not match workflow event installation")
     if os.environ.get("GITHUB_ACTOR") != GATEWAY_APP_LOGIN:
         raise TrustedBootstrapRepairError("only the central Gateway App may dispatch this workflow")
     if os.environ.get("GITHUB_REF") != f"refs/heads/{default_branch}":
@@ -211,7 +215,7 @@ def prepare_repair(
         request,
         authenticated_actor_id=gateway_requester_id,
         authenticated_actor_login=gateway_requester_login,
-        authenticated_installation_id=installation_id,
+        authenticated_installation_id=gateway_installation_id,
         actual_repository=repository,
         actual_default_branch=default_branch,
         actual_base_sha=base_sha,
@@ -312,6 +316,7 @@ def main() -> int:
     parser.add_argument("--gateway-request-id", required=True)
     parser.add_argument("--gateway-requester-id", required=True, type=int)
     parser.add_argument("--gateway-requester-login", required=True)
+    parser.add_argument("--gateway-installation-id", required=True, type=int)
     parser.add_argument("--repository", required=True)
     parser.add_argument("--default-branch", required=True)
     parser.add_argument("--workflow-path", required=True)
@@ -328,6 +333,7 @@ def main() -> int:
             gateway_request_id=args.gateway_request_id,
             gateway_requester_id=args.gateway_requester_id,
             gateway_requester_login=args.gateway_requester_login,
+            gateway_installation_id=args.gateway_installation_id,
             workflow_path=args.workflow_path,
             workflow_ref=args.workflow_ref,
             event_path=args.event_path,

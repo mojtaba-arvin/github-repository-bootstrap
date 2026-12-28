@@ -1,5 +1,5 @@
 name: Trusted Bootstrap Repair
-run-name: Trusted Bootstrap Repair / \${{ inputs.gateway_request_id }}
+run-name: Trusted Bootstrap Repair / ${{ inputs.gateway_request_id }}
 on:
   workflow_dispatch:
     inputs:
@@ -19,6 +19,10 @@ on:
         description: Authenticated requester login
         type: string
         required: true
+      gateway_installation_id:
+        description: Exact target App installation ID injected by Gateway
+        type: string
+        required: true
       task_body:
         description: Exact trusted-bootstrap-repair:v1 contract body
         type: string
@@ -30,7 +34,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: trusted-bootstrap-repair-\${{ github.repository }}-\${{ inputs.gateway_request_id }}
+  group: trusted-bootstrap-repair-${{ github.repository }}-${{ inputs.gateway_request_id }}
   cancel-in-progress: false
 
 jobs:
@@ -47,7 +51,7 @@ jobs:
       - name: Check out the exact protected default-branch workflow commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: \${{ github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Set up Python
@@ -75,27 +79,28 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: mojtaba-arvin/github-agent-gateway
-          ref: \${{ steps.gateway.outputs.ref }}
+          ref: ${{ steps.gateway.outputs.ref }}
           path: gateway-src
           persist-credentials: false
 
       - name: Validate Gateway dispatch and prepare a repair PR
         id: repair
         env:
-          GH_TOKEN: \${{ github.token }}
-          GITHUB_ACTOR: \${{ github.actor }}
-          GITHUB_REF: \${{ github.ref }}
-          GITHUB_SHA: \${{ github.sha }}
-          GITHUB_EVENT_PATH: \${{ github.event_path }}
-          PYTHONPATH: \${{ github.workspace }}/gateway-src
-          GATEWAY_REQUEST_ID: \${{ inputs.gateway_request_id }}
-          GATEWAY_SOURCE_ISSUE_NUMBER: \${{ inputs.gateway_source_issue_number }}
-          GATEWAY_REQUESTER_ID: \${{ inputs.gateway_requester_id }}
-          GATEWAY_REQUESTER_LOGIN: \${{ inputs.gateway_requester_login }}
-          TASK_BODY: \${{ inputs.task_body }}
-          REPOSITORY: \${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          PYTHONPATH: ${{ github.workspace }}/gateway-src
+          GATEWAY_REQUEST_ID: ${{ inputs.gateway_request_id }}
+          GATEWAY_SOURCE_ISSUE_NUMBER: ${{ inputs.gateway_source_issue_number }}
+          GATEWAY_REQUESTER_ID: ${{ inputs.gateway_requester_id }}
+          GATEWAY_REQUESTER_LOGIN: ${{ inputs.gateway_requester_login }}
+          GATEWAY_INSTALLATION_ID: ${{ inputs.gateway_installation_id }}
+          TASK_BODY: ${{ inputs.task_body }}
+          REPOSITORY: ${{ github.repository }}
           WORKFLOW_PATH: .github/workflows/trusted-bootstrap-repair.yml
-          WORKFLOW_REF: \${{ github.ref_name }}
+          WORKFLOW_REF: ${{ github.ref_name }}
         shell: bash
         run: |
           set -euo pipefail
@@ -110,6 +115,7 @@ jobs:
             --gateway-request-id "$GATEWAY_REQUEST_ID" \
             --gateway-requester-id "$GATEWAY_REQUESTER_ID" \
             --gateway-requester-login "$GATEWAY_REQUESTER_LOGIN" \
+            --gateway-installation-id "$GATEWAY_INSTALLATION_ID" \
             --repository "$REPOSITORY" \
             --default-branch "$default_branch" \
             --workflow-path "$WORKFLOW_PATH" \
