@@ -210,13 +210,15 @@ class BootstrapActionsPermissionTests(unittest.TestCase):
         namespace = load_bootstrap_namespace()
         calls = []
 
-        def fake_request(*_args, **_kwargs):
+        def fake_api(*_args, **_kwargs):
             calls.append(True)
             raise AssertionError("Gateway must not receive private target identifiers")
 
-        namespace["gateway_actions_permissions_request"] = fake_request
-        with self.assertRaisesRegex(RuntimeError, "Cannot inspect"):
-            namespace["ensure_actions_pr_creation_permission"](TARGET, self.manifest(), True)
+        namespace["api"] = fake_api
+        with self.assertRaisesRegex(RuntimeError, "refusing to disclose a private target repository"):
+            namespace["gateway_actions_permissions_request"](
+                GATEWAY, TARGET, "public", "GET", is_private=True
+            )
         self.assertEqual(calls, [])
 
     def test_apply_reconciles_actions_permission_before_other_admin_writes(self):
