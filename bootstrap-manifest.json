@@ -43,7 +43,7 @@
   },
   "verification": {
     "last_verified_at": "2026-12-06T18:42:19Z",
-    "state": "UNVERIFIED",
+    "state": "AVAILABLE_VERIFIED",
     "evidence": {
       "ruleset": {
         "id": 28880281,
