@@ -62,11 +62,66 @@ The request target must be the exact destination repository. Its params must con
 
 Validate this object against the Gateway's `schemas/gateway-instance-config-v1.schema.json`; `gateway_skill_version` must equal the root `VERSION` at the exact pinned `gateway_ref`. Choose the minimum permission map for the next operation; for GH-001 `workflow.dispatch`, request `Actions:write` and `Contents:read`. Do not include an installation ID, token, private key, JWT, or any other credential. The protected Gateway workflow supplies the App ID and installation ID from its token-mint step; the exact-target installation token verifies the repository scope. Require top-level `status: ok` and `data.qualification.status: GATEWAY_INSTANCE_QUALIFIED`, then compare the returned identities and permission map. Every failure, mismatch, or non-terminal result blocks the Bootstrap Preview. GH-022 performs GET requests only and does not create target refs, commits, PRs, or settings.
 
+## GH-021 — Bootstrap adoption, existing-adopter Template Update, self-adoption, and administration evidence
+
+GH-021 is a bounded family of Bootstrap operations. The exact deployed Gateway capability catalog and request schema are authoritative; do not infer support from a Skill heading alone.
+
+### Current immutable source identities
+
+As observed on 2026-12-28:
+
+- The target's configured Gateway repository is mojtaba-arvin/github-agent-gateway (repository ID 1485549376), App ID 6081322, public visibility, child Skill version 0.8.3, and pinned child ref e2735e19014b2be88633d346fc465056b153a3f2.
+- The current central Gateway runtime was resolved from its default branch at 9abc10ef0754e033d202df6083cbe7b044449db7. Re-resolve the exact runtime SHA for every new request; this runtime SHA is not the target's child lock.
+- The Gateway v1.2.2 Template Update source is the immutable Bootstrap release commit 2a4f666e054a3973f2c461c8621ea45b2e12068e. Its release manifest binds functional source 0087d4d27000462a629447723c21c00166fb8b38 and Gateway child 0.8.3 at e2735e19014b2be88633d346fc465056b153a3f2.
+- The current Gateway main's GH-021 self-adoption engine is pinned separately at Bootstrap commit 222f4cfe13f1a578d95fa112c4ba5ab5efca501a. The engine commit is not the self-adoption source_commit.
+- The current Gateway main's repository-administration evidence recorder source is 087fc8e3bea86e2cd3605fe4f1205b13b335b54d.
+
+The Gateway runtime SHA, Bootstrap release source commit, Bootstrap functional source commit, self-adoption engine commit, repository-administration recorder commit, and Gateway child ref are distinct identities. Never substitute one for another. The target's child lock e2735e is the v0.8.3 child explicitly bound by the v1.2.2 Bootstrap release manifest; do not silently replace it with the live Gateway main SHA.
+
+### Existing-adopter Template Update
+
+Use operation bootstrap.adoption with operation=template_update_preview and source_commit=2a4f666e054a3973f2c461c8621ea45b2e12068e for a new v1.2.2 Preview. The strict Preview params are exactly:
+
+```json
+{
+  "contract_version": 1,
+  "operation": "template_update_preview",
+  "source_commit": "2a4f666e054a3973f2c461c8621ea45b2e12068e"
+}
+```
+
+Apply only the exact READY Preview using operation=template_update_apply and the same source_commit plus its exact destination_base_sha, plan_digest, and a unique idempotency_key. Do not recalculate or copy a digest from another target/base. Apply permissions are Contents:write, Workflows:write, Issues:write, and Pull requests:write. The Gateway creates/reuses the target tracking Issue, branch, and normal PR; it is not a direct write to target files.
+
+### Self-adoption
+
+Use the separate top-level operation bootstrap.self_adoption. Preview requires contract_version=1, operation=preview, source_commit=2a4f666e054a3973f2c461c8621ea45b2e12068e, and candidate_commit. The candidate must be a distinct full lowercase SHA descended from the source commit and created after the immutable v1.2.2 Release publication timestamp. Preview is read-only and requires Contents:read.
+
+Apply binds the exact same source_commit and candidate_commit to the READY Preview destination_base_sha and plan_digest plus a unique idempotency_key. Apply requires Contents:write, Issues:write, and Pull requests:write. It updates the manifest self-adoption provenance; it does not imply consumer rollout or destination repository updates. Never use an older source as a new self-adoption source when the current capability catalog designates v1.2.2 as primary.
+
+### Post-merge repository-administration audit and record
+
+After the exact content PR merges, run bootstrap.adoption with operation=repository_admin_audit, exact merged_pr_number, and exact merge_sha. The audit independently reads repository settings, active rulesets, default-branch protection, and the manifest blob SHA. Although the audit is read-only, GitHub's repository endpoint exposes merge-related settings only with Contents:write; the minimum audit permissions are Contents:write, Pull requests:read, and Administration:read.
+
+Only after a terminal audit result, run bootstrap.adoption with operation=repository_admin_record. Bind the exact approved recorder source commit, merged PR/merge SHA, current destination base SHA, audit Issue number, audit request ID, audit idempotency key, and a deterministic record idempotency key. The recorder creates a manifest-only PR; it does not mutate repository settings. Its minimum target permissions are Contents:write, Pull requests:write, and Administration:read; the separate Gateway control-plane token needs Issues:read when reading the audit Issue.
+
+### Current capability status
+
+| Capability | Current catalog status | Safe boundary |
+|---|---|---|
+| GH-005 branch/ref deletion | live_e2e_verified_with_non_atomic_delete_limit | Expected-SHA preflight and immediate revalidation; GitHub delete-ref is not atomic. |
+| GH-020 existing-PR automation commit | live_e2e_verified | Exact PR head and maintainer authorization gates remain mandatory. |
+| GH-021 Bootstrap adoption / Template Update / self-adoption / admin audit and record | live_e2e_verified_bounded_catalog | Only the exact source commits and request modes in the live catalog are allowed. |
+| GH-022 Gateway instance qualification | live_e2e_verified | Read-only; explicitly request the minimum target App permission map for the next operation. |
+| GH-024 repository auto-merge setting | live_e2e_verified for allow_auto_merge | The optional delete_branch_on_merge field is code-registered but pending target App-backed acceptance. |
+| GH-026 repository default-branch update | code_implemented_pending_live_app_acceptance | Do not invoke until live App-backed acceptance is recorded. |
+| GH-027 repository merge-method settings | code_implemented_pending_live_app_acceptance | Do not invoke until live App-backed acceptance is recorded. |
+
+
 ## GH-005 — guarded branch/ref deletion
 
-Gateway v0.3.2 adds a first-class batch path for bulk cleanup. For an eligible public target owned by the same account as the configured Gateway, prefer one closed owner authorization Issue plus one `workflow.dispatch` request to `.github/workflows/gateway-branch-cleanup-batch.yml` for up to 100 refs. This replaces N per-ref Issue/Preview/queue/Apply lifecycles. The batch shares repository inventories, independently validates each ref, uses bounded GraphQL mutation chunks, and returns a per-ref terminal outcome. It is non-atomic and may partially complete.
+Gateway 0.8.3 adds a first-class batch path for bulk cleanup. For an eligible public target owned by the same account as the configured Gateway, prefer one closed owner authorization Issue plus one `workflow.dispatch` request to `.github/workflows/gateway-branch-cleanup-batch.yml` for up to 100 refs. This replaces N per-ref Issue/Preview/queue/Apply lifecycles. The batch shares repository inventories, independently validates each ref, uses bounded GraphQL mutation chunks, and returns a per-ref terminal outcome. It is non-atomic and may partially complete.
 
-### Preferred bulk path (Gateway v0.3.2+)
+### Preferred bulk path (Gateway 0.8.3+)
 
 The authorization Issue body starts with `gateway-authorization:v1` and contains one JSON object binding:
 - exact public `target_repository`, live `default_branch`, and full `expected_default_branch_sha`;
@@ -151,16 +206,22 @@ These links identify canonical upstream documentation, not a substitute for chec
 
 ## Repository administrative settings reconciliation
 
-Repository settings are not files and are not installed by template creation or Adoption. Bootstrap tracks them in the versioned `repository_administration` manifest block. The default policy requires `allow_auto_merge=true` and `delete_branch_on_merge=true`, while preserving existing merge methods and rulesets. Adoption Preview is read-only. After the adoption PR is merged, perform a separate administrative audit and record the exact observation status and timestamp. If Auto-merge is disabled, use GH-024 `rest.repository.auto_merge.update` only after verifying the configured Gateway instance, exact deployed registry/handler/schema, target installation permission, pinned Skill compatibility, and explicit administrator authorization. Read back the target repository settings independently and record `APPLIED_VERIFIED` only when `allow_auto_merge=true` is confirmed. Missing permissions or unavailable reads are `FORBIDDEN`/`UNKNOWN`; do not infer success from a queued request. Do not change merge methods, rulesets, branch protections, required checks, review requirements, or merge-queue policy as part of this operation. The local `configure_auto_merge.py` command is a separate explicit administrator fallback and must never be invoked automatically by Adoption or Template Update.
+Repository settings are not files and are not installed by template creation or Adoption. Bootstrap tracks them in the versioned repository_administration manifest block. The default policy requires allow_auto_merge=true and delete_branch_on_merge=true, while preserving existing merge methods and rulesets. Adoption Preview is read-only. After the exact content PR is merged, run the GH-021 repository_admin_audit and repository_admin_record modes described above to capture the exact observation and a manifest-only evidence PR.
 
+GH-024 rest.repository.auto_merge.update is live App-backed for the allow_auto_merge boolean only. Its optional delete_branch_on_merge field is registered but pending target App-backed acceptance. GH-027 rest.repository.merge_settings.update (merge methods and delete_branch_on_merge) and GH-026 rest.repository.default_branch.update remain code-implemented but pending live App-backed acceptance. Do not use these pending operations or substitute a direct REST/CLI write.
 
+If allow_auto_merge is disabled, use GH-024 only after verifying the configured Gateway instance, exact deployed registry/handler/schema, target installation permission, pinned Skill compatibility, and explicit administrator authorization. Read back the target repository settings independently and record APPLIED_VERIFIED only when allow_auto_merge=true is confirmed. If allow_auto_merge already matches the desired value, do not issue a mutation; record NOT_REQUESTED with readback=MATCH through the GH-021 evidence recorder. A currently true delete_branch_on_merge value may be observed and recorded, but do not attempt to mutate it through GH-024 until its optional field has target App-backed acceptance.
+
+At the 2026-12-28 read-back for this repository, GitHub reported allow_auto_merge=true, delete_branch_on_merge=true, allow_squash_merge=true, allow_merge_commit=false, and allow_rebase_merge=false. The main branch has an active repository ruleset. The manifest's repository_administration.observed state is still NOT_OBSERVED until the exact GH-021 audit and record cycle is completed. Do not infer the manifest evidence from a raw settings read.
+
+Missing permissions or unavailable reads are FORBIDDEN/UNKNOWN; do not infer success from a queued request. Do not change merge methods, rulesets, branch protections, required checks, review requirements, or merge-queue policy as part of this operation. The local configure_auto_merge.py command is a separate explicit administrator fallback and must never be invoked automatically by Adoption or Template Update.
 ## GH-026 — guarded repository default-branch update
 
-The canonical Gateway child Skill at the pinned Gateway v0.3.2 source documents the typed `rest.repository.default_branch.update` operation. It is a high-risk, allowlisted repository-administration operation requiring `administration:write`.
+The canonical Gateway child Skill at the pinned Gateway 0.8.3 source documents the typed `rest.repository.default_branch.update` operation. It is a high-risk, allowlisted repository-administration operation requiring `administration:write`.
 
 A request must bind the exact current default branch, the requested existing branch, and that target branch's full expected commit SHA. Gateway rechecks both branch preconditions immediately before changing only the repository `default_branch` field, then reads back repository metadata and the target ref. Stale or mismatched preconditions fail without mutation.
 
-This operation does not create, move, or delete refs and does not change protections, rulesets, visibility, or other repository settings. Do not use a direct API/CLI fallback. The RC7 capability catalog currently records GH-026 as implemented but pending live App-backed acceptance; a source pin or contract test alone is not operational acceptance.
+This operation does not create, move, or delete refs and does not change protections, rulesets, visibility, or other repository settings. Do not use a direct API/CLI fallback. The current capability catalog records GH-026 as code_implemented_pending_live_app_acceptance; a source pin or contract test alone is not operational acceptance.
 
 
 ## GH-020 — explicit automation commit authorization
