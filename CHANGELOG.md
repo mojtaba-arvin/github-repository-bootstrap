@@ -5,6 +5,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ## [Unreleased]
 
 ### Fixed
+- Honor explicit manifest branch-deletion overrides in administration evidence and `bootstrap.sh --apply`, while retaining `true` as the legacy/default value.
 - Align the Gateway child Skill locator, lock, manifest, and active compatibility pair with the pinned Gateway 0.8.3; preserve historical pairs and require fresh GH-022 qualification before marking the current installation verified.
 
 ## [1.2.1] - 2026-12-28

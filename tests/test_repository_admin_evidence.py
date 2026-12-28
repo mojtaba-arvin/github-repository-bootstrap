@@ -8,17 +8,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "github-repository-bootstrap"))
 
-from repository_admin_evidence import build_fleet_report, record_repository_admin_evidence
+from repository_admin_evidence import build_fleet_report, desired_delete_branch_on_merge, record_repository_admin_evidence
 
 
-def manifest():
+def manifest(delete_branch_on_merge=True):
     return {
         "repository": "mojtaba-arvin/resilient-delivery",
         "repository_administration": {
             "contract_version": 1,
             "desired": {
                 "allow_auto_merge": True,
-                "delete_branch_on_merge": True,
+                "delete_branch_on_merge": delete_branch_on_merge,
                 "merge_methods": "PRESERVE_EXISTING",
                 "rulesets": "PRESERVE_EXISTING",
             },
@@ -73,6 +73,73 @@ def audit(**overrides):
 
 
 class RepositoryAdminEvidenceTests(unittest.TestCase):
+    def test_branch_deletion_policy_helper_defaults_true_and_preserves_false(self):
+        self.assertIs(desired_delete_branch_on_merge({"repository": "example/repo"}), True)
+        self.assertIs(desired_delete_branch_on_merge(manifest()), True)
+        self.assertIs(desired_delete_branch_on_merge(manifest(False)), False)
+
+    def test_branch_deletion_policy_helper_rejects_non_boolean_override(self):
+        invalid = manifest()
+        invalid["repository_administration"]["desired"]["delete_branch_on_merge"] = "false"
+        with self.assertRaisesRegex(ValueError, "must be a boolean"):
+            desired_delete_branch_on_merge(invalid)
+
+    def test_false_branch_deletion_override_records_not_requested_when_observed_matches(self):
+        settings = audit()["settings"] | {"delete_branch_on_merge": False}
+        result = record_repository_admin_evidence(
+            manifest(False), audit(status="MATCH", settings=settings)
+        )
+        admin = result["repository_administration"]
+        self.assertEqual(admin["reconciliation"]["status"], "NOT_REQUESTED")
+        self.assertEqual(admin["reconciliation"]["readback"], "MATCH")
+        self.assertIs(admin["observed"]["settings"]["delete_branch_on_merge"], False)
+
+    def test_false_branch_deletion_override_can_be_applied_verified_with_auto_merge(self):
+        settings = audit()["settings"] | {"allow_auto_merge": False, "delete_branch_on_merge": False}
+        gh024 = {
+            "request_id": "gh024-resilient-delivery-false-override",
+            "issue_number": 8085,
+            "terminal_status": "ok",
+            "run_url": "https://github.com/example/run/3",
+            "result_url": "https://github.com/example/issue/3#issuecomment-3",
+            "result_sha256": "f" * 64,
+            "readback_value": True,
+            "readback_at": "2026-12-18T06:01:00Z",
+            "authorization_issue_number": 747,
+            "data": {"verified": True, "allow_auto_merge": True},
+        }
+        result = record_repository_admin_evidence(
+            manifest(False), audit(status="NEEDS_UPDATE", settings=settings), gh024
+        )
+        admin = result["repository_administration"]
+        self.assertEqual(admin["reconciliation"]["status"], "APPLIED_VERIFIED")
+        self.assertEqual(admin["reconciliation"]["readback"], "MATCH")
+        self.assertIs(admin["observed"]["settings"]["delete_branch_on_merge"], False)
+
+    def test_mismatched_branch_deletion_policy_never_becomes_applied_verified(self):
+        gh024 = {
+            "request_id": "gh024-resilient-delivery-policy-mismatch",
+            "issue_number": 8086,
+            "terminal_status": "ok",
+            "run_url": "https://github.com/example/run/4",
+            "result_url": "https://github.com/example/issue/4#issuecomment-4",
+            "result_sha256": "f" * 64,
+            "readback_value": True,
+            "readback_at": "2026-12-18T06:01:00Z",
+            "authorization_issue_number": 747,
+            "data": {"verified": True, "allow_auto_merge": True},
+        }
+        result = record_repository_admin_evidence(
+            manifest(False), audit(status="NEEDS_UPDATE"), gh024
+        )
+        self.assertEqual(result["repository_administration"]["reconciliation"]["status"], "UNKNOWN")
+
+    def test_desired_branch_deletion_policy_must_be_boolean(self):
+        invalid = manifest()
+        invalid["repository_administration"]["desired"]["delete_branch_on_merge"] = "false"
+        with self.assertRaisesRegex(ValueError, "supported baseline"):
+            record_repository_admin_evidence(invalid, audit())
+
     def test_existing_true_settings_record_observed_without_mutation(self):
         original = manifest()
         result = record_repository_admin_evidence(original, audit())
