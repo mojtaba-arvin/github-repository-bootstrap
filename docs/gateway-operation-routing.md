@@ -79,6 +79,10 @@ Require one terminal outcome for every authorized ref: `deleted_verified`, `stil
 
 The public batch workflow is restricted to public same-owner targets with the Gateway App installed. Private/internal/unknown/cross-owner targets must never be disclosed to a public Inbox; use an authorized private Gateway or another explicitly authorized route. Shared-inventory failure or default-branch drift aborts the batch before mutation; per-ref stale SHA, protection/ruleset, dependency, or unique-content failures reject that ref without authorizing unsafe siblings.
 
+### Owner-standing authorization for this repository
+
+The configured Gateway's `owner-branch-lifecycle-authorization:v1` policy covers `rest.refs.delete` for repositories owned by `mojtaba-arvin`; it does not grant standing authorization for the separate GH-005 batch `workflow.dispatch` operation. For this owner-scoped repository, use the single-ref Inbox path for each reviewed branch. Do not create a user-authored batch authorization Issue or ask for repeated no-linked-work/race acknowledgements. The Gateway still requires the exact ref/default SHAs, lifecycle evidence, and live dependency checks; its `confirm_*` booleans are agent attestations after those checks, not user prompts.
+
 ### Single-ref compatibility path
 
 The registered `rest.refs.delete` operation remains supported for one branch or targets not eligible for the public batch workflow. It requires these App permissions on the exact target installation:
@@ -104,10 +108,17 @@ gateway-request:v1
   },
   "params": {
     "ref": "heads/branch-name",
-    "expected_sha": "FULL_40_CHARACTER_BRANCH_HEAD_SHA"
+    "expected_sha": "FULL_40_CHARACTER_BRANCH_HEAD_SHA",
+    "expected_default_branch_sha": "FULL_40_CHARACTER_DEFAULT_BRANCH_SHA",
+    "lifecycle_disposition": "DELETE",
+    "lifecycle_evidence": "Exact target ref heads/branch-name at expected SHA FULL_40_CHARACTER_BRANCH_HEAD_SHA; no unique useful content remains and live dependency scans are clear.",
+    "confirm_no_linked_issue_work": true,
+    "replacement_pr_number": 1234
   }
 }
 ```
+
+For `lifecycle_disposition=DISCARD`, also provide `confirm_unique_content_discard: true` only after reviewing and recording every unique path that will be discarded. For a merged replacement PR, name the exact PR in `lifecycle_evidence` and provide `replacement_pr_number`; for an open replacement PR transfer, also provide its exact `replacement_pr_branch` and `replacement_pr_head_sha`.
 
 Replace every placeholder with live, verified values. The `ref` value is `heads/<branch-name>`, not `refs/heads/<branch-name>`. Gateway re-reads the branch SHA and rejects a mismatch; checks the default branch, branch protection, active repository rulesets, open PR head/base references, linked Issues, and active workflows; revalidates the SHA immediately before deletion; deletes the ref; and verifies that the ref is absent.
 
