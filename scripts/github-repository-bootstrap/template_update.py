@@ -38,15 +38,21 @@ DESTINATION_BRANCH_POLICY_PATHS = (
     "scripts/validate_branch_name.py",
     "scripts/branch_name_policy.py",
     "scripts/policy.py",
+    "scripts/agent_branch_name_hook.py",
+    "scripts/enforce_branch_name.py",
+    "scripts/github-repository-bootstrap/pending_actions.py",
     "branch-policy.json",
     ".github/branch-policy.json",
     "docs/branch-naming-policy.md",
+    "docs/architecture/branch-naming-agent-enforcement.md",
+    "docs/migrations/1.0.0-branch-naming.md",
     ".agents/skills/branch-naming/SKILL.md",
     "docs/governance/branch-naming.md",
     "docs/governance/branch-naming-policy.md",
     "docs/governance/branch-and-commit-policy.md",
     ".github/workflows/branch-name-enforcement.yml",
     ".github/hooks/branch-name-enforcement.json",
+    ".codex/hooks.json",
 )
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -57,16 +63,21 @@ from adoption_reconciliation import reconcile_file
 
 
 def extract_destination_branch_pattern(source: str) -> str:
-    """Extract only a literal re.compile PATTERN; never execute destination code."""
+    """Extract one literal PATTERN or BRANCH_PATTERN without executing destination code."""
     try:
         tree = ast.parse(source)
     except SyntaxError as exc:
         raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
+    patterns = []
     for node in tree.body:
         if not isinstance(node, (ast.Assign, ast.AnnAssign)):
             continue
         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-        if not any(isinstance(target, ast.Name) and target.id == "PATTERN" for target in targets):
+        names = {
+            target.id for target in targets
+            if isinstance(target, ast.Name) and target.id in {"PATTERN", "BRANCH_PATTERN"}
+        }
+        if not names:
             continue
         value = node.value
         if (
@@ -78,15 +89,148 @@ def extract_destination_branch_pattern(source: str) -> str:
             and len(value.args) == 1
             and not value.keywords
         ):
-            try:
-                pattern = ast.literal_eval(value.args[0])
-            except (ValueError, TypeError) as exc:
-                raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
-            if isinstance(pattern, str) and pattern and len(pattern) <= 4096:
-                re.compile(pattern)
-                return pattern
+            value = value.args[0]
+        try:
+            pattern = ast.literal_eval(value)
+        except (ValueError, TypeError) as exc:
+            raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
+        if not isinstance(pattern, str) or not pattern or len(pattern) > 4096:
+            raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+        re.compile(pattern)
+        patterns.append(pattern)
+    if len(patterns) != 1:
         raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
-    raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    return patterns[0]
+
+
+def _strict_json_object(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+        result[key] = value
+    return result
+
+
+def valid_attested_branch_candidate(candidate: str, pattern: str) -> bool:
+    """Require both the attested pattern and Git's conservative branch-ref syntax."""
+    if not isinstance(candidate, str) or not re.fullmatch(r"[A-Za-z0-9._/-]+", candidate):
+        return False
+    if candidate.startswith("/") or candidate.endswith("/") or "//" in candidate or ".." in candidate:
+        return False
+    if any(
+        not part or part.startswith(".") or part.endswith(".") or part.endswith(".lock")
+        for part in candidate.split("/")
+    ):
+        return False
+    return re.fullmatch(pattern, candidate) is not None
+
+
+def load_destination_branch_policy_attestation(
+    repository: str,
+    attestation_path: str,
+    attestation_content: bytes,
+    attestation: dict,
+    present: dict[str, dict],
+    cache: dict[str, bytes],
+) -> dict:
+    """Validate a destination-owned, hash-bound branch-policy attestation v1."""
+    if set(attestation) != {
+        "schema_version",
+        "branch_pattern",
+        "preferred_branch_template",
+        "validator",
+        "bound_files",
+    }:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    if type(attestation.get("schema_version")) is not int or attestation["schema_version"] != 1:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+
+    pattern = attestation.get("branch_pattern")
+    if not isinstance(pattern, str) or not pattern or len(pattern) > 4096:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    try:
+        re.compile(pattern)
+    except re.error as exc:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
+
+    if present[attestation_path].get("mode") != "100644":
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+
+    preferred_template = attestation.get("preferred_branch_template")
+    if (
+        not isinstance(preferred_template, str)
+        or not preferred_template
+        or len(preferred_template) > 256
+        or preferred_template.count("{issue_number}") != 1
+    ):
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    literal_template = preferred_template.replace("{issue_number}", "")
+    if "{" in literal_template or "}" in literal_template:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    for issue_number in (1, 123456):
+        candidate = preferred_template.replace("{issue_number}", str(issue_number))
+        if not valid_attested_branch_candidate(candidate, pattern):
+            raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+
+    validator = attestation.get("validator")
+    if not isinstance(validator, dict) or set(validator) != {"path", "sha256"}:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    validator_path = validator.get("path")
+    validator_sha256 = validator.get("sha256")
+    allowed_validators = {
+        "scripts/validate_branch_name.py",
+        "scripts/policy.py",
+        "scripts/check_branch_name.py",
+    }
+    if (
+        validator_path not in allowed_validators
+        or validator_path not in present
+        or not isinstance(validator_sha256, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", validator_sha256)
+    ):
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+
+    bound_files = attestation.get("bound_files")
+    if not isinstance(bound_files, dict):
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    expected_paths = set(present) - {attestation_path}
+    if set(bound_files) != expected_paths or validator_path not in bound_files:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    if bound_files.get(validator_path) != validator_sha256:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+
+    verified_hashes = {}
+    for path in sorted(expected_paths):
+        digest = bound_files.get(path)
+        if (
+            not isinstance(path, str)
+            or not valid_relative_path(path)
+            or present[path].get("mode") not in {"100644", "100755"}
+            or not isinstance(digest, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", digest)
+        ):
+            raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+        content = decode_blob(repository, present[path], cache)
+        actual = sha256(content, path)
+        if actual != digest:
+            raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+        verified_hashes[path] = actual
+
+    attestation_sha256 = sha256(attestation_content, attestation_path)
+    verified_hashes[attestation_path] = attestation_sha256
+    return {
+        "contract": "destination-branch-attestation-v1",
+        "attestation_path": attestation_path,
+        "attestation_sha256": attestation_sha256,
+        "validator_path": validator_path,
+        "validator_sha256": validator_sha256,
+        "bound_files": {path: verified_hashes[path] for path in sorted(expected_paths)},
+        "preferred_branch_template": preferred_template,
+        "source_paths": sorted(verified_hashes),
+        "source_sha256": {path: verified_hashes[path] for path in sorted(verified_hashes)},
+        "pattern": pattern,
+    }
 
 
 def load_destination_branch_policy(
@@ -99,6 +243,33 @@ def load_destination_branch_policy(
     """Bind a literal destination policy or an exact immutable Bootstrap default."""
     present = {path: entries[path] for path in DESTINATION_BRANCH_POLICY_PATHS if path in entries}
     source_entries = source_entries or {}
+    attestation_paths = [
+        path for path in ("branch-policy.json", ".github/branch-policy.json")
+        if path in present
+    ]
+    if len(attestation_paths) > 1:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    if attestation_paths:
+        attestation_path = attestation_paths[0]
+        attestation_content = decode_blob(repository, present[attestation_path], cache)
+        try:
+            attestation = json.loads(
+                attestation_content.decode("utf-8"),
+                object_pairs_hook=_strict_json_object,
+            )
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
+        if isinstance(attestation, dict) and "schema_version" in attestation:
+            if attestation.get("schema_version") != 1:
+                raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+            return load_destination_branch_policy_attestation(
+                repository,
+                attestation_path,
+                attestation_content,
+                attestation,
+                present,
+                cache,
+            )
     loader_path = "scripts/branch_name_policy.py"
     enforcement_paths = (
         ".github/workflows/branch-name-enforcement.yml",
@@ -228,6 +399,31 @@ def load_destination_branch_policy(
     }
 
 
+
+
+def validate_destination_branch_policy_attestation_ownership(
+    destination_branch_policy: dict | None,
+    source_manifest: dict,
+    target_manifest: dict,
+) -> None:
+    """Keep the destination-owned attestation outside Bootstrap-managed paths."""
+    if not isinstance(destination_branch_policy, dict) or destination_branch_policy.get("contract") != "destination-branch-attestation-v1":
+        return
+    attestation_path = destination_branch_policy.get("attestation_path")
+    source_paths = (
+        (source_manifest.get("desired_state") or {}).get("managed_paths") or {}
+    )
+    target_paths = (
+        (target_manifest.get("desired_state") or {}).get("managed_paths") or {}
+    )
+    if attestation_path in source_paths:
+        raise ValueError("DESTINATION_BRANCH_POLICY_ATTESTATION_MUST_BE_DESTINATION_OWNED")
+    target_entry = target_paths.get(attestation_path)
+    if target_entry is not None and target_entry.get("owner") != "repository-owned":
+        raise ValueError("DESTINATION_BRANCH_POLICY_ATTESTATION_MUST_BE_DESTINATION_OWNED")
+
+
+
 def template_update_branch_name(
     issue_number: int,
     source_commit: str,
@@ -246,6 +442,15 @@ def template_update_branch_name(
     if destination_branch_policy is None:
         raise ValueError("DESTINATION_BRANCH_POLICY_REQUIRED")
     policy = destination_branch_policy
+    if policy.get("contract") == "destination-branch-attestation-v1":
+        template = policy.get("preferred_branch_template")
+        pattern = policy.get("pattern")
+        if not isinstance(template, str) or not isinstance(pattern, str):
+            raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+        candidate = template.replace("{issue_number}", str(issue_number))
+        if not valid_attested_branch_candidate(candidate, pattern):
+            raise ValueError("DESTINATION_BRANCH_NAME_REJECTED")
+        return candidate
     if policy.get("contract") == "bootstrap-no-slug-v1" and policy.get("pattern") is None:
         return canonical
     if policy.get("contract") != "destination-branch-pattern-v1" or not isinstance(policy.get("pattern"), str):
@@ -2214,7 +2419,7 @@ def create_update_pr(
                 "idempotent_replay": True,
             }
         target_tree, existing_pr_tree_updates, existing_pr_merge_evidence, merge_conflicts = build_existing_pr_tree(
-            repository, existing_pr_state, target_base_sha, {"bootstrap-manifest.json"}, target_cache
+            repository, existing_pr_state, target_base_sha, {"bootstrap-manifest.json", *DESTINATION_BRANCH_POLICY_PATHS}, target_cache
         )
         if merge_conflicts:
             return {
@@ -2256,6 +2461,9 @@ def create_update_pr(
     validate_contract(
         target_manifest, target_schema, target_matrix, target_matrix_schema, repository,
         check_component_compatibility=False,
+    )
+    validate_destination_branch_policy_attestation_ownership(
+        destination_branch_policy, source_manifest, target_manifest
     )
 
     gateway_component_is_pinned = gateway_component_pinned(source_manifest)
@@ -2329,7 +2537,7 @@ def create_update_pr(
     if existing_pr_state is not None:
         target_tree, existing_pr_tree_updates, existing_pr_merge_evidence, merge_conflicts = build_existing_pr_tree(
             repository, existing_pr_state, target_base_sha,
-            paths_to_read | {"bootstrap-manifest.json"}, target_cache,
+            paths_to_read | {"bootstrap-manifest.json", *DESTINATION_BRANCH_POLICY_PATHS}, target_cache,
         )
         if merge_conflicts:
             return {

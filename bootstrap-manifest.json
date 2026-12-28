@@ -653,7 +653,7 @@
       "docs/branch-naming-policy.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/branch-naming-policy.md",
-        "sha256": "4ced1c2e3014e587390018e47fa807086a6c289e94666a5d9350b01e9408adef"
+        "sha256": "dc1bf15e13a6cf645beeef353b1e56e45ef630a24d397ea8ff5a2a3fe23ab133"
       },
       ".agents/skills/branch-naming/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -689,6 +689,16 @@
         "owner": "bootstrap-managed",
         "source_path": "scripts/branch_name_policy.py",
         "sha256": "2bd5bf9072b4e451de89a62c96da00e4d4a6b453593683aeef7b72fdcf5f01a8"
+      },
+      "docs/architecture/destination-branch-policy-attestation.md": {
+        "owner": "bootstrap-managed",
+        "source_path": "docs/architecture/destination-branch-policy-attestation.md",
+        "sha256": "ca8bbd1d92f546526231d60ac29d906100d38c68585129be65483bad7f20a455"
+      },
+      "schemas/branch-policy-attestation-v1.schema.json": {
+        "owner": "bootstrap-managed",
+        "source_path": "schemas/branch-policy-attestation-v1.schema.json",
+        "sha256": "7a5bdaa70a992f773589f0e021108498ba5ca365a5b2c4dc3d5df33c7ef636f6"
       }
     }
   },
