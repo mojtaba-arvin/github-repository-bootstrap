@@ -229,7 +229,7 @@ class BootstrapActionsPermissionTests(unittest.TestCase):
         self.assertNotIn('api("PUT", f"repos/{repo}/actions/permissions/workflow"', source)
         self.assertNotIn('"can_approve_pull_request_reviews": False', source)
         self.assertIn('"can_approve_pull_request_reviews": True', source)
-        self.assertIn("final_actions.get(\\"can_approve_pull_request_reviews\\") is True", source)
+        self.assertIn('final_actions.get("can_approve_pull_request_reviews") is True', source)
 
 
 if __name__ == "__main__":
