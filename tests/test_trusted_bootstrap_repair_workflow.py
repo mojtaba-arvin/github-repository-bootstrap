@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from scripts.github_repository_bootstrap import trusted_bootstrap_repair as repair
-
 ROOT = Path(__file__).resolve().parents[1]
+MODULE = ROOT / "scripts/github-repository-bootstrap/trusted_bootstrap_repair.py"
+spec = importlib.util.spec_from_file_location("trusted_bootstrap_repair", MODULE)
+repair = importlib.util.module_from_spec(spec)
+assert spec.loader is not None
+spec.loader.exec_module(repair)
 REQUEST_ID = "repair-dispatch-20261228-01"
 TASK_BODY = "trusted-bootstrap-repair:v1\n{}"
 SOURCE_ISSUE = {
