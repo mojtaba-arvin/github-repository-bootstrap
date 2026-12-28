@@ -4,6 +4,14 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-28
+
+### Fixed
+- Register the exact immutable Gateway Child v0.8.3 capability snapshot for Bootstrap Template Update reconciliation, with regression coverage and byte-identical historical migration-base reuse.
+
+### Compatibility
+- Add the exact Bootstrap 1.2.3 + Gateway 0.8.3 component pair for manifest schema 2, gateway-request:v1, and task-v1. Gateway runtime source acceptance remains PENDING_GATEWAY until the exact v1.2.3 source pin is accepted.
+
 ## [1.2.2] - 2026-12-28
 
 ### Added
