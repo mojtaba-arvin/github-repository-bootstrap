@@ -29,6 +29,7 @@ SOURCE_ISSUE = {
             "source_issue_number_input": "gateway_source_issue_number",
             "actor_id_input": "gateway_requester_id",
             "actor_login_input": "gateway_requester_login",
+            "installation_id_input": "gateway_installation_id",
             "inputs": {"task_body": TASK_BODY},
         },
     }),
@@ -81,6 +82,8 @@ class TrustedBootstrapRepairWorkflowTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("github.actor == 'mojtaba-repository-automation[bot]'", workflow)
         self.assertIn("gateway_ref", workflow)
+        self.assertIn("gateway_installation_id:", workflow)
+        self.assertIn("installation_id_input", (ROOT / "scripts/github-repository-bootstrap/trusted_bootstrap_repair.py").read_text())
         self.assertIn("repository: mojtaba-arvin/github-agent-gateway", workflow)
         self.assertIn("persist-credentials: false", workflow)
         self.assertNotIn("pull_request_target:", workflow)
