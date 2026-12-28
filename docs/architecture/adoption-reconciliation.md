@@ -52,3 +52,9 @@ The current Gateway child source is pinned at post-publication self-pin commit `
 
 
 The `legacy-inspect-preserve-v1` migration is deliberately distinct from the older `legacy-inspect-v1` normalizer. It accepts only the exact pinned legacy inspect blob, preserves its original bytes and mode, and causes initial adoption to record `.github/agent-tasks/inspect.sh` as `repository-owned`. A changed or unrecognized destination is blocked. New installations without the legacy file still receive the canonical managed task.
+
+## Forward schema-v2 contract updates
+
+For an existing schema-v2 adopter, validate the destination manifest against the exact pinned Bootstrap source schema for the requested Template Update. The destination's installed `bootstrap-manifest.schema.json` is itself a Bootstrap-managed path and may be older than the pinned source; validating the manifest against that stale schema before planning the schema replacement would prevent supported new values from ever reaching the update PR.
+
+The destination schema document must still be valid JSON on the supported Draft 2020-12 contract. Its content is reconciled as an ordinary managed path using the manifest's exact historical base, ownership, digest, and three-way merge rules. Exact, non-conflicting destination edits remain preservable; missing/unknown bases, conflicting edits, unsafe modes, or manifest values invalid under the pinned source schema remain fail-closed with no partial operations. This is a Template Update, not initial adoption, and it does not authorize direct writes or default-branch mutation.
