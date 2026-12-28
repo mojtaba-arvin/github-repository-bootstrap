@@ -28,6 +28,8 @@ The default Bootstrap baseline is intentionally narrow:
 - Preserve the destination's existing enabled merge methods.
 - Preserve existing rulesets and branch protection exactly; do not create, replace, weaken, or bypass them through this contract.
 
+A consumer may explicitly set `delete_branch_on_merge = false` while retaining the Bootstrap default of `true`. This opts the destination out of GitHub's automatic merged-branch deletion; terminal task branches must then be removed only through the configured Gateway GH-005 guarded lifecycle, after complete dependency inventory, exact ref/SHA revalidation, and post-delete read-back. The manifest setting does not itself authorize or perform any branch deletion.
+
 The policy does not infer a desired merge-method set from the source template. A destination may legitimately have a different allowed method set.
 
 Legacy schema-v2 manifests without this optional object remain valid and are reported as `NOT_CONFIGURED` until an explicit Template Update migration is merged. That migration copies only the desired contract from the exact pinned Bootstrap source. It initializes destination observations to `NOT_OBSERVED` (all setting values null and rulesets `UNVERIFIED`) and reconciliation to `NOT_REQUESTED` (`request_id=null`, `readback=NOT_ATTEMPTED`). It never copies source-repository observations, request IDs, terminal results, or read-back evidence. Existing destination administration blocks are preserved rather than replaced.

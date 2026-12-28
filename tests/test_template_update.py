@@ -1220,6 +1220,7 @@ class TemplateUpdatePlanTests(unittest.TestCase):
     def test_component_merge_preserves_destination_admin_observation_and_evidence(self):
         destination = copy.deepcopy(MANIFEST)
         destination_admin = destination["repository_administration"]
+        destination_admin["desired"]["delete_branch_on_merge"] = False
         destination_admin["observed"]["status"] = "OBSERVED"
         destination_admin["observed"]["observed_at"] = "2026-12-17T01:02:03Z"
         destination_admin["observed"]["settings"]["allow_auto_merge"] = True
@@ -1232,6 +1233,25 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
         updated = merge_source_components(destination, source, source_commit=source["desired_state"]["components"]["github-repository-bootstrap"]["commit"])
         self.assertEqual(updated["repository_administration"], expected)
+        self.assertIs(updated["repository_administration"]["desired"]["delete_branch_on_merge"], False)
+
+    def test_component_merge_preserves_explicit_false_branch_deletion_policy(self):
+        destination = copy.deepcopy(MANIFEST)
+        destination["repository_administration"]["desired"]["delete_branch_on_merge"] = False
+        source = copy.deepcopy(MANIFEST)
+        source["repository_administration"]["desired"]["delete_branch_on_merge"] = True
+
+        updated = merge_source_components(
+            destination,
+            source,
+            source_commit=source["desired_state"]["components"]["github-repository-bootstrap"]["commit"],
+        )
+
+        self.assertIs(updated["repository_administration"]["desired"]["delete_branch_on_merge"], False)
+        self.assertEqual(
+            updated["repository_administration"]["desired"],
+            destination["repository_administration"]["desired"],
+        )
 
     def make_gateway_child_validation(self, manifest):
         source = {

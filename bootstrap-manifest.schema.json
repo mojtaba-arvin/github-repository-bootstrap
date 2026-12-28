@@ -423,7 +423,7 @@
               "const": true
             },
             "delete_branch_on_merge": {
-              "const": true
+              "type": "boolean"
             },
             "merge_methods": {
               "const": "PRESERVE_EXISTING"
