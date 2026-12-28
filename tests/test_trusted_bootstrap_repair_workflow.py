@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
-from pathlib import Path
+import os
+import sys
+import tempfile
+from pathlib
+from types import ModuleType, SimpleNamespace import Path
 import unittest
 from unittest.mock import patch
 
@@ -176,6 +180,88 @@ class TrustedBootstrapRepairWorkflowTests(unittest.TestCase):
         fixture = ROOT / "tests/fixtures/trusted-bootstrap-repair-test.txt"
         self.assertTrue(fixture.is_file())
         self.assertFalse(fixture.is_symlink())
+
+
+    def test_gh_api_reports_sanitized_http_error_without_credentials(self):
+        stderr = (
+            "gh: HTTP 422: Validation Failed (https://api.github.com/repos/example/repo/pulls)\n"
+            "Authorization: Bearer secret-header-value\n"
+            "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+        )
+        result = SimpleNamespace(returncode=1, stderr=stderr, stdout="")
+        with patch.object(repair.subprocess, "run", return_value=result):
+            with self.assertRaisesRegex(RuntimeError, "HTTP 422: Validation Failed") as caught:
+                repair.gh_api("repos/example/repo/pulls", method="POST")
+        message = str(caught.exception)
+        self.assertNotIn("Authorization", message)
+        self.assertNotIn("secret-header-value", message)
+        self.assertNotIn("ghp_", message)
+
+    def test_gh_api_list_reports_sanitized_forbidden_error(self):
+        result = SimpleNamespace(
+            returncode=1,
+            stderr="gh: HTTP 403: Resource not accessible by integration",
+            stdout="",
+        )
+        with patch.object(repair.subprocess, "run", return_value=result):
+            with self.assertRaisesRegex(RuntimeError, "HTTP 403: Resource not accessible by integration"):
+                repair.gh_api_list("repos/example/repo/pulls?state=open")
+
+    def test_sanitized_api_error_redacts_secrets_and_bounds_output(self):
+        detail = repair.sanitize_api_error(
+            "gh: HTTP 500: token=super-secret " + ("diagnostic " * 2000)
+        )
+        self.assertTrue(detail.startswith("HTTP 500:"))
+        self.assertNotIn("super-secret", detail)
+        self.assertLessEqual(len(detail), 812)
+
+    def test_stale_default_branch_stops_before_repair_writes(self):
+        gateway_package = ModuleType("gateway")
+        gateway_package.__path__ = []
+        gateway_module = ModuleType("gateway.trusted_bootstrap_repair")
+        gateway_module.TrustedBootstrapRepairError = repair.TrustedBootstrapRepairError
+        gateway_module.parse_trusted_bootstrap_repair = lambda _body: SimpleNamespace(source_issue_number=1177)
+        gateway_module.validate_trusted_bootstrap_repair = lambda *_args, **_kwargs: "unused"
+        gateway_package.trusted_bootstrap_repair = gateway_module
+
+        base_sha = "b" * 40
+        with tempfile.TemporaryDirectory() as directory:
+            event_path = Path(directory) / "event.json"
+            event_path.write_text("{}", encoding="utf-8")
+            env = {
+                "GITHUB_ACTOR": repair.GATEWAY_APP_LOGIN,
+                "GITHUB_REF": "refs/heads/main",
+                "GITHUB_SHA": base_sha,
+            }
+            with (
+                patch.dict(sys.modules, {
+                    "gateway": gateway_package,
+                    "gateway.trusted_bootstrap_repair": gateway_module,
+                }),
+                patch.dict(os.environ, env),
+                patch.object(repair, "verify_gateway_dispatch"),
+                patch.object(repair, "gh_api", return_value={"object": {"sha": "a" * 40}}) as gh_api,
+                patch.object(repair, "gh_api_list") as gh_api_list,
+            ):
+                with self.assertRaisesRegex(ValueError, "default branch moved before repair validation"):
+                    repair.prepare_repair(
+                        repository="mojtaba-arvin/github-repository-bootstrap",
+                        default_branch="main",
+                        base_sha=base_sha,
+                        request_body="trusted-bootstrap-repair:v1\n{}",
+                        gateway_source_issue_number=18500,
+                        gateway_request_id="stale-base-regression-20261228",
+                        gateway_requester_id=6056661,
+                        gateway_requester_login="mojtaba-arvin",
+                        gateway_installation_id=189590100,
+                        workflow_path=".github/workflows/trusted-bootstrap-repair.yml",
+                        workflow_ref="main",
+                        event_path=event_path,
+                    )
+            gh_api.assert_called_once_with(
+                "repos/mojtaba-arvin/github-repository-bootstrap/git/ref/heads/main"
+            )
+            gh_api_list.assert_not_called()
 
 
 if __name__ == "__main__":
