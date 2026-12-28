@@ -933,6 +933,40 @@ def validate_contract(
         raise ValueError("component compatibility contract invalid: " + "; ".join(errors))
 
 
+def validate_destination_manifest_for_update(
+    manifest: dict,
+    destination_schema: dict,
+    source_schema: dict,
+    matrix: dict,
+    matrix_schema: dict,
+    expected_repository: str,
+) -> None:
+    """Validate an existing manifest against the pinned source contract.
+
+    The destination schema is itself a Bootstrap-managed file and may be older
+    than the pinned source schema. Requiring the manifest to pass that stale
+    schema before planning its replacement deadlocks forward-compatible
+    schema-v2 updates. Keep the destination schema parseable and on the
+    supported JSON Schema draft; its bytes and any local edits are reconciled
+    later by the normal managed-path/base checks.
+    """
+    supported_draft = "https://json-schema.org/draft/2020-12/schema"
+    if (
+        not isinstance(destination_schema, dict)
+        or destination_schema.get("$schema") != supported_draft
+        or source_schema.get("$schema") != supported_draft
+    ):
+        raise ValueError("destination manifest schema uses an unsupported JSON Schema draft")
+    validate_contract(
+        manifest,
+        source_schema,
+        matrix,
+        matrix_schema,
+        expected_repository,
+        check_component_compatibility=False,
+    )
+
+
 def is_branch_policy_path(path: str) -> bool:
     """Recognize untracked destination branch-governance files that must remain destination-owned."""
     if not valid_relative_path(path):
@@ -2458,9 +2492,8 @@ def create_update_pr(
     target_matrix, target_matrix_schema = load_destination_compatibility_contract(
         repository, target_tree, target_cache, source_matrix, matrix_schema
     )
-    validate_contract(
-        target_manifest, target_schema, target_matrix, target_matrix_schema, repository,
-        check_component_compatibility=False,
+    validate_destination_manifest_for_update(
+        target_manifest, target_schema, source_schema, target_matrix, target_matrix_schema, repository,
     )
     validate_destination_branch_policy_attestation_ownership(
         destination_branch_policy, source_manifest, target_manifest
