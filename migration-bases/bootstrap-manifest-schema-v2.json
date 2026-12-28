@@ -414,7 +414,7 @@
               "const": true
             },
             "delete_branch_on_merge": {
-              "type": "boolean"
+              "const": true
             },
             "merge_methods": {
               "const": "PRESERVE_EXISTING"
