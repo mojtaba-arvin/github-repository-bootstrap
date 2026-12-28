@@ -523,7 +523,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         errors = validate_manifest_compatibility(manifest, MATRIX)
         self.assertTrue(any("schema_version" in error for error in errors))
 
-    def test_manifest_accepts_newer_gateway_version_with_immutable_commit(self):
+    def test_manifest_accepts_current_gateway_version_with_immutable_commit(self):
         manifest = json.loads(json.dumps(MANIFEST))
         gateway = manifest["desired_state"]["components"]["github-agent-gateway"]
         gateway["version"] = "0.4.0"
