@@ -495,10 +495,10 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_current_manifest_and_component_pins_match_matrix(self):
         self.assertEqual(validate_manifest_compatibility(MANIFEST, MATRIX), [])
 
-    def test_bootstrap_1_2_0_pins_functional_source_snapshot(self):
-        expected = "b4b758c66c2d7e6b566a5b8eb6f16d9b9731d0d8"
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "1.2.0")
-        self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["version"], "1.2.0")
+    def test_bootstrap_1_2_1_pins_functional_source_snapshot(self):
+        expected = "595d9e464c561df2bf9083443693fed1f5045173"
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "1.2.1")
+        self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["version"], "1.2.1")
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], expected)
         self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["commit"], expected)
 
