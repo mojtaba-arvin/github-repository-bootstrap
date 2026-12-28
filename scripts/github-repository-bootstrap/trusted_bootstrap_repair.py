@@ -13,12 +13,6 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from gateway.trusted_bootstrap_repair import (
-    MARKER,
-    TrustedBootstrapRepairError,
-    parse_trusted_bootstrap_repair,
-    validate_trusted_bootstrap_repair,
-)
 
 GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
 GATEWAY_APP_LOGIN = "mojtaba-repository-automation[bot]"
@@ -39,6 +33,19 @@ def gh_api(path: str, *, method: str = "GET", fields: dict[str, str] | None = No
         raise RuntimeError(f"GitHub API {method} {path} returned invalid JSON") from exc
     if not isinstance(value, dict):
         raise RuntimeError(f"GitHub API {method} {path} returned a non-object response")
+    return value
+
+
+def gh_api_list(path: str) -> list[dict[str, Any]]:
+    result = subprocess.run(["gh", "api", path], check=False, capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError(f"GitHub API GET {path} failed with exit {result.returncode}")
+    try:
+        value = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"GitHub API GET {path} returned invalid JSON") from exc
+    if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
+        raise RuntimeError(f"GitHub API GET {path} returned an invalid list")
     return value
 
 
@@ -135,6 +142,12 @@ def prepare_repair(
     workflow_ref: str,
     event_path: Path,
 ) -> dict[str, Any]:
+    from gateway.trusted_bootstrap_repair import (
+        TrustedBootstrapRepairError,
+        parse_trusted_bootstrap_repair,
+        validate_trusted_bootstrap_repair,
+    )
+
     event = json.loads(event_path.read_text(encoding="utf-8"))
     installation = event.get("installation") or {}
     installation_id = installation.get("id")
@@ -170,6 +183,7 @@ def prepare_repair(
     if (
         head_repo.get("full_name") != repository
         or base.get("ref") != default_branch
+        or base.get("sha") != base_sha
         or head.get("sha") != request.head_sha
     ):
         raise TrustedBootstrapRepairError("candidate PR identity, base branch, or exact head SHA mismatch")
@@ -216,27 +230,32 @@ def prepare_repair(
     else:
         existing_sha = ((existing.get("object") or {}).get("sha"))
         existing_bytes, _ = decode_contents(repository, request.changes[0].path, branch)
-        if (
-            not isinstance(existing_sha, str)
-            or hashlib.sha256(existing_bytes).hexdigest() != proposed_digest
-        ):
+        if not isinstance(existing_sha, str) or hashlib.sha256(existing_bytes).hexdigest() != proposed_digest:
             raise TrustedBootstrapRepairError("deterministic repair branch already exists with different content")
 
-    pull_request = gh_api(
-        f"repos/{repository}/pulls",
-        method="POST",
-        fields={
-            "title": f"fix: trusted repair for issue {request.source_issue_number}",
-            "head": branch,
-            "base": default_branch,
-            "body": (
-                f"Trusted Bootstrap Repair v1 proposal verified by the pinned Gateway validator.\\n\\n"
-                f"Profile: {request.profile}\\nRequest digest: {digest}\\n"
-                f"Candidate PR: #{request.source_issue_number}\\n\\n"
-                f"Refs #{request.source_issue_number}"
-            ),
-        },
+    existing_prs = gh_api_list(
+        f"repos/{repository}/pulls?state=open&head={repository}:{branch}&base={default_branch}"
     )
+    if len(existing_prs) > 1:
+        raise TrustedBootstrapRepairError("multiple open repair PRs exist for the deterministic branch")
+    if existing_prs:
+        pull_request = existing_prs[0]
+    else:
+        pull_request = gh_api(
+            f"repos/{repository}/pulls",
+            method="POST",
+            fields={
+                "title": f"fix: trusted repair for issue {request.source_issue_number}",
+                "head": branch,
+                "base": default_branch,
+                "body": (
+                    f"Trusted Bootstrap Repair v1 proposal verified by the pinned Gateway validator.\n\n"
+                    f"Profile: {request.profile}\nRequest digest: {digest}\n"
+                    f"Candidate PR: #{request.source_issue_number}\n\n"
+                    f"Refs #{request.source_issue_number}"
+                ),
+            },
+        )
     number = pull_request.get("number")
     if type(number) is not int or number <= 0:
         raise TrustedBootstrapRepairError("GitHub did not return the created repair PR number")
