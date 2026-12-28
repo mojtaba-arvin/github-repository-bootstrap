@@ -11,6 +11,28 @@ import subprocess
 import sys
 from pathlib import Path
 
+
+
+def load_manifest():
+    with open(MANIFEST_PATH, encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    if not isinstance(manifest, dict):
+        raise RuntimeError("bootstrap manifest must be a JSON object")
+    return manifest
+
+
+def desired_delete_branch_on_merge(manifest):
+    administration = manifest.get("repository_administration")
+    desired = administration.get("desired") if isinstance(administration, dict) else None
+    if desired is None:
+        return True
+    if not isinstance(desired, dict):
+        raise RuntimeError("repository_administration.desired must be an object")
+    value = desired.get("delete_branch_on_merge", True)
+    if type(value) is not bool:
+        raise RuntimeError("repository_administration.desired.delete_branch_on_merge must be a boolean")
+    return value
+
 RULESET_NAME = "standard-main-governance"
 TAG_RULESET_NAME = "protected-semver-tags"
 BRANCH_RULESET_NAME = "canonical-branch-naming"
@@ -18,8 +40,7 @@ BRANCH_NAME_PATTERN = r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|
 MANIFEST_PATH = "bootstrap-manifest.json"
 
 def gateway_app_id():
-    with open(MANIFEST_PATH, encoding="utf-8") as handle:
-        manifest = json.load(handle)
+    manifest = load_manifest()
     value = manifest.get("gateway", {}).get("app_id")
     if type(value) is not int or value <= 0:
         raise RuntimeError("bootstrap manifest must declare a positive gateway.app_id")
@@ -252,6 +273,8 @@ def main():
     if args.repository.count("/") != 1:
         parser.error("repository must be owner/name")
     repo = args.repository
+    manifest = load_manifest()
+    delete_branch_on_merge = desired_delete_branch_on_merge(manifest)
 
     subprocess.run(["gh", "auth", "status"], check=True, stdout=subprocess.DEVNULL)
     actor = gh(["user"])
@@ -270,6 +293,7 @@ def main():
     print("Default branch HEAD:", branch["commit"]["sha"])
     print("Main protected flag:", branch.get("protected"))
     print("Merge settings:", {k: state.get(k) for k in ("allow_squash_merge","allow_merge_commit","allow_rebase_merge","delete_branch_on_merge","allow_auto_merge")})
+    print("Delete branch on merge desired:", delete_branch_on_merge)
     print("Discussions:", state.get("has_discussions"))
     print("Rulesets:", json.dumps(rulesets, sort_keys=True))
     for endpoint in ("actions/permissions", "actions/permissions/workflow", "branches/main/protection"):
@@ -321,7 +345,7 @@ def main():
         "allow_squash_merge": True,
         "allow_merge_commit": False,
         "allow_rebase_merge": False,
-        "delete_branch_on_merge": True,
+        "delete_branch_on_merge": delete_branch_on_merge,
         "allow_auto_merge": True,
         "has_discussions": True
     })
@@ -399,7 +423,7 @@ def main():
     if not (final_repo.get("allow_squash_merge") is True
             and final_repo.get("allow_merge_commit") is False
             and final_repo.get("allow_rebase_merge") is False
-            and final_repo.get("delete_branch_on_merge") is True
+            and final_repo.get("delete_branch_on_merge") is delete_branch_on_merge
             and final_repo.get("allow_auto_merge") is True
             and final_repo.get("has_discussions") is True):
         raise RuntimeError("repository settings read-back does not match desired baseline")

@@ -33,12 +33,30 @@ def _require_sha(value: Any, field: str, length: int) -> str:
     return text
 
 
+def desired_delete_branch_on_merge(manifest: dict[str, Any]) -> bool:
+    """Read the explicit branch-retention policy; legacy manifests keep the true default."""
+    if not isinstance(manifest, dict):
+        raise ValueError("manifest must be an object")
+    administration = manifest.get("repository_administration")
+    if not isinstance(administration, dict):
+        return True
+    desired = administration.get("desired")
+    if desired is None:
+        return True
+    if not isinstance(desired, dict):
+        raise ValueError("repository administration desired state must be an object")
+    value = desired.get("delete_branch_on_merge", True)
+    if type(value) is not bool:
+        raise ValueError("repository administration delete_branch_on_merge must be a boolean")
+    return value
+
+
 def record_repository_admin_evidence(
     manifest: dict[str, Any],
     audit: dict[str, Any],
     gh024_result: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Return a manifest with evidence; APPLIED_VERIFIED requires terminal GH-024 + true read-back."""
+    """Return evidence; APPLIED_VERIFIED requires terminal GH-024 and exact desired-policy read-back."""
     if not isinstance(manifest, dict) or not isinstance(audit, dict):
         raise ValueError("manifest and audit must be objects")
     repository = _require_text(manifest.get("repository"), "manifest.repository")
@@ -105,17 +123,19 @@ def record_repository_admin_evidence(
     if legacy_unconfigured:
         if audit["status"] != "NOT_CONFIGURED" or audit["audit_status"] != "NOT_CONFIGURED":
             raise ValueError("a legacy manifest without desired state must have a NOT_CONFIGURED audit")
-    elif not isinstance(desired, dict) or desired.get("allow_auto_merge") is not True or desired.get("delete_branch_on_merge") is not True:
+    elif (
+        not isinstance(desired, dict)
+        or desired.get("allow_auto_merge") is not True
+        or type(desired.get("delete_branch_on_merge")) is not bool
+    ):
         raise ValueError("repository administration desired state is not the supported baseline")
     observed = administration.setdefault("observed", {})
     reconciliation = administration.setdefault("reconciliation", {})
     existing_evidence = observed.get("evidence") if isinstance(observed, dict) else None
-    same_audit = False
     if isinstance(existing_evidence, dict):
         if existing_evidence.get("audit_idempotency_key") == idempotency_key:
             if existing_evidence.get("source_merge_sha") != merge_sha:
                 raise ValueError("idempotency key was reused for a different merge SHA")
-            same_audit = True
         elif existing_evidence.get("source_merge_sha") == merge_sha:
             raise ValueError("a different audit request already records this merged PR")
 
@@ -168,7 +188,7 @@ def record_repository_admin_evidence(
             )
         elif (
             allow_auto_merge is True
-            and settings.get("delete_branch_on_merge") is True
+            and settings.get("delete_branch_on_merge") is desired["delete_branch_on_merge"]
             and audit["status"] == "MATCH"
             and rulesets_state == "PRESERVED"
             and branch_protection_state in {"CONFIGURED", "NOT_CONFIGURED"}
@@ -203,7 +223,7 @@ def record_repository_admin_evidence(
             audit["audit_status"] == "OBSERVED"
             and audit["status"] in {"MATCH", "NEEDS_UPDATE"}
             and all(type(value) is bool for value in settings.values())
-            and settings.get("delete_branch_on_merge") is True
+            and settings.get("delete_branch_on_merge") is desired["delete_branch_on_merge"]
             and rulesets_state == "PRESERVED"
             and branch_protection_state in {"CONFIGURED", "NOT_CONFIGURED"}
             and terminal_status == "ok"
@@ -237,8 +257,6 @@ def record_repository_admin_evidence(
             "authorization_issue_number": gh024_result.get("authorization_issue_number"),
         }
 
-    if same_audit and gh024_result is None:
-        return copy.deepcopy(manifest)
 
     admin["reconciliation"] = {
         "status": status,
