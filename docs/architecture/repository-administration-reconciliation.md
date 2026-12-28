@@ -20,13 +20,11 @@ Schema-v2 manifests may carry the optional `repository_administration` object (c
 The default Bootstrap baseline is intentionally narrow:
 - `allow_auto_merge = true`.
 - `delete_branch_on_merge = true`.
+- `can_approve_pull_request_reviews = true`, which corresponds to GitHub's **Allow GitHub Actions to create and approve pull requests** setting.
+- Preserve the destination's existing `default_workflow_permissions` value (`read` or `write`); this reconciliation must never broaden it.
+
 - Preserve the destination's existing enabled merge methods.
 - Preserve all existing rulesets and branch protection except the explicitly Bootstrap-managed rulesets named `canonical-branch-naming`, `protected-semver-tags`, and `standard-main-governance`; reconcile those idempotently and fail closed on conflicting definitions. Never weaken or replace unrelated rulesets.
-
-- `allow_auto_merge = true`.
-- `delete_branch_on_merge = true`.
-- Preserve the destination's existing enabled merge methods.
-- Preserve existing rulesets and branch protection exactly; do not create, replace, weaken, or bypass them through this contract.
 
 A consumer may explicitly set `delete_branch_on_merge = false` while retaining the Bootstrap default of `true`. This opts the destination out of GitHub's automatic merged-branch deletion; terminal task branches must then be removed only through the configured Gateway GH-005 guarded lifecycle, after complete dependency inventory, exact ref/SHA revalidation, and post-delete read-back. The manifest setting does not itself authorize or perform any branch deletion.
 
@@ -42,6 +40,7 @@ Legacy schema-v2 manifests without this optional object remain valid and are rep
 2. **File Apply:** create only the issue-linked content PR. Do not mutate repository settings during adoption or template-file synchronization.
 3. **Post-merge audit:** re-read settings from the destination. Compare with `desired`; if Auto-merge is disabled, record `NEEDS_UPDATE`. Do not enable Auto-merge on a PR before repository-level Auto-merge is enabled.
 4. **Authorized reconciliation:** a separate administrator-authorized operation may enable Auto-merge. Use the configured and positively qualified Gateway instance. Before submitting, verify the exact deployed operation catalog, strict request schema, handler, target installation permission, and pinned Skill compatibility. GH-024 (`rest.repository.auto_merge.update`) is eligible only when all of those checks confirm support. A documentation string or a stale consumer lock alone is not proof of deployed support.
+   The Actions pull-request-creation setting is a separate reconciliation: `bootstrap.sh --apply` reads it through Gateway GH-003 (`rest.request`, `GET /actions/permissions/workflow`) and, only when disabled, submits the one-field `PUT` to the same registered endpoint. The GET requires target App repository `Administration:read`; the PUT requires `Administration:write`. The caller's GitHub CLI identity creates only the Gateway Inbox request Issue; the target setting is changed by the configured Gateway App. The operation reads the setting back and verifies that `default_workflow_permissions` did not change. It runs before other administration writes so a permission failure leaves the remaining settings untouched.
 5. **Read-back:** require the Gateway terminal result for the exact request and independently re-read `allow_auto_merge`. Also verify `delete_branch_on_merge` against the manifest desired boolean; record `APPLIED_VERIFIED` only when Auto-merge is `true` and branch deletion matches that explicit policy. A queued request, successful dispatch, missing read permission, or unreadable response is not success.
 6. **PR-level Auto-merge:** only after repository-level capability is verified, confirm the selected merge method is enabled and all exact-head checks, reviews, branch protections, and merge-queue requirements remain satisfied. Then enable Auto-merge on the exact PR. Never merge directly to work around an Auto-merge setting failure.
 
@@ -58,6 +57,20 @@ Legacy schema-v2 manifests without this optional object remain valid and are rep
 | `AWAITING_ADMIN_AUTHORIZATION` | The change is eligible but no explicit administrator authorization exists. |
 | `APPLIED_VERIFIED` | The Gateway operation succeeded and independent read-back matches desired state. |
 | `BLOCKED` | The operation is unsupported, ineligible, unauthorized, or violates a safety invariant. |
+
+## Actions workflow pull-request permission
+
+Fresh installation and every supported Bootstrap administration reconciliation must leave GitHub Actions able to create pull requests with the repository's `GITHUB_TOKEN`. The corresponding GitHub UI control is **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**; the REST field is `can_approve_pull_request_reviews`.
+
+- The desired value is `true`. Already-enabled is a verified no-op.
+- Inspect and change the value only through the configured Gateway GH-003 `rest.request` operation on the exact `/actions/permissions/workflow` endpoint.
+- Inspection requires the target GitHub App installation's repository `Administration:read`; enabling requires repository `Administration:write`. Do not request organization administration or use a user PAT as a workaround.
+- The PUT body contains only `can_approve_pull_request_reviews: true`. Read the current `default_workflow_permissions` value and verify it is unchanged after the write; never set it to `write` as a side effect.
+- `bootstrap.sh --apply` performs this check after exact PR-head/check preflight and before any other administration writes. It waits for the correlated Gateway terminal result and independently reads the value back. A missing permission, rejected request, timeout, malformed result, or read-back mismatch fails closed and must not be reported as `APPLIED_VERIFIED`.
+- A private target must never be named in a public Gateway Inbox request. Use a configured private Gateway for private destinations.
+- Manual fallback when the target App cannot be granted the required repository permission: open **Settings → Actions → General → Workflow permissions** and enable **Allow GitHub Actions to create and approve pull requests**. Then rerun the supported reconciliation so it can verify the effective value. The script must not silently continue as fully configured.
+
+This setting is independent of branch protection and rulesets. It does not add bypass actors, alter required checks, change merge methods, or broaden the default token permission.
 
 ## Safety invariants
 

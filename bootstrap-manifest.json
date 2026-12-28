@@ -612,7 +612,7 @@
       "docs/architecture/repository-administration-reconciliation.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/repository-administration-reconciliation.md",
-        "sha256": "24bd6c43ca9e3f8adb2beff36e4f29cb729bd60e4f068fc960e078c1f2eb4429"
+        "sha256": "ea8025ce9873da85d9592e1ba88b7e0a71817b3e9226f579e11fa3d103d958a8"
       },
       ".agents/skills/project-execution-specification/SKILL.md": {
         "owner": "bootstrap-managed",
