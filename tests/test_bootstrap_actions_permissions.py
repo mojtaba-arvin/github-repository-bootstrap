@@ -53,6 +53,7 @@ class BootstrapActionsPermissionTests(unittest.TestCase):
             if method == "POST":
                 self.assertEqual(path, f"repos/{GATEWAY}/issues")
                 self.assertEqual(payload["title"].startswith("[Gateway Request] rest.request"), True)
+                self.assertEqual(payload["labels"], ["gateway-request"])
                 marker, encoded = payload["body"].split("\n", 1)
                 self.assertEqual(marker, "gateway-request:v1")
                 envelope = json.loads(encoded)
