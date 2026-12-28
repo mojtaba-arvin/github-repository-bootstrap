@@ -78,11 +78,11 @@ class TrustedBootstrapRepairWorkflowTests(unittest.TestCase):
             self.verify(issue=issue)
 
     def test_candidate_pr_must_reference_exactly_one_tracking_issue(self):
-        body = "Candidate-only evidence.\\n\\nRefs #1177\\n\\nDo not merge this candidate."
+        body = "Candidate-only evidence.\n\nRefs #1177\n\nDo not merge this candidate."
         self.assertEqual(repair.tracking_issue_number_from_candidate_pr_body(body, 1181), 1177)
         invalid_bodies = [
             "Candidate-only evidence with no issue link.",
-            "Refs #1177\\nRefs #1178",
+            "Refs #1177\nRefs #1178",
             "Refs #1181",
         ]
         for body in invalid_bodies:

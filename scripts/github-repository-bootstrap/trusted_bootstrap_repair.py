@@ -27,7 +27,7 @@ class TrustedBootstrapRepairError(ValueError):
     """Raised when Gateway dispatch provenance or target facts are untrusted."""
 
 
-TRACKING_ISSUE_REFERENCE = re.compile(r"(?im)^\\s*Refs\\s+#([1-9][0-9]*)\\s*$")
+TRACKING_ISSUE_REFERENCE = re.compile(r"(?im)^\s*Refs\s+#([1-9][0-9]*)\s*$")
 
 
 def tracking_issue_number_from_candidate_pr_body(body: str, candidate_pr_number: int) -> int:
