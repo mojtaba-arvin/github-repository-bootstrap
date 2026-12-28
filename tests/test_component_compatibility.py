@@ -446,6 +446,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_0121_gateway_083_pair not in expected:
             expected.append(historical_0121_gateway_083_pair)
+        historical_122_gateway_083_pair = {
+            "github-repository-bootstrap": "1.2.2",
+            "github-agent-gateway": "0.8.3",
+        }
+        if historical_122_gateway_083_pair not in expected:
+            expected.append(historical_122_gateway_083_pair)
         if historical_0219_pair not in expected:
             expected.append(historical_0219_pair)
         unsupported_pairs = [
@@ -515,10 +521,16 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_current_manifest_and_component_pins_match_matrix(self):
         self.assertEqual(validate_manifest_compatibility(MANIFEST, MATRIX), [])
 
-    def test_bootstrap_1_2_2_pins_functional_source_snapshot(self):
-        expected = "0087d4d27000462a629447723c21c00166fb8b38"
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "1.2.2")
-        self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["version"], "1.2.2")
+    def test_bootstrap_release_pins_functional_source_snapshot(self):
+        expected_by_version = {
+            "1.2.2": "0087d4d27000462a629447723c21c00166fb8b38",
+            "1.2.3": "4425b2a7695008e03a6a14f072566727ee01992f",
+        }
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertIn(version, expected_by_version)
+        expected = expected_by_version[version]
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], version)
+        self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["version"], version)
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], expected)
         self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["commit"], expected)
 
