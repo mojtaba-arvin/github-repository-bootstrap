@@ -703,7 +703,7 @@
       ".github/workflows/trusted-bootstrap-repair.yml": {
         "owner": "bootstrap-managed",
         "source_path": ".github/workflows/trusted-bootstrap-repair.yml",
-        "sha256": "49f20b726d2f259f7bab2c8b2f6701a4d692b49998672a676d499a4cc85c2e0a"
+        "sha256": "67b5b93a3e0e9446ec09c76edf83da307f5ab36acac1865389f84deefd1708c0"
       },
       "scripts/github-repository-bootstrap/trusted_bootstrap_repair.py": {
         "owner": "bootstrap-managed",
