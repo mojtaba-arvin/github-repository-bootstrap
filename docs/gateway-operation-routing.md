@@ -51,15 +51,16 @@ The request target must be the exact destination repository. Its params must con
     "gateway_app_id": 123456,
     "gateway_ref": "FULL_40_CHARACTER_COMMIT_SHA",
     "gateway_visibility": "public",
-    "gateway_skill_version": "0.1.0-dev.10"
+    "gateway_skill_version": "0.8.3"
   },
   "required_permissions": {
+    "actions": "write",
     "contents": "read"
   }
 }
 ```
 
-Validate this object against the Gateway's `schemas/gateway-instance-config-v1.schema.json`. Do not include an installation ID, token, private key, JWT, or any other credential. The protected Gateway workflow supplies the App ID and installation ID from its token-mint step; the exact-target installation token verifies the repository scope. Require top-level `status: ok` and `data.qualification.status: GATEWAY_INSTANCE_QUALIFIED`, then compare the returned identities and permission map. Every failure, mismatch, or non-terminal result blocks the Bootstrap Preview. GH-022 performs GET requests only and does not create target refs, commits, PRs, or settings.
+Validate this object against the Gateway's `schemas/gateway-instance-config-v1.schema.json`; `gateway_skill_version` must equal the root `VERSION` at the exact pinned `gateway_ref`. Choose the minimum permission map for the next operation; for GH-001 `workflow.dispatch`, request `Actions:write` and `Contents:read`. Do not include an installation ID, token, private key, JWT, or any other credential. The protected Gateway workflow supplies the App ID and installation ID from its token-mint step; the exact-target installation token verifies the repository scope. Require top-level `status: ok` and `data.qualification.status: GATEWAY_INSTANCE_QUALIFIED`, then compare the returned identities and permission map. Every failure, mismatch, or non-terminal result blocks the Bootstrap Preview. GH-022 performs GET requests only and does not create target refs, commits, PRs, or settings.
 
 ## GH-005 — guarded branch/ref deletion
 
