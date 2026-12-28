@@ -466,9 +466,10 @@ class ComponentCompatibilityTests(unittest.TestCase):
         self.assertFalse(current_pair_is_explicitly_unsupported)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
         self.assertIn(current_pair, actual)
-        self.assertEqual(MATRIX["policy_version"], "1.0.52")
+        self.assertEqual(MATRIX["policy_version"], "1.0.53")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.8.3")
         self.assertIn({"github-repository-bootstrap": "1.2.1", "github-agent-gateway": "0.8.3"}, actual)
+        self.assertIn({"github-repository-bootstrap": "1.2.2", "github-agent-gateway": "0.8.3"}, actual)
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["commit"], "e2735e19014b2be88633d346fc465056b153a3f2")
         self.assertCountEqual(actual, expected)
         for combination in MATRIX["supported_combinations"]:
@@ -508,10 +509,10 @@ class ComponentCompatibilityTests(unittest.TestCase):
     def test_current_manifest_and_component_pins_match_matrix(self):
         self.assertEqual(validate_manifest_compatibility(MANIFEST, MATRIX), [])
 
-    def test_bootstrap_1_2_1_pins_functional_source_snapshot(self):
-        expected = "e8b8ff7f4d19c1ea401363f61c4b3795cb24588b"
-        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "1.2.1")
-        self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["version"], "1.2.1")
+    def test_bootstrap_1_2_2_pins_functional_source_snapshot(self):
+        expected = "8ef2ca591c5bde4b45dd5944cd0b11e71dd279b2"
+        self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["version"], "1.2.2")
+        self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["version"], "1.2.2")
         self.assertEqual(MATRIX["components"]["github-repository-bootstrap"]["commit"], expected)
         self.assertEqual(MANIFEST["desired_state"]["components"]["github-repository-bootstrap"]["commit"], expected)
 
