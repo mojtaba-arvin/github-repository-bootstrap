@@ -1,0 +1,302 @@
+"""Execute a trusted-bootstrap-repair:v1 proposal without running PR-head code."""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from gateway.trusted_bootstrap_repair import (
+    MARKER,
+    TrustedBootstrapRepairError,
+    parse_trusted_bootstrap_repair,
+    validate_trusted_bootstrap_repair,
+)
+
+GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
+GATEWAY_APP_LOGIN = "mojtaba-repository-automation[bot]"
+
+
+def gh_api(path: str, *, method: str = "GET", fields: dict[str, str] | None = None) -> dict[str, Any]:
+    command = ["gh", "api", path]
+    if method != "GET":
+        command.extend(["--method", method])
+    for key, value in (fields or {}).items():
+        command.extend(["-f", f"{key}={value}"])
+    result = subprocess.run(command, check=False, capture_output=True, text=True)
+    if result.returncode:
+        raise RuntimeError(f"GitHub API {method} {path} failed with exit {result.returncode}")
+    try:
+        value = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"GitHub API {method} {path} returned invalid JSON") from exc
+    if not isinstance(value, dict):
+        raise RuntimeError(f"GitHub API {method} {path} returned a non-object response")
+    return value
+
+
+def public_gateway_issue(issue_number: int) -> dict[str, Any]:
+    url = f"https://api.github.com/repos/{GATEWAY_REPOSITORY}/issues/{issue_number}"
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "trusted-bootstrap-repair-v1",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        payload = json.load(response)
+    if not isinstance(payload, dict):
+        raise TrustedBootstrapRepairError("Gateway source Issue response is invalid")
+    return payload
+
+
+def decode_contents(repository: str, path: str, ref: str) -> tuple[bytes, str]:
+    from urllib.parse import quote
+
+    encoded_path = "/".join(quote(part, safe="") for part in path.split("/"))
+    payload = gh_api(f"repos/{repository}/contents/{encoded_path}?ref={quote(ref, safe='')}")
+    if payload.get("type") != "file" or payload.get("encoding") != "base64":
+        raise TrustedBootstrapRepairError(f"expected a regular base64 file at {path}")
+    content = payload.get("content")
+    blob_sha = payload.get("sha")
+    if not isinstance(content, str) or not isinstance(blob_sha, str):
+        raise TrustedBootstrapRepairError(f"file metadata is incomplete at {path}")
+    try:
+        data = base64.b64decode(content, validate=False)
+    except (ValueError, TypeError) as exc:
+        raise TrustedBootstrapRepairError(f"file content is invalid at {path}") from exc
+    return data, blob_sha
+
+
+def verify_gateway_dispatch(
+    *,
+    source_issue_number: int,
+    request_id: str,
+    requester_id: int,
+    requester_login: str,
+    task_body: str,
+    target_repository: str,
+    workflow_path: str,
+    workflow_ref: str,
+) -> tuple[int, str]:
+    issue = public_gateway_issue(source_issue_number)
+    if "pull_request" in issue:
+        raise TrustedBootstrapRepairError("Gateway source must be an Issue, not a pull request")
+    author = issue.get("user") or {}
+    if str(author.get("id")) != str(requester_id) or author.get("login") != requester_login:
+        raise TrustedBootstrapRepairError("Gateway source Issue author does not match authenticated requester")
+    body = issue.get("body") or ""
+    lines = body.splitlines()
+    if not lines or lines[0].strip() != "gateway-request:v1":
+        raise TrustedBootstrapRepairError("source Issue is not a gateway-request:v1 request")
+    try:
+        envelope = json.loads("\n".join(lines[1:]))
+    except json.JSONDecodeError as exc:
+        raise TrustedBootstrapRepairError("Gateway source Issue envelope is invalid") from exc
+    params = envelope.get("params") or {}
+    inputs = params.get("inputs") or {}
+    if (
+        envelope.get("schema_version") != 1
+        or envelope.get("request_id") != request_id
+        or envelope.get("operation") != "workflow.dispatch"
+        or (envelope.get("target") or {}).get("repository") != target_repository
+        or params.get("workflow") != workflow_path
+        or params.get("ref") != workflow_ref
+        or params.get("request_id_input") != "gateway_request_id"
+        or params.get("source_issue_number_input") != "gateway_source_issue_number"
+        or params.get("actor_id_input") != "gateway_requester_id"
+        or params.get("actor_login_input") != "gateway_requester_login"
+        or inputs.get("task_body") != task_body
+    ):
+        raise TrustedBootstrapRepairError("Gateway source Issue does not bind this exact workflow dispatch")
+    return int(author["id"]), str(author["login"])
+
+
+def prepare_repair(
+    *,
+    repository: str,
+    default_branch: str,
+    base_sha: str,
+    request_body: str,
+    gateway_source_issue_number: int,
+    gateway_request_id: str,
+    gateway_requester_id: int,
+    gateway_requester_login: str,
+    workflow_path: str,
+    workflow_ref: str,
+    event_path: Path,
+) -> dict[str, Any]:
+    event = json.loads(event_path.read_text(encoding="utf-8"))
+    installation = event.get("installation") or {}
+    installation_id = installation.get("id")
+    if type(installation_id) is not int or installation_id <= 0:
+        raise TrustedBootstrapRepairError("workflow_dispatch event lacks an authenticated App installation ID")
+    if os.environ.get("GITHUB_ACTOR") != GATEWAY_APP_LOGIN:
+        raise TrustedBootstrapRepairError("only the central Gateway App may dispatch this workflow")
+    if os.environ.get("GITHUB_REF") != f"refs/heads/{default_branch}":
+        raise TrustedBootstrapRepairError("workflow must execute from the protected default branch")
+    if os.environ.get("GITHUB_SHA") != base_sha:
+        raise TrustedBootstrapRepairError("workflow commit is not the exact current default-branch SHA")
+
+    verify_gateway_dispatch(
+        source_issue_number=gateway_source_issue_number,
+        request_id=gateway_request_id,
+        requester_id=gateway_requester_id,
+        requester_login=gateway_requester_login,
+        task_body=request_body,
+        target_repository=repository,
+        workflow_path=workflow_path,
+        workflow_ref=workflow_ref,
+    )
+    request = parse_trusted_bootstrap_repair(request_body)
+    if request.source_issue_number <= 0:
+        raise TrustedBootstrapRepairError("candidate PR number is invalid")
+
+    pr = gh_api(f"repos/{repository}/pulls/{request.source_issue_number}")
+    if pr.get("state") != "open" or pr.get("draft") is True:
+        raise TrustedBootstrapRepairError("candidate PR must be open and ready for review")
+    head = pr.get("head") or {}
+    base = pr.get("base") or {}
+    head_repo = head.get("repo") or {}
+    if (
+        head_repo.get("full_name") != repository
+        or base.get("ref") != default_branch
+        or head.get("sha") != request.head_sha
+    ):
+        raise TrustedBootstrapRepairError("candidate PR identity, base branch, or exact head SHA mismatch")
+
+    current_bytes, current_blob_sha = decode_contents(repository, request.changes[0].path, base_sha)
+    proposed_bytes, _proposed_blob_sha = decode_contents(repository, request.changes[0].path, request.head_sha)
+    current_digest = hashlib.sha256(current_bytes).hexdigest()
+    proposed_digest = hashlib.sha256(proposed_bytes).hexdigest()
+    digest = validate_trusted_bootstrap_repair(
+        request,
+        authenticated_actor_id=gateway_requester_id,
+        authenticated_actor_login=gateway_requester_login,
+        authenticated_installation_id=installation_id,
+        actual_repository=repository,
+        actual_default_branch=default_branch,
+        actual_base_sha=base_sha,
+        actual_head_sha=str(head.get("sha")),
+        current_file_sha256={request.changes[0].path: current_digest},
+        proposed_file_sha256={request.changes[0].path: proposed_digest},
+    )
+
+    branch = f"fix/issue-{request.source_issue_number}"
+    ref_path = f"repos/{repository}/git/ref/heads/{branch}"
+    try:
+        existing = gh_api(ref_path)
+    except RuntimeError:
+        existing = None
+    if existing is None:
+        gh_api(
+            f"repos/{repository}/git/refs",
+            method="POST",
+            fields={"ref": f"refs/heads/{branch}", "sha": base_sha},
+        )
+        gh_api(
+            f"repos/{repository}/contents/{request.changes[0].path}",
+            method="PUT",
+            fields={
+                "message": f"fix: prepare trusted repair for issue {request.source_issue_number}",
+                "content": base64.b64encode(proposed_bytes).decode("ascii"),
+                "sha": current_blob_sha,
+                "branch": branch,
+            },
+        )
+    else:
+        existing_sha = ((existing.get("object") or {}).get("sha"))
+        existing_bytes, _ = decode_contents(repository, request.changes[0].path, branch)
+        if (
+            not isinstance(existing_sha, str)
+            or hashlib.sha256(existing_bytes).hexdigest() != proposed_digest
+        ):
+            raise TrustedBootstrapRepairError("deterministic repair branch already exists with different content")
+
+    pull_request = gh_api(
+        f"repos/{repository}/pulls",
+        method="POST",
+        fields={
+            "title": f"fix: trusted repair for issue {request.source_issue_number}",
+            "head": branch,
+            "base": default_branch,
+            "body": (
+                f"Trusted Bootstrap Repair v1 proposal verified by the pinned Gateway validator.\\n\\n"
+                f"Profile: {request.profile}\\nRequest digest: {digest}\\n"
+                f"Candidate PR: #{request.source_issue_number}\\n\\n"
+                f"Refs #{request.source_issue_number}"
+            ),
+        },
+    )
+    number = pull_request.get("number")
+    if type(number) is not int or number <= 0:
+        raise TrustedBootstrapRepairError("GitHub did not return the created repair PR number")
+    readback = gh_api(f"repos/{repository}/pulls/{number}")
+    if (
+        (readback.get("head") or {}).get("ref") != branch
+        or (readback.get("base") or {}).get("ref") != default_branch
+        or (readback.get("head") or {}).get("sha") != (pull_request.get("head") or {}).get("sha")
+    ):
+        raise TrustedBootstrapRepairError("repair PR read-back did not match the created PR")
+    verified_bytes, _ = decode_contents(repository, request.changes[0].path, branch)
+    if hashlib.sha256(verified_bytes).hexdigest() != proposed_digest:
+        raise TrustedBootstrapRepairError("repair branch content read-back digest mismatch")
+    return {
+        "request_id": request.request_id,
+        "request_digest": digest,
+        "candidate_pr": request.source_issue_number,
+        "repair_pr": number,
+        "repair_branch": branch,
+        "base_sha": base_sha,
+        "head_sha": (readback.get("head") or {}).get("sha"),
+        "path": request.changes[0].path,
+        "proposed_sha256": proposed_digest,
+        "readback_verified": True,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--task-body", required=True)
+    parser.add_argument("--gateway-source-issue", required=True, type=int)
+    parser.add_argument("--gateway-request-id", required=True)
+    parser.add_argument("--gateway-requester-id", required=True, type=int)
+    parser.add_argument("--gateway-requester-login", required=True)
+    parser.add_argument("--repository", required=True)
+    parser.add_argument("--default-branch", required=True)
+    parser.add_argument("--workflow-path", required=True)
+    parser.add_argument("--workflow-ref", required=True)
+    parser.add_argument("--event-path", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        result = prepare_repair(
+            repository=args.repository,
+            default_branch=args.default_branch,
+            base_sha=os.environ["GITHUB_SHA"],
+            request_body=args.task_body,
+            gateway_source_issue_number=args.gateway_source_issue,
+            gateway_request_id=args.gateway_request_id,
+            gateway_requester_id=args.gateway_requester_id,
+            gateway_requester_login=args.gateway_requester_login,
+            workflow_path=args.workflow_path,
+            workflow_ref=args.workflow_ref,
+            event_path=args.event_path,
+        )
+        print(json.dumps(result, sort_keys=True))
+        return 0
+    except (TrustedBootstrapRepairError, RuntimeError, OSError, ValueError, KeyError) as exc:
+        print(f"trusted bootstrap repair rejected: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
