@@ -29,6 +29,52 @@ class TrustedBootstrapRepairError(ValueError):
 
 TRACKING_ISSUE_REFERENCE = re.compile(r"(?im)^\s*Refs\s+#([1-9][0-9]*)\s*$")
 
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+SENSITIVE_HEADER = re.compile(
+    r"(?i)^\s*(?:authorization|proxy-authorization|cookie|set-cookie|"
+    r"x-github-token|x-oauth-token|x-api-key|private-key)\s*:"
+)
+TOKEN_VALUE = re.compile(
+    r"(?i)\b(?:gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,}|"
+    r"Bearer\s+[A-Za-z0-9._~+/-]+=*)"
+)
+SECRET_ASSIGNMENT = re.compile(
+    r"(?i)\b(access_token|refresh_token|token|password|client_secret|private_key)"
+    r"(\s*[=:]\s*)[^\s,;]+"
+)
+
+
+def sanitize_api_error(stderr: str) -> str:
+    """Return bounded GitHub CLI diagnostics without headers or credential material."""
+    if not isinstance(stderr, str):
+        return "no safe diagnostic detail available"
+    text = ANSI_ESCAPE.sub("", stderr)
+    status_match = re.search(
+        r"\bHTTP\s+([1-5][0-9]{2})\s*:\s*([^\r\n(]+)",
+        text,
+        re.IGNORECASE,
+    )
+    status = status_match.group(1) if status_match else None
+    if status_match:
+        message = status_match.group(2)
+    else:
+        candidates = []
+        for line in text.splitlines():
+            if SENSITIVE_HEADER.match(line):
+                continue
+            cleaned = re.sub(r"(?i)^\s*(?:gh|error):\s*", "", line).strip()
+            if cleaned:
+                candidates.append(cleaned)
+        message = candidates[-1] if candidates else ""
+    message = TOKEN_VALUE.sub("[REDACTED]", message)
+    message = SECRET_ASSIGNMENT.sub(r"\1\2[REDACTED]", message)
+    message = "".join(char if char.isprintable() or char == "\t" else " " for char in message)
+    message = re.sub(r"\s+", " ", message).strip()[:800]
+    if status:
+        return f"HTTP {status}: {message or 'request rejected'}"
+    return message or "no safe diagnostic detail available"
+
+
 
 def candidate_pr_references_tracking_issue(body: str, issue_number: int) -> bool:
     """Require the evidence PR to reference exactly the task's tracking Issue."""
@@ -101,7 +147,10 @@ def gh_api(path: str, *, method: str = "GET", fields: dict[str, str] | None = No
         command.extend(["-f", f"{key}={value}"])
     result = subprocess.run(command, check=False, capture_output=True, text=True)
     if result.returncode:
-        raise RuntimeError(f"GitHub API {method} {path} failed with exit {result.returncode}")
+        detail = sanitize_api_error(result.stderr)
+        raise RuntimeError(
+            f"GitHub API {method} {path} failed with exit {result.returncode}: {detail}"
+        )
     try:
         value = json.loads(result.stdout)
     except json.JSONDecodeError as exc:
@@ -114,7 +163,8 @@ def gh_api(path: str, *, method: str = "GET", fields: dict[str, str] | None = No
 def gh_api_list(path: str) -> list[dict[str, Any]]:
     result = subprocess.run(["gh", "api", path], check=False, capture_output=True, text=True)
     if result.returncode:
-        raise RuntimeError(f"GitHub API GET {path} failed with exit {result.returncode}")
+        detail = sanitize_api_error(result.stderr)
+        raise RuntimeError(f"GitHub API GET {path} failed with exit {result.returncode}: {detail}")
     try:
         value = json.loads(result.stdout)
     except json.JSONDecodeError as exc:
