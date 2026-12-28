@@ -4,6 +4,15 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-28
+
+### Fixed
+- Restore the immutable schema-v2 migration base to its exact historical bytes so the declared SHA-256 remains valid and Gateway release-compatibility reconciliation can verify the v1.2.1 source.
+- Add regression coverage requiring every manifest-declared reconciliation base to exist and match its declared SHA-256.
+
+### Compatibility
+- Preserve manifest schema v2, Gateway request protocol v1, and Task-v1. Register the exact Bootstrap 1.2.1 + Gateway 0.4.0 component pair. The source descriptor remains PENDING_GATEWAY until exact Gateway runtime acceptance is independently verified.
+
 ## [1.2.0] - 2026-12-28
 
 ### Added
