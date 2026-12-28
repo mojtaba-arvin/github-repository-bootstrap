@@ -4,6 +4,15 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-28
+
+### Fixed
+- Restore the immutable schema v2 migration base to the exact SHA-256 registered in `bootstrap-manifest.json`; add regression coverage so migration-base drift fails closed.
+- Preserve the current boolean branch-deletion policy contract while keeping the historical migration base unchanged.
+
+### Compatibility
+- Preserve manifest schema v2, Gateway request protocol v1, and Task-v1. Register the exact Bootstrap 1.2.1 + Gateway 0.4.0 component pair.
+
 ## [1.2.0] - 2026-12-28
 
 ### Added
