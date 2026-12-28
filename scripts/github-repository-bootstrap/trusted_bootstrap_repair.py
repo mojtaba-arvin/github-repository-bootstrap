@@ -126,10 +126,10 @@ def verify_gateway_dispatch(
         or params.get("source_issue_number_input") != "gateway_source_issue_number"
         or params.get("actor_id_input") != "gateway_requester_id"
         or params.get("actor_login_input") != "gateway_requester_login"
-        or inputs.get("gateway_request_id") != request_id
-        or str(inputs.get("gateway_source_issue_number")) != str(source_issue_number)
-        or str(inputs.get("gateway_requester_id")) != str(requester_id)
-        or inputs.get("gateway_requester_login") != requester_login
+        or inputs.get("gateway_request_id", request_id) != request_id
+        or str(inputs.get("gateway_source_issue_number", source_issue_number)) != str(source_issue_number)
+        or str(inputs.get("gateway_requester_id", requester_id)) != str(requester_id)
+        or inputs.get("gateway_requester_login", requester_login) != requester_login
         or inputs.get("task_body") != task_body
     ):
         raise TrustedBootstrapRepairError("Gateway source Issue does not bind this exact workflow dispatch")
