@@ -44,6 +44,13 @@ The workflow does not create this exception automatically. The Gateway control p
 - Keep candidate and generated repair PRs open until the generated PR has passed checks and its merge is verified.
 - Never delete a branch while an open PR or useful unmerged work still references it.
 
+
+## Failure diagnostics
+
+The trusted repair helper reports failed GitHub CLI requests with the HTTP status and a bounded diagnostic message when GitHub provides one. The formatter removes authorization/cookie headers, token-like values, control characters, and excess output; it never prints request headers or credentials. Object and list requests use the same formatter.
+
+A stale default-branch SHA is a separate preflight rejection, not a PR-creation API failure. The helper checks the exact dispatched base against the live default branch before it resolves candidate PRs or writes a repair branch, file, or PR. If the branch moved, create a new request bound to the new exact base/head facts rather than retrying the stale request.
+
 ## Evidence required for completion
 
 - Gateway Preview and Apply result for the exact request ID.
