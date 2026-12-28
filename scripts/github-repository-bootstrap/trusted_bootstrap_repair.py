@@ -13,6 +13,11 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+from pending_actions import canonical_branch_for_issue
+
 
 GATEWAY_REPOSITORY = "mojtaba-arvin/github-agent-gateway"
 GATEWAY_APP_LOGIN = "mojtaba-repository-automation[bot]"
@@ -20,6 +25,72 @@ GATEWAY_APP_LOGIN = "mojtaba-repository-automation[bot]"
 
 class TrustedBootstrapRepairError(ValueError):
     """Raised when Gateway dispatch provenance or target facts are untrusted."""
+
+
+TRACKING_ISSUE_REFERENCE = re.compile(r"(?im)^\s*Refs\s+#([1-9][0-9]*)\s*$")
+
+
+def candidate_pr_references_tracking_issue(body: str, issue_number: int) -> bool:
+    """Require the evidence PR to reference exactly the task's tracking Issue."""
+    if not isinstance(body, str):
+        return False
+    matches = TRACKING_ISSUE_REFERENCE.findall(body)
+    return len(matches) == 1 and int(matches[0]) == issue_number
+
+
+def find_candidate_pr(
+    repository: str,
+    default_branch: str,
+    base_sha: str,
+    head_sha: str,
+    actor_id: int,
+    actor_login: str,
+) -> dict[str, Any]:
+    """Find exactly one open candidate PR by its immutable head/base and authenticated author."""
+    open_prs = gh_api_list(f"repos/{repository}/pulls?state=open&base={default_branch}")
+    matches = []
+    for candidate in open_prs:
+        head = candidate.get("head") or {}
+        base = candidate.get("base") or {}
+        head_repo = head.get("repo") or {}
+        author = candidate.get("user") or {}
+        if (
+            candidate.get("state") == "open"
+            and candidate.get("draft") is not True
+            and head.get("sha") == head_sha
+            and base.get("ref") == default_branch
+            and base.get("sha") == base_sha
+            and head_repo.get("full_name") == repository
+            and str(author.get("id")) == str(actor_id)
+            and author.get("login") == actor_login
+        ):
+            matches.append(candidate)
+    if len(matches) != 1:
+        raise TrustedBootstrapRepairError(
+            "exactly one open candidate PR must match the request's repository, base/head SHAs, and actor"
+        )
+    return matches[0]
+
+
+def resolve_tracking_issue(repository: str, issue_number: int) -> tuple[dict[str, Any], str]:
+    """Resolve the candidate's linked open Issue and its canonical repair branch."""
+    issue = gh_api(f"repos/{repository}/issues/{issue_number}")
+    if (
+        issue.get("number") != issue_number
+        or "pull_request" in issue
+        or issue.get("state") != "open"
+    ):
+        raise TrustedBootstrapRepairError("candidate PR must reference an open tracking Issue, not a pull request")
+    title = issue.get("title")
+    if not isinstance(title, str):
+        raise TrustedBootstrapRepairError("tracking Issue title is missing")
+    try:
+        branch = canonical_branch_for_issue(issue_number, title)
+    except ValueError as exc:
+        raise TrustedBootstrapRepairError("tracking Issue title does not resolve to a canonical branch") from exc
+    if not branch.startswith("fix/"):
+        raise TrustedBootstrapRepairError("trusted repair profile requires a fix-type tracking Issue")
+    return issue, branch
 
 
 def gh_api(path: str, *, method: str = "GET", fields: dict[str, str] | None = None) -> dict[str, Any]:
@@ -184,28 +255,29 @@ def prepare_repair(
     )
     request = parse_trusted_bootstrap_repair(request_body)
     if request.source_issue_number <= 0:
-        raise TrustedBootstrapRepairError("candidate PR number is invalid")
+        raise TrustedBootstrapRepairError("tracking Issue number is invalid")
     live_ref = gh_api(f"repos/{repository}/git/ref/heads/{default_branch}")
     live_sha = ((live_ref.get("object") or {}).get("sha"))
     if live_sha != base_sha:
         raise TrustedBootstrapRepairError("default branch moved before repair validation")
 
-    pr = gh_api(f"repos/{repository}/pulls/{request.source_issue_number}")
-    if pr.get("state") != "open" or pr.get("draft") is True:
-        raise TrustedBootstrapRepairError("candidate PR must be open and ready for review")
-    head = pr.get("head") or {}
-    base = pr.get("base") or {}
-    head_repo = head.get("repo") or {}
-    candidate_author = pr.get("user") or {}
-    if (
-        str(candidate_author.get("id")) != str(request.actor_id)
-        or candidate_author.get("login") != request.actor_login
-        or head_repo.get("full_name") != repository
-        or base.get("ref") != default_branch
-        or base.get("sha") != base_sha
-        or head.get("sha") != request.head_sha
-    ):
-        raise TrustedBootstrapRepairError("candidate PR identity, base branch, or exact head SHA mismatch")
+    tracking_issue_number = request.source_issue_number
+    tracking_issue, branch = resolve_tracking_issue(repository, tracking_issue_number)
+    pr = find_candidate_pr(
+        repository,
+        default_branch,
+        base_sha,
+        request.head_sha,
+        request.actor_id,
+        request.actor_login,
+    )
+    if not candidate_pr_references_tracking_issue(pr.get("body") or "", tracking_issue_number):
+        raise TrustedBootstrapRepairError(
+            "candidate PR body must contain exactly one standalone Refs line for the task tracking Issue"
+        )
+    candidate_pr_number = pr.get("number")
+    if type(candidate_pr_number) is not int or candidate_pr_number <= 0:
+        raise TrustedBootstrapRepairError("candidate PR number is invalid")
 
     current_bytes, current_blob_sha = decode_contents(repository, request.changes[0].path, base_sha)
     proposed_bytes, _proposed_blob_sha = decode_contents(repository, request.changes[0].path, request.head_sha)
@@ -219,7 +291,7 @@ def prepare_repair(
         actual_repository=repository,
         actual_default_branch=default_branch,
         actual_base_sha=base_sha,
-        actual_head_sha=str(head.get("sha")),
+        actual_head_sha=str((pr.get("head") or {}).get("sha")),
         current_file_sha256={request.changes[0].path: current_digest},
         proposed_file_sha256={request.changes[0].path: proposed_digest},
     )
@@ -227,7 +299,6 @@ def prepare_repair(
     latest_ref = gh_api(f"repos/{repository}/git/ref/heads/{default_branch}")
     if ((latest_ref.get("object") or {}).get("sha")) != base_sha:
         raise TrustedBootstrapRepairError("default branch moved during repair validation")
-    branch = f"fix/issue-{request.source_issue_number}"
     ref_path = f"repos/{repository}/git/ref/heads/{branch}"
     try:
         existing = gh_api(ref_path)
@@ -243,7 +314,7 @@ def prepare_repair(
             f"repos/{repository}/contents/{request.changes[0].path}",
             method="PUT",
             fields={
-                "message": f"fix: prepare trusted repair for issue {request.source_issue_number}",
+                "message": f"fix: prepare trusted repair for issue {tracking_issue_number}",
                 "content": base64.b64encode(proposed_bytes).decode("ascii"),
                 "sha": current_blob_sha,
                 "branch": branch,
@@ -267,14 +338,14 @@ def prepare_repair(
             f"repos/{repository}/pulls",
             method="POST",
             fields={
-                "title": f"fix: trusted repair for issue {request.source_issue_number}",
+                "title": f"fix: trusted repair for issue {tracking_issue_number}",
                 "head": branch,
                 "base": default_branch,
                 "body": (
                     f"Trusted Bootstrap Repair v1 proposal verified by the pinned Gateway validator.\n\n"
                     f"Profile: {request.profile}\nRequest digest: {digest}\n"
                     f"Candidate PR: #{request.source_issue_number}\n\n"
-                    f"Refs #{request.source_issue_number}"
+                    f"Closes #{tracking_issue_number}"
                 ),
             },
         )
@@ -298,7 +369,8 @@ def prepare_repair(
     return {
         "request_id": request.request_id,
         "request_digest": digest,
-        "candidate_pr": request.source_issue_number,
+        "candidate_pr": candidate_pr_number,
+        "tracking_issue": tracking_issue_number,
         "repair_pr": number,
         "repair_branch": branch,
         "base_sha": base_sha,

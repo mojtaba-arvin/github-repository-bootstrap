@@ -77,6 +77,89 @@ class TrustedBootstrapRepairWorkflowTests(unittest.TestCase):
         with self.assertRaisesRegex(repair.TrustedBootstrapRepairError, "not a pull request"):
             self.verify(issue=issue)
 
+    def test_candidate_pr_must_reference_exactly_one_tracking_issue(self):
+        body = "Candidate-only evidence.\n\nRefs #1177\n\nDo not merge this candidate."
+        self.assertTrue(repair.candidate_pr_references_tracking_issue(body, 1177))
+        self.assertFalse(repair.candidate_pr_references_tracking_issue("Refs #1178", 1177))
+        self.assertFalse(repair.candidate_pr_references_tracking_issue("No issue reference", 1177))
+        self.assertFalse(repair.candidate_pr_references_tracking_issue("Refs #1177\nRefs #1178", 1177))
+
+    def test_candidate_pr_is_discovered_by_exact_base_head_and_actor(self):
+        candidate = {
+            "number": 1181,
+            "state": "open",
+            "draft": False,
+            "head": {"sha": "a" * 40, "repo": {"full_name": "mojtaba-arvin/github-repository-bootstrap"}},
+            "base": {"ref": "main", "sha": "b" * 40},
+            "user": {"id": 6056661, "login": "mojtaba-arvin"},
+            "body": "Refs #1177",
+        }
+        with patch.object(repair, "gh_api_list", return_value=[candidate]):
+            result = repair.find_candidate_pr(
+                "mojtaba-arvin/github-repository-bootstrap",
+                "main",
+                "b" * 40,
+                "a" * 40,
+                6056661,
+                "mojtaba-arvin",
+            )
+        self.assertEqual(result["number"], 1181)
+
+    def test_candidate_pr_discovery_rejects_missing_or_ambiguous_match(self):
+        candidate = {
+            "number": 1181,
+            "state": "open",
+            "draft": False,
+            "head": {"sha": "a" * 40, "repo": {"full_name": "mojtaba-arvin/github-repository-bootstrap"}},
+            "base": {"ref": "main", "sha": "b" * 40},
+            "user": {"id": 6056661, "login": "mojtaba-arvin"},
+            "body": "Refs #1177",
+        }
+        args = (
+            "mojtaba-arvin/github-repository-bootstrap",
+            "main",
+            "b" * 40,
+            "a" * 40,
+            6056661,
+            "mojtaba-arvin",
+        )
+        for candidates in ([], [candidate, dict(candidate, number=1182)]):
+            with self.subTest(count=len(candidates)), patch.object(repair, "gh_api_list", return_value=candidates):
+                with self.assertRaises(repair.TrustedBootstrapRepairError):
+                    repair.find_candidate_pr(*args)
+
+    def test_tracking_issue_resolves_to_canonical_fix_branch(self):
+        issue = {
+            "number": 1177,
+            "state": "open",
+            "title": "fix(bootstrap): exercise protected trusted repair workflow",
+            "user": {"id": 365439602, "login": "mojtaba-repository-automation[bot]"},
+        }
+        with patch.object(repair, "gh_api", return_value=issue):
+            resolved, branch = repair.resolve_tracking_issue(
+                "mojtaba-arvin/github-repository-bootstrap", 1177
+            )
+        self.assertEqual(resolved, issue)
+        self.assertEqual(branch, "fix/issue-1177")
+
+    def test_tracking_issue_must_be_open_issue_and_fix_typed(self):
+        invalid_issues = [
+            {"number": 1177, "state": "closed", "title": "fix(bootstrap): closed"},
+            {
+                "number": 1177,
+                "state": "open",
+                "title": "fix(bootstrap): pull request",
+                "pull_request": {"url": "https://api.github.com/repos/example/repo/pulls/1177"},
+            },
+            {"number": 1177, "state": "open", "title": "feat(bootstrap): not a repair issue"},
+        ]
+        for issue in invalid_issues:
+            with self.subTest(issue=issue), patch.object(repair, "gh_api", return_value=issue):
+                with self.assertRaises(repair.TrustedBootstrapRepairError):
+                    repair.resolve_tracking_issue(
+                        "mojtaba-arvin/github-repository-bootstrap", 1177
+                    )
+
     def test_workflow_is_app_dispatched_from_protected_default_branch(self):
         workflow = (ROOT / ".github/workflows/trusted-bootstrap-repair.yml").read_text()
         self.assertIn("workflow_dispatch:", workflow)
