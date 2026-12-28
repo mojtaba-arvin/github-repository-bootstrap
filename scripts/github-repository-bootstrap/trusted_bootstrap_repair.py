@@ -312,7 +312,7 @@ def main() -> int:
         )
         print(json.dumps(result, sort_keys=True))
         return 0
-    except (TrustedBootstrapRepairError, RuntimeError, OSError, ValueError, KeyError) as exc:
+    except (RuntimeError, OSError, ValueError, KeyError) as exc:
         print(f"trusted bootstrap repair rejected: {exc}", file=sys.stderr)
         return 1
 
