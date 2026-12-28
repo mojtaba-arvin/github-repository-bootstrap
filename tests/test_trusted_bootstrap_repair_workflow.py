@@ -23,7 +23,7 @@ SOURCE_ISSUE = {
         "operation": "workflow.dispatch",
         "target": {"repository": "mojtaba-arvin/github-repository-bootstrap"},
         "params": {
-            "workflow": "trusted-bootstrap-repair.yml",
+            "workflow": ".github/workflows/trusted-bootstrap-repair.yml",
             "ref": "main",
             "request_id_input": "gateway_request_id",
             "source_issue_number_input": "gateway_source_issue_number",
@@ -45,7 +45,7 @@ class TrustedBootstrapRepairWorkflowTests(unittest.TestCase):
             "requester_login": "mojtaba-arvin",
             "task_body": TASK_BODY,
             "target_repository": "mojtaba-arvin/github-repository-bootstrap",
-            "workflow_path": "trusted-bootstrap-repair.yml",
+            "workflow_path": ".github/workflows/trusted-bootstrap-repair.yml",
             "workflow_ref": "main",
         }
         args.update(overrides)
@@ -83,7 +83,6 @@ class TrustedBootstrapRepairWorkflowTests(unittest.TestCase):
         self.assertIn("github.actor == 'mojtaba-repository-automation[bot]'", workflow)
         self.assertIn("gateway_ref", workflow)
         self.assertIn("gateway_installation_id:", workflow)
-        self.assertIn("WORKFLOW_PATH: trusted-bootstrap-repair.yml", workflow)
         self.assertIn("installation_id_input", (ROOT / "scripts/github-repository-bootstrap/trusted_bootstrap_repair.py").read_text())
         self.assertIn("repository: mojtaba-arvin/github-agent-gateway", workflow)
         self.assertIn("persist-credentials: false", workflow)

@@ -99,7 +99,7 @@ jobs:
           GATEWAY_INSTALLATION_ID: ${{ inputs.gateway_installation_id }}
           TASK_BODY: ${{ inputs.task_body }}
           REPOSITORY: ${{ github.repository }}
-          WORKFLOW_PATH: trusted-bootstrap-repair.yml
+          WORKFLOW_PATH: .github/workflows/trusted-bootstrap-repair.yml
           WORKFLOW_REF: ${{ github.ref_name }}
         shell: bash
         run: |
