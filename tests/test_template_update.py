@@ -49,6 +49,7 @@ from template_update import (  # noqa: E402
     git_blob_sha,
     resolve_commit,
     validate_contract,
+    validate_destination_manifest_for_update,
     load_destination_compatibility_contract,
     tree_map,
     main as template_update_main,
@@ -1830,6 +1831,126 @@ class TemplateUpdatePlanTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["conflicts"][0]["reason"], "BOOTSTRAP_GATEWAY_OWNERSHIP_OVERLAP")
+
+
+class DestinationManifestSchemaUpdateTests(unittest.TestCase):
+    def setUp(self):
+        self.source_schema = copy.deepcopy(MANIFEST_SCHEMA)
+        self.destination_schema = json.loads(
+            (ROOT / "migration-bases/bootstrap-manifest-schema-v2.json").read_text(encoding="utf-8")
+        )
+        self.matrix = copy.deepcopy(MATRIX)
+        self.matrix_schema = copy.deepcopy(MATRIX_SCHEMA)
+        self.manifest = copy.deepcopy(MANIFEST)
+        self.manifest["repository"] = "example/legacy-project"
+        self.manifest["repository_administration"]["desired"]["delete_branch_on_merge"] = False
+
+    def test_existing_manifest_uses_pinned_source_schema_before_managed_schema_update(self):
+        with self.assertRaisesRegex(ValueError, "manifest contract invalid"):
+            validate_contract(
+                self.manifest,
+                self.destination_schema,
+                self.matrix,
+                self.matrix_schema,
+                "example/legacy-project",
+                check_component_compatibility=False,
+            )
+
+        validate_destination_manifest_for_update(
+            self.manifest,
+            self.destination_schema,
+            self.source_schema,
+            self.matrix,
+            self.matrix_schema,
+            "example/legacy-project",
+        )
+
+    def test_manifest_invalid_under_pinned_source_schema_still_fails_closed(self):
+        invalid = copy.deepcopy(self.manifest)
+        invalid["repository_administration"]["desired"]["delete_branch_on_merge"] = "false"
+        with self.assertRaisesRegex(ValueError, "manifest contract invalid"):
+            validate_destination_manifest_for_update(
+                invalid,
+                self.destination_schema,
+                self.source_schema,
+                self.matrix,
+                self.matrix_schema,
+                "example/legacy-project",
+            )
+
+    def test_unsupported_destination_schema_draft_fails_closed(self):
+        unsupported = copy.deepcopy(self.destination_schema)
+        unsupported["$schema"] = "http://json-schema.org/draft-07/schema#"
+        with self.assertRaisesRegex(ValueError, "destination manifest schema uses an unsupported JSON Schema draft"):
+            validate_destination_manifest_for_update(
+                self.manifest,
+                unsupported,
+                self.source_schema,
+                self.matrix,
+                self.matrix_schema,
+                "example/legacy-project",
+            )
+
+    def test_exact_historical_schema_base_updates_and_conflicting_custom_edit_blocks(self):
+        path = "bootstrap-manifest.schema.json"
+        base = (ROOT / "migration-bases/bootstrap-manifest-schema-v2.json").read_bytes()
+        source = (ROOT / path).read_bytes()
+        source_manifest = {
+            "schema_version": 2,
+            "desired_state": {"managed_paths": {
+                path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(source)}
+            }},
+        }
+        destination_manifest = {
+            "schema_version": 2,
+            "desired_state": {"managed_paths": {
+                path: {"owner": "bootstrap-managed", "source_path": path, "sha256": digest(base)}
+            }},
+        }
+        common = {
+            "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+            "source_commit": "a" * 40,
+            "target_base_sha": "b" * 40,
+        }
+
+        ready = plan_update(
+            destination_manifest,
+            source_manifest,
+            {path: base},
+            {path: source},
+            {path: "100644"},
+            {path: "100644"},
+            **common,
+        )
+        self.assertEqual(ready["status"], "READY", ready)
+        self.assertEqual([item["path"] for item in ready["operations"]], [path])
+        self.assertEqual(ready["operations"][0]["content"], source)
+
+        custom = base.replace(
+            b'"delete_branch_on_merge": {\n              "const": true',
+            b'"delete_branch_on_merge": {\n              "const": false',
+            1,
+        )
+        self.assertNotEqual(custom, base)
+        destination_manifest["applied_state"] = {
+            "status": "APPLIED",
+            "source_repository": common["source_repository"],
+            "source_commit": "c" * 40,
+            "operations": [],
+        }
+        blocked = plan_update(
+            destination_manifest,
+            source_manifest,
+            {path: custom},
+            {path: source},
+            {path: "100644"},
+            {path: "100644"},
+            reconciliation_bases={path: base},
+            **common,
+        )
+        self.assertEqual(blocked["status"], "BLOCKED")
+        self.assertEqual(blocked["operations"], [])
+        self.assertEqual(blocked["conflicts"][0]["path"], path)
 
 
 class SelfAdoptionTargetManifestTests(unittest.TestCase):
