@@ -5,8 +5,8 @@ import json
 import os
 import sys
 import tempfile
-from pathlib
-from types import ModuleType, SimpleNamespace import Path
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import patch
 
