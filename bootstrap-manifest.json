@@ -708,12 +708,12 @@
       "scripts/github-repository-bootstrap/trusted_bootstrap_repair.py": {
         "owner": "bootstrap-managed",
         "source_path": "scripts/github-repository-bootstrap/trusted_bootstrap_repair.py",
-        "sha256": "49168300db89515f71cfcfac76e2de3efb1e51a96ef8e4cf63085d7a185ae39c"
+        "sha256": "80b1f716d254dd1c3f52bc998ccd477dc8d95d8421624f93a854df2911be3d84"
       },
       "docs/operations/trusted-bootstrap-repair-migration.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/operations/trusted-bootstrap-repair-migration.md",
-        "sha256": "2c9ffcc7308c79246696c01569da289e5d843d1f62badd79920ecc22e79ba3fb"
+        "sha256": "ae332169ac859f4f78b2f3c7f5bdcc3fac865830d1f42e1d3a847a06c7e6c336"
       }
     }
   },
