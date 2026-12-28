@@ -12,8 +12,8 @@
 - **Product:** GitHub Repository Bootstrap.
 - **Problem:** A repository template solves initial setup but does not safely maintain shared engineering standards over time. Blind synchronization can overwrite destination work; centralized fleet services can make otherwise independent repositories operationally dependent; agent work can be lost across crashes and concurrent sessions.
 - **Target outcome:** Let an individual maintainer or engineering team initialize a new repository, adopt an existing repository, receive deliberate updates to explicitly Bootstrap-managed files, and recover in-progress agent work using GitHub-native state while retaining destination ownership.
-- **Current stage:** Core template, adoption, update, policy, and repository-native recovery capabilities are implemented. Bootstrap v1.2.1 is published as an immutable release. Its post-publication record still keeps exact Gateway GH-021 source acceptance separate from release publication. The current consumer Gateway child lock mismatch (pinned Gateway VERSION 0.8.3 versus the stale 0.4.0 consumer tuple) is being corrected under [Issue #1174](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/1174); the protected trusted-repair self-test remains independently tracked under [Issue #1177](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/1177). Neither live qualification nor protected self-test completion is claimed until exact run and read-back evidence exists.
-- **Evidence:** [README](../README.md), [project positioning](project-positioning.md), accepted architecture documents in `docs/architecture/`, [v1.1.3 publication record](releases/v1.1.3.md), Gateway PR #17576, repository CI and Task-v1 evidence.
+- **Current stage:** Core template, adoption, update, policy, and repository-native recovery capabilities are implemented. Bootstrap v1.2.2 is published as an immutable source release. The v1.2.2 publication record captures exact tag, artifact, Gateway qualification, and remote digest evidence. Gateway PR [#18668](https://github.com/mojtaba-arvin/github-agent-gateway/pull/18668) is merged and advances the GH-021 Template Update and self-adoption source pins to the exact v1.2.2 release commit. Consumer Preview/Apply and full-scope rollout remain separate and open in Gateway Issue [#17441](https://github.com/mojtaba-arvin/github-agent-gateway/issues/17441). The repository's self-adoption provenance still records the completed v1.1.5 cycle; this release record does not claim a v1.2.2 self-adoption run.
+- **Evidence:** [README](../README.md), [project positioning](project-positioning.md), accepted architecture documents in docs/architecture/, [v1.2.2 publication record](releases/v1.2.2.md), Gateway PR #18668, Bootstrap release PR #1202, repository CI and Task-v1 evidence.
 - **Evidence boundary:** CI and a published release establish reproducible source behavior and distribution, not market validation, customer adoption, production readiness, or a fleet-scale capacity guarantee.
 
 ## 2. Problem, Users, and Customers
@@ -112,7 +112,7 @@ The repository is MIT-licensed. Commercial sustainability, paid support, sponsor
 
 ### 4.3 Initial usable release boundary
 
-A usable deployment can create or adopt a repository, establish a valid manifest and ownership map, run a deterministic Preview/Apply update that produces a destination PR, and recover known Issue-linked work from the repository-owned index. The stable source release at this review is Bootstrap v1.1.3. Gateway GH-021 source pins are merged; consumer rollout and self-adoption acceptance remain separate gates tracked by Issue #1005.
+A usable deployment can create or adopt a repository, establish a valid manifest and ownership map, run a deterministic Preview/Apply update that produces a destination PR, and recover known Issue-linked work from the repository-owned index. The current stable source release is Bootstrap v1.2.2. Gateway GH-021 source pins for v1.2.2 are merged through PR #18668; consumer Preview/Apply and full-scope rollout remain separate work tracked by Gateway Issue #17441. The repository's last verified self-adoption provenance is v1.1.5.
 
 ### 4.4 Future extensions (not release commitments)
 
@@ -183,12 +183,12 @@ Each extension requires a bounded Issue, compatibility analysis, and acceptance 
 | FR-001 | Initialize a new repository without direct default-branch mutation | P0 | Destination-specific initialization PR; exact-head and content read-back | Initialization workflows and tests; IMPLEMENTED |
 | FR-002 | Adopt an existing repository without replacing project-owned content | P0 | Bounded inventory, explicit ownership, deterministic manifest, reviewable PR | Adoption architecture and program #149; IMPLEMENTED |
 | FR-003 | Update only explicitly Bootstrap-managed files from an immutable source | P0 | Source SHA, destination SHA, plan digest, idempotency, PR and path read-back | Template updater and maintenance architecture; IMPLEMENTED |
-| FR-004 | Orchestrate enrolled consumer updates without per-repository operator dispatch | P0 | One full-scope Gateway operation coordinates target-scoped Preview/Apply; all consumers have terminal outcomes or reasoned deferrals | Automatic rollout policy and Issue #1005; IMPLEMENTED, rollout acceptance IN PROGRESS |
+| FR-004 | Orchestrate enrolled consumer updates without per-repository operator dispatch | P0 | One full-scope Gateway operation coordinates target-scoped Preview/Apply; all consumers have terminal outcomes or reasoned deferrals | Automatic rollout policy; Bootstrap implementation VERIFIED, full-scope consumer rollout IN PROGRESS in Gateway Issue #17441 |
 | FR-005 | Preserve local ownership and drift | P0 | Only `bootstrap-managed` paths are writable; local drift/conflicts are not silently overwritten | Component ownership and updater tests; IMPLEMENTED |
 | FR-006 | Recover agent work from one repository-owned state index | P0 | One reserved open Issue, one canonical writer, deterministic claims, conservative unknown states | Pending Work architecture and schema-v2 tests; IMPLEMENTED |
-| FR-007 | Execute bounded repository tasks under Task-v1 policy | P0 | Allowlisted task types, trusted actor validation, exact ref, read-only repository permission | Task-v1 workflow and 748-test run on main SHA `944e2a687ca46dd47eab3f801056e1f9c04024bc`; VERIFIED for that test run |
+| FR-007 | Execute bounded repository tasks under Task-v1 policy | P0 | Allowlisted task types, trusted actor validation, exact ref, read-only repository permission | Task-v1 run [#52342402326](https://github.com/mojtaba-arvin/github-repository-bootstrap/actions/runs/52342402326), 818 tests on main SHA 2a4f666e054a3973f2c461c8621ea45b2e12068e; VERIFIED for that exact run |
 | FR-008 | Publish discoverable policies and reusable Agent Skills | P1 | Catalog matches canonical Skills; consumer customizations remain repository-owned | Skill catalog and customization contract; IMPLEMENTED |
-| FR-009 | Publish immutable, verifiable releases | P0 | Immutable tag/Release, distribution artifact, asset checksums, compatibility descriptor, post-publication record | Bootstrap v1.1.3 record and GH-008 read-back; VERIFIED for v1.1.3 publication |
+| FR-009 | Publish immutable, verifiable releases | P0 | Immutable tag/Release, distribution artifact, asset checksums, compatibility descriptor, post-publication record | Bootstrap v1.2.2 record and Gateway GH-008 #18655 remote digest read-back; VERIFIED for v1.2.2 publication |
 | FR-010 | Keep Gateway and Bootstrap independently versioned and owned | P0 | Gateway paths remain externally-managed; Bootstrap updates do not overwrite Gateway files | Component ownership ADR; IMPLEMENTED |
 
 ## 7. Non-Functional Requirements
@@ -201,7 +201,7 @@ Each extension requires a bounded Issue, compatibility analysis, and acceptance 
 | NFR-004 | Retry safety | Retry only bounded idempotent GET operations; never automatically replay ambiguous mutations | Unit tests and Gateway API client policy | IMPLEMENTED |
 | NFR-005 | Privacy | Do not copy application data/secrets; rollout summaries expose reason counts, not consumer identities or raw file paths | Data-flow review and sanitized log tests | IMPLEMENTED |
 | NFR-006 | Reliability / availability | No product SLA established; destinations remain independently buildable if Gateway is unavailable | Architecture review and failure-path tests | OPEN target; design implemented |
-| NFR-007 | Scale | No validated repository-count or throughput target | Controlled benchmark with representative App installation and CI limits | OPEN; 20 eligible consumers discovered is inventory evidence, not capacity evidence |
+| NFR-007 | Scale | No validated repository-count or throughput target | Controlled benchmark with representative App installation and CI limits | OPEN; the latest recorded full-scope inventory enumerated 30 eligible consumers, which is inventory evidence, not capacity evidence |
 | NFR-008 | Accessibility / localization | GitHub-native UI and English documentation; formal accessibility/localization targets not established | Documentation and UI review | OPEN |
 
 ## 8. Domain Rules and Edge Cases
@@ -395,7 +395,7 @@ Product owner, support response expectations, and maintenance SLA are OPEN.
 - **Failure/recovery tests:** stale destination SHA, missing/ambiguous refs, transient GET failures, non-retryable mutations, incomplete inventory, and local drift.
 - **Performance tests:** no validated fleet-scale capacity target currently exists. A controlled benchmark must define the installation size, runner capacity, GitHub API quota assumptions, p50/p95 latency, and failure thresholds before any capacity claim.
 - **Evidence retention:** PR checks, workflow runs, release manifests, artifact digests, and issue-linked acceptance evidence.
-- **Current evidence:** the repository-owned Task-v1 test task passed 748 tests on Bootstrap main SHA `944e2a687ca46dd47eab3f801056e1f9c04024bc` on 2026-12-26. This is a point-in-time test result, not a production or scale benchmark.
+- **Current evidence:** The repository-owned Task-v1 test task passed 818 tests on Bootstrap main SHA 2a4f666e054a3973f2c461c8621ea45b2e12068e on 2026-12-28 (run [#52342402326](https://github.com/mojtaba-arvin/github-repository-bootstrap/actions/runs/52342402326)). This is a point-in-time test result, not a production or scale benchmark.
 
 ## 16. Delivery Plan and Milestones
 
@@ -403,10 +403,10 @@ Product owner, support response expectations, and maintenance SLA are OPEN.
 |---|---|---|---|---|
 | M0 — Product definition | Product positioning, audience hypotheses, scope and explicit open decisions | Repository purpose and user evidence | Positioning is documented; external validation is not implied | IMPLEMENTED |
 | M1 — Architecture and contracts | Ownership model, manifest, adoption/update contracts, Gateway boundaries, recovery model | M0 | Accepted architecture documents and versioned contracts exist | IMPLEMENTED |
-| M2 — Foundation | Template, policy/Skill catalog, Task-v1, CI and release foundation | M1 | Exact-head policy and test gates pass; reproducible source release | VERIFIED for current v1.1.3 source/test evidence |
+| M2 — Foundation | Template, policy/Skill catalog, Task-v1, CI and release foundation | M1 | Exact-head policy and test gates pass; reproducible source release | VERIFIED for current v1.2.2 source/test evidence |
 | M3 — Core repository workflows | Initialize, Adopt, Update, Pending Work recovery | M2 | Each workflow produces deterministic destination-owned outcomes and read-back evidence | IMPLEMENTED |
-| M4 — Automatic rollout hardening | Full-scope enrolled-consumer discovery, Preview/Apply orchestration, safe retries, fail-closed behavior, self-adoption | M3 and compatible Gateway | Every eligible consumer has a verified terminal outcome or explicit reasoned deferral; no false-success run | IMPLEMENTED; v1.1.3 operational acceptance tracked by #1005 |
-| M5 — Stable release and distribution | Immutable versioned source, compatibility descriptor, archives, checksums, publication record | M2–M4 source readiness | Release/tag/assets read back; immutable digests verified | VERIFIED for v1.1.3 publication |
+| M4 — Automatic rollout hardening | Full-scope enrolled-consumer discovery, Preview/Apply orchestration, safe retries, fail-closed behavior, self-adoption | M3 and compatible Gateway | Every eligible consumer has a verified terminal outcome or explicit reasoned deferral; no false-success run | Bootstrap implementation VERIFIED; full-scope consumer rollout remains open in Gateway Issue #17441 |
+| M5 — Stable release and distribution | Immutable versioned source, compatibility descriptor, archives, checksums, publication record | M2–M4 source readiness | Release/tag/assets read back; immutable digests verified | VERIFIED for v1.2.2 publication |
 | M6 — Scale and user validation | Representative multi-repository benchmark, adoption feedback, measurable outcome baselines | M4 and external participants | Published benchmark protocol/results and user validation | PLANNED |
 
 Milestone status applies only to the stated deliverable and evidence boundary. It does not imply that every downstream repository is updated or that the product is production-ready.
@@ -415,8 +415,8 @@ Milestone status applies only to the stated deliverable and evidence boundary. I
 
 | ID | Objective | Dependencies | Deliverable / acceptance | Status |
 |---|---|---|---|---|
-| BOOT-1005 | Complete policy-driven automatic updates for enrolled repositories | Bootstrap v1.1.3 release, Gateway GH-021 source pin and fail-closed rollout, self-adoption, destination CI/read-back | Full-scope Preview/Apply with verified terminal outcomes; preserve local drift; close only after final main read-back | OPEN — [Issue #1005](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/1005) |
-| BOOT-1110 | Establish this execution specification and roadmap | Existing README, positioning and architecture evidence | Merge this document and verify exact main SHA | IN PROGRESS — [Issue #1110](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/1110) |
+| BOOT-1005 | Complete policy-driven automatic updates for enrolled repositories | Bootstrap v1.2.2 release, Gateway GH-021 source pin and fail-closed rollout, destination CI/read-back | Full-scope Preview/Apply with verified terminal outcomes; preserve local drift; close only after final main read-back | CLOSED — Bootstrap implementation completed; remaining consumer rollout is tracked by [Gateway Issue #17441](https://github.com/mojtaba-arvin/github-agent-gateway/issues/17441) |
+| BOOT-1110 | Establish this execution specification and roadmap | Existing README, positioning and architecture evidence | Merge this document and verify exact main SHA | COMPLETED — [Issue #1110](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/1110) is closed; this specification is maintained as repository-owned documentation |
 | BOOT-STATE | Maintain the machine-owned Pending Work snapshot | Destination-owned workflow and schema-v2 contract | Keep exactly one reserved open state Issue; rebuild from live state | OPERATIONAL STATE, not a human backlog task — [Issue #530](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/530) |
 
 Completed historical work remains linked through the accepted [template maintenance program #19](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/19), [adoption program #149](https://github.com/mojtaba-arvin/github-repository-bootstrap/issues/149), and their closed child Issues. Do not reopen or duplicate those completed work items without new evidence.
@@ -424,11 +424,11 @@ Completed historical work remains linked through the accepted [template maintena
 ## 18. Release and Distribution
 
 - **Versioning:** semantic versioning with immutable release tags; Bootstrap and Gateway version independently.
-- **Current stable release:** Bootstrap v1.1.3 at immutable tag target `944e2a687ca46dd47eab3f801056e1f9c04024bc`.
+- **Current stable release:** Bootstrap v1.2.2 at immutable tag target 2a4f666e054a3973f2c461c8621ea45b2e12068e.
 - **Functional source snapshot:** `80f02e80e00934e672d614608c3f5565108ccd50`.
 - **Distribution:** source archives, compatibility descriptor, release manifest, and SHA256SUMS.
-- **Provenance:** release PR, workflow run, artifact identity, remote asset digests, and post-publication evidence are recorded in [the v1.1.3 release record](releases/v1.1.3.md).
-- **Compatibility:** explicit Bootstrap/Gateway pair and manifest/task/request contract versions; unknown combinations fail closed. Gateway GH-021 primary Template Update and self-adoption pins now point to v1.1.3 through PR #17576; v1.1.1 and v1.1.2 remain historical compatibility sources for already-bound work.
+- **Provenance:** release PRs, workflow run, artifact identity, remote asset digests, and post-publication evidence are recorded in [the v1.2.2 release record](releases/v1.2.2.md).
+- **Compatibility:** the exact Bootstrap 1.2.2 + Gateway 0.8.3 pair is registered. Gateway PR [#18668](https://github.com/mojtaba-arvin/github-agent-gateway/pull/18668) merged and advanced GH-021 Template Update and self-adoption source pins to release commit 2a4f666e054a3973f2c461c8621ea45b2e12068e; earlier immutable source pins remain only for already-bound work. Consumer Preview/Apply and full-scope rollout remain separate and open in Gateway Issue #17441.
 - **Installation/upgrade:** use GitHub template creation or the documented adoption/update workflows; never imply that template copying installs settings, Apps, permissions, or secrets.
 - **Rollback:** revert a destination PR through destination governance; fleet-wide rollback automation remains OPEN.
 
