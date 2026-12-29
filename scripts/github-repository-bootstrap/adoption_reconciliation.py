@@ -388,7 +388,32 @@ GATEWAY_CAPABILITY_BASES = {
         "capability_catalog_path": "templates/agent-capabilities.md",
         "capability_catalog_blob_sha": "66a3344912f9dcff353b2ae66fd0e1fbb0c5c8ec",
     },
+    "10e7da0acfaeb97cfb211df63517dc7183ba522a": {
+        "migration_id": GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID,
+        "sha256": "bbcb1e4e04a8ea93147ea9babd738b71f5c2ce307c69f32b96b36eac6eb983aa",
+        "source_path": "migration-bases/gateway-capabilities-v0.3.7.md",
+        "version": "0.3.7",
+    },
 
+}
+
+# Historical default branch-policy documents are accepted only for the exact
+# published Bootstrap tag target recorded in the destination manifest.
+HISTORICAL_BOOTSTRAP_BRANCH_POLICY_DOCUMENTS = {
+    ("1.1.3", "944e2a687ca46dd47eab3f801056e1f9c04024bc"): {
+        "docs/branch-naming-policy.md": {
+            "blob_sha": "4bc328ac911699805d68eb4908c67a56a51384fd",
+            "sha256": "deef1b9d9911c90f6455070b75d55c81473876140877fcf6b3110ea6424b0251",
+            "source_path": "migration-bases/bootstrap-branch-policy-v1.1.3.md",
+        },
+    },
+    ("1.1.4", "b4832535dfa02725f0585025fc3cc428d3c0d104"): {
+        "docs/branch-naming-policy.md": {
+            "blob_sha": "4bc328ac911699805d68eb4908c67a56a51384fd",
+            "sha256": "deef1b9d9911c90f6455070b75d55c81473876140877fcf6b3110ea6424b0251",
+            "source_path": "migration-bases/bootstrap-branch-policy-v1.1.3.md",
+        },
+    },
 }
 GATEWAY_ROUTING_START = "<!-- github-agent-gateway:required-operation-routing:start -->"
 GATEWAY_ROUTING_END = "<!-- github-agent-gateway:required-operation-routing:end -->"

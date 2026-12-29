@@ -156,7 +156,7 @@ PATTERN = re.compile(
             "docs/branch-naming-policy.md",
             ".agents/skills/branch-naming/SKILL.md",
         )
-        shas = {path: chr(ord("c") + index) * 40 for index, path in enumerate(paths)}
+        shas = {path: chr(ord("a") + index) * 40 for index, path in enumerate(paths)}
         entries = {
             path: {"path": path, "sha": shas[path], "mode": "100644"}
             for path in paths
