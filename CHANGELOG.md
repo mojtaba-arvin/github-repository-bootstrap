@@ -4,6 +4,11 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 
 ## [Unreleased]
 
+### Fixed
+- Normalize GitHub REST `sha` and GraphQL `oid` tree-entry digests when recognizing exact Bootstrap default branch-policy files, and keep modified or unrecognized policy inputs fail-closed.
+- Recognize historical default branch-policy documentation only when the destination manifest's applied Bootstrap version and commit match an immutable published release and the document blob matches its preserved source snapshot.
+- Register the exact immutable Gateway Child 0.3.7 capability snapshot for Template Update reconciliation with a digest-verified migration base.
+
 ## [1.2.3] - 2026-12-28
 
 ### Fixed

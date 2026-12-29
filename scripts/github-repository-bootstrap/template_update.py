@@ -59,7 +59,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from repository_access import GitHubAPIError
 from pending_actions import canonical_issue_branch
-from adoption_reconciliation import reconcile_file
+from adoption_reconciliation import HISTORICAL_BOOTSTRAP_BRANCH_POLICY_DOCUMENTS, reconcile_file
 
 
 def extract_destination_branch_pattern(source: str) -> str:
@@ -233,12 +233,71 @@ def load_destination_branch_policy_attestation(
     }
 
 
+def _tree_entry_blob_sha(entry: dict | None) -> str | None:
+    """Return a verified blob SHA from REST (sha) or GraphQL (oid) tree entries."""
+    if not isinstance(entry, dict):
+        return None
+    candidates = [value for value in (entry.get("oid"), entry.get("sha")) if value is not None]
+    if not candidates or len(set(candidates)) != 1:
+        return None
+    value = candidates[0]
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}", value):
+        return None
+    return value
+
+
+def _historical_bootstrap_default_blob_sha(
+    path: str,
+    target_manifest: dict | None,
+    source_repository: str | None,
+) -> str | None:
+    """Return a historical default-doc blob only for a verified release source pair."""
+    if source_repository != SOURCE_REPOSITORY or not isinstance(target_manifest, dict):
+        return None
+    applied_state = target_manifest.get("applied_state") or {}
+    desired_state = target_manifest.get("desired_state") or {}
+    components = desired_state.get("components") or {}
+    bootstrap_component = components.get("github-repository-bootstrap")
+    if not isinstance(bootstrap_component, dict):
+        return None
+    version = bootstrap_component.get("version")
+    source_commit = applied_state.get("source_commit")
+    if applied_state.get("source_repository") != SOURCE_REPOSITORY:
+        return None
+    if not isinstance(source_commit, str) or not SHA_RE.fullmatch(source_commit):
+        return None
+    release_files = HISTORICAL_BOOTSTRAP_BRANCH_POLICY_DOCUMENTS.get((version, source_commit), {})
+    metadata = release_files.get(path) if isinstance(release_files, dict) else None
+    if not isinstance(metadata, dict):
+        return None
+    source_path = metadata.get("source_path")
+    expected_sha256 = metadata.get("sha256")
+    expected_blob_sha = metadata.get("blob_sha")
+    if (
+        not isinstance(source_path, str)
+        or not isinstance(expected_sha256, str)
+        or not isinstance(expected_blob_sha, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256)
+        or not re.fullmatch(r"[0-9a-f]{40}", expected_blob_sha)
+    ):
+        return None
+    try:
+        historical_content = (ROOT / source_path).read_bytes()
+    except OSError as exc:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
+    if sha256(historical_content, source_path) != expected_sha256:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    return expected_blob_sha
+
+
 def load_destination_branch_policy(
     repository: str,
     entries: dict[str, dict],
     cache: dict[str, bytes],
     *,
     source_entries: dict[str, dict] | None = None,
+    target_manifest: dict | None = None,
+    source_repository: str | None = None,
 ) -> dict:
     """Bind a literal destination policy or an exact immutable Bootstrap default."""
     present = {path: entries[path] for path in DESTINATION_BRANCH_POLICY_PATHS if path in entries}
@@ -281,8 +340,14 @@ def load_destination_branch_policy(
     )
     for path in (loader_path, *enforcement_paths, *informational_paths):
         if path in present:
-            expected_sha = source_entries.get(path, {}).get("sha")
-            if not expected_sha or present[path].get("sha") != expected_sha:
+            expected_sha = _tree_entry_blob_sha(source_entries.get(path, {}))
+            actual_sha = _tree_entry_blob_sha(present[path])
+            historical_sha = _historical_bootstrap_default_blob_sha(
+                path, target_manifest, source_repository
+            )
+            if actual_sha != expected_sha and actual_sha != historical_sha:
+                raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+            if not expected_sha and not historical_sha:
                 raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
     json_paths = [path for path in ("branch-policy.json", ".github/branch-policy.json") if path in present]
     if "scripts/validate_branch_name.py" in present:
@@ -309,8 +374,8 @@ def load_destination_branch_policy(
         content = decode_blob(repository, present[path], cache)
         digests[path] = sha256(content, path)
         if path == "scripts/check_branch_name.py":
-            source_sha = (source_entries or {}).get(path, {}).get("sha")
-            if source_sha and present[path].get("sha") == source_sha:
+            source_sha = _tree_entry_blob_sha((source_entries or {}).get(path, {}))
+            if source_sha and _tree_entry_blob_sha(present[path]) == source_sha:
                 # The exact pinned Bootstrap default uses a composed f-string PATTERN.
                 # Bind its immutable blob instead of evaluating destination code.
                 continue
@@ -347,26 +412,33 @@ def load_destination_branch_policy(
     default_validator_path = "scripts/check_branch_name.py"
     default_validator_matches = (
         default_validator_path in present
-        and bool(source_entries.get(default_validator_path, {}).get("sha"))
-        and present[default_validator_path].get("sha") == source_entries[default_validator_path].get("sha")
+        and bool(_tree_entry_blob_sha(source_entries.get(default_validator_path, {})))
+        and _tree_entry_blob_sha(present[default_validator_path]) == _tree_entry_blob_sha(source_entries[default_validator_path])
     )
     default_loader_matches = (
         loader_path not in present
         or (
-            bool(source_entries.get(loader_path, {}).get("sha"))
-            and present[loader_path].get("sha") == source_entries[loader_path].get("sha")
+            bool(_tree_entry_blob_sha(source_entries.get(loader_path, {})))
+            and _tree_entry_blob_sha(present[loader_path]) == _tree_entry_blob_sha(source_entries[loader_path])
         )
     )
     enforcement_matches = all(
-        bool(source_entries.get(path, {}).get("sha"))
-        and present[path].get("sha") == source_entries[path].get("sha")
+        bool(_tree_entry_blob_sha(source_entries.get(path, {})))
+        and _tree_entry_blob_sha(present[path]) == _tree_entry_blob_sha(source_entries[path])
         for path in enforcement_paths if path in present
     )
     has_custom_policy = (
-        "scripts/validate_branch_name.py" in present
-        or "scripts/policy.py" in present
+        any(
+            path in present
+            and _tree_entry_blob_sha(present[path]) != _tree_entry_blob_sha(source_entries.get(path, {}))
+            for path in ("scripts/validate_branch_name.py", "scripts/policy.py")
+        )
         or bool(json_paths)
-        or bool(policy_document_paths.intersection(present))
+        or any(
+            path in present
+            and _tree_entry_blob_sha(present[path]) != _tree_entry_blob_sha(source_entries.get(path, {}))
+            for path in policy_document_paths
+        )
     )
     if (
         default_validator_matches
@@ -384,7 +456,7 @@ def load_destination_branch_policy(
             "source_paths": sorted(default_paths),
             "source_sha256": {path: digests[path] for path in sorted(digests)},
             "bootstrap_default_source_blobs": {
-                path: source_entries[path]["sha"] for path in sorted(default_paths)
+                path: _tree_entry_blob_sha(present[path]) for path in sorted(default_paths)
             },
             "pattern": None,
         }
@@ -2476,9 +2548,7 @@ def create_update_pr(
             *DESTINATION_BRANCH_POLICY_PATHS,
         }
         _target_tree_sha, target_tree = tree_map(repository, target_base_sha, target_contract_paths)
-    destination_branch_policy = (
-        None if self_adoption else load_destination_branch_policy(repository, target_tree, target_cache, source_entries=source_tree)
-    )
+    destination_branch_policy = None
     source_manifest = source_json("bootstrap-manifest.json")
     source_version = read_source_version(source_root, source_tree, source_cache)
     validate_source_version_consistency(source_version, source_manifest)
@@ -2494,6 +2564,18 @@ def create_update_pr(
     )
     validate_destination_manifest_for_update(
         target_manifest, target_schema, source_schema, target_matrix, target_matrix_schema, repository,
+    )
+    destination_branch_policy = (
+        None
+        if self_adoption
+        else load_destination_branch_policy(
+            repository,
+            target_tree,
+            target_cache,
+            source_entries=source_tree,
+            target_manifest=target_manifest,
+            source_repository=source_repository,
+        )
     )
     validate_destination_branch_policy_attestation_ownership(
         destination_branch_policy, source_manifest, target_manifest

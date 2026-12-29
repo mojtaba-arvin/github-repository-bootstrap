@@ -233,6 +233,185 @@ class DestinationBranchPolicyAttestationTests(unittest.TestCase):
             )
 
 
+    def test_default_policy_accepts_graphql_tree_oid_entries(self):
+        contents = {
+            "scripts/check_branch_name.py": (
+                b'BRANCH_PATTERN = r"^(main|(?:fix|docs)/issue-[1-9][0-9]*)$"\\n'
+            ),
+            "scripts/branch_name_policy.py": b"from check_branch_name import valid_name\\n",
+            ".github/workflows/branch-name-enforcement.yml": b"name: Branch enforcement\\non: [pull_request]\\n",
+            ".github/hooks/branch-name-enforcement.json": b'{"version":1,"hook":"branch-name-enforcement"}\\n',
+            ".agents/skills/branch-naming/SKILL.md": b"# Branch naming\\nUse type/issue-number.\\n",
+            "docs/branch-naming-policy.md": b"# Branch naming policy\\nUse type/issue-number.\\n",
+        }
+
+        def tree_entry(path, content):
+            blob = b"blob " + str(len(content)).encode("ascii") + b"\\0" + content
+            return {
+                "path": path,
+                "oid": hashlib.sha1(blob).hexdigest(),
+                "mode": "100644",
+                "type": "blob",
+            }
+
+        entries = {path: tree_entry(path, content) for path, content in contents.items()}
+        source_entries = {path: dict(entry) for path, entry in entries.items()}
+        with patch(
+            "template_update.decode_blob",
+            side_effect=lambda repository, entry, cache: contents[entry["path"]],
+        ):
+            policy = load_destination_branch_policy(
+                "example/target",
+                entries,
+                {},
+                source_entries=source_entries,
+            )
+
+        self.assertEqual(policy["contract"], "bootstrap-no-slug-v1")
+        self.assertIn("scripts/check_branch_name.py", policy["source_paths"])
+        self.assertEqual(
+            policy["bootstrap_default_source_blobs"]["scripts/check_branch_name.py"],
+            entries["scripts/check_branch_name.py"]["oid"],
+        )
+
+    def _default_policy_tree_entry(self, path, content):
+        blob = b"blob " + str(len(content)).encode("ascii") + b"\\0" + content
+        return {"path": path, "oid": hashlib.sha1(blob).hexdigest(), "mode": "100644", "type": "blob"}
+
+    def _default_policy_contents(self, historical_doc):
+        return {
+            "scripts/check_branch_name.py": b'BRANCH_PATTERN = r"^(main|(?:fix|docs)/issue-[1-9][0-9]*)$"\\n',
+            "scripts/branch_name_policy.py": b"from check_branch_name import valid_name\\n",
+            ".github/workflows/branch-name-enforcement.yml": b"name: Branch enforcement\\non: [pull_request]\\n",
+            ".github/hooks/branch-name-enforcement.json": b'{"version":1,"hook":"branch-name-enforcement"}\\n',
+            ".agents/skills/branch-naming/SKILL.md": b"# Branch naming\\nUse type/issue-number.\\n",
+            "docs/branch-naming-policy.md": historical_doc,
+        }
+
+    def test_historical_bootstrap_default_doc_requires_exact_release_pair(self):
+        root = Path(__file__).resolve().parents[1]
+        historical_doc = (root / "migration-bases/bootstrap-branch-policy-v1.1.3.md").read_bytes()
+        current_doc = b"# Current Bootstrap branch policy\\n"
+        target_contents = self._default_policy_contents(historical_doc)
+        source_contents = dict(target_contents)
+        source_contents["docs/branch-naming-policy.md"] = current_doc
+        entries = {
+            path: self._default_policy_tree_entry(path, content)
+            for path, content in target_contents.items()
+        }
+        source_entries = {
+            path: self._default_policy_tree_entry(path, content)
+            for path, content in source_contents.items()
+        }
+        # GitHub's tree OID is the source release's blob SHA; checkout line-ending
+        # normalization must not be used to synthesize this API-provided identity.
+        entries["docs/branch-naming-policy.md"]["oid"] = "4bc328ac911699805d68eb4908c67a56a51384fd"
+        target_manifest = {
+            "applied_state": {
+                "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+                "source_commit": "944e2a687ca46dd47eab3f801056e1f9c04024bc",
+            },
+            "desired_state": {
+                "components": {"github-repository-bootstrap": {"version": "1.1.3"}}
+            },
+        }
+        with patch(
+            "template_update.decode_blob",
+            side_effect=lambda repository, entry, cache: target_contents[entry["path"]],
+        ):
+            policy = load_destination_branch_policy(
+                "example/target",
+                entries,
+                {},
+                source_entries=source_entries,
+                target_manifest=target_manifest,
+                source_repository="mojtaba-arvin/github-repository-bootstrap",
+            )
+        self.assertEqual(policy["contract"], "bootstrap-no-slug-v1")
+        self.assertEqual(
+            policy["bootstrap_default_source_blobs"]["docs/branch-naming-policy.md"],
+            entries["docs/branch-naming-policy.md"]["oid"],
+        )
+
+    def test_modified_historical_bootstrap_default_doc_remains_unsupported(self):
+        root = Path(__file__).resolve().parents[1]
+        historical_doc = (root / "migration-bases/bootstrap-branch-policy-v1.1.3.md").read_bytes()
+        modified_doc = historical_doc + b"\\nLocal modification.\\n"
+        current_doc = b"# Current Bootstrap branch policy\\n"
+        target_contents = self._default_policy_contents(modified_doc)
+        source_contents = dict(target_contents)
+        source_contents["docs/branch-naming-policy.md"] = current_doc
+        entries = {
+            path: self._default_policy_tree_entry(path, content)
+            for path, content in target_contents.items()
+        }
+        source_entries = {
+            path: self._default_policy_tree_entry(path, content)
+            for path, content in source_contents.items()
+        }
+        entries["docs/branch-naming-policy.md"]["oid"] = "f" * 40
+        target_manifest = {
+            "applied_state": {
+                "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+                "source_commit": "944e2a687ca46dd47eab3f801056e1f9c04024bc",
+            },
+            "desired_state": {
+                "components": {"github-repository-bootstrap": {"version": "1.1.3"}}
+            },
+        }
+        with patch(
+            "template_update.decode_blob",
+            side_effect=lambda repository, entry, cache: target_contents[entry["path"]],
+        ):
+            with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
+                load_destination_branch_policy(
+                    "example/target",
+                    entries,
+                    {},
+                    source_entries=source_entries,
+                    target_manifest=target_manifest,
+                    source_repository="mojtaba-arvin/github-repository-bootstrap",
+                )
+
+    def test_historical_bootstrap_default_doc_requires_matching_applied_commit(self):
+        root = Path(__file__).resolve().parents[1]
+        historical_doc = (root / "migration-bases/bootstrap-branch-policy-v1.1.3.md").read_bytes()
+        current_doc = b"# Current Bootstrap branch policy\\n"
+        target_contents = self._default_policy_contents(historical_doc)
+        source_contents = dict(target_contents)
+        source_contents["docs/branch-naming-policy.md"] = current_doc
+        entries = {
+            path: self._default_policy_tree_entry(path, content)
+            for path, content in target_contents.items()
+        }
+        source_entries = {
+            path: self._default_policy_tree_entry(path, content)
+            for path, content in source_contents.items()
+        }
+        entries["docs/branch-naming-policy.md"]["oid"] = "4bc328ac911699805d68eb4908c67a56a51384fd"
+        target_manifest = {
+            "applied_state": {
+                "source_repository": "mojtaba-arvin/github-repository-bootstrap",
+                "source_commit": "0" * 40,
+            },
+            "desired_state": {
+                "components": {"github-repository-bootstrap": {"version": "1.1.3"}}
+            },
+        }
+        with patch(
+            "template_update.decode_blob",
+            side_effect=lambda repository, entry, cache: target_contents[entry["path"]],
+        ):
+            with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
+                load_destination_branch_policy(
+                    "example/target",
+                    entries,
+                    {},
+                    source_entries=source_entries,
+                    target_manifest=target_manifest,
+                    source_repository="mojtaba-arvin/github-repository-bootstrap",
+                )
+
     def test_invalid_git_ref_template_fails_closed_even_when_pattern_matches(self):
         contents, entries, attestation = self.make_fixture()
         attestation["branch_pattern"] = r"^\.hidden/issue-[1-9][0-9]*$"

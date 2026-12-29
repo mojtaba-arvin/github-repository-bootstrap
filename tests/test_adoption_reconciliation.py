@@ -16,6 +16,7 @@ from adoption_contract import select_gateway_capability_base, _is_exact_lockless
 from adoption_reconciliation import (
     RECONCILIATION_VERSION,
     GATEWAY_CAPABILITY_BASES,
+    HISTORICAL_BOOTSTRAP_BRANCH_POLICY_DOCUMENTS,
     GATEWAY_CAPABILITIES_BASE_COMMIT,
     GATEWAY_CAPABILITIES_BASE_SHA256,
     GATEWAY_CAPABILITIES_SOURCE_SHA256,
@@ -1169,6 +1170,33 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
                 )
                 self.assertEqual(entry["migration_id"], expected_migration)
                 self.assertEqual(digest(base), entry["sha256"])
+
+    def test_23_gateway_v037_base_is_registered_against_exact_source_content(self):
+        ref = "10e7da0acfaeb97cfb211df63517dc7183ba522a"
+        entry = GATEWAY_CAPABILITY_BASES[ref]
+        base = (ROOT / entry["source_path"]).read_bytes()
+
+        self.assertEqual(entry["version"], "0.3.7")
+        self.assertEqual(entry["migration_id"], GATEWAY_CHILD_CAPABILITIES_MIGRATION_ID)
+        self.assertEqual(entry["source_path"], "migration-bases/gateway-capabilities-v0.3.7.md")
+        self.assertEqual(
+            entry["sha256"],
+            "bbcb1e4e04a8ea93147ea9babd738b71f5c2ce307c69f32b96b36eac6eb983aa",
+        )
+        self.assertEqual(digest(base), entry["sha256"])
+
+    def test_24_historical_branch_policy_release_bases_match_verified_snapshots(self):
+        expected_pairs = {
+            ("1.1.3", "944e2a687ca46dd47eab3f801056e1f9c04024bc"),
+            ("1.1.4", "b4832535dfa02725f0585025fc3cc428d3c0d104"),
+        }
+        self.assertEqual(set(HISTORICAL_BOOTSTRAP_BRANCH_POLICY_DOCUMENTS), expected_pairs)
+        for release_pair, files in HISTORICAL_BOOTSTRAP_BRANCH_POLICY_DOCUMENTS.items():
+            with self.subTest(release_pair=release_pair):
+                metadata = files["docs/branch-naming-policy.md"]
+                content = (ROOT / metadata["source_path"]).read_bytes()
+                self.assertEqual(digest(content), metadata["sha256"])
+                self.assertEqual(metadata["blob_sha"], "4bc328ac911699805d68eb4908c67a56a51384fd")
 
     def test_22_gateway_v040_pin_selects_the_byte_identical_v033_base(self):
         ref = "1adf15e1a814099b07c9430b4a83ce0162de8e26"
