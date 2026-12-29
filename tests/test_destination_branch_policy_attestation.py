@@ -303,6 +303,9 @@ class DestinationBranchPolicyAttestationTests(unittest.TestCase):
             path: self._default_policy_tree_entry(path, content)
             for path, content in source_contents.items()
         }
+        # GitHub's tree OID is the source release's blob SHA; checkout line-ending
+        # normalization must not be used to synthesize this API-provided identity.
+        entries["docs/branch-naming-policy.md"]["oid"] = "4bc328ac911699805d68eb4908c67a56a51384fd"
         target_manifest = {
             "applied_state": {
                 "source_repository": "mojtaba-arvin/github-repository-bootstrap",
@@ -346,6 +349,7 @@ class DestinationBranchPolicyAttestationTests(unittest.TestCase):
             path: self._default_policy_tree_entry(path, content)
             for path, content in source_contents.items()
         }
+        entries["docs/branch-naming-policy.md"]["oid"] = "f" * 40
         target_manifest = {
             "applied_state": {
                 "source_repository": "mojtaba-arvin/github-repository-bootstrap",
@@ -384,6 +388,7 @@ class DestinationBranchPolicyAttestationTests(unittest.TestCase):
             path: self._default_policy_tree_entry(path, content)
             for path, content in source_contents.items()
         }
+        entries["docs/branch-naming-policy.md"]["oid"] = "4bc328ac911699805d68eb4908c67a56a51384fd"
         target_manifest = {
             "applied_state": {
                 "source_repository": "mojtaba-arvin/github-repository-bootstrap",
