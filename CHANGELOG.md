@@ -5,6 +5,7 @@ All notable user-visible changes to GitHub Repository Bootstrap are recorded her
 ## [Unreleased]
 
 ### Fixed
+- Support hash-bound consumer JavaScript branch validators in Template Update planning and the portable branch hook; statically parse one literal regex without executing destination code and fail closed on missing Node or unexpected validator exits.
 - Normalize GitHub REST `sha` and GraphQL `oid` tree-entry digests when recognizing exact Bootstrap default branch-policy files, and keep modified or unrecognized policy inputs fail-closed.
 - Recognize historical default branch-policy documentation only when the destination manifest's applied Bootstrap version and commit match an immutable published release and the document blob matches its preserved source snapshot.
 - Register the exact immutable Gateway Child 0.3.7 capability snapshot for Template Update reconciliation with a digest-verified migration base.

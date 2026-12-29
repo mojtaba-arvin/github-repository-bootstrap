@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 import unittest
 import urllib.error
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -286,6 +288,92 @@ class BranchNamePolicyResolutionTests(unittest.TestCase):
         with self.assertRaises(BranchPolicyError):
             load_branch_name_policy(self.root)
 
+
+    def test_consumer_javascript_validator_is_authoritative(self):
+        self.write(
+            "scripts/validate-branch-name.mjs",
+            "const BRANCH_NAME_PATTERN = /^(main|(feat|fix|chore)\\/issue-[0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*)$/;\n"
+            "const branchName = process.argv[2] ?? \"\";\n"
+            "process.exitCode = BRANCH_NAME_PATTERN.test(branchName) ? 0 : 1;\n",
+        )
+        self.write("docs/governance/branch-naming.md", "Consumer JavaScript policy.\n")
+        self.write(
+            "scripts/check_branch_name.py",
+            "def valid_name(name):\n    return name == 'fix/issue-123'\n",
+        )
+
+        def run(command, **kwargs):
+            self.assertEqual(command[0], "/usr/bin/node")
+            self.assertEqual(command[1], str(self.root / "scripts/validate-branch-name.mjs"))
+            self.assertEqual(kwargs, {
+                "capture_output": True,
+                "text": True,
+                "timeout": 5,
+                "check": False,
+            })
+            return subprocess.CompletedProcess(
+                command,
+                0 if command[-1] == "chore/issue-123-consumer-slug" else 1,
+                "",
+                "",
+            )
+
+        with patch("branch_name_policy.shutil.which", return_value="/usr/bin/node"), patch(
+            "branch_name_policy.subprocess.run", side_effect=run
+        ):
+            policy = load_branch_name_policy(self.root)
+            self.assertEqual(
+                policy.source,
+                "consumer validator scripts/validate-branch-name.mjs",
+            )
+            self.assertTrue(policy.accepts("chore/issue-123-consumer-slug"))
+            self.assertFalse(policy.accepts("chore/issue-123"))
+
+    def test_consumer_javascript_validator_fails_closed_without_node(self):
+        self.write(
+            "scripts/validate-branch-name.mjs",
+            "const BRANCH_NAME_PATTERN = /^fix\\/issue-[0-9]+-[a-z0-9]+$/;\n",
+        )
+        self.write("docs/governance/branch-naming.md", "Consumer policy.\n")
+        with patch("branch_name_policy.shutil.which", return_value=None):
+            with self.assertRaisesRegex(BranchPolicyError, "Node.js is required"):
+                load_branch_name_policy(self.root)
+
+    def test_consumer_javascript_validator_unexpected_exit_fails_closed(self):
+        self.write(
+            "scripts/validate-branch-name.mjs",
+            "const BRANCH_NAME_PATTERN = /^fix\\/issue-[0-9]+-[a-z0-9]+$/;\n",
+        )
+        with patch("branch_name_policy.shutil.which", return_value="/usr/bin/node"), patch(
+            "branch_name_policy.subprocess.run",
+            return_value=subprocess.CompletedProcess(["node"], 2, "", "error"),
+        ):
+            policy = load_branch_name_policy(self.root)
+            with self.assertRaises(BranchPolicyError):
+                policy.accepts("fix/issue-123-test")
+
+    def test_consumer_javascript_validator_timeout_fails_closed(self):
+        self.write(
+            "scripts/validate-branch-name.mjs",
+            "const BRANCH_NAME_PATTERN = /^fix\\/issue-[0-9]+-[a-z0-9]+$/;\n",
+        )
+        with patch("branch_name_policy.shutil.which", return_value="/usr/bin/node"), patch(
+            "branch_name_policy.subprocess.run",
+            side_effect=subprocess.TimeoutExpired(["node"], 5),
+        ):
+            policy = load_branch_name_policy(self.root)
+            with self.assertRaises(BranchPolicyError):
+                policy.accepts("fix/issue-123-test")
+
+    def test_consumer_javascript_validator_symlink_fails_closed(self):
+        target = self.write(
+            "scripts/validator.mjs",
+            "const BRANCH_NAME_PATTERN = /^fix\\/issue-[0-9]+$/;\n",
+        )
+        (self.root / "scripts" / "validate-branch-name.mjs").symlink_to(target)
+        with patch("branch_name_policy.shutil.which", return_value="/usr/bin/node"):
+            with self.assertRaises(BranchPolicyError):
+                load_branch_name_policy(self.root)
 
 if __name__ == "__main__":
     unittest.main()
