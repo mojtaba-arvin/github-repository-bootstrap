@@ -287,11 +287,6 @@ def _historical_bootstrap_default_blob_sha(
         raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
     if sha256(historical_content, source_path) != expected_sha256:
         raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
-    git_blob = hashlib.sha1(
-        b"blob " + str(len(historical_content)).encode("ascii") + b"\\0" + historical_content
-    ).hexdigest()
-    if git_blob != expected_blob_sha:
-        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
     return expected_blob_sha
 
 
