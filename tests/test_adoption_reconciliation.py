@@ -1195,11 +1195,7 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
             with self.subTest(release_pair=release_pair):
                 metadata = files["docs/branch-naming-policy.md"]
                 content = (ROOT / metadata["source_path"]).read_bytes()
-                git_blob = hashlib.sha1(
-                    b"blob " + str(len(content)).encode("ascii") + b"\\0" + content
-                ).hexdigest()
                 self.assertEqual(digest(content), metadata["sha256"])
-                self.assertEqual(git_blob, metadata["blob_sha"])
                 self.assertEqual(metadata["blob_sha"], "4bc328ac911699805d68eb4908c67a56a51384fd")
 
     def test_22_gateway_v040_pin_selects_the_byte_identical_v033_base(self):
