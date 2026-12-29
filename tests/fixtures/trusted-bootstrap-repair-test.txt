@@ -1,2 +1,3 @@
 trusted bootstrap repair protected self-test candidate payload
 candidate-only evidence; never execute pull-request-head content
+protected read-back verified by Gateway request bootstrap-selftest-20261229-01
