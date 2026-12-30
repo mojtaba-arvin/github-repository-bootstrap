@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DESTINATION_BRANCH_POLICY_PATHS = (
     "scripts/check_branch_name.py",
     "scripts/validate_branch_name.py",
+    "scripts/validate-branch-name.mjs",
     "scripts/branch_name_policy.py",
     "scripts/policy.py",
     "scripts/agent_branch_name_hook.py",
@@ -101,6 +102,26 @@ def extract_destination_branch_pattern(source: str) -> str:
     if len(patterns) != 1:
         raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
     return patterns[0]
+
+
+def extract_javascript_destination_branch_pattern(source: str) -> str:
+    """Extract exactly one literal BRANCH_NAME_PATTERN regex without executing JavaScript."""
+    if not isinstance(source, str) or not source or len(source) > 65536:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    matches = re.findall(
+        r"(?m)^\s*const\s+BRANCH_NAME_PATTERN\s*=\s*/((?:\\.|[^/\r\n])*)/;\s*$",
+        source,
+    )
+    if len(matches) != 1:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    pattern = matches[0].replace(r"\/", "/")
+    if not pattern or len(pattern) > 4096:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
+    try:
+        re.compile(pattern)
+    except re.error as exc:
+        raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED") from exc
+    return pattern
 
 
 def _strict_json_object(pairs: list[tuple[str, object]]) -> dict:
@@ -180,6 +201,7 @@ def load_destination_branch_policy_attestation(
     validator_sha256 = validator.get("sha256")
     allowed_validators = {
         "scripts/validate_branch_name.py",
+        "scripts/validate-branch-name.mjs",
         "scripts/policy.py",
         "scripts/check_branch_name.py",
     }
@@ -350,7 +372,9 @@ def load_destination_branch_policy(
             if not expected_sha and not historical_sha:
                 raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
     json_paths = [path for path in ("branch-policy.json", ".github/branch-policy.json") if path in present]
-    if "scripts/validate_branch_name.py" in present:
+    if "scripts/validate-branch-name.mjs" in present:
+        validator_paths = ["scripts/validate-branch-name.mjs"]
+    elif "scripts/validate_branch_name.py" in present:
         validator_paths = ["scripts/validate_branch_name.py"]
     elif "scripts/policy.py" in present:
         validator_paths = ["scripts/policy.py"]
@@ -367,6 +391,7 @@ def load_destination_branch_policy(
     markers = (
         set(present) - set(validator_paths) - set(json_paths)
         - {loader_path} - set(enforcement_paths) - set(informational_paths)
+        - policy_document_paths
     )
     patterns = []
     digests = {}
@@ -379,7 +404,11 @@ def load_destination_branch_policy(
                 # The exact pinned Bootstrap default uses a composed f-string PATTERN.
                 # Bind its immutable blob instead of evaluating destination code.
                 continue
-        patterns.append(extract_destination_branch_pattern(content.decode("utf-8")))
+        decoded = content.decode("utf-8")
+        if path == "scripts/validate-branch-name.mjs":
+            patterns.append(extract_javascript_destination_branch_pattern(decoded))
+        else:
+            patterns.append(extract_destination_branch_pattern(decoded))
     for path in json_paths:
         content = decode_blob(repository, present[path], cache)
         try:
@@ -393,7 +422,12 @@ def load_destination_branch_policy(
         patterns.append(pattern)
         digests[path] = sha256(content, path)
     support_paths = [
-        path for path in (loader_path, *enforcement_paths, *informational_paths)
+        path for path in (
+            loader_path,
+            *enforcement_paths,
+            *informational_paths,
+            *sorted(policy_document_paths),
+        )
         if path in present
     ]
     if patterns:
@@ -431,7 +465,11 @@ def load_destination_branch_policy(
         any(
             path in present
             and _tree_entry_blob_sha(present[path]) != _tree_entry_blob_sha(source_entries.get(path, {}))
-            for path in ("scripts/validate_branch_name.py", "scripts/policy.py")
+            for path in (
+                "scripts/validate-branch-name.mjs",
+                "scripts/validate_branch_name.py",
+                "scripts/policy.py",
+            )
         )
         or bool(json_paths)
         or any(
@@ -461,7 +499,12 @@ def load_destination_branch_policy(
             "pattern": None,
         }
 
-    if markers or loader_path in present or any(path in present for path in enforcement_paths):
+    if (
+        markers
+        or bool(policy_document_paths & set(present))
+        or loader_path in present
+        or any(path in present for path in enforcement_paths)
+    ):
         raise ValueError("DESTINATION_BRANCH_POLICY_UNSUPPORTED")
     return {
         "contract": "bootstrap-no-slug-v1",

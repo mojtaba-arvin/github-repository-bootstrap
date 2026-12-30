@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import shutil
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,12 +54,43 @@ def _load_module(path: Path, module_name: str, root: Path):
     return module
 
 
+def _load_javascript_validator(path: Path) -> Callable[[str], bool]:
+    """Run a consumer-owned Node validator without a shell and fail closed."""
+    if path.is_symlink() or not path.is_file():
+        raise BranchPolicyError(f"validator path is not a regular file: {path}")
+    node = shutil.which("node")
+    if not node:
+        raise BranchPolicyError("Node.js is required for scripts/validate-branch-name.mjs")
+
+    def accepts(name: str) -> bool:
+        try:
+            result = subprocess.run(
+                [node, str(path), name],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise BranchPolicyError(
+                "consumer JavaScript branch validator could not complete safely"
+            ) from exc
+        if result.returncode not in (0, 1):
+            raise BranchPolicyError(
+                f"consumer JavaScript branch validator exited unexpectedly: {result.returncode}"
+            )
+        return result.returncode == 0
+
+    return accepts
+
+
 def load_branch_name_policy(repository_root: str | Path | None = None) -> BranchNamePolicy:
     """Load a consumer validator when present, otherwise the Bootstrap default.
 
     Supported consumer contracts, in precedence order:
-    1. scripts/validate_branch_name.py::is_valid_branch_name(name) -> bool
-    2. scripts/policy.py::validate_branch(name) -> list[str], where [] means valid
+    1. scripts/validate-branch-name.mjs (Node CLI: exit 0 accepts, exit 1 rejects)
+    2. scripts/validate_branch_name.py::is_valid_branch_name(name) -> bool
+    3. scripts/policy.py::validate_branch(name) -> list[str], where [] means valid
 
     A consumer-specific policy document without either executable validator is
     an error. Falling back to Bootstrap's no-slug rule in that case could reject
@@ -66,6 +99,14 @@ def load_branch_name_policy(repository_root: str | Path | None = None) -> Branch
     root = Path(repository_root or Path(__file__).resolve().parents[1]).resolve()
     if not root.is_dir():
         raise BranchPolicyError(f"repository root is not a directory: {root}")
+
+    consumer_js_validator = root / "scripts" / "validate-branch-name.mjs"
+    if consumer_js_validator.exists() or consumer_js_validator.is_symlink():
+        validator = _load_javascript_validator(consumer_js_validator)
+        return BranchNamePolicy(
+            "consumer validator scripts/validate-branch-name.mjs",
+            validator,
+        )
 
     consumer_validator = root / "scripts" / "validate_branch_name.py"
     if consumer_validator.exists() or consumer_validator.is_symlink():
@@ -121,8 +162,8 @@ def load_branch_name_policy(repository_root: str | Path | None = None) -> Branch
         names = ", ".join(str(path.relative_to(root)) for path in declared_local_policy)
         raise BranchPolicyError(
             f"consumer branch policy document(s) exist ({names}) but neither "
-            "scripts/validate_branch_name.py nor scripts/policy.py::validate_branch "
-            "is available; refusing Bootstrap fallback"
+            "scripts/validate-branch-name.mjs, scripts/validate_branch_name.py, "
+            "or scripts/policy.py::validate_branch is available; refusing Bootstrap fallback"
         )
 
     bootstrap_validator = root / "scripts" / "check_branch_name.py"
