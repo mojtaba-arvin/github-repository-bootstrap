@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts/github-repository-bootstrap"))
 
 from template_update import (  # noqa: E402
     extract_destination_branch_pattern,
+    extract_javascript_destination_branch_pattern,
     load_destination_branch_policy,
     template_update_branch_name,
     validate_destination_branch_policy_attestation_ownership,
@@ -246,7 +247,7 @@ class DestinationBranchPolicyAttestationTests(unittest.TestCase):
         }
 
         def tree_entry(path, content):
-            blob = b"blob " + str(len(content)).encode("ascii") + b"\\0" + content
+            blob = b"blob " + str(len(content)).encode("ascii") + b"\0" + content
             return {
                 "path": path,
                 "oid": hashlib.sha1(blob).hexdigest(),
@@ -426,6 +427,115 @@ class DestinationBranchPolicyAttestationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
             self.load_fixture(contents, entries)
 
+
+    def test_javascript_consumer_validator_is_parsed_without_execution_and_drives_slug_branch(self):
+        pattern_source = (
+            "const BRANCH_NAME_PATTERN = /^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)"
+            "\\/issue-[0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*)$/;\n"
+            "const branchName = process.argv[2] ?? \"\";\n"
+        )
+        expected_pattern = (
+            r"^(main|(feat|fix|test|docs|refactor|perf|ci|build|chore|audit|quality)"
+            r"/issue-[0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*)$"
+        )
+        self.assertEqual(
+            extract_javascript_destination_branch_pattern(pattern_source),
+            expected_pattern,
+        )
+        contents = {
+            "scripts/validate-branch-name.mjs": pattern_source.encode("utf-8"),
+            "docs/governance/branch-naming.md": (
+                b"# Consumer branch policy\nThe JS validator is authoritative.\n"
+            ),
+        }
+
+        def entry(path, content):
+            blob = b"blob " + str(len(content)).encode("ascii") + b"\0" + content
+            return {
+                "path": path,
+                "oid": hashlib.sha1(blob).hexdigest(),
+                "mode": "100644",
+                "type": "blob",
+            }
+
+        entries = {
+            path: entry(path, content)
+            for path, content in contents.items()
+        }
+        with patch(
+            "template_update.decode_blob",
+            side_effect=lambda repository, tree_entry, cache: contents[tree_entry["path"]],
+        ):
+            policy = load_destination_branch_policy(
+                "example/consumer",
+                entries,
+                {},
+                source_entries={},
+            )
+        self.assertEqual(policy["contract"], "destination-branch-pattern-v1")
+        self.assertEqual(policy["pattern"], expected_pattern)
+        self.assertIn("scripts/validate-branch-name.mjs", policy["source_paths"])
+        self.assertIn("docs/governance/branch-naming.md", policy["source_paths"])
+        self.assertEqual(
+            template_update_branch_name(
+                385,
+                "a" * 40,
+                destination_branch_policy=policy,
+            ),
+            "chore/issue-385-update-shared-template",
+        )
+
+    def test_javascript_pattern_extractor_rejects_dynamic_and_duplicate_declarations(self):
+        with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
+            extract_javascript_destination_branch_pattern(
+                'const BRANCH_NAME_PATTERN = new RegExp("^fix/issue-" + suffix);\n'
+            )
+        with self.assertRaisesRegex(ValueError, "DESTINATION_BRANCH_POLICY_UNSUPPORTED"):
+            extract_javascript_destination_branch_pattern(
+                "const BRANCH_NAME_PATTERN = /^fix\\/issue-[0-9]+$/;\n"
+                "const BRANCH_NAME_PATTERN = /^docs\\/issue-[0-9]+$/;\n"
+            )
+
+    def test_attestation_accepts_hash_bound_javascript_validator(self):
+        contents, entries, attestation = self.make_fixture()
+        contents.pop("scripts/validate_branch_name.py")
+        entries.pop("scripts/validate_branch_name.py")
+        js = (
+            b"const BRANCH_NAME_PATTERN = /^(main|feat\\/issue-[1-9][0-9]*)$/;\n"
+            b"process.exitCode = BRANCH_NAME_PATTERN.test(process.argv[2] ?? \"\") ? 0 : 1;\n"
+        )
+        contents["scripts/validate-branch-name.mjs"] = js
+        entries["scripts/validate-branch-name.mjs"] = {
+            "path": "scripts/validate-branch-name.mjs",
+            "oid": hashlib.sha1(b"blob " + str(len(js)).encode("ascii") + b"\\0" + js).hexdigest(),
+            "mode": "100644",
+            "type": "blob",
+        }
+        bound_files = {
+            path: hashlib.sha256(content).hexdigest()
+            for path, content in contents.items()
+            if path != "branch-policy.json"
+        }
+        attestation["validator"] = {
+            "path": "scripts/validate-branch-name.mjs",
+            "sha256": bound_files["scripts/validate-branch-name.mjs"],
+        }
+        attestation["bound_files"] = bound_files
+        contents["branch-policy.json"] = json.dumps(attestation, sort_keys=True).encode("utf-8")
+        with patch(
+            "template_update.decode_blob",
+            side_effect=lambda repository, tree_entry, cache: contents[tree_entry["path"]],
+        ):
+            policy = load_destination_branch_policy(
+                "example/target",
+                entries,
+                {},
+                source_entries={},
+            )
+        self.assertEqual(
+            policy["validator_path"],
+            "scripts/validate-branch-name.mjs",
+        )
 
 if __name__ == "__main__":
     unittest.main()

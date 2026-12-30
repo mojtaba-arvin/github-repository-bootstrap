@@ -653,12 +653,12 @@
       "docs/branch-naming-policy.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/branch-naming-policy.md",
-        "sha256": "dc1bf15e13a6cf645beeef353b1e56e45ef630a24d397ea8ff5a2a3fe23ab133"
+        "sha256": "acffded5e307e63a1d9e7a34cf869a471dcb608030fce2699c10d9ac5ebe742e"
       },
       ".agents/skills/branch-naming/SKILL.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/branch-naming/SKILL.md",
-        "sha256": "284eb821205a630b4a72dd849048ccbb9fa249ad2e6ff6637a9ebfd493e045bf"
+        "sha256": "d4cc7dbff8f8387a6be1400b642d2e04f3e23fc90da31dac2db7adebd6b3e29a"
       },
       "scripts/agent_branch_name_hook.py": {
         "owner": "bootstrap-managed",
@@ -688,12 +688,12 @@
       "scripts/branch_name_policy.py": {
         "owner": "bootstrap-managed",
         "source_path": "scripts/branch_name_policy.py",
-        "sha256": "2bd5bf9072b4e451de89a62c96da00e4d4a6b453593683aeef7b72fdcf5f01a8"
+        "sha256": "40e54e3d5568f9cb83c6ac8a786d39694af25bd4a6086a8bcb380a0596ce9d87"
       },
       "docs/architecture/destination-branch-policy-attestation.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/destination-branch-policy-attestation.md",
-        "sha256": "ca8bbd1d92f546526231d60ac29d906100d38c68585129be65483bad7f20a455"
+        "sha256": "3fc4e1014ce1cbabbe6661a3293fba86688fe821ff785a9941cec7290489b07a"
       },
       "schemas/branch-policy-attestation-v1.schema.json": {
         "owner": "bootstrap-managed",
