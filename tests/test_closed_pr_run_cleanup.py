@@ -27,6 +27,21 @@ class ClosedPullRequestRunCleanupTests(unittest.TestCase):
         self.assertIn('new Set(["queued", "in_progress", "waiting", "pending"])', text)
         self.assertIn("github.rest.actions.cancelWorkflowRun", text)
 
+    def test_cleanup_rechecks_live_pr_state_before_each_cancellation(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("const getPull = async () =>", text)
+        self.assertIn('if (currentPull.state !== "closed")', text)
+        self.assertIn("currentPull = await getPull();", text)
+        self.assertIn("Stopping cancellation; PR #", text)
+
+    def test_cleanup_refreshes_run_metadata_and_counts_actual_cancellations(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("github.rest.actions.getWorkflowRun", text)
+        self.assertIn("const stillTargetsPull =", text)
+        self.assertIn("if (!active.has(currentRun.status) || !stillTargetsPull)", text)
+        self.assertIn("cancelled += 1", text)
+        self.assertIn("Cancelled ${cancelled} active validation run(s)", text)
+
 
 if __name__ == "__main__":
     unittest.main()
