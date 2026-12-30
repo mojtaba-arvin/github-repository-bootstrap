@@ -296,7 +296,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "a81d04319d4df7acd066f2f58aceece097adffcc1097ff25d48c8a2c0e6d30ac"
+        "sha256": "d26a158ffb050079678c6d824366d21feceb0f5ba4b16c672617a750613376b9"
       },
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
@@ -607,12 +607,12 @@
       ".github/workflows/bootstrap-cancel-closed-pr-runs.yml": {
         "owner": "bootstrap-managed",
         "source_path": ".github/workflows/bootstrap-cancel-closed-pr-runs.yml",
-        "sha256": "e6ad3d1f2fb36bd5d3db876048f1ae9c20d07b6a00e5d9a7eabc5b84b56ce670"
+        "sha256": "710436cc108e9c4be07a5440c95e2aef214f1a7fa052dd7dd39ac8a4560731f5"
       },
       "docs/architecture/repository-administration-reconciliation.md": {
         "owner": "bootstrap-managed",
         "source_path": "docs/architecture/repository-administration-reconciliation.md",
-        "sha256": "4c39d7b8c93cd77c0c94890ad91afea0e93fc2f6d7da9d0bb2e90cc21a6bc68b"
+        "sha256": "c9ac9adb9c0ed875a1eefa225461947bcae4911e8a9f744dc6f7d1fff240d491"
       },
       ".agents/skills/project-execution-specification/SKILL.md": {
         "owner": "bootstrap-managed",
