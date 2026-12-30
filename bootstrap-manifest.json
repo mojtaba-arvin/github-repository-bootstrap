@@ -296,7 +296,7 @@
       ".agents/skills/README.md": {
         "owner": "bootstrap-managed",
         "source_path": ".agents/skills/README.md",
-        "sha256": "d26a158ffb050079678c6d824366d21feceb0f5ba4b16c672617a750613376b9"
+        "sha256": "a8f5277b5001c575ed1d74227769cbeaa297dcb96c3dc114cf32d52804369b60"
       },
       ".agents/skills/fast-code-review/SKILL.md": {
         "owner": "bootstrap-managed",
