@@ -452,6 +452,12 @@ class ComponentCompatibilityTests(unittest.TestCase):
         }
         if historical_122_gateway_083_pair not in expected:
             expected.append(historical_122_gateway_083_pair)
+        historical_123_gateway_083_pair = {
+            "github-repository-bootstrap": "1.2.3",
+            "github-agent-gateway": "0.8.3",
+        }
+        if historical_123_gateway_083_pair not in expected:
+            expected.append(historical_123_gateway_083_pair)
         if historical_0219_pair not in expected:
             expected.append(historical_0219_pair)
         unsupported_pairs = [
@@ -478,7 +484,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         self.assertFalse(current_pair_is_explicitly_unsupported)
         actual = [item["components"] for item in MATRIX["supported_combinations"]]
         self.assertIn(current_pair, actual)
-        self.assertEqual(MATRIX["policy_version"], "1.0.53")
+        self.assertEqual(MATRIX["policy_version"], "1.0.54")
         self.assertEqual(MATRIX["components"]["github-agent-gateway"]["version"], "0.8.3")
         self.assertIn({"github-repository-bootstrap": "1.2.1", "github-agent-gateway": "0.8.3"}, actual)
         self.assertIn({"github-repository-bootstrap": "1.2.2", "github-agent-gateway": "0.8.3"}, actual)
@@ -525,6 +531,7 @@ class ComponentCompatibilityTests(unittest.TestCase):
         expected_by_version = {
             "1.2.2": "0087d4d27000462a629447723c21c00166fb8b38",
             "1.2.3": "4425b2a7695008e03a6a14f072566727ee01992f",
+            "1.2.4": "b597471e79557b9aceb4545ac64dc3ffb994e4a2",
         }
         version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
         self.assertIn(version, expected_by_version)
