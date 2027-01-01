@@ -558,16 +558,23 @@ def _reconcile_gateway_capabilities(base: bytes, source: bytes, destination: byt
 
 def _reconcile_update_policy_schema(base: bytes, source: bytes, destination: bytes) -> dict[str, Any]:
     """Merge the canonical update-policy schema addition and migration IDs fail-closed."""
+    def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        document: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in document:
+                raise ValueError("duplicate JSON object key")
+            document[key] = value
+        return document
+
     try:
-        base_doc = json.loads(base.decode("utf-8"))
-        source_doc = json.loads(source.decode("utf-8"))
-        destination_doc = json.loads(destination.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
+        base_doc = json.loads(base.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
+        source_doc = json.loads(source.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
+        destination_doc = json.loads(destination.decode("utf-8"), object_pairs_hook=reject_duplicate_keys)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
         return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_INVALID"}
-    for raw, document in ((source, source_doc), (destination, destination_doc)):
-        canonical = (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-        if canonical != raw:
-            return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_JSON_NOT_CANONICAL"}
+    canonical_source = (json.dumps(source_doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    if canonical_source != source:
+        return {"status": "BLOCKED", "kind": "THREE_WAY_CONFLICT", "reason": "UPDATE_POLICY_SCHEMA_SOURCE_NOT_CANONICAL"}
 
     def policy_shape(document: Any) -> tuple[Any, Any] | None:
         if not isinstance(document, dict):
