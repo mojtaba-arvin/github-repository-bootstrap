@@ -1475,6 +1475,101 @@ class AdoptionReconciliationAcceptanceTests(unittest.TestCase):
         self.assertEqual(wrong_path["status"], "BLOCKED")
         self.assertEqual(wrong_path["reason"], "UPDATE_POLICY_MIGRATION_PATH_UNSUPPORTED")
 
+    def test_update_policy_v1_accepts_noncanonical_destination_json_but_rejects_duplicate_keys(self):
+        base_doc = {
+            "$defs": {
+                "managed_path": {
+                    "properties": {
+                        "reconciliation": {
+                            "properties": {
+                                "migration_id": {"enum": ["legacy-agent-policy-v1"]},
+                            },
+                        },
+                    },
+                },
+            },
+            "properties": {"schema_version": {"const": 2}},
+        }
+        source_doc = json.loads(json.dumps(base_doc))
+        destination_doc = json.loads(json.dumps(base_doc))
+        policy_ref = {"$ref": "#/$defs/update_policy"}
+        policy_definition = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["enabled"],
+            "properties": {"enabled": {"type": "boolean"}},
+        }
+        for document in (source_doc, destination_doc):
+            document["properties"]["update_policy"] = policy_ref
+            document["$defs"]["update_policy"] = policy_definition
+        source_doc["$defs"]["managed_path"]["properties"]["source_sha256"] = {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+        }
+        source_doc["$defs"]["managed_path"]["properties"]["reconciliation"]["properties"]["migration_id"]["enum"] = [
+            "legacy-agent-policy-v1",
+            "update-policy-v1",
+            "template-update-three-way-v1",
+        ]
+        destination_doc["$defs"]["managed_path"]["properties"]["reconciliation"]["properties"]["migration_id"]["enum"] = [
+            "legacy-agent-policy-v1",
+            "update-policy-v1",
+        ]
+        encode = lambda document: (json.dumps(document, indent=2) + "\n").encode("utf-8")
+        base = encode(base_doc)
+        source = encode(source_doc)
+        destination_noncanonical = json.dumps(destination_doc, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+        merged = reconcile_file(
+            path="bootstrap-manifest.schema.json",
+            source=source,
+            source_mode="100644",
+            destination=destination_noncanonical,
+            destination_mode="100644",
+            base=base,
+            rule=self.rule("update-policy-v1", base),
+        )
+        self.assertEqual(merged["status"], "READY")
+        self.assertEqual(merged["kind"], "THREE_WAY_MERGE")
+        result = json.loads(merged["content"].decode("utf-8"))
+        self.assertEqual(
+            result["$defs"]["managed_path"]["properties"]["reconciliation"]["properties"]["migration_id"]["enum"],
+            ["legacy-agent-policy-v1", "update-policy-v1", "template-update-three-way-v1"],
+        )
+        self.assertEqual(
+            (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
+            merged["content"],
+        )
+
+        noncanonical_source = json.dumps(source_doc, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        invalid_source = reconcile_file(
+            path="bootstrap-manifest.schema.json",
+            source=noncanonical_source,
+            source_mode="100644",
+            destination=destination_noncanonical,
+            destination_mode="100644",
+            base=base,
+            rule=self.rule("update-policy-v1", base),
+        )
+        self.assertEqual(invalid_source["status"], "BLOCKED")
+        self.assertEqual(invalid_source["reason"], "UPDATE_POLICY_SCHEMA_SOURCE_NOT_CANONICAL")
+
+        duplicate_key_destination = destination_noncanonical.replace(
+            b'"schema_version"', b'"schema_version":2,"schema_version"',
+            1,
+        )
+        duplicate = reconcile_file(
+            path="bootstrap-manifest.schema.json",
+            source=source,
+            source_mode="100644",
+            destination=duplicate_key_destination,
+            destination_mode="100644",
+            base=base,
+            rule=self.rule("update-policy-v1", base),
+        )
+        self.assertEqual(duplicate["status"], "BLOCKED")
+        self.assertEqual(duplicate["reason"], "UPDATE_POLICY_SCHEMA_JSON_INVALID")
+
     def test_template_update_three_way_v1_merges_disjoint_edits_and_fails_closed(self):
         path = "docs/example.txt"
         base = b"first: base\nmiddle: unchanged\nlast: base\n"
